@@ -2,23 +2,15 @@ import { MainLayout } from "@/components/layout/MainLayout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { 
-  FileText, 
   User, 
   Calculator, 
   Send, 
-  Database,
-  FileSpreadsheet,
-  ClipboardList,
-  Zap
+  Sun,
+  UserPlus,
+  Mail
 } from "lucide-react";
 
 const salesTools = [
-  {
-    title: "Proposal Generator",
-    description: "Auto-fill proposal templates with customer and system data",
-    icon: FileText,
-    status: "ready",
-  },
   {
     title: "Customer Lookup",
     description: "Search and retrieve customer information from CRM",
@@ -26,40 +18,28 @@ const salesTools = [
     status: "ready",
   },
   {
-    title: "System Designer",
-    description: "Calculate system size and generate equipment lists",
+    title: "Email Templates",
+    description: "Pre-built email templates with merge fields for outreach",
+    icon: Mail,
+    status: "ready",
+  },
+  {
+    title: "Commission Calculator",
+    description: "Calculate sales commissions based on deal parameters",
     icon: Calculator,
     status: "ready",
   },
   {
-    title: "Contract Builder",
-    description: "Generate contracts with pre-filled customer details",
-    icon: ClipboardList,
+    title: "Illinois Shines Submission",
+    description: "Submit projects to the Illinois Shines incentive program",
+    icon: Sun,
     status: "ready",
   },
   {
-    title: "Quote Calculator",
-    description: "Pricing calculations with financing options",
-    icon: FileSpreadsheet,
+    title: "Manual Lead Entry",
+    description: "Manually enter new leads into the system",
+    icon: UserPlus,
     status: "ready",
-  },
-  {
-    title: "Lead Import",
-    description: "Import leads from external sources and APIs",
-    icon: Database,
-    status: "coming",
-  },
-  {
-    title: "Email Templates",
-    description: "Pre-built email templates with merge fields",
-    icon: Send,
-    status: "ready",
-  },
-  {
-    title: "Instant Quote",
-    description: "Quick quotes from address and utility bill",
-    icon: Zap,
-    status: "coming",
   },
 ];
 
@@ -71,7 +51,7 @@ export default function Sales() {
         <div className="mb-8">
           <div className="flex items-center gap-3 mb-2">
             <div className="w-10 h-10 rounded-lg bg-valoa-gold/20 flex items-center justify-center">
-              <Zap className="w-5 h-5 text-valoa-gold" />
+              <Send className="w-5 h-5 text-valoa-gold" />
             </div>
             <h1 className="text-3xl font-bold text-foreground">Sales</h1>
           </div>
@@ -83,21 +63,21 @@ export default function Sales() {
         {/* Quick Actions */}
         <div className="flex gap-3 mb-8">
           <Button className="gradient-accent text-accent-foreground font-semibold">
-            <FileText className="w-4 h-4 mr-2" />
-            New Proposal
+            <User className="w-4 h-4 mr-2" />
+            Customer Lookup
           </Button>
           <Button variant="outline">
-            <User className="w-4 h-4 mr-2" />
-            Add Customer
+            <UserPlus className="w-4 h-4 mr-2" />
+            New Lead
           </Button>
           <Button variant="outline">
             <Calculator className="w-4 h-4 mr-2" />
-            Quick Quote
+            Commission Calc
           </Button>
         </div>
 
         {/* Tools Grid */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
           {salesTools.map((tool) => (
             <Card 
               key={tool.title}
@@ -142,10 +122,10 @@ export default function Sales() {
             <CardContent className="p-0">
               <div className="divide-y divide-border">
                 {[
-                  { action: "Proposal sent", customer: "Johnson Residence", time: "2 hours ago", value: "$28,500" },
-                  { action: "Contract signed", customer: "Martinez Family", time: "4 hours ago", value: "$32,000" },
-                  { action: "Quote generated", customer: "Thompson Solar", time: "Yesterday", value: "$45,000" },
-                  { action: "Customer added", customer: "Williams Home", time: "Yesterday", value: "-" },
+                  { action: "Lead entered", customer: "Johnson Residence", time: "2 hours ago", rep: "Mike S." },
+                  { action: "IL Shines submitted", customer: "Martinez Family", time: "4 hours ago", rep: "Sarah T." },
+                  { action: "Customer lookup", customer: "Thompson Solar", time: "Yesterday", rep: "Mike S." },
+                  { action: "Email sent", customer: "Williams Home", time: "Yesterday", rep: "Chris P." },
                 ].map((item, i) => (
                   <div key={i} className="flex items-center justify-between p-4 hover:bg-muted/50 transition-colors">
                     <div>
@@ -153,7 +133,7 @@ export default function Sales() {
                       <p className="text-sm text-muted-foreground">{item.customer}</p>
                     </div>
                     <div className="text-right">
-                      <p className="font-semibold text-valoa-gold">{item.value}</p>
+                      <p className="font-semibold text-valoa-gold">{item.rep}</p>
                       <p className="text-xs text-muted-foreground">{item.time}</p>
                     </div>
                   </div>
