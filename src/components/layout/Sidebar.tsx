@@ -1,27 +1,31 @@
 import { NavLink } from "@/components/NavLink";
 import { 
-  FileText, 
-  HardHat, 
-  TrendingUp, 
-  Headphones, 
-  Settings,
   LayoutDashboard,
+  TrendingUp,
+  FileText,
+  Wrench,
+  Headphones,
+  DollarSign,
+  Users,
+  Settings,
   Sun
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const departments = [
+const navigation = [
   { name: "Dashboard", path: "/", icon: LayoutDashboard },
   { name: "Sales", path: "/sales", icon: TrendingUp },
+  { name: "Installs", path: "/installs", icon: Wrench },
   { name: "Permitting", path: "/permitting", icon: FileText },
-  { name: "Field Ops", path: "/field-ops", icon: HardHat },
+  { name: "Funding", path: "/funding", icon: DollarSign },
   { name: "Customer Service", path: "/customer-service", icon: Headphones },
+  { name: "Subcontractors", path: "/subcontractors", icon: Users },
   { name: "Admin", path: "/admin", icon: Settings },
 ];
 
 export function Sidebar() {
   return (
-    <aside className="fixed left-0 top-0 h-screen w-64 bg-sidebar border-r border-sidebar-border flex flex-col">
+    <aside className="hidden lg:flex fixed left-0 top-0 h-screen w-64 bg-sidebar border-r border-sidebar-border flex-col">
       {/* Logo */}
       <div className="p-6 border-b border-sidebar-border">
         <div className="flex items-center gap-3">
@@ -36,19 +40,19 @@ export function Sidebar() {
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 p-4 space-y-1">
-        {departments.map((dept) => (
+      <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
+        {navigation.map((item) => (
           <NavLink
-            key={dept.path}
-            to={dept.path}
+            key={item.path}
+            to={item.path}
             className="flex items-center gap-3 px-4 py-3 rounded-lg text-sidebar-foreground hover:bg-sidebar-accent transition-all duration-200 group"
             activeClassName="bg-sidebar-accent text-valoa-mint glow-teal"
           >
-            <dept.icon className={cn(
+            <item.icon className={cn(
               "w-5 h-5 transition-colors",
               "group-hover:text-valoa-teal"
             )} />
-            <span className="font-medium">{dept.name}</span>
+            <span className="font-medium">{item.name}</span>
           </NavLink>
         ))}
       </nav>
