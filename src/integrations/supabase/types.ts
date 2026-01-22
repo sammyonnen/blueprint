@@ -14,16 +14,682 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      activities: {
+        Row: {
+          activity_type: string
+          content: string
+          created_at: string | null
+          customer_id: string | null
+          id: string
+          metadata: Json | null
+          project_id: string | null
+          user_id: string | null
+        }
+        Insert: {
+          activity_type: string
+          content: string
+          created_at?: string | null
+          customer_id?: string | null
+          id?: string
+          metadata?: Json | null
+          project_id?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          activity_type?: string
+          content?: string
+          created_at?: string | null
+          customer_id?: string | null
+          id?: string
+          metadata?: Json | null
+          project_id?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "activities_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "activities_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ahj_records: {
+        Row: {
+          average_permit_days: number | null
+          city: string
+          compliance_status: string | null
+          contact_email: string | null
+          contact_name: string | null
+          contact_phone: string | null
+          county: string
+          created_at: string | null
+          id: string
+          inspection_requirements: string | null
+          licensing_rules: string | null
+          notes: string | null
+          state: string
+          updated_at: string | null
+        }
+        Insert: {
+          average_permit_days?: number | null
+          city: string
+          compliance_status?: string | null
+          contact_email?: string | null
+          contact_name?: string | null
+          contact_phone?: string | null
+          county: string
+          created_at?: string | null
+          id?: string
+          inspection_requirements?: string | null
+          licensing_rules?: string | null
+          notes?: string | null
+          state?: string
+          updated_at?: string | null
+        }
+        Update: {
+          average_permit_days?: number | null
+          city?: string
+          compliance_status?: string | null
+          contact_email?: string | null
+          contact_name?: string | null
+          contact_phone?: string | null
+          county?: string
+          created_at?: string | null
+          id?: string
+          inspection_requirements?: string | null
+          licensing_rules?: string | null
+          notes?: string | null
+          state?: string
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
+      appointments: {
+        Row: {
+          created_at: string | null
+          customer_id: string
+          duration: number | null
+          id: string
+          notes: string | null
+          sales_rep_id: string | null
+          scheduled_at: string
+          status: string | null
+          type: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          customer_id: string
+          duration?: number | null
+          id?: string
+          notes?: string | null
+          sales_rep_id?: string | null
+          scheduled_at: string
+          status?: string | null
+          type?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          customer_id?: string
+          duration?: number | null
+          id?: string
+          notes?: string | null
+          sales_rep_id?: string | null
+          scheduled_at?: string
+          status?: string | null
+          type?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "appointments_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      call_logs: {
+        Row: {
+          call_type: string
+          called_at: string | null
+          called_by_id: string | null
+          created_at: string | null
+          customer_id: string
+          id: string
+          incoming_type: string | null
+          notes: string | null
+          project_id: string | null
+          responses: Json | null
+          script_type: string | null
+        }
+        Insert: {
+          call_type: string
+          called_at?: string | null
+          called_by_id?: string | null
+          created_at?: string | null
+          customer_id: string
+          id?: string
+          incoming_type?: string | null
+          notes?: string | null
+          project_id?: string | null
+          responses?: Json | null
+          script_type?: string | null
+        }
+        Update: {
+          call_type?: string
+          called_at?: string | null
+          called_by_id?: string | null
+          created_at?: string | null
+          customer_id?: string
+          id?: string
+          incoming_type?: string | null
+          notes?: string | null
+          project_id?: string | null
+          responses?: Json | null
+          script_type?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "call_logs_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "call_logs_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      customers: {
+        Row: {
+          address: string
+          assigned_rep_id: string | null
+          city: string | null
+          created_at: string | null
+          email: string | null
+          first_name: string
+          id: string
+          last_name: string
+          lead_source_id: string | null
+          office: string | null
+          open_solar_customer_id: string | null
+          phone: string | null
+          state: string | null
+          updated_at: string | null
+          zip: string | null
+        }
+        Insert: {
+          address: string
+          assigned_rep_id?: string | null
+          city?: string | null
+          created_at?: string | null
+          email?: string | null
+          first_name: string
+          id?: string
+          last_name: string
+          lead_source_id?: string | null
+          office?: string | null
+          open_solar_customer_id?: string | null
+          phone?: string | null
+          state?: string | null
+          updated_at?: string | null
+          zip?: string | null
+        }
+        Update: {
+          address?: string
+          assigned_rep_id?: string | null
+          city?: string | null
+          created_at?: string | null
+          email?: string | null
+          first_name?: string
+          id?: string
+          last_name?: string
+          lead_source_id?: string | null
+          office?: string | null
+          open_solar_customer_id?: string | null
+          phone?: string | null
+          state?: string | null
+          updated_at?: string | null
+          zip?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customers_lead_source_id_fkey"
+            columns: ["lead_source_id"]
+            isOneToOne: false
+            referencedRelation: "lead_sources"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      email_templates: {
+        Row: {
+          body: string
+          created_at: string | null
+          description: string | null
+          id: string
+          is_active: boolean | null
+          name: string
+          subject: string
+          updated_at: string | null
+        }
+        Insert: {
+          body: string
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          is_active?: boolean | null
+          name: string
+          subject: string
+          updated_at?: string | null
+        }
+        Update: {
+          body?: string
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          is_active?: boolean | null
+          name?: string
+          subject?: string
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
+      lead_sources: {
+        Row: {
+          created_at: string | null
+          id: string
+          is_active: boolean | null
+          name: string
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          is_active?: boolean | null
+          name: string
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          is_active?: boolean | null
+          name?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          created_at: string | null
+          email: string
+          first_name: string | null
+          id: string
+          is_active: boolean | null
+          last_name: string | null
+          office: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          email: string
+          first_name?: string | null
+          id: string
+          is_active?: boolean | null
+          last_name?: string | null
+          office?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          email?: string
+          first_name?: string | null
+          id?: string
+          is_active?: boolean | null
+          last_name?: string | null
+          office?: string | null
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
+      project_events: {
+        Row: {
+          created_at: string | null
+          created_by_id: string | null
+          event_type: string
+          id: string
+          inspection_required: boolean | null
+          notes: string | null
+          project_id: string
+          scheduled_end: string
+          scheduled_start: string
+          subcontractor_id: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          created_by_id?: string | null
+          event_type: string
+          id?: string
+          inspection_required?: boolean | null
+          notes?: string | null
+          project_id: string
+          scheduled_end: string
+          scheduled_start: string
+          subcontractor_id?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          created_by_id?: string | null
+          event_type?: string
+          id?: string
+          inspection_required?: boolean | null
+          notes?: string | null
+          project_id?: string
+          scheduled_end?: string
+          scheduled_start?: string
+          subcontractor_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_events_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_events_subcontractor_id_fkey"
+            columns: ["subcontractor_id"]
+            isOneToOne: false
+            referencedRelation: "subcontractors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      project_payments: {
+        Row: {
+          amount_expected: number | null
+          commission_owed: number | null
+          created_at: string | null
+          id: string
+          milestone: string
+          paid_date: string | null
+          payment_notes: string | null
+          payment_status: string | null
+          project_id: string
+          subcontractor_payment_owed: number | null
+          updated_at: string | null
+        }
+        Insert: {
+          amount_expected?: number | null
+          commission_owed?: number | null
+          created_at?: string | null
+          id?: string
+          milestone: string
+          paid_date?: string | null
+          payment_notes?: string | null
+          payment_status?: string | null
+          project_id: string
+          subcontractor_payment_owed?: number | null
+          updated_at?: string | null
+        }
+        Update: {
+          amount_expected?: number | null
+          commission_owed?: number | null
+          created_at?: string | null
+          id?: string
+          milestone?: string
+          paid_date?: string | null
+          payment_notes?: string | null
+          payment_status?: string | null
+          project_id?: string
+          subcontractor_payment_owed?: number | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_payments_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      projects: {
+        Row: {
+          ahj_id: string | null
+          assigned_crew_id: string | null
+          assigned_subcontractor_id: string | null
+          contract_value: number | null
+          created_at: string | null
+          customer_id: string
+          days_in_status: number | null
+          finance_type: string | null
+          funding_milestone: string | null
+          id: string
+          install_status: string | null
+          last_status_change: string | null
+          open_solar_project_id: string | null
+          open_solar_proposal_url: string | null
+          permitting_status: string | null
+          scheduled_install_date: string | null
+          scheduled_survey_date: string | null
+          system_size: number | null
+          type: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          ahj_id?: string | null
+          assigned_crew_id?: string | null
+          assigned_subcontractor_id?: string | null
+          contract_value?: number | null
+          created_at?: string | null
+          customer_id: string
+          days_in_status?: number | null
+          finance_type?: string | null
+          funding_milestone?: string | null
+          id?: string
+          install_status?: string | null
+          last_status_change?: string | null
+          open_solar_project_id?: string | null
+          open_solar_proposal_url?: string | null
+          permitting_status?: string | null
+          scheduled_install_date?: string | null
+          scheduled_survey_date?: string | null
+          system_size?: number | null
+          type?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          ahj_id?: string | null
+          assigned_crew_id?: string | null
+          assigned_subcontractor_id?: string | null
+          contract_value?: number | null
+          created_at?: string | null
+          customer_id?: string
+          days_in_status?: number | null
+          finance_type?: string | null
+          funding_milestone?: string | null
+          id?: string
+          install_status?: string | null
+          last_status_change?: string | null
+          open_solar_project_id?: string | null
+          open_solar_proposal_url?: string | null
+          permitting_status?: string | null
+          scheduled_install_date?: string | null
+          scheduled_survey_date?: string | null
+          system_size?: number | null
+          type?: string | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "projects_ahj_id_fkey"
+            columns: ["ahj_id"]
+            isOneToOne: false
+            referencedRelation: "ahj_records"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "projects_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      service_cases: {
+        Row: {
+          assigned_to_id: string | null
+          case_type: string
+          created_at: string | null
+          customer_id: string
+          description: string
+          id: string
+          priority: string | null
+          project_id: string | null
+          resolution: string | null
+          status: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          assigned_to_id?: string | null
+          case_type: string
+          created_at?: string | null
+          customer_id: string
+          description: string
+          id?: string
+          priority?: string | null
+          project_id?: string | null
+          resolution?: string | null
+          status?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          assigned_to_id?: string | null
+          case_type?: string
+          created_at?: string | null
+          customer_id?: string
+          description?: string
+          id?: string
+          priority?: string | null
+          project_id?: string | null
+          resolution?: string | null
+          status?: string | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_cases_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_cases_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      subcontractors: {
+        Row: {
+          company_name: string
+          contact_name: string | null
+          created_at: string | null
+          email: string | null
+          id: string
+          is_active: boolean | null
+          phone: string | null
+          service_area: string | null
+        }
+        Insert: {
+          company_name: string
+          contact_name?: string | null
+          created_at?: string | null
+          email?: string | null
+          id?: string
+          is_active?: boolean | null
+          phone?: string | null
+          service_area?: string | null
+        }
+        Update: {
+          company_name?: string
+          contact_name?: string | null
+          created_at?: string | null
+          email?: string | null
+          id?: string
+          is_active?: boolean | null
+          phone?: string | null
+          service_area?: string | null
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          created_at: string | null
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      get_user_office: { Args: never; Returns: string }
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      is_accounting_or_admin: { Args: never; Returns: boolean }
+      is_admin: { Args: never; Returns: boolean }
+      is_sales_or_admin: { Args: never; Returns: boolean }
     }
     Enums: {
-      [_ in never]: never
+      app_role:
+        | "admin"
+        | "sales_rep"
+        | "sales_admin"
+        | "customer_service"
+        | "permitting"
+        | "field_ops"
+        | "funding"
+        | "subcontractor"
+        | "accounting"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +816,18 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: [
+        "admin",
+        "sales_rep",
+        "sales_admin",
+        "customer_service",
+        "permitting",
+        "field_ops",
+        "funding",
+        "subcontractor",
+        "accounting",
+      ],
+    },
   },
 } as const
