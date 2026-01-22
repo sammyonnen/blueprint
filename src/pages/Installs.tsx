@@ -102,7 +102,7 @@ export default function Installs() {
           {filterProjects(projects).map((project) => (
             <TableRow key={project.id} className="cursor-pointer hover:bg-muted/50">
               <TableCell>
-                <Link to={`/projects/${project.id}`} className="block">
+                <Link to={`/customers/${project.customer.id}`} className="block hover:text-valoa-teal transition-colors">
                   <div className="font-medium">
                     {project.customer.firstName} {project.customer.lastName}
                   </div>
