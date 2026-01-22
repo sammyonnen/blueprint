@@ -9,7 +9,11 @@ import Installs from "./pages/Installs";
 import Permitting from "./pages/Permitting";
 import Funding from "./pages/Funding";
 import CustomerService from "./pages/CustomerService";
-import ComingSoon from "./pages/ComingSoon";
+import Subcontractors from "./pages/Subcontractors";
+import Admin from "./pages/Admin";
+import ProjectDetail from "./pages/ProjectDetail";
+import CustomerPortal from "./pages/CustomerPortal";
+import SalesRepPortal from "./pages/SalesRepPortal";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -22,15 +26,21 @@ const App = () => (
           <Toaster />
           <Sonner />
           <Routes>
+            {/* Internal App Routes */}
             <Route path="/" element={<Dashboard />} />
             <Route path="/sales" element={<Sales />} />
             <Route path="/installs" element={<Installs />} />
             <Route path="/permitting" element={<Permitting />} />
             <Route path="/funding" element={<Funding />} />
             <Route path="/customer-service" element={<CustomerService />} />
-            <Route path="/subcontractors" element={<ComingSoon department="Subcontractors" />} />
-            <Route path="/admin" element={<ComingSoon department="Admin" />} />
-            <Route path="/projects/:id" element={<ComingSoon department="Project Detail" />} />
+            <Route path="/subcontractors" element={<Subcontractors />} />
+            <Route path="/admin" element={<Admin />} />
+            <Route path="/projects/:id" element={<ProjectDetail />} />
+            
+            {/* Portal Routes */}
+            <Route path="/customer-portal" element={<CustomerPortal />} />
+            <Route path="/sales-portal" element={<SalesRepPortal />} />
+            
             <Route path="*" element={<NotFound />} />
           </Routes>
         </TooltipProvider>
