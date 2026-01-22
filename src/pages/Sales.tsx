@@ -4,30 +4,29 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Badge } from "@/components/ui/badge";
 import { 
   User, 
   Calculator, 
   Send, 
   Sun,
   UserPlus,
-  Mail,
   Search,
   Phone,
   MapPin,
   Eye,
-  ExternalLink
+  Calendar,
+  Clock
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { useNavigate } from "react-router-dom";
 import { z } from "zod";
+import { format } from "date-fns";
 
 // Lead entry validation schema
 const leadSchema = z.object({
@@ -65,18 +64,12 @@ interface Profile {
   first_name: string | null;
   last_name: string | null;
   email: string;
-}
-
-interface EmailTemplate {
-  id: string;
-  name: string;
-  subject: string;
-  body: string;
+  office: string | null;
 }
 
 export default function Sales() {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, profile: currentProfile } = useAuth();
   const { toast } = useToast();
 
   // Customer Lookup
@@ -101,12 +94,15 @@ export default function Sales() {
   const [leadErrors, setLeadErrors] = useState<Record<string, string>>({});
   const [leadSubmitting, setLeadSubmitting] = useState(false);
 
-  // Email Templates
-  const [isEmailOpen, setIsEmailOpen] = useState(false);
-  const [templates, setTemplates] = useState<EmailTemplate[]>([]);
-  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
-  const [selectedTemplate, setSelectedTemplate] = useState<EmailTemplate | null>(null);
-  const [customerEmail, setCustomerEmail] = useState("");
+  // Appointment Scheduling
+  const [isAppointmentOpen, setIsAppointmentOpen] = useState(false);
+  const [appointmentForm, setAppointmentForm] = useState({
+    customerId: "",
+    date: "",
+    time: ""
+  });
+  const [appointmentSubmitting, setAppointmentSubmitting] = useState(false);
+  const [webhookUrl, setWebhookUrl] = useState("");
 
   useEffect(() => {
     fetchInitialData();
@@ -123,16 +119,9 @@ export default function Sales() {
     // Fetch reps (profiles)
     const { data: repsData } = await supabase
       .from('profiles')
-      .select('id, first_name, last_name, email')
+      .select('id, first_name, last_name, email, office')
       .eq('is_active', true);
     setReps(repsData || []);
-
-    // Fetch email templates
-    const { data: templatesData } = await supabase
-      .from('email_templates')
-      .select('*')
-      .eq('is_active', true);
-    setTemplates(templatesData || []);
   };
 
   const handleCustomerSearch = async () => {
@@ -184,7 +173,9 @@ export default function Sales() {
           phone: leadForm.phone || null,
           lead_source_id: leadForm.leadSourceId,
           assigned_rep_id: leadForm.assignedRepId,
-          office: leadForm.office
+          office: leadForm.office,
+          is_lead: true,
+          lead_status: 'Scheduled'
         });
 
       if (error) throw error;
@@ -216,18 +207,95 @@ export default function Sales() {
     }
   };
 
-  const handleSelectCustomerForEmail = (customer: Customer) => {
-    setSelectedCustomer(customer);
-    setCustomerEmail(customer.email || "");
-    setSelectedTemplate(null);
-  };
+  const handleScheduleAppointment = async () => {
+    if (!appointmentForm.customerId || !appointmentForm.date || !appointmentForm.time) {
+      toast({
+        title: "Missing required fields",
+        description: "Please fill in all required fields",
+        variant: "destructive"
+      });
+      return;
+    }
 
-  const renderPreviewBody = (body: string) => {
-    if (!selectedCustomer) return body;
-    return body
-      .replace(/{{first_name}}/g, selectedCustomer.first_name)
-      .replace(/{{last_name}}/g, selectedCustomer.last_name)
-      .replace(/{{address}}/g, selectedCustomer.address || '');
+    if (!webhookUrl) {
+      toast({
+        title: "Webhook URL required",
+        description: "Please enter your Zapier webhook URL below",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    setAppointmentSubmitting(true);
+
+    try {
+      // Find the selected customer
+      const selectedCustomer = customers.find(c => c.id === appointmentForm.customerId);
+      if (!selectedCustomer) throw new Error("Customer not found");
+
+      const scheduledAt = new Date(`${appointmentForm.date}T${appointmentForm.time}`);
+
+      // Create appointment in database
+      const { error: dbError } = await supabase
+        .from('appointments')
+        .insert({
+          customer_id: appointmentForm.customerId,
+          sales_rep_id: user?.id,
+          scheduled_at: scheduledAt.toISOString(),
+          type: 'consultation',
+          status: 'scheduled'
+        });
+
+      if (dbError) throw dbError;
+
+      // Send webhook to Zapier
+      await fetch(webhookUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        mode: "no-cors",
+        body: JSON.stringify({
+          timestamp: new Date().toISOString(),
+          triggered_from: window.location.origin,
+          appointment: {
+            date: appointmentForm.date,
+            time: appointmentForm.time,
+            scheduled_at: scheduledAt.toISOString()
+          },
+          customer: {
+            id: selectedCustomer.id,
+            name: `${selectedCustomer.first_name} ${selectedCustomer.last_name}`,
+            email: selectedCustomer.email,
+            phone: selectedCustomer.phone,
+            address: selectedCustomer.address,
+            city: selectedCustomer.city,
+            state: selectedCustomer.state
+          },
+          sales_rep: {
+            name: currentProfile ? `${currentProfile.first_name} ${currentProfile.last_name}` : 'Unknown',
+            email: currentProfile?.email || user?.email,
+            office: currentProfile?.office || ''
+          }
+        }),
+      });
+
+      toast({
+        title: "Appointment scheduled",
+        description: "The appointment has been created and sent to your calendar"
+      });
+
+      setAppointmentForm({ customerId: "", date: "", time: "" });
+      setIsAppointmentOpen(false);
+    } catch (error) {
+      console.error('Appointment scheduling error:', error);
+      toast({
+        title: "Failed to schedule appointment",
+        variant: "destructive"
+      });
+    } finally {
+      setAppointmentSubmitting(false);
+    }
   };
 
   return (
@@ -294,7 +362,7 @@ export default function Sales() {
                             </TableCell>
                             <TableCell>
                               <div className="text-sm">
-                                {customer.email && <div className="flex items-center gap-1"><Mail className="w-3 h-3" /> {customer.email}</div>}
+                                {customer.email && <div className="flex items-center gap-1">{customer.email}</div>}
                                 {customer.phone && <div className="flex items-center gap-1"><Phone className="w-3 h-3" /> {customer.phone}</div>}
                               </div>
                             </TableCell>
@@ -460,133 +528,180 @@ export default function Sales() {
             </DialogContent>
           </Dialog>
 
-          <Dialog open={isEmailOpen} onOpenChange={setIsEmailOpen}>
+          <Dialog open={isAppointmentOpen} onOpenChange={setIsAppointmentOpen}>
             <DialogTrigger asChild>
               <Button variant="outline">
-                <Mail className="w-4 h-4 mr-2" />
-                Email Templates
+                <Calendar className="w-4 h-4 mr-2" />
+                Schedule Appointment
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
+            <DialogContent className="max-w-md">
               <DialogHeader>
-                <DialogTitle>Email Templates</DialogTitle>
+                <DialogTitle>Schedule Appointment</DialogTitle>
                 <DialogDescription>
-                  Select a customer and template to preview
+                  Create an appointment for a lead
                 </DialogDescription>
               </DialogHeader>
-              <div className="grid md:grid-cols-2 gap-4">
-                {/* Customer Selection */}
-                <div className="space-y-3">
-                  <Label>1. Select Customer</Label>
-                  <div className="flex gap-2">
-                    <Input
-                      placeholder="Search customer..."
-                      value={customerSearch}
-                      onChange={(e) => setCustomerSearch(e.target.value)}
-                      onKeyDown={(e) => e.key === 'Enter' && handleCustomerSearch()}
-                    />
-                    <Button size="icon" onClick={handleCustomerSearch}>
-                      <Search className="w-4 h-4" />
-                    </Button>
-                  </div>
-                  <ScrollArea className="h-[150px] border rounded-md">
-                    {customers.map(c => (
-                      <div 
-                        key={c.id}
-                        className={`p-2 cursor-pointer hover:bg-muted ${selectedCustomer?.id === c.id ? 'bg-muted' : ''}`}
-                        onClick={() => handleSelectCustomerForEmail(c)}
-                      >
-                        <p className="font-medium">{c.first_name} {c.last_name}</p>
-                        <p className="text-xs text-muted-foreground">{c.email || c.phone}</p>
-                      </div>
-                    ))}
-                  </ScrollArea>
-
-                  {selectedCustomer && !selectedCustomer.email && (
-                    <div className="space-y-2">
-                      <Label>Customer Email (required)</Label>
-                      <Input 
-                        type="email"
-                        value={customerEmail}
-                        onChange={(e) => setCustomerEmail(e.target.value)}
-                        placeholder="Enter customer email"
-                      />
-                    </div>
-                  )}
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label>Customer *</Label>
+                  <Select 
+                    value={appointmentForm.customerId}
+                    onValueChange={(value) => setAppointmentForm({...appointmentForm, customerId: value})}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select or search a customer first" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {customers.map(customer => (
+                        <SelectItem key={customer.id} value={customer.id}>
+                          {customer.first_name} {customer.last_name} - {customer.address}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">
+                    Use Customer Lookup first to search for the customer
+                  </p>
                 </div>
 
-                {/* Template Selection */}
-                <div className="space-y-3">
-                  <Label>2. Select Template</Label>
-                  <ScrollArea className="h-[200px] border rounded-md">
-                    {templates.map(t => (
-                      <div 
-                        key={t.id}
-                        className={`p-2 cursor-pointer hover:bg-muted ${selectedTemplate?.id === t.id ? 'bg-muted' : ''}`}
-                        onClick={() => setSelectedTemplate(t)}
-                      >
-                        <p className="font-medium">{t.name}</p>
-                        <p className="text-xs text-muted-foreground">{t.subject}</p>
-                      </div>
-                    ))}
-                    {templates.length === 0 && (
-                      <p className="p-4 text-sm text-muted-foreground text-center">
-                        No templates available. Add templates in Admin.
-                      </p>
-                    )}
-                  </ScrollArea>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-2">
+                    <Label>Date *</Label>
+                    <Input 
+                      type="date"
+                      value={appointmentForm.date}
+                      onChange={(e) => setAppointmentForm({...appointmentForm, date: e.target.value})}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Time *</Label>
+                    <Input 
+                      type="time"
+                      value={appointmentForm.time}
+                      onChange={(e) => setAppointmentForm({...appointmentForm, time: e.target.value})}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-3 pt-2">
+                  <Button variant="outline" onClick={() => setIsAppointmentOpen(false)}>
+                    Cancel
+                  </Button>
+                  <Button 
+                    className="gradient-valoa text-primary-foreground"
+                    onClick={handleScheduleAppointment}
+                    disabled={appointmentSubmitting}
+                  >
+                    {appointmentSubmitting ? "Scheduling..." : "Schedule Appointment"}
+                  </Button>
                 </div>
               </div>
-
-              {/* Preview */}
-              {selectedTemplate && (
-                <div className="mt-4 space-y-3">
-                  <Label>Preview</Label>
-                  <Card>
-                    <CardHeader className="pb-2">
-                      <p className="text-sm text-muted-foreground">Subject:</p>
-                      <p className="font-medium">{selectedTemplate.subject}</p>
-                    </CardHeader>
-                    <CardContent>
-                      <div 
-                        className="prose prose-sm dark:prose-invert max-w-none"
-                        dangerouslySetInnerHTML={{ __html: renderPreviewBody(selectedTemplate.body) }}
-                      />
-                    </CardContent>
-                  </Card>
-                </div>
-              )}
             </DialogContent>
           </Dialog>
-
-          <Button variant="outline">
-            <Calculator className="w-4 h-4 mr-2" />
-            Commission Calc
-          </Button>
         </div>
 
         {/* Tools Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {[
-            { title: "Customer Lookup", description: "Search and retrieve customer information", icon: User },
-            { title: "Email Templates", description: "Pre-built email templates for outreach", icon: Mail },
-            { title: "Commission Calculator", description: "Calculate commissions based on deals", icon: Calculator },
-            { title: "Illinois Shines", description: "Submit to IL Shines incentive program", icon: Sun },
-            { title: "Manual Lead Entry", description: "Manually enter new leads", icon: UserPlus },
-          ].map((tool) => (
-            <Card key={tool.title} className="cursor-pointer hover:border-valoa-gold/50 hover:glow-gold transition-all">
-              <CardHeader className="pb-3">
-                <div className="w-10 h-10 rounded-lg bg-valoa-gold/20 flex items-center justify-center">
-                  <tool.icon className="w-5 h-5 text-valoa-gold" />
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+          <Card className="border-valoa-gold/30 hover:border-valoa-gold/50 transition-colors">
+            <CardContent className="p-6">
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-lg bg-valoa-gold/20 flex items-center justify-center">
+                  <Sun className="w-6 h-6 text-valoa-gold" />
                 </div>
-                <CardTitle className="text-base mt-3">{tool.title}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <CardDescription>{tool.description}</CardDescription>
-              </CardContent>
-            </Card>
-          ))}
+                <div className="flex-1">
+                  <h3 className="font-semibold text-foreground">OpenSolar</h3>
+                  <p className="text-sm text-muted-foreground">Design & proposals</p>
+                </div>
+              </div>
+              <Button 
+                className="w-full mt-4 gradient-valoa text-primary-foreground"
+                onClick={() => window.open('https://app.opensolar.com', '_blank')}
+              >
+                Open OpenSolar
+              </Button>
+            </CardContent>
+          </Card>
+
+          <Card className="border-valoa-teal/30 hover:border-valoa-teal/50 transition-colors">
+            <CardContent className="p-6">
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-lg bg-valoa-teal/20 flex items-center justify-center">
+                  <Calculator className="w-6 h-6 text-valoa-teal" />
+                </div>
+                <div className="flex-1">
+                  <h3 className="font-semibold text-foreground">Commission Calc</h3>
+                  <p className="text-sm text-muted-foreground">Calculate earnings</p>
+                </div>
+              </div>
+              <Button 
+                className="w-full mt-4" 
+                variant="outline"
+              >
+                Coming Soon
+              </Button>
+            </CardContent>
+          </Card>
+
+          <Card className="border-blue-500/30 hover:border-blue-500/50 transition-colors">
+            <CardContent className="p-6">
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-lg bg-blue-500/20 flex items-center justify-center">
+                  <Clock className="w-6 h-6 text-blue-500" />
+                </div>
+                <div className="flex-1">
+                  <h3 className="font-semibold text-foreground">Appointments</h3>
+                  <p className="text-sm text-muted-foreground">View scheduled</p>
+                </div>
+              </div>
+              <Button 
+                className="w-full mt-4" 
+                variant="outline"
+                onClick={() => setIsAppointmentOpen(true)}
+              >
+                Schedule New
+              </Button>
+            </CardContent>
+          </Card>
         </div>
+
+        {/* Google Calendar Embed Section */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Calendar className="w-5 h-5" />
+              Google Calendar
+            </CardTitle>
+            <CardDescription>
+              Connect your Google Calendar to sync appointments
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label>Zapier Webhook URL</Label>
+              <Input 
+                placeholder="https://hooks.zapier.com/hooks/catch/..."
+                value={webhookUrl}
+                onChange={(e) => setWebhookUrl(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                Enter your Zapier webhook URL to automatically create calendar events when scheduling appointments.
+                Create a Zap with a Webhook trigger connected to Google Calendar.
+              </p>
+            </div>
+
+            <div className="p-6 border-2 border-dashed border-border rounded-lg text-center">
+              <Calendar className="w-12 h-12 mx-auto mb-4 text-muted-foreground" />
+              <h3 className="font-medium mb-2">Calendar Integration</h3>
+              <p className="text-sm text-muted-foreground mb-4">
+                To embed your Google Calendar here, go to Admin → Integrations → Google Calendar
+              </p>
+              <Button variant="outline" onClick={() => navigate('/admin')}>
+                Go to Admin Settings
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
       </div>
     </MainLayout>
   );
