@@ -1,48 +1,45 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sun, Mail, Lock, User, Building } from "lucide-react";
+import { Sun, Mail, Lock, User, Building, CheckCircle2 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
 import { z } from "zod";
+import { useNavigate } from "react-router-dom";
 
 const loginSchema = z.object({
   email: z.string().email("Invalid email address"),
   password: z.string().min(6, "Password must be at least 6 characters")
 });
 
-const signupSchema = z.object({
+const requestAccessSchema = z.object({
   firstName: z.string().min(1, "First name is required"),
   lastName: z.string().min(1, "Last name is required"),
   email: z.string().email("Invalid email address"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
-  confirmPassword: z.string(),
   office: z.string().min(1, "Office is required")
-}).refine((data) => data.password === data.confirmPassword, {
-  message: "Passwords don't match",
-  path: ["confirmPassword"],
 });
 
 export default function Auth() {
   const navigate = useNavigate();
-  const { signIn, signUp } = useAuth();
+  const { signIn } = useAuth();
+  const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [requestSubmitted, setRequestSubmitted] = useState(false);
 
   // Login state
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
 
-  // Signup state
+  // Request Access state
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
-  const [signupEmail, setSignupEmail] = useState("");
-  const [signupPassword, setSignupPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
+  const [requestEmail, setRequestEmail] = useState("");
   const [office, setOffice] = useState("");
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -70,16 +67,14 @@ export default function Auth() {
     }
   };
 
-  const handleSignup = async (e: React.FormEvent) => {
+  const handleRequestAccess = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrors({});
 
-    const result = signupSchema.safeParse({
+    const result = requestAccessSchema.safeParse({
       firstName,
       lastName,
-      email: signupEmail,
-      password: signupPassword,
-      confirmPassword,
+      email: requestEmail,
       office
     });
 
@@ -94,10 +89,55 @@ export default function Auth() {
 
     setIsLoading(true);
     try {
-      await signUp(signupEmail, signupPassword, firstName, lastName, office);
-      navigate("/");
+      // Check if request already exists
+      const { data: existing } = await supabase
+        .from('access_requests')
+        .select('id, status')
+        .eq('email', requestEmail.toLowerCase())
+        .maybeSingle();
+
+      if (existing) {
+        if (existing.status === 'pending') {
+          toast({
+            title: "Request already submitted",
+            description: "Your access request is pending admin approval.",
+            variant: "default"
+          });
+        } else if (existing.status === 'denied') {
+          toast({
+            title: "Request previously denied",
+            description: "Please contact an administrator for assistance.",
+            variant: "destructive"
+          });
+        }
+        setIsLoading(false);
+        return;
+      }
+
+      // Insert new access request
+      const { error } = await supabase
+        .from('access_requests')
+        .insert({
+          email: requestEmail.toLowerCase(),
+          first_name: firstName,
+          last_name: lastName,
+          office
+        });
+
+      if (error) throw error;
+
+      setRequestSubmitted(true);
+      toast({
+        title: "Request submitted!",
+        description: "An administrator will review your request soon."
+      });
     } catch (error) {
-      // Error handled in useAuth
+      console.error('Error submitting request:', error);
+      toast({
+        title: "Error submitting request",
+        description: "Please try again later.",
+        variant: "destructive"
+      });
     } finally {
       setIsLoading(false);
     }
@@ -124,7 +164,7 @@ export default function Auth() {
             <CardHeader className="pb-4">
               <TabsList className="grid w-full grid-cols-2">
                 <TabsTrigger value="login">Sign In</TabsTrigger>
-                <TabsTrigger value="signup">Sign Up</TabsTrigger>
+                <TabsTrigger value="request">Request Access</TabsTrigger>
               </TabsList>
             </CardHeader>
 
@@ -173,107 +213,94 @@ export default function Auth() {
                 </form>
               </TabsContent>
 
-              <TabsContent value="signup" className="mt-0">
-                <form onSubmit={handleSignup} className="space-y-4">
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-2">
-                      <Label htmlFor="firstName">First Name</Label>
-                      <div className="relative">
-                        <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+              <TabsContent value="request" className="mt-0">
+                {requestSubmitted ? (
+                  <div className="text-center py-8 space-y-4">
+                    <div className="w-16 h-16 mx-auto rounded-full bg-green-600/20 flex items-center justify-center">
+                      <CheckCircle2 className="w-8 h-8 text-green-500" />
+                    </div>
+                    <div>
+                      <h3 className="text-lg font-semibold text-foreground">Request Submitted!</h3>
+                      <p className="text-sm text-muted-foreground mt-2">
+                        An administrator will review your request and create your account. 
+                        You'll receive an email when your access is approved.
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <form onSubmit={handleRequestAccess} className="space-y-4">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-2">
+                        <Label htmlFor="firstName">First Name</Label>
+                        <div className="relative">
+                          <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                          <Input
+                            id="firstName"
+                            placeholder="John"
+                            className="pl-10"
+                            value={firstName}
+                            onChange={(e) => setFirstName(e.target.value)}
+                          />
+                        </div>
+                        {errors.firstName && <p className="text-sm text-destructive">{errors.firstName}</p>}
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="lastName">Last Name</Label>
                         <Input
-                          id="firstName"
-                          placeholder="John"
+                          id="lastName"
+                          placeholder="Doe"
+                          value={lastName}
+                          onChange={(e) => setLastName(e.target.value)}
+                        />
+                        {errors.lastName && <p className="text-sm text-destructive">{errors.lastName}</p>}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="requestEmail">Email</Label>
+                      <div className="relative">
+                        <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                        <Input
+                          id="requestEmail"
+                          type="email"
+                          placeholder="email@valoa.com"
                           className="pl-10"
-                          value={firstName}
-                          onChange={(e) => setFirstName(e.target.value)}
+                          value={requestEmail}
+                          onChange={(e) => setRequestEmail(e.target.value)}
                         />
                       </div>
-                      {errors.firstName && <p className="text-sm text-destructive">{errors.firstName}</p>}
+                      {errors.email && <p className="text-sm text-destructive">{errors.email}</p>}
                     </div>
+
                     <div className="space-y-2">
-                      <Label htmlFor="lastName">Last Name</Label>
-                      <Input
-                        id="lastName"
-                        placeholder="Doe"
-                        value={lastName}
-                        onChange={(e) => setLastName(e.target.value)}
-                      />
-                      {errors.lastName && <p className="text-sm text-destructive">{errors.lastName}</p>}
+                      <Label htmlFor="office">Office</Label>
+                      <Select value={office} onValueChange={setOffice}>
+                        <SelectTrigger>
+                          <Building className="w-4 h-4 mr-2 text-muted-foreground" />
+                          <SelectValue placeholder="Select office" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="Kansas City">Kansas City</SelectItem>
+                          <SelectItem value="STL">STL</SelectItem>
+                          <SelectItem value="Wichita">Wichita</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      {errors.office && <p className="text-sm text-destructive">{errors.office}</p>}
                     </div>
-                  </div>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="signupEmail">Email</Label>
-                    <div className="relative">
-                      <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                      <Input
-                        id="signupEmail"
-                        type="email"
-                        placeholder="email@valoa.com"
-                        className="pl-10"
-                        value={signupEmail}
-                        onChange={(e) => setSignupEmail(e.target.value)}
-                      />
-                    </div>
-                    {errors.email && <p className="text-sm text-destructive">{errors.email}</p>}
-                  </div>
+                    <Button 
+                      type="submit" 
+                      className="w-full gradient-valoa text-primary-foreground font-semibold"
+                      disabled={isLoading}
+                    >
+                      {isLoading ? "Submitting..." : "Request Access"}
+                    </Button>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="office">Office</Label>
-                    <Select value={office} onValueChange={setOffice}>
-                      <SelectTrigger>
-                        <Building className="w-4 h-4 mr-2 text-muted-foreground" />
-                        <SelectValue placeholder="Select office" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="Kansas City">Kansas City</SelectItem>
-                        <SelectItem value="STL">STL</SelectItem>
-                        <SelectItem value="Wichita">Wichita</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    {errors.office && <p className="text-sm text-destructive">{errors.office}</p>}
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="signupPassword">Password</Label>
-                    <div className="relative">
-                      <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                      <Input
-                        id="signupPassword"
-                        type="password"
-                        placeholder="••••••••"
-                        className="pl-10"
-                        value={signupPassword}
-                        onChange={(e) => setSignupPassword(e.target.value)}
-                      />
-                    </div>
-                    {errors.password && <p className="text-sm text-destructive">{errors.password}</p>}
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="confirmPassword">Confirm Password</Label>
-                    <div className="relative">
-                      <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                      <Input
-                        id="confirmPassword"
-                        type="password"
-                        placeholder="••••••••"
-                        className="pl-10"
-                        value={confirmPassword}
-                        onChange={(e) => setConfirmPassword(e.target.value)}
-                      />
-                    </div>
-                    {errors.confirmPassword && <p className="text-sm text-destructive">{errors.confirmPassword}</p>}
-                  </div>
-
-                  <Button 
-                    type="submit" 
-                    className="w-full gradient-valoa text-primary-foreground font-semibold"
-                    disabled={isLoading}
-                  >
-                    {isLoading ? "Creating account..." : "Create Account"}
-                  </Button>
-                </form>
+                    <p className="text-xs text-center text-muted-foreground">
+                      Your request will be reviewed by an administrator who will create your account and assign appropriate permissions.
+                    </p>
+                  </form>
+                )}
               </TabsContent>
             </CardContent>
           </Tabs>
