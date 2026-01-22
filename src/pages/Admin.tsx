@@ -20,15 +20,18 @@ import {
   Plus,
   Search,
   Edit,
-  MoreHorizontal,
   ExternalLink,
   CheckCircle2,
   XCircle,
   AlertTriangle,
-  Trash2
+  UserPlus,
+  Clock,
+  Check,
+  X
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 import { format } from "date-fns";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -58,6 +61,18 @@ const roleColors: Record<AppRole, string> = {
   accounting: 'bg-emerald-600/20 text-emerald-400 border-emerald-600/30'
 };
 
+const pageLabels: Record<string, string> = {
+  dashboard: 'Dashboard',
+  sales: 'Sales',
+  customer_service: 'Customer Service',
+  permitting: 'Permitting',
+  installs: 'Installs',
+  funding: 'Funding',
+  accounting: 'Accounting',
+  subcontractors: 'Subcontractors',
+  admin: 'Admin'
+};
+
 interface UserWithRoles {
   id: string;
   email: string;
@@ -68,28 +83,37 @@ interface UserWithRoles {
   roles: AppRole[];
 }
 
+interface AccessRequest {
+  id: string;
+  email: string;
+  first_name: string;
+  last_name: string;
+  office: string | null;
+  status: string;
+  created_at: string;
+}
+
 interface LeadSource {
   id: string;
   name: string;
   is_active: boolean;
 }
 
-interface EmailTemplate {
+interface RolePermission {
   id: string;
-  name: string;
-  description: string | null;
-  subject: string;
-  body: string;
-  is_active: boolean;
+  role: string;
+  page_key: string;
+  can_access: boolean;
 }
 
 export default function Admin() {
   const { toast } = useToast();
+  const { user } = useAuth();
   const [userSearchTerm, setUserSearchTerm] = useState("");
-  const [isAddUserOpen, setIsAddUserOpen] = useState(false);
   const [users, setUsers] = useState<UserWithRoles[]>([]);
+  const [accessRequests, setAccessRequests] = useState<AccessRequest[]>([]);
   const [leadSources, setLeadSources] = useState<LeadSource[]>([]);
-  const [emailTemplates, setEmailTemplates] = useState<EmailTemplate[]>([]);
+  const [rolePermissions, setRolePermissions] = useState<RolePermission[]>([]);
   const [loading, setLoading] = useState(true);
   
   // Edit user roles dialog
@@ -100,6 +124,12 @@ export default function Admin() {
   // Add lead source dialog
   const [addLeadSourceOpen, setAddLeadSourceOpen] = useState(false);
   const [newLeadSourceName, setNewLeadSourceName] = useState("");
+
+  // Approve request dialog
+  const [approveDialogOpen, setApproveDialogOpen] = useState(false);
+  const [selectedRequest, setSelectedRequest] = useState<AccessRequest | null>(null);
+  const [approveRoles, setApproveRoles] = useState<AppRole[]>(['sales_rep']);
+  const [tempPassword, setTempPassword] = useState("");
 
   useEffect(() => {
     fetchData();
@@ -138,6 +168,17 @@ export default function Admin() {
 
       setUsers(usersWithRoles);
 
+      // Fetch access requests
+      const { data: requestsData, error: requestsError } = await supabase
+        .from('access_requests')
+        .select('*')
+        .eq('status', 'pending')
+        .order('created_at', { ascending: false });
+
+      if (!requestsError && requestsData) {
+        setAccessRequests(requestsData);
+      }
+
       // Fetch lead sources
       const { data: leadSourcesData, error: leadSourcesError } = await supabase
         .from('lead_sources')
@@ -147,14 +188,15 @@ export default function Admin() {
       if (leadSourcesError) throw leadSourcesError;
       setLeadSources(leadSourcesData || []);
 
-      // Fetch email templates
-      const { data: templatesData, error: templatesError } = await supabase
-        .from('email_templates')
+      // Fetch role permissions
+      const { data: permissionsData, error: permissionsError } = await supabase
+        .from('role_permissions')
         .select('*')
-        .order('name');
+        .order('role');
 
-      if (templatesError) throw templatesError;
-      setEmailTemplates(templatesData || []);
+      if (!permissionsError && permissionsData) {
+        setRolePermissions(permissionsData);
+      }
     } catch (error) {
       console.error('Error fetching data:', error);
       toast({ title: "Error loading data", variant: "destructive" });
@@ -216,6 +258,63 @@ export default function Admin() {
     }
   };
 
+  const handleApproveRequest = async () => {
+    if (!selectedRequest || !tempPassword) {
+      toast({ title: "Please provide a temporary password", variant: "destructive" });
+      return;
+    }
+
+    try {
+      // Create the user account via edge function or admin API
+      // For now, we'll update the request status and show instructions
+      const { error: updateError } = await supabase
+        .from('access_requests')
+        .update({ 
+          status: 'approved',
+          reviewed_by: user?.id,
+          reviewed_at: new Date().toISOString()
+        })
+        .eq('id', selectedRequest.id);
+
+      if (updateError) throw updateError;
+
+      toast({ 
+        title: "Request approved", 
+        description: `Create account for ${selectedRequest.email} in the Supabase dashboard with password: ${tempPassword}` 
+      });
+      
+      setApproveDialogOpen(false);
+      setSelectedRequest(null);
+      setTempPassword("");
+      setApproveRoles(['sales_rep']);
+      fetchData();
+    } catch (error) {
+      console.error('Error approving request:', error);
+      toast({ title: "Error approving request", variant: "destructive" });
+    }
+  };
+
+  const handleDenyRequest = async (request: AccessRequest) => {
+    try {
+      const { error } = await supabase
+        .from('access_requests')
+        .update({ 
+          status: 'denied',
+          reviewed_by: user?.id,
+          reviewed_at: new Date().toISOString()
+        })
+        .eq('id', request.id);
+
+      if (error) throw error;
+
+      toast({ title: "Request denied" });
+      fetchData();
+    } catch (error) {
+      console.error('Error denying request:', error);
+      toast({ title: "Error denying request", variant: "destructive" });
+    }
+  };
+
   const handleAddLeadSource = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newLeadSourceName.trim()) return;
@@ -252,6 +351,36 @@ export default function Admin() {
     }
   };
 
+  const handleTogglePermission = async (role: string, pageKey: string, currentValue: boolean) => {
+    try {
+      const { error } = await supabase
+        .from('role_permissions')
+        .update({ can_access: !currentValue, updated_at: new Date().toISOString() })
+        .eq('role', role)
+        .eq('page_key', pageKey);
+
+      if (error) throw error;
+      
+      setRolePermissions(prev => 
+        prev.map(p => 
+          p.role === role && p.page_key === pageKey 
+            ? { ...p, can_access: !currentValue } 
+            : p
+        )
+      );
+    } catch (error) {
+      console.error('Error updating permission:', error);
+      toast({ title: "Error updating permission", variant: "destructive" });
+    }
+  };
+
+  const getPermission = (role: string, pageKey: string): boolean => {
+    const perm = rolePermissions.find(p => p.role === role && p.page_key === pageKey);
+    return perm?.can_access ?? false;
+  };
+
+  const pendingCount = accessRequests.length;
+
   if (loading) {
     return (
       <MainLayout>
@@ -280,15 +409,24 @@ export default function Admin() {
           </p>
         </div>
 
-        <Tabs defaultValue="users" className="space-y-6">
+        <Tabs defaultValue="requests" className="space-y-6">
           <TabsList className="flex-wrap h-auto gap-1">
+            <TabsTrigger value="requests" className="flex items-center gap-2">
+              <UserPlus className="w-4 h-4" />
+              <span className="hidden sm:inline">Access Requests</span>
+              {pendingCount > 0 && (
+                <Badge variant="destructive" className="ml-1 h-5 w-5 p-0 flex items-center justify-center text-xs">
+                  {pendingCount}
+                </Badge>
+              )}
+            </TabsTrigger>
             <TabsTrigger value="users" className="flex items-center gap-2">
               <Users className="w-4 h-4" />
               <span className="hidden sm:inline">Users</span>
             </TabsTrigger>
             <TabsTrigger value="roles" className="flex items-center gap-2">
               <Shield className="w-4 h-4" />
-              <span className="hidden sm:inline">Roles</span>
+              <span className="hidden sm:inline">Role Permissions</span>
             </TabsTrigger>
             <TabsTrigger value="lead-sources" className="flex items-center gap-2">
               <FileText className="w-4 h-4" />
@@ -299,6 +437,67 @@ export default function Admin() {
               <span className="hidden sm:inline">Integrations</span>
             </TabsTrigger>
           </TabsList>
+
+          {/* Access Requests Tab */}
+          <TabsContent value="requests" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Clock className="w-5 h-5" />
+                  Pending Access Requests
+                </CardTitle>
+                <CardDescription>Review and approve user access requests</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {accessRequests.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <UserPlus className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                    <p>No pending access requests</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {accessRequests.map((request) => (
+                      <div key={request.id} className="flex items-center justify-between p-4 rounded-lg border border-border bg-secondary/20">
+                        <div className="space-y-1">
+                          <p className="font-semibold text-foreground">
+                            {request.first_name} {request.last_name}
+                          </p>
+                          <p className="text-sm text-muted-foreground">{request.email}</p>
+                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                            <Badge variant="outline">{request.office || 'No office'}</Badge>
+                            <span>•</span>
+                            <span>{format(new Date(request.created_at), 'MMM d, yyyy h:mm a')}</span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Button 
+                            variant="outline" 
+                            size="sm"
+                            onClick={() => handleDenyRequest(request)}
+                            className="text-destructive hover:text-destructive"
+                          >
+                            <X className="w-4 h-4 mr-1" />
+                            Deny
+                          </Button>
+                          <Button 
+                            size="sm"
+                            className="gradient-valoa text-primary-foreground"
+                            onClick={() => {
+                              setSelectedRequest(request);
+                              setApproveDialogOpen(true);
+                            }}
+                          >
+                            <Check className="w-4 h-4 mr-1" />
+                            Approve
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
 
           {/* Users Tab */}
           <TabsContent value="users" className="space-y-4">
@@ -388,36 +587,51 @@ export default function Admin() {
             </Card>
           </TabsContent>
 
-          {/* Roles Tab */}
+          {/* Role Permissions Tab */}
           <TabsContent value="roles" className="space-y-4">
             <Card>
               <CardHeader>
                 <CardTitle>Role Permissions</CardTitle>
-                <CardDescription>Overview of what each role can access</CardDescription>
+                <CardDescription>Configure which pages each role can access</CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="grid gap-3">
-                  {(Object.keys(roleLabels) as AppRole[]).map((role) => (
-                    <div key={role} className="flex items-center justify-between p-4 rounded-lg border border-border">
-                      <div className="flex items-center gap-3">
-                        <Badge variant="outline" className={roleColors[role]}>
-                          {roleLabels[role]}
-                        </Badge>
-                      </div>
-                      <p className="text-sm text-muted-foreground">
-                        {role === 'admin' && 'Full access to all features'}
-                        {role === 'sales_rep' && 'Sales page only'}
-                        {role === 'sales_admin' && 'Sales page with admin features'}
-                        {role === 'customer_service' && 'Customer service + customer records'}
-                        {role === 'permitting' && 'Permitting page + AHJ management'}
-                        {role === 'field_ops' && 'Installs page + scheduling'}
-                        {role === 'funding' && 'Funding page access'}
-                        {role === 'subcontractor' && 'Limited project view'}
-                        {role === 'accounting' && 'Accounting page access'}
-                      </p>
-                    </div>
-                  ))}
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="sticky left-0 bg-background">Role</TableHead>
+                        {Object.keys(pageLabels).map(pageKey => (
+                          <TableHead key={pageKey} className="text-center min-w-[100px]">
+                            {pageLabels[pageKey]}
+                          </TableHead>
+                        ))}
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {(Object.keys(roleLabels) as AppRole[]).map((role) => (
+                        <TableRow key={role}>
+                          <TableCell className="sticky left-0 bg-background">
+                            <Badge variant="outline" className={roleColors[role]}>
+                              {roleLabels[role]}
+                            </Badge>
+                          </TableCell>
+                          {Object.keys(pageLabels).map(pageKey => (
+                            <TableCell key={pageKey} className="text-center">
+                              <Checkbox
+                                checked={getPermission(role, pageKey)}
+                                onCheckedChange={() => handleTogglePermission(role, pageKey, getPermission(role, pageKey))}
+                                disabled={role === 'admin'} // Admin always has access
+                              />
+                            </TableCell>
+                          ))}
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
                 </div>
+                <p className="text-xs text-muted-foreground mt-4">
+                  Note: Admin role always has access to all pages and cannot be modified.
+                </p>
               </CardContent>
             </Card>
           </TabsContent>
@@ -592,9 +806,29 @@ export default function Admin() {
                   <Button variant="outline" size="sm" className="w-full">Connect</Button>
                 </CardContent>
               </Card>
+
+              <Card>
+                <CardHeader className="pb-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-lg bg-orange-600/20 flex items-center justify-center">
+                        <span className="text-xl">⚡</span>
+                      </div>
+                      <CardTitle className="text-base">Zapier</CardTitle>
+                    </div>
+                    <Badge variant="outline" className="bg-muted text-muted-foreground">
+                      <XCircle className="w-3 h-3 mr-1" />
+                      Not Connected
+                    </Badge>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm text-muted-foreground mb-3">Automate workflows</p>
+                  <Button variant="outline" size="sm" className="w-full">Connect</Button>
+                </CardContent>
+              </Card>
             </div>
           </TabsContent>
-
         </Tabs>
       </div>
 
@@ -632,6 +866,72 @@ export default function Admin() {
               </Button>
               <Button className="gradient-valoa text-primary-foreground" onClick={handleSaveRoles}>
                 Save Roles
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Approve Request Dialog */}
+      <Dialog open={approveDialogOpen} onOpenChange={setApproveDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Approve Access Request</DialogTitle>
+            <DialogDescription>
+              {selectedRequest?.first_name} {selectedRequest?.last_name} ({selectedRequest?.email})
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Assign Roles</Label>
+              <div className="grid grid-cols-2 gap-2">
+                {(Object.keys(roleLabels) as AppRole[]).map((role) => (
+                  <label 
+                    key={role} 
+                    className={`flex items-center gap-2 p-2 rounded-lg border cursor-pointer transition-colors text-sm ${
+                      approveRoles.includes(role) 
+                        ? 'border-valoa-teal bg-valoa-teal/10' 
+                        : 'border-border hover:bg-secondary/50'
+                    }`}
+                  >
+                    <Checkbox 
+                      checked={approveRoles.includes(role)}
+                      onCheckedChange={() => {
+                        setApproveRoles(prev => 
+                          prev.includes(role) 
+                            ? prev.filter(r => r !== role)
+                            : [...prev, role]
+                        );
+                      }}
+                    />
+                    <span>{roleLabels[role]}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="tempPassword">Temporary Password</Label>
+              <Input
+                id="tempPassword"
+                type="text"
+                value={tempPassword}
+                onChange={(e) => setTempPassword(e.target.value)}
+                placeholder="Enter temporary password for user"
+              />
+              <p className="text-xs text-muted-foreground">
+                Create the user account with this password. They should change it on first login.
+              </p>
+            </div>
+            <div className="flex justify-end gap-3 pt-4">
+              <Button variant="outline" onClick={() => setApproveDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button 
+                className="gradient-valoa text-primary-foreground" 
+                onClick={handleApproveRequest}
+                disabled={!tempPassword || approveRoles.length === 0}
+              >
+                Approve & Create Account
               </Button>
             </div>
           </div>
