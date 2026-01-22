@@ -15,7 +15,6 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { 
   User, 
@@ -51,6 +50,8 @@ interface Customer {
   office: string | null;
   lead_source_id: string | null;
   assigned_rep_id: string | null;
+  lead_status: string | null;
+  is_lead: boolean | null;
 }
 
 interface Project {
@@ -71,10 +72,7 @@ interface Activity {
   user_id: string | null;
   project_id: string | null;
   metadata: unknown;
-  profile?: {
-    first_name: string | null;
-    last_name: string | null;
-  };
+  user_name?: string;
 }
 
 interface Profile {
@@ -101,6 +99,17 @@ const activityColors: Record<string, string> = {
   payment: "bg-valoa-gold/20 text-valoa-gold",
   system: "bg-muted text-muted-foreground"
 };
+
+const LEAD_STATUSES = [
+  'Scheduled',
+  'Sat',
+  'Canceled',
+  'DQ',
+  'Credit Fail',
+  'No Sale',
+  'No Show',
+  'Reschedule - Call Center'
+];
 
 const INSTALL_STATUSES = [
   'PENDING WELCOME CALL',
@@ -145,6 +154,21 @@ const PERMITTING_STATUSES = [
   'PTO Granted'
 ];
 
+const FUNDING_MILESTONES = {
+  lightreach: [
+    'Intake', 'Ready for NTP', 'Submitted for NTP', 'Pending Install', 
+    'Submit Install Package (M2)', 'Install Package Submitted', 
+    'Pending PTO', 'Submit Activation Package (M3)', 'Activation Package Submitted', 'Complete'
+  ],
+  enfin: [
+    'Submit Contract', 'Ready for M1', 'M1 Submitted', 'Ready for M2', 
+    'M2 Submitted', 'Ready for M3', 'M3 Submitted', 'M3 Complete'
+  ],
+  cash: [
+    '70% Due', 'Pending Install', '20% Due', 'Pending PTO', '10% Due', 'Complete'
+  ]
+};
+
 export default function CustomerRecord() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -162,7 +186,7 @@ export default function CustomerRecord() {
   
   // Status update dialog
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
-  const [statusType, setStatusType] = useState<'install' | 'permitting'>('install');
+  const [statusType, setStatusType] = useState<'install' | 'permitting' | 'funding' | 'lead'>('install');
   const [newStatus, setNewStatus] = useState("");
 
   useEffect(() => {
@@ -210,21 +234,20 @@ export default function CustomerRecord() {
       if (profilesError) throw profilesError;
       setAllProfiles(profilesData || []);
 
-      // Fetch activities with user profiles
+      // Fetch activities separately (without join that was failing)
       const { data: activitiesData, error: activitiesError } = await supabase
         .from('activities')
-        .select(`
-          *,
-          profile:profiles(first_name, last_name)
-        `)
+        .select('*')
         .eq('customer_id', id)
         .order('created_at', { ascending: false });
 
       if (activitiesError) throw activitiesError;
       
+      // Map user names from profiles
+      const profileMap = new Map(profilesData?.map(p => [p.id, `${p.first_name || ''} ${p.last_name || ''}`.trim()]) || []);
       const transformedActivities = (activitiesData || []).map(a => ({
         ...a,
-        profile: Array.isArray(a.profile) ? a.profile[0] : a.profile
+        user_name: a.user_id ? profileMap.get(a.user_id) || 'Unknown' : 'System'
       }));
       setActivities(transformedActivities);
     } catch (error) {
@@ -273,19 +296,31 @@ export default function CustomerRecord() {
   };
 
   const handleUpdateStatus = async () => {
-    if (!selectedProjectId || !newStatus) return;
+    if (!newStatus) return;
 
     try {
-      const updateData = statusType === 'install' 
-        ? { install_status: newStatus }
-        : { permitting_status: newStatus };
+      if (statusType === 'lead') {
+        // Update lead status on customer
+        const { error } = await supabase
+          .from('customers')
+          .update({ lead_status: newStatus })
+          .eq('id', id);
 
-      const { error } = await supabase
-        .from('projects')
-        .update(updateData)
-        .eq('id', selectedProjectId);
+        if (error) throw error;
+      } else if (selectedProjectId) {
+        const updateData = statusType === 'install' 
+          ? { install_status: newStatus }
+          : statusType === 'permitting'
+          ? { permitting_status: newStatus }
+          : { funding_milestone: newStatus };
 
-      if (error) throw error;
+        const { error } = await supabase
+          .from('projects')
+          .update(updateData)
+          .eq('id', selectedProjectId);
+
+        if (error) throw error;
+      }
 
       toast({ title: "Status updated successfully" });
       setStatusDialogOpen(false);
@@ -297,11 +332,27 @@ export default function CustomerRecord() {
     }
   };
 
-  const openStatusDialog = (type: 'install' | 'permitting') => {
+  const openStatusDialog = (type: 'install' | 'permitting' | 'funding' | 'lead') => {
     setStatusType(type);
-    const currentProject = projects.find(p => p.id === selectedProjectId);
-    setNewStatus(type === 'install' ? currentProject?.install_status || '' : currentProject?.permitting_status || '');
+    if (type === 'lead') {
+      setNewStatus(customer?.lead_status || 'Scheduled');
+    } else {
+      const currentProject = projects.find(p => p.id === selectedProjectId);
+      if (type === 'install') setNewStatus(currentProject?.install_status || '');
+      else if (type === 'permitting') setNewStatus(currentProject?.permitting_status || '');
+      else setNewStatus(currentProject?.funding_milestone || '');
+    }
     setStatusDialogOpen(true);
+  };
+
+  const getStatusOptions = () => {
+    if (statusType === 'lead') return LEAD_STATUSES;
+    if (statusType === 'install') return INSTALL_STATUSES;
+    if (statusType === 'permitting') return PERMITTING_STATUSES;
+    // For funding, get milestones based on finance type
+    const currentProject = projects.find(p => p.id === selectedProjectId);
+    const financeType = (currentProject?.finance_type || 'lightreach') as keyof typeof FUNDING_MILESTONES;
+    return FUNDING_MILESTONES[financeType] || FUNDING_MILESTONES.lightreach;
   };
 
   // Parse note content to highlight @mentions
@@ -326,6 +377,8 @@ export default function CustomerRecord() {
   const projectActivities = selectedProjectId 
     ? activities.filter(a => a.project_id === selectedProjectId || a.project_id === null)
     : activities;
+
+  const isLead = customer?.is_lead !== false && projects.length === 0;
 
   if (loading) {
     return (
@@ -358,15 +411,20 @@ export default function CustomerRecord() {
             <ArrowLeft className="w-5 h-5" />
           </Button>
           <div>
-            <h1 className="text-2xl font-bold">
-              {customer.first_name} {customer.last_name}
-            </h1>
+            <div className="flex items-center gap-2">
+              <h1 className="text-2xl font-bold">
+                {customer.first_name} {customer.last_name}
+              </h1>
+              <Badge variant="outline" className={isLead ? "bg-valoa-gold/20 text-valoa-gold border-valoa-gold/30" : "bg-valoa-teal/20 text-valoa-teal border-valoa-teal/30"}>
+                {isLead ? 'Lead' : 'Customer'}
+              </Badge>
+            </div>
             <p className="text-muted-foreground">{customer.address}</p>
           </div>
         </div>
 
         <div className="grid lg:grid-cols-3 gap-6">
-          {/* Left Column - Customer Info & Projects */}
+          {/* Left Column - Customer Info & Projects/Lead Status */}
           <div className="lg:col-span-2 space-y-6">
             {/* Customer Info */}
             <Card>
@@ -415,6 +473,33 @@ export default function CustomerRecord() {
               </CardContent>
             </Card>
 
+            {/* Lead Status Section - Only show if this is a lead */}
+            {isLead && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center justify-between">
+                    <span className="flex items-center gap-2">
+                      <Clock className="w-5 h-5" />
+                      Lead Status
+                    </span>
+                    <Button 
+                      variant="outline" 
+                      size="sm"
+                      onClick={() => openStatusDialog('lead')}
+                    >
+                      <Edit className="w-4 h-4 mr-1" />
+                      Update Status
+                    </Button>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <Badge variant="outline" className="text-lg px-4 py-2 bg-valoa-gold/20 text-valoa-gold border-valoa-gold/30">
+                    {customer.lead_status || 'Scheduled'}
+                  </Badge>
+                </CardContent>
+              </Card>
+            )}
+
             {/* Project Selector (if multiple projects) */}
             {projects.length > 1 && (
               <div className="flex items-center gap-4">
@@ -434,7 +519,7 @@ export default function CustomerRecord() {
               </div>
             )}
 
-            {/* Project Status */}
+            {/* Project Status - Only show if there are projects */}
             {selectedProject && (
               <Card>
                 <CardHeader>
@@ -478,7 +563,17 @@ export default function CustomerRecord() {
                       </Badge>
                     </div>
                     <div className="space-y-2">
-                      <p className="text-sm text-muted-foreground">Funding Milestone</p>
+                      <div className="flex items-center justify-between">
+                        <p className="text-sm text-muted-foreground">Funding Milestone</p>
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="h-6 w-6"
+                          onClick={() => openStatusDialog('funding')}
+                        >
+                          <Edit className="w-3 h-3" />
+                        </Button>
+                      </div>
                       <Badge variant="outline" className="bg-valoa-gold/20 text-valoa-gold border-valoa-gold/30">
                         {selectedProject.funding_milestone}
                       </Badge>
@@ -498,18 +593,12 @@ export default function CustomerRecord() {
                     </div>
                     <div>
                       <p className="text-sm text-muted-foreground">Contract Value</p>
-                      <p className="font-medium">${selectedProject.contract_value?.toLocaleString()}</p>
+                      <p className="font-medium">
+                        {selectedProject.contract_value 
+                          ? `$${selectedProject.contract_value.toLocaleString()}` 
+                          : 'Not set'}
+                      </p>
                     </div>
-                  </div>
-
-                  <div className="flex gap-2 mt-4">
-                    <Button 
-                      variant="outline" 
-                      size="sm"
-                      onClick={() => navigate(`/projects/${selectedProject.id}`)}
-                    >
-                      View Full Details
-                    </Button>
                   </div>
                 </CardContent>
               </Card>
@@ -517,32 +606,30 @@ export default function CustomerRecord() {
           </div>
 
           {/* Right Column - Activity Feed / Chat */}
-          <div className="space-y-4">
-            <Card className="h-[600px] flex flex-col">
-              <CardHeader className="pb-3">
+          <div className="lg:col-span-1">
+            <Card className="h-fit">
+              <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <MessageSquare className="w-5 h-5" />
-                  Project Chat
+                  Activity Feed
                 </CardTitle>
                 <CardDescription>
-                  Notes and updates for this project. Use @name to tag team members.
+                  Notes and updates for this {isLead ? 'lead' : 'customer'}
                 </CardDescription>
               </CardHeader>
-              <CardContent className="flex-1 flex flex-col">
-                {/* Add Note Form */}
-                <div className="space-y-2 pb-4">
+              <CardContent className="space-y-4">
+                {/* Add Note Input */}
+                <div className="space-y-2">
                   <Textarea
-                    placeholder="Add a note... Use @name to tag team members"
+                    placeholder="Add a note... Use @name to mention someone"
                     value={newNote}
                     onChange={(e) => setNewNote(e.target.value)}
-                    className="resize-none"
-                    rows={2}
+                    className="min-h-[80px]"
                   />
                   <Button 
-                    size="sm" 
                     className="w-full gradient-valoa text-primary-foreground"
                     onClick={handleAddNote}
-                    disabled={!newNote.trim() || submitting}
+                    disabled={submitting || !newNote.trim()}
                   >
                     <Send className="w-4 h-4 mr-2" />
                     {submitting ? "Adding..." : "Add Note"}
@@ -552,22 +639,22 @@ export default function CustomerRecord() {
                 <Separator />
 
                 {/* Activity List */}
-                <ScrollArea className="flex-1 mt-4">
-                  <div className="space-y-4 pr-4">
-                    {projectActivities.length === 0 ? (
-                      <p className="text-sm text-muted-foreground text-center py-8">
-                        No activity yet for this project
-                      </p>
-                    ) : (
-                      projectActivities.map((activity) => (
+                <ScrollArea className="h-[400px] pr-4">
+                  {projectActivities.length === 0 ? (
+                    <p className="text-center text-muted-foreground py-8">
+                      No activity yet
+                    </p>
+                  ) : (
+                    <div className="space-y-4">
+                      {projectActivities.map((activity) => (
                         <div key={activity.id} className="flex gap-3">
-                          <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${activityColors[activity.activity_type]}`}>
-                            {activityIcons[activity.activity_type]}
+                          <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${activityColors[activity.activity_type] || activityColors.system}`}>
+                            {activityIcons[activity.activity_type] || activityIcons.system}
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 mb-1">
-                              <span className="text-sm font-medium">
-                                {activity.profile?.first_name || 'System'} {activity.profile?.last_name || ''}
+                              <span className="font-medium text-sm">
+                                {activity.user_name || 'System'}
                               </span>
                               <span className="text-xs text-muted-foreground">
                                 {format(new Date(activity.created_at), 'MMM d, h:mm a')}
@@ -578,9 +665,9 @@ export default function CustomerRecord() {
                             </p>
                           </div>
                         </div>
-                      ))
-                    )}
-                  </div>
+                      ))}
+                    </div>
+                  )}
                 </ScrollArea>
               </CardContent>
             </Card>
@@ -593,7 +680,7 @@ export default function CustomerRecord() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              Update {statusType === 'install' ? 'Install' : 'Permitting'} Status
+              Update {statusType === 'lead' ? 'Lead' : statusType === 'install' ? 'Install' : statusType === 'permitting' ? 'Permitting' : 'Funding'} Status
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
@@ -601,17 +688,21 @@ export default function CustomerRecord() {
               <Label>New Status</Label>
               <Select value={newStatus} onValueChange={setNewStatus}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Select status" />
+                  <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {(statusType === 'install' ? INSTALL_STATUSES : PERMITTING_STATUSES).map(status => (
-                    <SelectItem key={status} value={status}>{status}</SelectItem>
+                  {getStatusOptions().map(status => (
+                    <SelectItem key={status} value={status}>
+                      {status}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setStatusDialogOpen(false)}>Cancel</Button>
+            <div className="flex justify-end gap-3">
+              <Button variant="outline" onClick={() => setStatusDialogOpen(false)}>
+                Cancel
+              </Button>
               <Button className="gradient-valoa text-primary-foreground" onClick={handleUpdateStatus}>
                 Update Status
               </Button>

@@ -288,15 +288,15 @@ export default function Admin() {
             </TabsTrigger>
             <TabsTrigger value="roles" className="flex items-center gap-2">
               <Shield className="w-4 h-4" />
+              <span className="hidden sm:inline">Roles</span>
+            </TabsTrigger>
+            <TabsTrigger value="lead-sources" className="flex items-center gap-2">
+              <FileText className="w-4 h-4" />
               <span className="hidden sm:inline">Lead Sources</span>
             </TabsTrigger>
             <TabsTrigger value="integrations" className="flex items-center gap-2">
               <Plug className="w-4 h-4" />
               <span className="hidden sm:inline">Integrations</span>
-            </TabsTrigger>
-            <TabsTrigger value="templates" className="flex items-center gap-2">
-              <FileText className="w-4 h-4" />
-              <span className="hidden sm:inline">Email Templates</span>
             </TabsTrigger>
           </TabsList>
 
@@ -388,8 +388,42 @@ export default function Admin() {
             </Card>
           </TabsContent>
 
-          {/* Lead Sources Tab */}
+          {/* Roles Tab */}
           <TabsContent value="roles" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>Role Permissions</CardTitle>
+                <CardDescription>Overview of what each role can access</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid gap-3">
+                  {(Object.keys(roleLabels) as AppRole[]).map((role) => (
+                    <div key={role} className="flex items-center justify-between p-4 rounded-lg border border-border">
+                      <div className="flex items-center gap-3">
+                        <Badge variant="outline" className={roleColors[role]}>
+                          {roleLabels[role]}
+                        </Badge>
+                      </div>
+                      <p className="text-sm text-muted-foreground">
+                        {role === 'admin' && 'Full access to all features'}
+                        {role === 'sales_rep' && 'Sales page only'}
+                        {role === 'sales_admin' && 'Sales page with admin features'}
+                        {role === 'customer_service' && 'Customer service + customer records'}
+                        {role === 'permitting' && 'Permitting page + AHJ management'}
+                        {role === 'field_ops' && 'Installs page + scheduling'}
+                        {role === 'funding' && 'Funding page access'}
+                        {role === 'subcontractor' && 'Limited project view'}
+                        {role === 'accounting' && 'Accounting page access'}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Lead Sources Tab */}
+          <TabsContent value="lead-sources" className="space-y-4">
             <Card>
               <CardHeader>
                 <div className="flex items-center justify-between">
@@ -561,47 +595,6 @@ export default function Admin() {
             </div>
           </TabsContent>
 
-          {/* Email Templates Tab */}
-          <TabsContent value="templates" className="space-y-4">
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <CardTitle>Email Templates</CardTitle>
-                    <CardDescription>Manage email templates for customer communications</CardDescription>
-                  </div>
-                  <Button className="gradient-valoa text-primary-foreground">
-                    <Plus className="w-4 h-4 mr-2" />
-                    New Template
-                  </Button>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  {emailTemplates.length === 0 ? (
-                    <p className="text-muted-foreground text-center py-8">No email templates configured</p>
-                  ) : (
-                    emailTemplates.map((template) => (
-                      <div key={template.id} className="flex items-center justify-between p-4 rounded-lg border border-border hover:bg-secondary/50 transition-colors">
-                        <div>
-                          <p className="font-medium text-foreground">{template.name}</p>
-                          <p className="text-sm text-muted-foreground">{template.description || template.subject}</p>
-                        </div>
-                        <div className="flex items-center gap-3">
-                          <Badge variant={template.is_active ? "default" : "secondary"} className={template.is_active ? "bg-green-600/20 text-green-400 border-green-600/30" : ""}>
-                            {template.is_active ? "Active" : "Inactive"}
-                          </Badge>
-                          <Button variant="ghost" size="sm">
-                            <Edit className="w-4 h-4" />
-                          </Button>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
         </Tabs>
       </div>
 

@@ -223,8 +223,10 @@ export type Database = {
           email: string | null
           first_name: string
           id: string
+          is_lead: boolean | null
           last_name: string
           lead_source_id: string | null
+          lead_status: string | null
           office: string | null
           open_solar_customer_id: string | null
           phone: string | null
@@ -240,8 +242,10 @@ export type Database = {
           email?: string | null
           first_name: string
           id?: string
+          is_lead?: boolean | null
           last_name: string
           lead_source_id?: string | null
+          lead_status?: string | null
           office?: string | null
           open_solar_customer_id?: string | null
           phone?: string | null
@@ -257,8 +261,10 @@ export type Database = {
           email?: string | null
           first_name?: string
           id?: string
+          is_lead?: boolean | null
           last_name?: string
           lead_source_id?: string | null
+          lead_status?: string | null
           office?: string | null
           open_solar_customer_id?: string | null
           phone?: string | null
@@ -305,6 +311,36 @@ export type Database = {
           is_active?: boolean | null
           name?: string
           subject?: string
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
+      integrations: {
+        Row: {
+          config: Json | null
+          created_at: string | null
+          id: string
+          is_active: boolean | null
+          name: string
+          type: string
+          updated_at: string | null
+        }
+        Insert: {
+          config?: Json | null
+          created_at?: string | null
+          id?: string
+          is_active?: boolean | null
+          name: string
+          type: string
+          updated_at?: string | null
+        }
+        Update: {
+          config?: Json | null
+          created_at?: string | null
+          id?: string
+          is_active?: boolean | null
+          name?: string
+          type?: string
           updated_at?: string | null
         }
         Relationships: []

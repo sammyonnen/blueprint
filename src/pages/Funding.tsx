@@ -1,17 +1,22 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 import { 
-  DollarSign, 
   TrendingUp, 
   Clock,
-  CheckCircle2
+  CheckCircle2,
+  Edit
 } from "lucide-react";
-import { getProjectsWithCustomers, getProjectsByFinanceType } from "@/data/mockData";
 import { Link } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
 
 // Funding milestone definitions
 const LIGHTREACH_MILESTONES = [
@@ -29,6 +34,21 @@ const CASH_MILESTONES = [
   '70% Due', 'Pending Install', '20% Due', 'Pending PTO', '10% Due', 'Complete'
 ];
 
+interface ProjectWithCustomer {
+  id: string;
+  funding_milestone: string;
+  finance_type: string;
+  system_size: number | null;
+  customer_id: string;
+  customer: {
+    id: string;
+    first_name: string;
+    last_name: string;
+    city: string | null;
+    address: string;
+  };
+}
+
 function getMilestoneProgress(milestone: string, milestones: string[]): number {
   const index = milestones.indexOf(milestone);
   if (index === -1) return 0;
@@ -36,60 +56,150 @@ function getMilestoneProgress(milestone: string, milestones: string[]): number {
 }
 
 export default function Funding() {
-  const lightreachProjects = getProjectsByFinanceType('lightreach');
-  const enfinProjects = getProjectsByFinanceType('enfin');
-  const cashProjects = getProjectsByFinanceType('cash');
+  const { toast } = useToast();
+  const [projects, setProjects] = useState<ProjectWithCustomer[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [statusDialogOpen, setStatusDialogOpen] = useState(false);
+  const [selectedProject, setSelectedProject] = useState<ProjectWithCustomer | null>(null);
+  const [newMilestone, setNewMilestone] = useState("");
+
+  useEffect(() => {
+    fetchProjects();
+  }, []);
+
+  const fetchProjects = async () => {
+    setLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from('projects')
+        .select(`
+          id,
+          funding_milestone,
+          finance_type,
+          system_size,
+          customer_id,
+          customers!inner(id, first_name, last_name, city, address)
+        `)
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+
+      const transformedData: ProjectWithCustomer[] = (data || []).map(p => ({
+        id: p.id,
+        funding_milestone: p.funding_milestone || 'Intake',
+        finance_type: p.finance_type || 'lightreach',
+        system_size: p.system_size,
+        customer_id: p.customer_id,
+        customer: {
+          id: (p.customers as any).id,
+          first_name: (p.customers as any).first_name,
+          last_name: (p.customers as any).last_name,
+          city: (p.customers as any).city,
+          address: (p.customers as any).address
+        }
+      }));
+
+      setProjects(transformedData);
+    } catch (error) {
+      console.error('Error fetching projects:', error);
+      toast({ title: "Error loading projects", variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const lightreachProjects = projects.filter(p => p.finance_type === 'lightreach');
+  const enfinProjects = projects.filter(p => p.finance_type === 'enfin');
+  const cashProjects = projects.filter(p => p.finance_type === 'cash');
+
+  const openStatusDialog = (project: ProjectWithCustomer) => {
+    setSelectedProject(project);
+    setNewMilestone(project.funding_milestone);
+    setStatusDialogOpen(true);
+  };
+
+  const getMilestonesForProject = (project: ProjectWithCustomer) => {
+    if (project.finance_type === 'enfin') return ENFIN_MILESTONES;
+    if (project.finance_type === 'cash') return CASH_MILESTONES;
+    return LIGHTREACH_MILESTONES;
+  };
+
+  const handleUpdateMilestone = async () => {
+    if (!selectedProject || !newMilestone) return;
+
+    try {
+      const { error } = await supabase
+        .from('projects')
+        .update({ funding_milestone: newMilestone })
+        .eq('id', selectedProject.id);
+
+      if (error) throw error;
+
+      toast({ title: "Funding milestone updated" });
+      setStatusDialogOpen(false);
+      fetchProjects();
+    } catch (error) {
+      console.error('Error updating milestone:', error);
+      toast({ title: "Error updating milestone", variant: "destructive" });
+    }
+  };
 
   const FundingMilestoneCard = ({ 
     project, 
     milestones 
   }: { 
-    project: ReturnType<typeof getProjectsWithCustomers>[0];
+    project: ProjectWithCustomer;
     milestones: string[];
   }) => {
-    const progress = getMilestoneProgress(project.fundingMilestone, milestones);
+    const progress = getMilestoneProgress(project.funding_milestone, milestones);
     
     return (
-      <Link to={`/projects/${project.id}`}>
-        <Card className="hover:border-valoa-teal/50 transition-all cursor-pointer">
-          <CardContent className="p-4">
-            <div className="flex items-start justify-between mb-3">
-              <div>
-                <p className="font-medium">
-                  {project.customer.firstName} {project.customer.lastName}
-                </p>
-                <p className="text-sm text-muted-foreground">{project.customer.city}</p>
-              </div>
+      <Card className="hover:border-valoa-teal/50 transition-all">
+        <CardContent className="p-4">
+          <div className="flex items-start justify-between mb-3">
+            <Link to={`/customers/${project.customer.id}`} className="hover:text-valoa-teal transition-colors">
+              <p className="font-medium">
+                {project.customer.first_name} {project.customer.last_name}
+              </p>
+              <p className="text-sm text-muted-foreground">{project.customer.city}</p>
+            </Link>
+            <Button 
+              variant="ghost" 
+              size="icon" 
+              className="h-8 w-8"
+              onClick={() => openStatusDialog(project)}
+            >
+              <Edit className="w-4 h-4" />
+            </Button>
+          </div>
+          
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-muted-foreground">Funding Stage</span>
+              <span className="font-medium">{project.funding_milestone}</span>
             </div>
-            
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-muted-foreground">Funding Stage</span>
-                <span className="font-medium">{project.fundingMilestone}</span>
-              </div>
-              <Progress value={progress} className="h-2" />
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span>Start</span>
-                <span>{progress}%</span>
-                <span>Complete</span>
-              </div>
+            <Progress value={progress} className="h-2" />
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>Start</span>
+              <span>{progress}%</span>
+              <span>Complete</span>
             </div>
-          </CardContent>
-        </Card>
-      </Link>
+          </div>
+        </CardContent>
+      </Card>
     );
   };
 
   const MilestoneColumn = ({ 
     milestone, 
-    projects, 
+    projectList, 
     milestones 
   }: { 
     milestone: string;
-    projects: ReturnType<typeof getProjectsWithCustomers>;
+    projectList: ProjectWithCustomer[];
     milestones: string[];
   }) => {
-    const milestoneProjects = projects.filter(p => p.fundingMilestone === milestone);
+    const milestoneProjects = projectList.filter(p => p.funding_milestone === milestone);
     
     return (
       <div className="min-w-[280px]">
@@ -102,9 +212,12 @@ export default function Funding() {
         <div className="p-2 border border-t-0 border-border rounded-b-lg bg-card min-h-[200px] space-y-2">
           {milestoneProjects.map(project => (
             <div key={project.id} className="p-2 rounded bg-muted/50 text-sm">
-              <p className="font-medium truncate">
-                {project.customer.firstName} {project.customer.lastName}
-              </p>
+              <Link 
+                to={`/customers/${project.customer.id}`}
+                className="font-medium truncate hover:text-valoa-teal transition-colors block"
+              >
+                {project.customer.first_name} {project.customer.last_name}
+              </Link>
               <p className="text-muted-foreground mt-1">{project.customer.city}</p>
             </div>
           ))}
@@ -117,6 +230,16 @@ export default function Funding() {
       </div>
     );
   };
+
+  if (loading) {
+    return (
+      <MainLayout title="Funding">
+        <div className="flex items-center justify-center h-64">
+          <div className="animate-pulse text-muted-foreground">Loading...</div>
+        </div>
+      </MainLayout>
+    );
+  }
 
   return (
     <MainLayout title="Funding">
@@ -204,7 +327,7 @@ export default function Funding() {
                       <MilestoneColumn 
                         key={milestone} 
                         milestone={milestone} 
-                        projects={lightreachProjects}
+                        projectList={lightreachProjects}
                         milestones={LIGHTREACH_MILESTONES}
                       />
                     ))}
@@ -240,7 +363,7 @@ export default function Funding() {
                       <MilestoneColumn 
                         key={milestone} 
                         milestone={milestone} 
-                        projects={enfinProjects}
+                        projectList={enfinProjects}
                         milestones={ENFIN_MILESTONES}
                       />
                     ))}
@@ -276,7 +399,7 @@ export default function Funding() {
                       <MilestoneColumn 
                         key={milestone} 
                         milestone={milestone} 
-                        projects={cashProjects}
+                        projectList={cashProjects}
                         milestones={CASH_MILESTONES}
                       />
                     ))}
@@ -297,6 +420,45 @@ export default function Funding() {
           </TabsContent>
         </Tabs>
       </div>
+
+      {/* Status Update Dialog */}
+      <Dialog open={statusDialogOpen} onOpenChange={setStatusDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Update Funding Milestone</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            {selectedProject && (
+              <p className="text-muted-foreground">
+                {selectedProject.customer.first_name} {selectedProject.customer.last_name} - {selectedProject.finance_type}
+              </p>
+            )}
+            <div className="space-y-2">
+              <Label>New Milestone</Label>
+              <Select value={newMilestone} onValueChange={setNewMilestone}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {selectedProject && getMilestonesForProject(selectedProject).map(milestone => (
+                    <SelectItem key={milestone} value={milestone}>
+                      {milestone}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex justify-end gap-3">
+              <Button variant="outline" onClick={() => setStatusDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button className="gradient-valoa text-primary-foreground" onClick={handleUpdateMilestone}>
+                Update Milestone
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </MainLayout>
   );
 }
