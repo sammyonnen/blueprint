@@ -55,7 +55,7 @@ export default function ProjectDetail() {
     );
   }
 
-  const progress = getStatusProgress(project.installStatus);
+  const progress = getInstallProgress(project.installStatus);
   const currentStatusIndex = INSTALL_STATUS_SEQUENCE.indexOf(project.installStatus);
 
   // Mock status history

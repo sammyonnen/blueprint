@@ -47,7 +47,7 @@ export default function CustomerPortal() {
     );
   }
 
-  const progress = selectedProject ? getStatusProgress(selectedProject.installStatus) : 0;
+  const progress = selectedProject ? getInstallProgress(selectedProject.installStatus) : 0;
   const currentStatusIndex = selectedProject 
     ? INSTALL_STATUS_SEQUENCE.indexOf(selectedProject.installStatus)
     : 0;
