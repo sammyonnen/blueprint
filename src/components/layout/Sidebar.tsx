@@ -8,22 +8,34 @@ import {
   DollarSign,
   Users,
   Settings,
-  Sun
+  Sun,
+  Calculator,
+  LogOut
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/hooks/useAuth";
+import { Button } from "@/components/ui/button";
 
 const navigation = [
-  { name: "Dashboard", path: "/", icon: LayoutDashboard },
-  { name: "Sales", path: "/sales", icon: TrendingUp },
-  { name: "Installs", path: "/installs", icon: Wrench },
-  { name: "Permitting", path: "/permitting", icon: FileText },
-  { name: "Funding", path: "/funding", icon: DollarSign },
-  { name: "Customer Service", path: "/customer-service", icon: Headphones },
-  { name: "Subcontractors", path: "/subcontractors", icon: Users },
-  { name: "Admin", path: "/admin", icon: Settings },
+  { name: "Dashboard", path: "/", icon: LayoutDashboard, roles: null },
+  { name: "Sales", path: "/sales", icon: TrendingUp, roles: null },
+  { name: "Installs", path: "/installs", icon: Wrench, roles: null },
+  { name: "Permitting", path: "/permitting", icon: FileText, roles: null },
+  { name: "Funding", path: "/funding", icon: DollarSign, roles: null },
+  { name: "Customer Service", path: "/customer-service", icon: Headphones, roles: null },
+  { name: "Subcontractors", path: "/subcontractors", icon: Users, roles: null },
+  { name: "Accounting", path: "/accounting", icon: Calculator, roles: ['accounting', 'admin'] as const },
+  { name: "Admin", path: "/admin", icon: Settings, roles: ['admin'] as const },
 ];
 
 export function Sidebar() {
+  const { hasAnyRole, isAdmin, signOut, profile } = useAuth();
+
+  const visibleNav = navigation.filter(item => {
+    if (!item.roles) return true;
+    return isAdmin() || hasAnyRole(item.roles as any);
+  });
+
   return (
     <aside className="hidden lg:flex fixed left-0 top-0 h-screen w-64 bg-sidebar border-r border-sidebar-border flex-col">
       {/* Logo */}
@@ -41,7 +53,7 @@ export function Sidebar() {
 
       {/* Navigation */}
       <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
-        {navigation.map((item) => (
+        {visibleNav.map((item) => (
           <NavLink
             key={item.path}
             to={item.path}
@@ -58,7 +70,23 @@ export function Sidebar() {
       </nav>
 
       {/* Footer */}
-      <div className="p-4 border-t border-sidebar-border">
+      <div className="p-4 border-t border-sidebar-border space-y-3">
+        {profile && (
+          <div className="px-4 py-2">
+            <p className="text-sm font-medium text-foreground">
+              {profile.first_name} {profile.last_name}
+            </p>
+            <p className="text-xs text-muted-foreground">{profile.email}</p>
+          </div>
+        )}
+        <Button 
+          variant="ghost" 
+          className="w-full justify-start text-muted-foreground hover:text-foreground"
+          onClick={() => signOut()}
+        >
+          <LogOut className="w-4 h-4 mr-2" />
+          Sign Out
+        </Button>
         <div className="px-4 py-3 rounded-lg bg-sidebar-accent">
           <p className="text-xs text-muted-foreground">Solar energy, simplified.</p>
         </div>

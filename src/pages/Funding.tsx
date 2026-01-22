@@ -40,14 +40,6 @@ export default function Funding() {
   const enfinProjects = getProjectsByFinanceType('enfin');
   const cashProjects = getProjectsByFinanceType('cash');
 
-  const allProjects = getProjectsWithCustomers();
-  
-  // Calculate totals
-  const totalPipeline = allProjects.reduce((sum, p) => sum + p.contractValue, 0);
-  const lightreachValue = lightreachProjects.reduce((sum, p) => sum + p.contractValue, 0);
-  const enfinValue = enfinProjects.reduce((sum, p) => sum + p.contractValue, 0);
-  const cashValue = cashProjects.reduce((sum, p) => sum + p.contractValue, 0);
-
   const FundingMilestoneCard = ({ 
     project, 
     milestones 
@@ -68,9 +60,6 @@ export default function Funding() {
                 </p>
                 <p className="text-sm text-muted-foreground">{project.customer.city}</p>
               </div>
-              <span className="text-lg font-semibold text-valoa-gold">
-                ${project.contractValue.toLocaleString()}
-              </span>
             </div>
             
             <div className="space-y-2">
@@ -101,7 +90,6 @@ export default function Funding() {
     milestones: string[];
   }) => {
     const milestoneProjects = projects.filter(p => p.fundingMilestone === milestone);
-    const value = milestoneProjects.reduce((sum, p) => sum + p.contractValue, 0);
     
     return (
       <div className="min-w-[280px]">
@@ -110,9 +98,6 @@ export default function Funding() {
             <h4 className="font-medium text-sm truncate">{milestone}</h4>
             <Badge variant="secondary">{milestoneProjects.length}</Badge>
           </div>
-          <p className="text-xs text-muted-foreground mt-1">
-            ${value.toLocaleString()}
-          </p>
         </div>
         <div className="p-2 border border-t-0 border-border rounded-b-lg bg-card min-h-[200px] space-y-2">
           {milestoneProjects.map(project => (
@@ -120,10 +105,7 @@ export default function Funding() {
               <p className="font-medium truncate">
                 {project.customer.firstName} {project.customer.lastName}
               </p>
-              <div className="flex justify-between mt-1">
-                <span className="text-muted-foreground">{project.customer.city}</span>
-                <span className="text-valoa-gold">${project.contractValue.toLocaleString()}</span>
-              </div>
+              <p className="text-muted-foreground mt-1">{project.customer.city}</p>
             </div>
           ))}
           {milestoneProjects.length === 0 && (
@@ -147,22 +129,8 @@ export default function Funding() {
           </p>
         </div>
 
-        {/* Summary Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card>
-            <CardContent className="p-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-valoa-gold/20">
-                  <DollarSign className="w-5 h-5 text-valoa-gold" />
-                </div>
-                <div>
-                  <p className="text-xl lg:text-2xl font-bold">${(totalPipeline / 1000).toFixed(0)}K</p>
-                  <p className="text-xs text-muted-foreground">Total Pipeline</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
+        {/* Summary Cards - Project counts only, no dollar amounts */}
+        <div className="grid grid-cols-3 gap-4">
           <Card>
             <CardContent className="p-4">
               <div className="flex items-center gap-3">
@@ -206,17 +174,17 @@ export default function Funding() {
           </Card>
         </div>
 
-        {/* Finance Type Tabs */}
+        {/* Finance Type Tabs - no dollar amounts */}
         <Tabs defaultValue="lightreach" className="space-y-4">
           <TabsList className="w-full lg:w-auto">
             <TabsTrigger value="lightreach" className="flex-1 lg:flex-none">
-              Lightreach (${(lightreachValue / 1000).toFixed(0)}K)
+              Lightreach ({lightreachProjects.length})
             </TabsTrigger>
             <TabsTrigger value="enfin" className="flex-1 lg:flex-none">
-              EnFin (${(enfinValue / 1000).toFixed(0)}K)
+              EnFin ({enfinProjects.length})
             </TabsTrigger>
             <TabsTrigger value="cash" className="flex-1 lg:flex-none">
-              Cash (${(cashValue / 1000).toFixed(0)}K)
+              Cash ({cashProjects.length})
             </TabsTrigger>
           </TabsList>
 

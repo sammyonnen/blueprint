@@ -3,6 +3,8 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { AuthProvider } from "@/hooks/useAuth";
+import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import Dashboard from "./pages/Dashboard";
 import Sales from "./pages/Sales";
 import Installs from "./pages/Installs";
@@ -11,9 +13,12 @@ import Funding from "./pages/Funding";
 import CustomerService from "./pages/CustomerService";
 import Subcontractors from "./pages/Subcontractors";
 import Admin from "./pages/Admin";
+import Accounting from "./pages/Accounting";
 import ProjectDetail from "./pages/ProjectDetail";
+import CustomerRecord from "./pages/CustomerRecord";
 import CustomerPortal from "./pages/CustomerPortal";
 import SalesRepPortal from "./pages/SalesRepPortal";
+import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -21,30 +26,37 @@ const queryClient = new QueryClient();
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <BrowserRouter>
-      <div className="dark">
-        <TooltipProvider>
-          <Toaster />
-          <Sonner />
-          <Routes>
-            {/* Internal App Routes */}
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/sales" element={<Sales />} />
-            <Route path="/installs" element={<Installs />} />
-            <Route path="/permitting" element={<Permitting />} />
-            <Route path="/funding" element={<Funding />} />
-            <Route path="/customer-service" element={<CustomerService />} />
-            <Route path="/subcontractors" element={<Subcontractors />} />
-            <Route path="/admin" element={<Admin />} />
-            <Route path="/projects/:id" element={<ProjectDetail />} />
-            
-            {/* Portal Routes */}
-            <Route path="/customer-portal" element={<CustomerPortal />} />
-            <Route path="/sales-portal" element={<SalesRepPortal />} />
-            
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </TooltipProvider>
-      </div>
+      <AuthProvider>
+        <div className="dark">
+          <TooltipProvider>
+            <Toaster />
+            <Sonner />
+            <Routes>
+              {/* Auth Route */}
+              <Route path="/auth" element={<Auth />} />
+              
+              {/* Internal App Routes - Protected */}
+              <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+              <Route path="/sales" element={<ProtectedRoute><Sales /></ProtectedRoute>} />
+              <Route path="/installs" element={<ProtectedRoute><Installs /></ProtectedRoute>} />
+              <Route path="/permitting" element={<ProtectedRoute><Permitting /></ProtectedRoute>} />
+              <Route path="/funding" element={<ProtectedRoute><Funding /></ProtectedRoute>} />
+              <Route path="/customer-service" element={<ProtectedRoute><CustomerService /></ProtectedRoute>} />
+              <Route path="/subcontractors" element={<ProtectedRoute><Subcontractors /></ProtectedRoute>} />
+              <Route path="/admin" element={<ProtectedRoute requiredRoles={['admin']}><Admin /></ProtectedRoute>} />
+              <Route path="/accounting" element={<ProtectedRoute requiredRoles={['accounting', 'admin']}><Accounting /></ProtectedRoute>} />
+              <Route path="/projects/:id" element={<ProtectedRoute><ProjectDetail /></ProtectedRoute>} />
+              <Route path="/customers/:id" element={<ProtectedRoute><CustomerRecord /></ProtectedRoute>} />
+              
+              {/* Portal Routes */}
+              <Route path="/customer-portal" element={<CustomerPortal />} />
+              <Route path="/sales-portal" element={<SalesRepPortal />} />
+              
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </TooltipProvider>
+        </div>
+      </AuthProvider>
     </BrowserRouter>
   </QueryClientProvider>
 );
