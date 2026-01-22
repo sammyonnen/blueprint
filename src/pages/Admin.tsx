@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
 import { 
   Settings, 
   Users, 
@@ -23,13 +24,17 @@ import {
   ExternalLink,
   CheckCircle2,
   XCircle,
-  AlertTriangle
+  AlertTriangle,
+  Trash2
 } from "lucide-react";
-import { mockUsers } from "@/data/mockData";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
-import { UserRole } from "@/types";
+import type { Database } from "@/integrations/supabase/types";
 
-const roleLabels: Record<UserRole, string> = {
+type AppRole = Database['public']['Enums']['app_role'];
+
+const roleLabels: Record<AppRole, string> = {
   admin: 'Admin',
   sales_rep: 'Sales Rep',
   sales_admin: 'Sales Admin',
@@ -37,10 +42,11 @@ const roleLabels: Record<UserRole, string> = {
   permitting: 'Permitting',
   field_ops: 'Field Ops',
   funding: 'Funding',
-  subcontractor: 'Subcontractor'
+  subcontractor: 'Subcontractor',
+  accounting: 'Accounting'
 };
 
-const roleColors: Record<UserRole, string> = {
+const roleColors: Record<AppRole, string> = {
   admin: 'bg-red-600/20 text-red-400 border-red-600/30',
   sales_rep: 'bg-valoa-gold/20 text-valoa-gold border-valoa-gold/30',
   sales_admin: 'bg-valoa-orange/20 text-valoa-orange border-valoa-orange/30',
@@ -48,17 +54,215 @@ const roleColors: Record<UserRole, string> = {
   permitting: 'bg-purple-600/20 text-purple-400 border-purple-600/30',
   field_ops: 'bg-green-600/20 text-green-400 border-green-600/30',
   funding: 'bg-cyan-600/20 text-cyan-400 border-cyan-600/30',
-  subcontractor: 'bg-valoa-teal/20 text-valoa-teal border-valoa-teal/30'
+  subcontractor: 'bg-valoa-teal/20 text-valoa-teal border-valoa-teal/30',
+  accounting: 'bg-emerald-600/20 text-emerald-400 border-emerald-600/30'
 };
 
+interface UserWithRoles {
+  id: string;
+  email: string;
+  first_name: string | null;
+  last_name: string | null;
+  is_active: boolean;
+  created_at: string;
+  roles: AppRole[];
+}
+
+interface LeadSource {
+  id: string;
+  name: string;
+  is_active: boolean;
+}
+
+interface EmailTemplate {
+  id: string;
+  name: string;
+  description: string | null;
+  subject: string;
+  body: string;
+  is_active: boolean;
+}
+
 export default function Admin() {
+  const { toast } = useToast();
   const [userSearchTerm, setUserSearchTerm] = useState("");
   const [isAddUserOpen, setIsAddUserOpen] = useState(false);
+  const [users, setUsers] = useState<UserWithRoles[]>([]);
+  const [leadSources, setLeadSources] = useState<LeadSource[]>([]);
+  const [emailTemplates, setEmailTemplates] = useState<EmailTemplate[]>([]);
+  const [loading, setLoading] = useState(true);
+  
+  // Edit user roles dialog
+  const [editRolesOpen, setEditRolesOpen] = useState(false);
+  const [selectedUser, setSelectedUser] = useState<UserWithRoles | null>(null);
+  const [selectedRoles, setSelectedRoles] = useState<AppRole[]>([]);
+  
+  // Add lead source dialog
+  const [addLeadSourceOpen, setAddLeadSourceOpen] = useState(false);
+  const [newLeadSourceName, setNewLeadSourceName] = useState("");
 
-  const filteredUsers = mockUsers.filter(u =>
-    u.name.toLowerCase().includes(userSearchTerm.toLowerCase()) ||
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      // Fetch profiles with roles
+      const { data: profilesData, error: profilesError } = await supabase
+        .from('profiles')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (profilesError) throw profilesError;
+
+      // Fetch all user roles
+      const { data: rolesData, error: rolesError } = await supabase
+        .from('user_roles')
+        .select('*');
+
+      if (rolesError) throw rolesError;
+
+      // Combine profiles with roles
+      const usersWithRoles: UserWithRoles[] = (profilesData || []).map(profile => ({
+        id: profile.id,
+        email: profile.email,
+        first_name: profile.first_name,
+        last_name: profile.last_name,
+        is_active: profile.is_active ?? true,
+        created_at: profile.created_at || new Date().toISOString(),
+        roles: (rolesData || [])
+          .filter(r => r.user_id === profile.id)
+          .map(r => r.role)
+      }));
+
+      setUsers(usersWithRoles);
+
+      // Fetch lead sources
+      const { data: leadSourcesData, error: leadSourcesError } = await supabase
+        .from('lead_sources')
+        .select('*')
+        .order('name');
+
+      if (leadSourcesError) throw leadSourcesError;
+      setLeadSources(leadSourcesData || []);
+
+      // Fetch email templates
+      const { data: templatesData, error: templatesError } = await supabase
+        .from('email_templates')
+        .select('*')
+        .order('name');
+
+      if (templatesError) throw templatesError;
+      setEmailTemplates(templatesData || []);
+    } catch (error) {
+      console.error('Error fetching data:', error);
+      toast({ title: "Error loading data", variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const filteredUsers = users.filter(u =>
+    `${u.first_name || ''} ${u.last_name || ''}`.toLowerCase().includes(userSearchTerm.toLowerCase()) ||
     u.email.toLowerCase().includes(userSearchTerm.toLowerCase())
   );
+
+  const openEditRoles = (user: UserWithRoles) => {
+    setSelectedUser(user);
+    setSelectedRoles([...user.roles]);
+    setEditRolesOpen(true);
+  };
+
+  const handleRoleToggle = (role: AppRole) => {
+    setSelectedRoles(prev => 
+      prev.includes(role) 
+        ? prev.filter(r => r !== role)
+        : [...prev, role]
+    );
+  };
+
+  const handleSaveRoles = async () => {
+    if (!selectedUser) return;
+
+    try {
+      // Delete existing roles
+      const { error: deleteError } = await supabase
+        .from('user_roles')
+        .delete()
+        .eq('user_id', selectedUser.id);
+
+      if (deleteError) throw deleteError;
+
+      // Insert new roles
+      if (selectedRoles.length > 0) {
+        const { error: insertError } = await supabase
+          .from('user_roles')
+          .insert(selectedRoles.map(role => ({
+            user_id: selectedUser.id,
+            role
+          })));
+
+        if (insertError) throw insertError;
+      }
+
+      toast({ title: "Roles updated successfully" });
+      setEditRolesOpen(false);
+      setSelectedUser(null);
+      fetchData();
+    } catch (error) {
+      console.error('Error updating roles:', error);
+      toast({ title: "Error updating roles", variant: "destructive" });
+    }
+  };
+
+  const handleAddLeadSource = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newLeadSourceName.trim()) return;
+
+    try {
+      const { error } = await supabase
+        .from('lead_sources')
+        .insert({ name: newLeadSourceName.trim() });
+
+      if (error) throw error;
+
+      toast({ title: "Lead source added" });
+      setNewLeadSourceName("");
+      setAddLeadSourceOpen(false);
+      fetchData();
+    } catch (error) {
+      console.error('Error adding lead source:', error);
+      toast({ title: "Error adding lead source", variant: "destructive" });
+    }
+  };
+
+  const handleToggleLeadSource = async (id: string, isActive: boolean) => {
+    try {
+      const { error } = await supabase
+        .from('lead_sources')
+        .update({ is_active: isActive })
+        .eq('id', id);
+
+      if (error) throw error;
+      fetchData();
+    } catch (error) {
+      console.error('Error toggling lead source:', error);
+      toast({ title: "Error updating lead source", variant: "destructive" });
+    }
+  };
+
+  if (loading) {
+    return (
+      <MainLayout>
+        <div className="p-4 md:p-8">
+          <div className="flex items-center justify-center h-64">
+            <div className="animate-pulse text-muted-foreground">Loading...</div>
+          </div>
+        </div>
+      </MainLayout>
+    );
+  }
 
   return (
     <MainLayout>
@@ -84,15 +288,15 @@ export default function Admin() {
             </TabsTrigger>
             <TabsTrigger value="roles" className="flex items-center gap-2">
               <Shield className="w-4 h-4" />
-              <span className="hidden sm:inline">Roles</span>
+              <span className="hidden sm:inline">Lead Sources</span>
             </TabsTrigger>
             <TabsTrigger value="integrations" className="flex items-center gap-2">
               <Plug className="w-4 h-4" />
               <span className="hidden sm:inline">Integrations</span>
             </TabsTrigger>
-            <TabsTrigger value="scripts" className="flex items-center gap-2">
+            <TabsTrigger value="templates" className="flex items-center gap-2">
               <FileText className="w-4 h-4" />
-              <span className="hidden sm:inline">Scripts</span>
+              <span className="hidden sm:inline">Email Templates</span>
             </TabsTrigger>
           </TabsList>
 
@@ -108,55 +312,6 @@ export default function Admin() {
                   className="pl-10"
                 />
               </div>
-              <Dialog open={isAddUserOpen} onOpenChange={setIsAddUserOpen}>
-                <DialogTrigger asChild>
-                  <Button className="gradient-valoa text-primary-foreground font-semibold w-full sm:w-auto">
-                    <Plus className="w-4 h-4 mr-2" />
-                    Add User
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="max-w-md">
-                  <DialogHeader>
-                    <DialogTitle>Add New User</DialogTitle>
-                    <DialogDescription>
-                      Create a new user account and assign roles.
-                    </DialogDescription>
-                  </DialogHeader>
-                  <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); setIsAddUserOpen(false); }}>
-                    <div className="space-y-2">
-                      <Label htmlFor="userName">Full Name</Label>
-                      <Input id="userName" placeholder="Enter full name" />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="userEmail">Email</Label>
-                      <Input id="userEmail" type="email" placeholder="email@valoa.com" />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="tempPassword">Temporary Password</Label>
-                      <Input id="tempPassword" type="password" placeholder="Enter temporary password" />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Roles</Label>
-                      <div className="grid grid-cols-2 gap-2">
-                        {Object.entries(roleLabels).map(([role, label]) => (
-                          <label key={role} className="flex items-center gap-2 text-sm cursor-pointer p-2 rounded-lg hover:bg-secondary/50">
-                            <input type="checkbox" className="rounded border-border" />
-                            {label}
-                          </label>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="flex justify-end gap-3 pt-4">
-                      <Button type="button" variant="outline" onClick={() => setIsAddUserOpen(false)}>
-                        Cancel
-                      </Button>
-                      <Button type="submit" className="gradient-valoa text-primary-foreground">
-                        Create User
-                      </Button>
-                    </div>
-                  </form>
-                </DialogContent>
-              </Dialog>
             </div>
 
             <Card>
@@ -178,38 +333,54 @@ export default function Admin() {
                         <TableRow key={user.id}>
                           <TableCell>
                             <div>
-                              <p className="font-semibold text-foreground">{user.name}</p>
+                              <p className="font-semibold text-foreground">
+                                {user.first_name} {user.last_name}
+                              </p>
                               <p className="text-xs text-muted-foreground md:hidden">{user.email}</p>
                             </div>
                           </TableCell>
                           <TableCell className="hidden md:table-cell">{user.email}</TableCell>
                           <TableCell>
                             <div className="flex flex-wrap gap-1">
-                              {user.roles.slice(0, 2).map((role) => (
-                                <Badge key={role} variant="outline" className={roleColors[role]}>
-                                  {roleLabels[role]}
-                                </Badge>
-                              ))}
-                              {user.roles.length > 2 && (
-                                <Badge variant="outline">+{user.roles.length - 2}</Badge>
+                              {user.roles.length === 0 ? (
+                                <Badge variant="outline" className="text-muted-foreground">No roles</Badge>
+                              ) : (
+                                <>
+                                  {user.roles.slice(0, 2).map((role) => (
+                                    <Badge key={role} variant="outline" className={roleColors[role]}>
+                                      {roleLabels[role]}
+                                    </Badge>
+                                  ))}
+                                  {user.roles.length > 2 && (
+                                    <Badge variant="outline">+{user.roles.length - 2}</Badge>
+                                  )}
+                                </>
                               )}
                             </div>
                           </TableCell>
                           <TableCell>
-                            <Badge variant={user.isActive ? "default" : "secondary"} className={user.isActive ? "bg-green-600/20 text-green-400 border-green-600/30" : ""}>
-                              {user.isActive ? "Active" : "Inactive"}
+                            <Badge variant={user.is_active ? "default" : "secondary"} className={user.is_active ? "bg-green-600/20 text-green-400 border-green-600/30" : ""}>
+                              {user.is_active ? "Active" : "Inactive"}
                             </Badge>
                           </TableCell>
                           <TableCell className="hidden lg:table-cell text-muted-foreground">
-                            {format(user.createdAt, 'MMM d, yyyy')}
+                            {format(new Date(user.created_at), 'MMM d, yyyy')}
                           </TableCell>
                           <TableCell className="text-right">
-                            <Button variant="ghost" size="icon">
-                              <MoreHorizontal className="w-4 h-4" />
+                            <Button variant="outline" size="sm" onClick={() => openEditRoles(user)}>
+                              <Edit className="w-4 h-4 mr-1" />
+                              Edit Roles
                             </Button>
                           </TableCell>
                         </TableRow>
                       ))}
+                      {filteredUsers.length === 0 && (
+                        <TableRow>
+                          <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                            No users found
+                          </TableCell>
+                        </TableRow>
+                      )}
                     </TableBody>
                   </Table>
                 </div>
@@ -217,31 +388,70 @@ export default function Admin() {
             </Card>
           </TabsContent>
 
-          {/* Roles Tab */}
+          {/* Lead Sources Tab */}
           <TabsContent value="roles" className="space-y-4">
             <Card>
               <CardHeader>
-                <CardTitle>Role Permissions</CardTitle>
-                <CardDescription>Configure access levels for each role</CardDescription>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle>Lead Sources</CardTitle>
+                    <CardDescription>Manage where your leads come from</CardDescription>
+                  </div>
+                  <Dialog open={addLeadSourceOpen} onOpenChange={setAddLeadSourceOpen}>
+                    <DialogTrigger asChild>
+                      <Button className="gradient-valoa text-primary-foreground">
+                        <Plus className="w-4 h-4 mr-2" />
+                        Add Lead Source
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Add Lead Source</DialogTitle>
+                      </DialogHeader>
+                      <form onSubmit={handleAddLeadSource} className="space-y-4">
+                        <div className="space-y-2">
+                          <Label>Source Name</Label>
+                          <Input
+                            value={newLeadSourceName}
+                            onChange={(e) => setNewLeadSourceName(e.target.value)}
+                            placeholder="e.g., Referral, Web, Door Knock"
+                          />
+                        </div>
+                        <div className="flex justify-end gap-2">
+                          <Button type="button" variant="outline" onClick={() => setAddLeadSourceOpen(false)}>
+                            Cancel
+                          </Button>
+                          <Button type="submit" className="gradient-valoa text-primary-foreground">
+                            Add Source
+                          </Button>
+                        </div>
+                      </form>
+                    </DialogContent>
+                  </Dialog>
+                </div>
               </CardHeader>
               <CardContent>
-                <div className="grid gap-4">
-                  {Object.entries(roleLabels).map(([role, label]) => (
-                    <div key={role} className="flex items-center justify-between p-4 rounded-lg border border-border">
-                      <div className="flex items-center gap-3">
-                        <Badge variant="outline" className={roleColors[role as UserRole]}>
-                          {label}
-                        </Badge>
-                        <span className="text-sm text-muted-foreground">
-                          {mockUsers.filter(u => u.roles.includes(role as UserRole)).length} users
-                        </span>
+                <div className="space-y-3">
+                  {leadSources.length === 0 ? (
+                    <p className="text-muted-foreground text-center py-8">No lead sources configured</p>
+                  ) : (
+                    leadSources.map((source) => (
+                      <div key={source.id} className="flex items-center justify-between p-4 rounded-lg border border-border">
+                        <div>
+                          <p className="font-medium">{source.name}</p>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <Switch
+                            checked={source.is_active}
+                            onCheckedChange={(checked) => handleToggleLeadSource(source.id, checked)}
+                          />
+                          <Badge variant={source.is_active ? "default" : "secondary"} className={source.is_active ? "bg-green-600/20 text-green-400 border-green-600/30" : ""}>
+                            {source.is_active ? "Active" : "Inactive"}
+                          </Badge>
+                        </div>
                       </div>
-                      <Button variant="outline" size="sm">
-                        <Edit className="w-4 h-4 mr-1" />
-                        Configure
-                      </Button>
-                    </div>
-                  ))}
+                    ))
+                  )}
                 </div>
               </CardContent>
             </Card>
@@ -351,55 +561,89 @@ export default function Admin() {
             </div>
           </TabsContent>
 
-          {/* Scripts Tab */}
-          <TabsContent value="scripts" className="space-y-4">
+          {/* Email Templates Tab */}
+          <TabsContent value="templates" className="space-y-4">
             <Card>
               <CardHeader>
                 <div className="flex items-center justify-between">
                   <div>
-                    <CardTitle>Call Scripts</CardTitle>
-                    <CardDescription>Manage customer service call scripts</CardDescription>
+                    <CardTitle>Email Templates</CardTitle>
+                    <CardDescription>Manage email templates for customer communications</CardDescription>
                   </div>
                   <Button className="gradient-valoa text-primary-foreground">
                     <Plus className="w-4 h-4 mr-2" />
-                    New Script
+                    New Template
                   </Button>
                 </div>
               </CardHeader>
               <CardContent>
                 <div className="space-y-3">
-                  {[
-                    { name: 'Welcome Call', description: 'Initial customer onboarding call', active: true },
-                    { name: 'Schedule Site Survey', description: 'Coordinate site survey appointment', active: true },
-                    { name: 'Schedule Install', description: 'Coordinate installation date', active: true },
-                    { name: 'Mid-Install Update', description: 'Check in during installation', active: true },
-                    { name: 'Post-Install Survey', description: 'Collect feedback after installation', active: true },
-                    { name: 'PTO Call', description: 'Notify customer of Permission to Operate', active: true },
-                    { name: 'Docs/Info Needed', description: 'Request missing documentation', active: true },
-                    { name: 'Schedule Service', description: 'Coordinate service appointments', active: true },
-                    { name: 'Misc Call Required', description: 'General follow-up calls', active: false },
-                  ].map((script) => (
-                    <div key={script.name} className="flex items-center justify-between p-4 rounded-lg border border-border hover:bg-secondary/50 transition-colors">
-                      <div>
-                        <p className="font-medium text-foreground">{script.name}</p>
-                        <p className="text-sm text-muted-foreground">{script.description}</p>
+                  {emailTemplates.length === 0 ? (
+                    <p className="text-muted-foreground text-center py-8">No email templates configured</p>
+                  ) : (
+                    emailTemplates.map((template) => (
+                      <div key={template.id} className="flex items-center justify-between p-4 rounded-lg border border-border hover:bg-secondary/50 transition-colors">
+                        <div>
+                          <p className="font-medium text-foreground">{template.name}</p>
+                          <p className="text-sm text-muted-foreground">{template.description || template.subject}</p>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <Badge variant={template.is_active ? "default" : "secondary"} className={template.is_active ? "bg-green-600/20 text-green-400 border-green-600/30" : ""}>
+                            {template.is_active ? "Active" : "Inactive"}
+                          </Badge>
+                          <Button variant="ghost" size="sm">
+                            <Edit className="w-4 h-4" />
+                          </Button>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-3">
-                        <Badge variant={script.active ? "default" : "secondary"} className={script.active ? "bg-green-600/20 text-green-400 border-green-600/30" : ""}>
-                          {script.active ? "Active" : "Inactive"}
-                        </Badge>
-                        <Button variant="ghost" size="sm">
-                          <Edit className="w-4 h-4" />
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
+                    ))
+                  )}
                 </div>
               </CardContent>
             </Card>
           </TabsContent>
         </Tabs>
       </div>
+
+      {/* Edit Roles Dialog */}
+      <Dialog open={editRolesOpen} onOpenChange={setEditRolesOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit User Roles</DialogTitle>
+            <DialogDescription>
+              {selectedUser?.first_name} {selectedUser?.last_name} ({selectedUser?.email})
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              {(Object.keys(roleLabels) as AppRole[]).map((role) => (
+                <label 
+                  key={role} 
+                  className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
+                    selectedRoles.includes(role) 
+                      ? 'border-valoa-teal bg-valoa-teal/10' 
+                      : 'border-border hover:bg-secondary/50'
+                  }`}
+                >
+                  <Checkbox 
+                    checked={selectedRoles.includes(role)}
+                    onCheckedChange={() => handleRoleToggle(role)}
+                  />
+                  <span className="text-sm font-medium">{roleLabels[role]}</span>
+                </label>
+              ))}
+            </div>
+            <div className="flex justify-end gap-3 pt-4">
+              <Button variant="outline" onClick={() => setEditRolesOpen(false)}>
+                Cancel
+              </Button>
+              <Button className="gradient-valoa text-primary-foreground" onClick={handleSaveRoles}>
+                Save Roles
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </MainLayout>
   );
 }

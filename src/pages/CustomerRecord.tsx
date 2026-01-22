@@ -6,12 +6,17 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
+import { 
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { 
   User, 
   Phone, 
@@ -23,10 +28,10 @@ import {
   Send,
   ArrowLeft,
   Wrench,
-  FileText,
   DollarSign,
   AlertCircle,
-  CheckCircle2
+  CheckCircle2,
+  Edit
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -64,11 +69,19 @@ interface Activity {
   content: string;
   created_at: string;
   user_id: string | null;
+  project_id: string | null;
   metadata: unknown;
   profile?: {
     first_name: string | null;
     last_name: string | null;
   };
+}
+
+interface Profile {
+  id: string;
+  first_name: string | null;
+  last_name: string | null;
+  email: string;
 }
 
 const activityIcons: Record<string, React.ReactNode> = {
@@ -89,22 +102,78 @@ const activityColors: Record<string, string> = {
   system: "bg-muted text-muted-foreground"
 };
 
+const INSTALL_STATUSES = [
+  'PENDING WELCOME CALL',
+  'READY FOR SITE SURVEY',
+  'SITE SURVEY SCHEDULED',
+  'REVIEW SITE SURVEY',
+  'READY FOR DESIGN',
+  'SUBMITTED TO DESIGN',
+  'PENDING PERMIT',
+  'ASSIGN & SCHEDULE INSTALL',
+  'ORDER MATERIALS',
+  'INSTALL SCHEDULED',
+  'INSTALL IN PROGRESS',
+  'READY FOR INSPECTION',
+  'AHJ INSPECTION SCHEDULED',
+  'PENDING CONTRACT APPROVAL',
+  'AHJ INSPECTION FAILED',
+  'AHJ RE-INSP. SCHEDULED',
+  'PENDING UTILITY SUBMISSION',
+  'UTILITY INSP. REQUESTED',
+  'UTILITY INSPECTION FAILED',
+  'UTILITY RE-INSP. SCHEDULED',
+  'PENDING PTO',
+  'PENDING FUNDING (M3)',
+  'COMPLETE'
+];
+
+const PERMITTING_STATUSES = [
+  'Verify Approved System Size',
+  'AHJ Discovery',
+  'Pending Design',
+  'Submit to Utility',
+  'Submit Permit Application',
+  'Permit Application Submitted',
+  'Permit Approved',
+  'Schedule Shut-Off',
+  'Pending Install',
+  'Verify/Schedule AHJ Inspection',
+  'Request Utility Inspection',
+  'Utility Inspection Requested',
+  'Utility Inspection Failed',
+  'PTO Granted'
+];
+
 export default function CustomerRecord() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { user, profile } = useAuth();
+  const { user, profile: currentUserProfile } = useAuth();
   const { toast } = useToast();
 
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [activities, setActivities] = useState<Activity[]>([]);
+  const [allProfiles, setAllProfiles] = useState<Profile[]>([]);
   const [newNote, setNewNote] = useState("");
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  
+  // Status update dialog
+  const [statusDialogOpen, setStatusDialogOpen] = useState(false);
+  const [statusType, setStatusType] = useState<'install' | 'permitting'>('install');
+  const [newStatus, setNewStatus] = useState("");
 
   useEffect(() => {
     if (id) fetchData();
   }, [id]);
+
+  useEffect(() => {
+    if (projects.length > 0 && !selectedProjectId) {
+      setSelectedProjectId(projects[0].id);
+    }
+  }, [projects, selectedProjectId]);
 
   const fetchData = async () => {
     setLoading(true);
@@ -131,6 +200,15 @@ export default function CustomerRecord() {
 
       if (projectsError) throw projectsError;
       setProjects(projectsData || []);
+
+      // Fetch all profiles for tagging
+      const { data: profilesData, error: profilesError } = await supabase
+        .from('profiles')
+        .select('id, first_name, last_name, email')
+        .eq('is_active', true);
+
+      if (profilesError) throw profilesError;
+      setAllProfiles(profilesData || []);
 
       // Fetch activities with user profiles
       const { data: activitiesData, error: activitiesError } = await supabase
@@ -169,7 +247,7 @@ export default function CustomerRecord() {
         .from('activities')
         .insert({
           customer_id: id,
-          project_id: projects[0]?.id || null,
+          project_id: selectedProjectId,
           user_id: user.id,
           activity_type: 'note',
           content: newNote.trim()
@@ -194,6 +272,61 @@ export default function CustomerRecord() {
     }
   };
 
+  const handleUpdateStatus = async () => {
+    if (!selectedProjectId || !newStatus) return;
+
+    try {
+      const updateData = statusType === 'install' 
+        ? { install_status: newStatus }
+        : { permitting_status: newStatus };
+
+      const { error } = await supabase
+        .from('projects')
+        .update(updateData)
+        .eq('id', selectedProjectId);
+
+      if (error) throw error;
+
+      toast({ title: "Status updated successfully" });
+      setStatusDialogOpen(false);
+      setNewStatus("");
+      fetchData();
+    } catch (error) {
+      console.error('Error updating status:', error);
+      toast({ title: "Error updating status", variant: "destructive" });
+    }
+  };
+
+  const openStatusDialog = (type: 'install' | 'permitting') => {
+    setStatusType(type);
+    const currentProject = projects.find(p => p.id === selectedProjectId);
+    setNewStatus(type === 'install' ? currentProject?.install_status || '' : currentProject?.permitting_status || '');
+    setStatusDialogOpen(true);
+  };
+
+  // Parse note content to highlight @mentions
+  const parseNoteContent = (content: string) => {
+    const mentionRegex = /@(\w+\s\w+)/g;
+    const parts = content.split(mentionRegex);
+    
+    return parts.map((part, index) => {
+      const isMatch = allProfiles.some(p => `${p.first_name} ${p.last_name}` === part);
+      if (isMatch) {
+        return (
+          <span key={index} className="text-valoa-teal font-medium">
+            @{part}
+          </span>
+        );
+      }
+      return part;
+    });
+  };
+
+  // Filter activities for selected project
+  const projectActivities = selectedProjectId 
+    ? activities.filter(a => a.project_id === selectedProjectId || a.project_id === null)
+    : activities;
+
   if (loading) {
     return (
       <MainLayout>
@@ -214,7 +347,7 @@ export default function CustomerRecord() {
     );
   }
 
-  const mainProject = projects[0];
+  const selectedProject = projects.find(p => p.id === selectedProjectId);
 
   return (
     <MainLayout title={`${customer.first_name} ${customer.last_name}`}>
@@ -282,8 +415,27 @@ export default function CustomerRecord() {
               </CardContent>
             </Card>
 
+            {/* Project Selector (if multiple projects) */}
+            {projects.length > 1 && (
+              <div className="flex items-center gap-4">
+                <Label>Select Project:</Label>
+                <Select value={selectedProjectId || ''} onValueChange={setSelectedProjectId}>
+                  <SelectTrigger className="w-64">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {projects.map(p => (
+                      <SelectItem key={p.id} value={p.id}>
+                        {p.finance_type} - {p.system_size}kW
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
             {/* Project Status */}
-            {mainProject && (
+            {selectedProject && (
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
@@ -294,21 +446,41 @@ export default function CustomerRecord() {
                 <CardContent>
                   <div className="grid sm:grid-cols-3 gap-4">
                     <div className="space-y-2">
-                      <p className="text-sm text-muted-foreground">Install Status</p>
+                      <div className="flex items-center justify-between">
+                        <p className="text-sm text-muted-foreground">Install Status</p>
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="h-6 w-6"
+                          onClick={() => openStatusDialog('install')}
+                        >
+                          <Edit className="w-3 h-3" />
+                        </Button>
+                      </div>
                       <Badge variant="outline" className="bg-valoa-teal/20 text-valoa-teal border-valoa-teal/30">
-                        {mainProject.install_status}
+                        {selectedProject.install_status}
                       </Badge>
                     </div>
                     <div className="space-y-2">
-                      <p className="text-sm text-muted-foreground">Permitting Status</p>
+                      <div className="flex items-center justify-between">
+                        <p className="text-sm text-muted-foreground">Permitting Status</p>
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="h-6 w-6"
+                          onClick={() => openStatusDialog('permitting')}
+                        >
+                          <Edit className="w-3 h-3" />
+                        </Button>
+                      </div>
                       <Badge variant="outline" className="bg-purple-600/20 text-purple-400 border-purple-600/30">
-                        {mainProject.permitting_status}
+                        {selectedProject.permitting_status}
                       </Badge>
                     </div>
                     <div className="space-y-2">
                       <p className="text-sm text-muted-foreground">Funding Milestone</p>
                       <Badge variant="outline" className="bg-valoa-gold/20 text-valoa-gold border-valoa-gold/30">
-                        {mainProject.funding_milestone}
+                        {selectedProject.funding_milestone}
                       </Badge>
                     </div>
                   </div>
@@ -318,15 +490,15 @@ export default function CustomerRecord() {
                   <div className="grid sm:grid-cols-3 gap-4">
                     <div>
                       <p className="text-sm text-muted-foreground">Finance Type</p>
-                      <p className="font-medium capitalize">{mainProject.finance_type}</p>
+                      <p className="font-medium capitalize">{selectedProject.finance_type}</p>
                     </div>
                     <div>
                       <p className="text-sm text-muted-foreground">System Size</p>
-                      <p className="font-medium">{mainProject.system_size} kW</p>
+                      <p className="font-medium">{selectedProject.system_size} kW</p>
                     </div>
                     <div>
                       <p className="text-sm text-muted-foreground">Contract Value</p>
-                      <p className="font-medium">${mainProject.contract_value?.toLocaleString()}</p>
+                      <p className="font-medium">${selectedProject.contract_value?.toLocaleString()}</p>
                     </div>
                   </div>
 
@@ -334,7 +506,7 @@ export default function CustomerRecord() {
                     <Button 
                       variant="outline" 
                       size="sm"
-                      onClick={() => navigate(`/projects/${mainProject.id}`)}
+                      onClick={() => navigate(`/projects/${selectedProject.id}`)}
                     >
                       View Full Details
                     </Button>
@@ -344,23 +516,23 @@ export default function CustomerRecord() {
             )}
           </div>
 
-          {/* Right Column - Activity Feed */}
+          {/* Right Column - Activity Feed / Chat */}
           <div className="space-y-4">
             <Card className="h-[600px] flex flex-col">
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center gap-2">
                   <MessageSquare className="w-5 h-5" />
-                  Activity Feed
+                  Project Chat
                 </CardTitle>
                 <CardDescription>
-                  Notes and updates for this customer
+                  Notes and updates for this project. Use @name to tag team members.
                 </CardDescription>
               </CardHeader>
               <CardContent className="flex-1 flex flex-col">
                 {/* Add Note Form */}
                 <div className="space-y-2 pb-4">
                   <Textarea
-                    placeholder="Add a note..."
+                    placeholder="Add a note... Use @name to tag team members"
                     value={newNote}
                     onChange={(e) => setNewNote(e.target.value)}
                     className="resize-none"
@@ -382,12 +554,12 @@ export default function CustomerRecord() {
                 {/* Activity List */}
                 <ScrollArea className="flex-1 mt-4">
                   <div className="space-y-4 pr-4">
-                    {activities.length === 0 ? (
+                    {projectActivities.length === 0 ? (
                       <p className="text-sm text-muted-foreground text-center py-8">
-                        No activity yet
+                        No activity yet for this project
                       </p>
                     ) : (
-                      activities.map((activity) => (
+                      projectActivities.map((activity) => (
                         <div key={activity.id} className="flex gap-3">
                           <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${activityColors[activity.activity_type]}`}>
                             {activityIcons[activity.activity_type]}
@@ -402,7 +574,7 @@ export default function CustomerRecord() {
                               </span>
                             </div>
                             <p className="text-sm text-muted-foreground break-words">
-                              {activity.content}
+                              {parseNoteContent(activity.content)}
                             </p>
                           </div>
                         </div>
@@ -415,6 +587,38 @@ export default function CustomerRecord() {
           </div>
         </div>
       </div>
+
+      {/* Status Update Dialog */}
+      <Dialog open={statusDialogOpen} onOpenChange={setStatusDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              Update {statusType === 'install' ? 'Install' : 'Permitting'} Status
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>New Status</Label>
+              <Select value={newStatus} onValueChange={setNewStatus}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select status" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(statusType === 'install' ? INSTALL_STATUSES : PERMITTING_STATUSES).map(status => (
+                    <SelectItem key={status} value={status}>{status}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setStatusDialogOpen(false)}>Cancel</Button>
+              <Button className="gradient-valoa text-primary-foreground" onClick={handleUpdateStatus}>
+                Update Status
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </MainLayout>
   );
 }
