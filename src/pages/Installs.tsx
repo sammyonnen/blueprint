@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -30,124 +30,348 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ProjectCard } from "@/components/projects/ProjectCard";
 import { ProjectProgress } from "@/components/projects/ProjectProgress";
 import { 
-  Plus, 
   Search, 
   Calendar, 
   LayoutGrid, 
   List,
-  Filter
+  Loader2
 } from "lucide-react";
-import { 
-  getProjectsWithCustomers, 
-  getProjectsByType, 
-  mockCustomers,
-  mockSubcontractors 
-} from "@/data/mockData";
-import { format } from "date-fns";
+import { format, differenceInDays } from "date-fns";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { EventType } from "@/types";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+
+const EVENT_TYPES = [
+  "Site Survey",
+  "Install",
+  "Inspection",
+  "Service",
+  "Correction"
+];
+
+interface Customer {
+  id: string;
+  first_name: string;
+  last_name: string;
+  address: string;
+  city: string | null;
+  state: string | null;
+  zip: string | null;
+  phone: string | null;
+}
+
+interface Project {
+  id: string;
+  customer_id: string;
+  install_status: string | null;
+  type: string | null;
+  scheduled_install_date: string | null;
+  scheduled_survey_date: string | null;
+  last_status_change: string | null;
+  days_in_status: number | null;
+  assigned_subcontractor_id: string | null;
+  customer?: Customer;
+}
+
+interface Subcontractor {
+  id: string;
+  company_name: string;
+  is_active: boolean | null;
+}
 
 export default function Installs() {
+  const { user } = useAuth();
   const [search, setSearch] = useState("");
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
   const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false);
-  const [selectedCustomer, setSelectedCustomer] = useState("");
-  const [eventType, setEventType] = useState<EventType | "">("");
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   
-  const allProjects = getProjectsWithCustomers();
-  const valoaProjects = getProjectsByType('valoa');
-  const subcontractProjects = getProjectsByType('subcontract');
-  const serviceProjects = getProjectsByType('service');
+  // Data
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [subcontractors, setSubcontractors] = useState<Subcontractor[]>([]);
 
-  const filterProjects = (projects: typeof allProjects) => {
-    if (!search) return projects;
-    const searchLower = search.toLowerCase();
-    return projects.filter(p => 
-      p.customer.firstName.toLowerCase().includes(searchLower) ||
-      p.customer.lastName.toLowerCase().includes(searchLower) ||
-      p.customer.address.toLowerCase().includes(searchLower) ||
-      p.customer.city.toLowerCase().includes(searchLower) ||
-      p.installStatus.toLowerCase().includes(searchLower)
-    );
+  // Schedule Event form state
+  const [selectedCustomerId, setSelectedCustomerId] = useState("");
+  const [eventType, setEventType] = useState("");
+  const [startDateTime, setStartDateTime] = useState("");
+  const [endDateTime, setEndDateTime] = useState("");
+  const [inspectionRequired, setInspectionRequired] = useState("");
+  const [selectedSubcontractorId, setSelectedSubcontractorId] = useState("");
+  const [notes, setNotes] = useState("");
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      // Fetch projects with customer data
+      const { data: projectsData, error: projectsError } = await supabase
+        .from('projects')
+        .select(`
+          id,
+          customer_id,
+          install_status,
+          type,
+          scheduled_install_date,
+          scheduled_survey_date,
+          last_status_change,
+          days_in_status,
+          assigned_subcontractor_id,
+          customer:customers(id, first_name, last_name, address, city, state, zip, phone)
+        `)
+        .order('last_status_change', { ascending: false });
+
+      if (projectsError) throw projectsError;
+      setProjects((projectsData as unknown as Project[]) || []);
+
+      // Fetch all customers for schedule dialog
+      const { data: customersData, error: customersError } = await supabase
+        .from('customers')
+        .select('id, first_name, last_name, address, city, state, zip, phone')
+        .order('last_name');
+
+      if (customersError) throw customersError;
+      setCustomers(customersData || []);
+
+      // Fetch subcontractors
+      const { data: subsData, error: subsError } = await supabase
+        .from('subcontractors')
+        .select('id, company_name, is_active')
+        .eq('is_active', true);
+
+      if (subsError) throw subsError;
+      setSubcontractors(subsData || []);
+    } catch (error: any) {
+      toast.error('Error loading data: ' + error.message);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleScheduleEvent = (e: React.FormEvent) => {
+  const calculateDaysInStatus = (lastChange: string | null, daysStored: number | null): number => {
+    if (daysStored !== null) return daysStored;
+    if (!lastChange) return 0;
+    return differenceInDays(new Date(), new Date(lastChange));
+  };
+
+  const handleScheduleEvent = async (e: React.FormEvent) => {
     e.preventDefault();
-    toast.success("Event scheduled successfully!");
-    setScheduleDialogOpen(false);
-    setSelectedCustomer("");
-    setEventType("");
+    
+    if (!selectedCustomerId || !eventType || !startDateTime || !endDateTime) {
+      toast.error("Please fill in all required fields");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const customer = customers.find(c => c.id === selectedCustomerId);
+      const project = projects.find(p => p.customer_id === selectedCustomerId);
+      
+      if (!customer) {
+        toast.error("Customer not found");
+        return;
+      }
+
+      // Create the event in the database
+      if (project) {
+        const { error: eventError } = await supabase
+          .from('project_events')
+          .insert({
+            project_id: project.id,
+            event_type: eventType.toLowerCase().replace(' ', '_'),
+            scheduled_start: new Date(startDateTime).toISOString(),
+            scheduled_end: new Date(endDateTime).toISOString(),
+            inspection_required: inspectionRequired === 'yes',
+            subcontractor_id: selectedSubcontractorId || null,
+            notes: notes || null,
+            created_by_id: user?.id
+          });
+
+        if (eventError) throw eventError;
+      }
+
+      // Send to Zapier webhook
+      const webhookUrl = 'https://hooks.zapier.com/hooks/catch/20977365/uqzvg1p/';
+      const subcontractor = subcontractors.find(s => s.id === selectedSubcontractorId);
+      
+      await fetch(webhookUrl, {
+        method: 'POST',
+        body: JSON.stringify({
+          customer_name: `${customer.first_name} ${customer.last_name}`,
+          customer_address: `${customer.address}${customer.city ? `, ${customer.city}` : ''}${customer.state ? `, ${customer.state}` : ''} ${customer.zip || ''}`,
+          customer_phone: customer.phone,
+          event_type: eventType,
+          start_date: startDateTime,
+          end_date: endDateTime,
+          inspection_required: inspectionRequired === 'yes',
+          subcontractor: subcontractor?.company_name || 'Valoa Crew',
+          notes: notes
+        }),
+        mode: 'no-cors'
+      });
+
+      toast.success("Event scheduled successfully!");
+      setScheduleDialogOpen(false);
+      resetForm();
+      fetchData();
+    } catch (error: any) {
+      toast.error('Error scheduling event: ' + error.message);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const selectedCustomerData = mockCustomers.find(c => c.id === selectedCustomer);
+  const resetForm = () => {
+    setSelectedCustomerId("");
+    setEventType("");
+    setStartDateTime("");
+    setEndDateTime("");
+    setInspectionRequired("");
+    setSelectedSubcontractorId("");
+    setNotes("");
+  };
 
-  const ProjectTable = ({ projects }: { projects: typeof allProjects }) => (
+  // Filter projects
+  const filterProjects = (projectList: Project[]) => {
+    if (!search) return projectList;
+    const searchLower = search.toLowerCase();
+    return projectList.filter(p => {
+      const customer = p.customer;
+      if (!customer) return false;
+      return (
+        customer.first_name.toLowerCase().includes(searchLower) ||
+        customer.last_name.toLowerCase().includes(searchLower) ||
+        customer.address.toLowerCase().includes(searchLower) ||
+        (customer.city?.toLowerCase().includes(searchLower)) ||
+        (p.install_status?.toLowerCase().includes(searchLower))
+      );
+    });
+  };
+
+  // Group by type
+  const valoaProjects = projects.filter(p => p.type === 'valoa' || !p.type);
+  const subcontractProjects = projects.filter(p => p.type === 'subcontract');
+  const serviceProjects = projects.filter(p => p.type === 'service');
+
+  const selectedCustomer = customers.find(c => c.id === selectedCustomerId);
+
+  const ProjectTable = ({ projectList }: { projectList: Project[] }) => (
     <div className="overflow-x-auto">
       <Table>
         <TableHeader>
           <TableRow>
             <TableHead>Customer</TableHead>
             <TableHead className="hidden md:table-cell">Address</TableHead>
-            <TableHead className="hidden lg:table-cell">State</TableHead>
+            <TableHead className="hidden lg:table-cell">Type</TableHead>
             <TableHead>Status</TableHead>
             <TableHead className="hidden md:table-cell">Scheduled</TableHead>
             <TableHead className="text-right">Days</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          {filterProjects(projects).map((project) => (
-            <TableRow key={project.id} className="cursor-pointer hover:bg-muted/50">
-              <TableCell>
-                <Link to={`/customers/${project.customer.id}`} className="block hover:text-valoa-teal transition-colors">
-                  <div className="font-medium">
-                    {project.customer.firstName} {project.customer.lastName}
+          {filterProjects(projectList).map((project) => {
+            const customer = project.customer;
+            if (!customer) return null;
+            const days = calculateDaysInStatus(project.last_status_change, project.days_in_status);
+            return (
+              <TableRow key={project.id} className="cursor-pointer hover:bg-muted/50">
+                <TableCell>
+                  <Link to={`/customers/${customer.id}`} className="block hover:text-valoa-teal transition-colors">
+                    <div className="font-medium">
+                      {customer.first_name} {customer.last_name}
+                    </div>
+                    <div className="text-xs text-muted-foreground md:hidden">
+                      {customer.city}, {customer.state}
+                    </div>
+                  </Link>
+                </TableCell>
+                <TableCell className="hidden md:table-cell">
+                  {customer.address}
+                </TableCell>
+                <TableCell className="hidden lg:table-cell">
+                  <Badge variant="outline" className="capitalize">
+                    {project.type || 'valoa'}
+                  </Badge>
+                </TableCell>
+                <TableCell>
+                  <div className="max-w-[200px]">
+                    <ProjectProgress status={project.install_status || 'PENDING WELCOME CALL'} size="sm" />
                   </div>
-                  <div className="text-xs text-muted-foreground md:hidden">
-                    {project.customer.city}, {project.customer.state}
-                  </div>
-                </Link>
-              </TableCell>
-              <TableCell className="hidden md:table-cell">
-                {project.customer.address}
-              </TableCell>
-              <TableCell className="hidden lg:table-cell">
-                {project.customer.state}
-              </TableCell>
-              <TableCell>
-                <div className="max-w-[200px]">
-                  <ProjectProgress status={project.installStatus} size="sm" />
-                </div>
-              </TableCell>
-              <TableCell className="hidden md:table-cell">
-                {project.scheduledInstallDate 
-                  ? format(project.scheduledInstallDate, 'MMM d, yyyy')
-                  : '-'}
-              </TableCell>
-              <TableCell className="text-right">
-                <Badge 
-                  variant={project.daysInStatus > 7 ? "destructive" : "secondary"}
-                >
-                  {project.daysInStatus}
-                </Badge>
+                </TableCell>
+                <TableCell className="hidden md:table-cell">
+                  {project.scheduled_install_date 
+                    ? format(new Date(project.scheduled_install_date), 'MMM d, yyyy')
+                    : project.scheduled_survey_date
+                    ? format(new Date(project.scheduled_survey_date), 'MMM d, yyyy')
+                    : '-'}
+                </TableCell>
+                <TableCell className="text-right">
+                  <Badge 
+                    variant={days > 7 ? "destructive" : "secondary"}
+                  >
+                    {days}
+                  </Badge>
+                </TableCell>
+              </TableRow>
+            );
+          })}
+          {filterProjects(projectList).length === 0 && (
+            <TableRow>
+              <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                No projects found
               </TableCell>
             </TableRow>
-          ))}
+          )}
         </TableBody>
       </Table>
     </div>
   );
 
-  const ProjectCards = ({ projects }: { projects: typeof allProjects }) => (
+  const ProjectCards = ({ projectList }: { projectList: Project[] }) => (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-      {filterProjects(projects).map((project) => (
-        <ProjectCard key={project.id} project={project} />
-      ))}
+      {filterProjects(projectList).map((project) => {
+        const customer = project.customer;
+        if (!customer) return null;
+        const days = calculateDaysInStatus(project.last_status_change, project.days_in_status);
+        return (
+          <Card key={project.id} className="hover:border-valoa-teal/50 transition-colors">
+            <CardHeader className="pb-2">
+              <Link to={`/customers/${customer.id}`}>
+                <CardTitle className="text-lg hover:text-valoa-teal transition-colors">
+                  {customer.first_name} {customer.last_name}
+                </CardTitle>
+              </Link>
+              <p className="text-sm text-muted-foreground">{customer.address}</p>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="flex items-center gap-2">
+                <Badge variant="outline" className="capitalize">{project.type || 'valoa'}</Badge>
+                <Badge variant={days > 7 ? "destructive" : "secondary"}>{days} days</Badge>
+              </div>
+              <ProjectProgress status={project.install_status || 'PENDING WELCOME CALL'} size="sm" />
+            </CardContent>
+          </Card>
+        );
+      })}
     </div>
   );
+
+  if (loading) {
+    return (
+      <MainLayout title="Installs">
+        <div className="flex items-center justify-center h-64">
+          <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+        </div>
+      </MainLayout>
+    );
+  }
 
   return (
     <MainLayout title="Installs">
@@ -201,7 +425,7 @@ export default function Installs() {
                   Schedule Event
                 </Button>
               </DialogTrigger>
-              <DialogContent className="max-w-lg">
+              <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                   <DialogTitle>Schedule Event</DialogTitle>
                   <DialogDescription>
@@ -210,76 +434,66 @@ export default function Installs() {
                 </DialogHeader>
                 <form onSubmit={handleScheduleEvent} className="space-y-4">
                   <div className="space-y-2">
-                    <Label>Customer / Project</Label>
-                    <Select value={selectedCustomer} onValueChange={setSelectedCustomer}>
+                    <Label>Customer *</Label>
+                    <Select value={selectedCustomerId} onValueChange={setSelectedCustomerId}>
                       <SelectTrigger>
                         <SelectValue placeholder="Select a customer..." />
                       </SelectTrigger>
                       <SelectContent>
-                        {mockCustomers.map(c => (
+                        {customers.map(c => (
                           <SelectItem key={c.id} value={c.id}>
-                            {c.firstName} {c.lastName} - {c.address}
+                            {c.first_name} {c.last_name} - {c.address}
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                   </div>
 
-                  {selectedCustomerData && (
+                  {selectedCustomer && (
                     <div className="p-3 rounded-lg bg-muted text-sm">
-                      <p className="font-medium">{selectedCustomerData.firstName} {selectedCustomerData.lastName}</p>
-                      <p className="text-muted-foreground">{selectedCustomerData.address}</p>
-                      <p className="text-muted-foreground">{selectedCustomerData.city}, {selectedCustomerData.state} {selectedCustomerData.zip}</p>
-                      <p className="text-muted-foreground">{selectedCustomerData.phone}</p>
+                      <p className="font-medium">{selectedCustomer.first_name} {selectedCustomer.last_name}</p>
+                      <p className="text-muted-foreground">{selectedCustomer.address}</p>
+                      <p className="text-muted-foreground">{selectedCustomer.city}, {selectedCustomer.state} {selectedCustomer.zip}</p>
+                      <p className="text-muted-foreground">{selectedCustomer.phone}</p>
                     </div>
                   )}
 
                   <div className="space-y-2">
-                    <Label>Contractor</Label>
-                    <Select>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select contractor (optional)..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {mockSubcontractors.map(s => (
-                          <SelectItem key={s.id} value={s.id}>
-                            {s.companyName}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label>Event Type</Label>
-                    <Select value={eventType} onValueChange={(v) => setEventType(v as EventType)}>
+                    <Label>Event Type *</Label>
+                    <Select value={eventType} onValueChange={setEventType}>
                       <SelectTrigger>
                         <SelectValue placeholder="Select event type..." />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="install">Install</SelectItem>
-                        <SelectItem value="site_survey">Site Survey</SelectItem>
-                        <SelectItem value="service">Service</SelectItem>
-                        <SelectItem value="correction">Correction</SelectItem>
-                        <SelectItem value="inspection">Inspection</SelectItem>
+                        {EVENT_TYPES.map(type => (
+                          <SelectItem key={type} value={type}>{type}</SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </div>
 
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label>Scheduled Start</Label>
-                      <Input type="datetime-local" />
+                      <Label>Start Date/Time *</Label>
+                      <Input 
+                        type="datetime-local" 
+                        value={startDateTime}
+                        onChange={(e) => setStartDateTime(e.target.value)}
+                      />
                     </div>
                     <div className="space-y-2">
-                      <Label>Scheduled End</Label>
-                      <Input type="datetime-local" />
+                      <Label>Completion Date/Time *</Label>
+                      <Input 
+                        type="datetime-local"
+                        value={endDateTime}
+                        onChange={(e) => setEndDateTime(e.target.value)}
+                      />
                     </div>
                   </div>
 
                   <div className="space-y-2">
                     <Label>Inspection Required?</Label>
-                    <Select>
+                    <Select value={inspectionRequired} onValueChange={setInspectionRequired}>
                       <SelectTrigger>
                         <SelectValue placeholder="Select..." />
                       </SelectTrigger>
@@ -291,15 +505,37 @@ export default function Installs() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label>Additional Details</Label>
-                    <Textarea placeholder="Any notes or special instructions..." />
+                    <Label>Subcontractor</Label>
+                    <Select value={selectedSubcontractorId} onValueChange={setSelectedSubcontractorId}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select subcontractor (optional)..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="">Valoa Crew</SelectItem>
+                        {subcontractors.map(s => (
+                          <SelectItem key={s.id} value={s.id}>
+                            {s.company_name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label>Notes</Label>
+                    <Textarea 
+                      placeholder="Any notes or special instructions..."
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                    />
                   </div>
 
                   <div className="flex justify-end gap-2">
                     <Button type="button" variant="outline" onClick={() => setScheduleDialogOpen(false)}>
                       Cancel
                     </Button>
-                    <Button type="submit" className="gradient-valoa text-primary-foreground">
+                    <Button type="submit" className="gradient-valoa text-primary-foreground" disabled={submitting}>
+                      {submitting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
                       Schedule Event
                     </Button>
                   </div>
@@ -313,7 +549,7 @@ export default function Installs() {
         <Tabs defaultValue="all" className="space-y-4">
           <TabsList className="w-full lg:w-auto">
             <TabsTrigger value="all" className="flex-1 lg:flex-none">
-              All ({allProjects.length})
+              All ({projects.length})
             </TabsTrigger>
             <TabsTrigger value="valoa" className="flex-1 lg:flex-none">
               Valoa ({valoaProjects.length})
@@ -328,33 +564,33 @@ export default function Installs() {
 
           <TabsContent value="all">
             {viewMode === 'table' ? (
-              <ProjectTable projects={allProjects} />
+              <ProjectTable projectList={projects} />
             ) : (
-              <ProjectCards projects={allProjects} />
+              <ProjectCards projectList={projects} />
             )}
           </TabsContent>
 
           <TabsContent value="valoa">
             {viewMode === 'table' ? (
-              <ProjectTable projects={valoaProjects} />
+              <ProjectTable projectList={valoaProjects} />
             ) : (
-              <ProjectCards projects={valoaProjects} />
+              <ProjectCards projectList={valoaProjects} />
             )}
           </TabsContent>
 
           <TabsContent value="subcontract">
             {viewMode === 'table' ? (
-              <ProjectTable projects={subcontractProjects} />
+              <ProjectTable projectList={subcontractProjects} />
             ) : (
-              <ProjectCards projects={subcontractProjects} />
+              <ProjectCards projectList={subcontractProjects} />
             )}
           </TabsContent>
 
           <TabsContent value="service">
             {viewMode === 'table' ? (
-              <ProjectTable projects={serviceProjects} />
+              <ProjectTable projectList={serviceProjects} />
             ) : (
-              <ProjectCards projects={serviceProjects} />
+              <ProjectCards projectList={serviceProjects} />
             )}
           </TabsContent>
         </Tabs>

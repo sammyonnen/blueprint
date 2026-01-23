@@ -4,14 +4,14 @@ import { getInstallProgress, getStatusColor } from "@/lib/statusUtils";
 import { cn } from "@/lib/utils";
 
 interface ProjectProgressProps {
-  status: InstallStatus;
+  status: string;
   showLabel?: boolean;
   size?: 'sm' | 'md' | 'lg';
 }
 
 export function ProjectProgress({ status, showLabel = true, size = 'md' }: ProjectProgressProps) {
-  const progress = getInstallProgress(status);
-  const colorClass = getStatusColor(status);
+  const progress = getInstallProgress(status as InstallStatus);
+  const colorClass = getStatusColor(status as InstallStatus);
 
   const heightClass = {
     sm: 'h-1.5',
