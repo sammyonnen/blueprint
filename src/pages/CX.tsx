@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { 
   Phone, 
   PhoneIncoming, 
@@ -17,42 +21,324 @@ import {
   Search,
   CheckCircle2,
   ClipboardList,
-  MessageSquare
+  MessageSquare,
+  Users,
+  Clock,
+  AlertCircle,
+  Edit2
 } from "lucide-react";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { format, differenceInDays, parseISO } from "date-fns";
+import { Link } from "react-router-dom";
 
-// Mock customer data for lookup
-const mockCustomers = [
-  { id: "1", name: "Johnson Residence", address: "123 Oak St, Chicago, IL", phone: "(312) 555-0101" },
-  { id: "2", name: "Martinez Family", address: "456 Maple Ave, Naperville, IL", phone: "(630) 555-0202" },
-  { id: "3", name: "Thompson Solar", address: "789 Pine Rd, Evanston, IL", phone: "(847) 555-0303" },
-  { id: "4", name: "Williams Home", address: "321 Elm St, Aurora, IL", phone: "(630) 555-0404" },
+// Next Call Needed options
+const NEXT_CALL_OPTIONS = [
+  "Docs/Info Needed",
+  "Misc. Call Required",
+  "Schedule Service",
+  "Welcome Call",
+  "Schedule Site Survey",
+  "Schedule Install",
+  "Mid-Install Update",
+  "Post-Install Survey",
+  "PTO Call"
 ];
 
-export default function CustomerService() {
+interface Customer {
+  id: string;
+  first_name: string;
+  last_name: string;
+  email: string | null;
+  phone: string | null;
+  address: string;
+  city: string | null;
+  state: string | null;
+  is_lead: boolean | null;
+  next_call_needed: string | null;
+  next_call_notes: string | null;
+  last_contacted_at: string | null;
+  assigned_rep_id: string | null;
+}
+
+interface Project {
+  id: string;
+  customer_id: string;
+  finance_type: string | null;
+  system_size: number | null;
+}
+
+interface CallbackTask {
+  id: string;
+  customer_id: string;
+  due_at: string;
+  assigned_to: string | null;
+  status: string;
+  notes: string | null;
+}
+
+interface Profile {
+  id: string;
+  first_name: string | null;
+  last_name: string | null;
+}
+
+export default function CX() {
+  const { user, profile } = useAuth();
+  const [activeTab, setActiveTab] = useState("all-customers");
+  
+  // All Customers tab state
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [profiles, setProfiles] = useState<Profile[]>([]);
+  const [loading, setLoading] = useState(true);
   const [customerSearch, setCustomerSearch] = useState("");
-  const [selectedCustomer, setSelectedCustomer] = useState<typeof mockCustomers[0] | null>(null);
+  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
+  
+  // Dashboard state
+  const [overdueDays, setOverdueDays] = useState(14);
+  const [callbackTasks, setCallbackTasks] = useState<CallbackTask[]>([]);
+  
+  // Call logging state
   const [outboundCallType, setOutboundCallType] = useState<string>("");
   const [incomingCallType, setIncomingCallType] = useState<string>("");
   
-  const filteredCustomers = mockCustomers.filter(c => 
-    c.name.toLowerCase().includes(customerSearch.toLowerCase()) ||
-    c.address.toLowerCase().includes(customerSearch.toLowerCase())
-  );
+  // Callback promise state (for incoming calls)
+  const [callbackPromised, setCallbackPromised] = useState(false);
+  const [callbackDueDate, setCallbackDueDate] = useState("");
+  const [callbackDueTime, setCallbackDueTime] = useState("");
+  const [callbackNotes, setCallbackNotes] = useState("");
+  
+  // Edit Next Call dialog
+  const [editNextCallOpen, setEditNextCallOpen] = useState(false);
+  const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
+  const [nextCallValue, setNextCallValue] = useState("");
+  const [nextCallNotesValue, setNextCallNotesValue] = useState("");
+  
+  // Mark call complete option
+  const [clearNextCallOnSave, setClearNextCallOnSave] = useState(false);
 
-  const handleSubmitOutbound = (e: React.FormEvent) => {
-    e.preventDefault();
-    toast.success("Outbound call logged successfully!");
-    setSelectedCustomer(null);
-    setOutboundCallType("");
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      // Fetch customers (not leads)
+      const { data: customersData, error: customersError } = await supabase
+        .from('customers')
+        .select('*')
+        .or('is_lead.is.null,is_lead.eq.false')
+        .order('last_name');
+      
+      if (customersError) throw customersError;
+      setCustomers(customersData || []);
+
+      // Fetch projects for panel type
+      const { data: projectsData, error: projectsError } = await supabase
+        .from('projects')
+        .select('id, customer_id, finance_type, system_size');
+      
+      if (projectsError) throw projectsError;
+      setProjects(projectsData || []);
+
+      // Fetch profiles for sales rep names
+      const { data: profilesData, error: profilesError } = await supabase
+        .from('profiles')
+        .select('id, first_name, last_name');
+      
+      if (profilesError) throw profilesError;
+      setProfiles(profilesData || []);
+
+      // Fetch callback tasks
+      const { data: tasksData, error: tasksError } = await supabase
+        .from('callback_tasks')
+        .select('*')
+        .order('due_at');
+      
+      if (tasksError) throw tasksError;
+      setCallbackTasks(tasksData || []);
+
+    } catch (error: any) {
+      toast.error('Error loading data: ' + error.message);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleSubmitIncoming = (e: React.FormEvent) => {
-    e.preventDefault();
-    toast.success("Incoming call logged successfully!");
-    setSelectedCustomer(null);
-    setIncomingCallType("");
+  const getRepName = (repId: string | null) => {
+    if (!repId) return '—';
+    const rep = profiles.find(p => p.id === repId);
+    return rep ? `${rep.first_name || ''} ${rep.last_name || ''}`.trim() || '—' : '—';
   };
+
+  const getCustomerProject = (customerId: string) => {
+    return projects.find(p => p.customer_id === customerId);
+  };
+
+  const getCustomerById = (id: string) => {
+    return customers.find(c => c.id === id);
+  };
+
+  const filteredCustomers = customers.filter(c => {
+    const searchLower = customerSearch.toLowerCase();
+    return (
+      `${c.first_name} ${c.last_name}`.toLowerCase().includes(searchLower) ||
+      c.address.toLowerCase().includes(searchLower)
+    );
+  });
+
+  const overdueCustomers = customers.filter(c => {
+    if (!c.last_contacted_at) return true;
+    const daysSince = differenceInDays(new Date(), parseISO(c.last_contacted_at));
+    return daysSince >= overdueDays;
+  });
+
+  const openCallbackTasks = callbackTasks.filter(t => t.status === 'Open');
+
+  const handleSelectCustomer = (customer: Customer) => {
+    setSelectedCustomer(customer);
+    setActiveTab("outbound");
+  };
+
+  const handleEditNextCall = (customer: Customer) => {
+    setEditingCustomer(customer);
+    setNextCallValue(customer.next_call_needed || "");
+    setNextCallNotesValue(customer.next_call_notes || "");
+    setEditNextCallOpen(true);
+  };
+
+  const handleSaveNextCall = async () => {
+    if (!editingCustomer) return;
+    
+    try {
+      const { error } = await supabase
+        .from('customers')
+        .update({
+          next_call_needed: nextCallValue || null,
+          next_call_notes: nextCallNotesValue || null
+        })
+        .eq('id', editingCustomer.id);
+      
+      if (error) throw error;
+      
+      toast.success('Next call updated');
+      setEditNextCallOpen(false);
+      fetchData();
+    } catch (error: any) {
+      toast.error('Error updating: ' + error.message);
+    }
+  };
+
+  const handleMarkCallbackComplete = async (taskId: string) => {
+    try {
+      const { error } = await supabase
+        .from('callback_tasks')
+        .update({ status: 'Completed' })
+        .eq('id', taskId);
+      
+      if (error) throw error;
+      toast.success('Callback marked complete');
+      fetchData();
+    } catch (error: any) {
+      toast.error('Error: ' + error.message);
+    }
+  };
+
+  const handleSubmitOutbound = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedCustomer) return;
+
+    try {
+      const { error: callError } = await supabase
+        .from('call_logs')
+        .insert({
+          customer_id: selectedCustomer.id,
+          call_type: 'outbound',
+          script_type: outboundCallType,
+          called_by_id: user?.id,
+          called_at: new Date().toISOString()
+        });
+      
+      if (callError) throw callError;
+
+      if (clearNextCallOnSave) {
+        await supabase
+          .from('customers')
+          .update({ next_call_needed: null, next_call_notes: null })
+          .eq('id', selectedCustomer.id);
+      }
+
+      toast.success("Outbound call logged successfully!");
+      setSelectedCustomer(null);
+      setOutboundCallType("");
+      setClearNextCallOnSave(false);
+      fetchData();
+    } catch (error: any) {
+      toast.error('Error logging call: ' + error.message);
+    }
+  };
+
+  const handleSubmitIncoming = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedCustomer) return;
+
+    try {
+      const { data: callData, error: callError } = await supabase
+        .from('call_logs')
+        .insert({
+          customer_id: selectedCustomer.id,
+          call_type: 'incoming',
+          incoming_type: incomingCallType,
+          called_by_id: user?.id,
+          called_at: new Date().toISOString()
+        })
+        .select()
+        .single();
+      
+      if (callError) throw callError;
+
+      if (callbackPromised && callbackDueDate && callbackDueTime) {
+        const dueAt = new Date(`${callbackDueDate}T${callbackDueTime}`);
+        const { error: taskError } = await supabase
+          .from('callback_tasks')
+          .insert({
+            customer_id: selectedCustomer.id,
+            related_call_id: callData.id,
+            task_type: 'Callback',
+            due_at: dueAt.toISOString(),
+            assigned_to: user?.id,
+            status: 'Open',
+            notes: callbackNotes || null
+          });
+        
+        if (taskError) throw taskError;
+      }
+
+      if (clearNextCallOnSave) {
+        await supabase
+          .from('customers')
+          .update({ next_call_needed: null, next_call_notes: null })
+          .eq('id', selectedCustomer.id);
+      }
+
+      toast.success("Incoming call logged successfully!");
+      setSelectedCustomer(null);
+      setIncomingCallType("");
+      setCallbackPromised(false);
+      setCallbackDueDate("");
+      setCallbackDueTime("");
+      setCallbackNotes("");
+      setClearNextCallOnSave(false);
+      fetchData();
+    } catch (error: any) {
+      toast.error('Error logging call: ' + error.message);
+    }
+  };
+
+  const agentName = profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : 'Agent';
 
   return (
     <MainLayout>
@@ -63,26 +349,255 @@ export default function CustomerService() {
             <div className="w-10 h-10 rounded-lg bg-valoa-gold/20 flex items-center justify-center">
               <Phone className="w-5 h-5 text-valoa-gold" />
             </div>
-            <h1 className="text-3xl font-bold text-foreground">Customer Service</h1>
+            <h1 className="text-3xl font-bold text-foreground">CX</h1>
           </div>
           <p className="text-muted-foreground">
-            Log customer calls and manage service interactions
+            Customer experience management and call logging
           </p>
         </div>
 
-        <Tabs defaultValue="outbound" className="space-y-6">
-          <TabsList className="grid w-full max-w-md grid-cols-2">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+          <TabsList className="grid w-full max-w-lg grid-cols-3">
+            <TabsTrigger value="all-customers" className="flex items-center gap-2">
+              <Users className="w-4 h-4" />
+              All Customers
+            </TabsTrigger>
             <TabsTrigger value="outbound" className="flex items-center gap-2">
               <PhoneOutgoing className="w-4 h-4" />
-              Log Outbound Call
+              Log Outbound
             </TabsTrigger>
             <TabsTrigger value="incoming" className="flex items-center gap-2">
               <PhoneIncoming className="w-4 h-4" />
-              Log Incoming Call
+              Log Incoming
             </TabsTrigger>
           </TabsList>
 
-          {/* Outbound Calls Tab */}
+          {/* ALL CUSTOMERS TAB */}
+          <TabsContent value="all-customers">
+            {/* Dashboard Cards */}
+            <div className="grid md:grid-cols-2 gap-6 mb-6">
+              {/* Overdue Contacts */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-lg">
+                    <Clock className="w-5 h-5 text-valoa-orange" />
+                    Overdue Contacts
+                  </CardTitle>
+                  <CardDescription className="flex items-center gap-2">
+                    <span>Customers not contacted in</span>
+                    <Input
+                      type="number"
+                      value={overdueDays}
+                      onChange={(e) => setOverdueDays(parseInt(e.target.value) || 14)}
+                      className="w-16 h-8"
+                      min={1}
+                    />
+                    <span>days</span>
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2 max-h-48 overflow-y-auto">
+                    {overdueCustomers.slice(0, 5).map(customer => {
+                      const daysSince = customer.last_contacted_at 
+                        ? differenceInDays(new Date(), parseISO(customer.last_contacted_at))
+                        : '∞';
+                      return (
+                        <div key={customer.id} className="flex items-center justify-between p-2 rounded-lg bg-muted/50">
+                          <div>
+                            <p className="font-medium text-sm">{customer.first_name} {customer.last_name}</p>
+                            <p className="text-xs text-muted-foreground">{daysSince} days since contact</p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <a href={`tel:${customer.phone}`} className="text-valoa-teal hover:underline text-sm">
+                              {customer.phone || '—'}
+                            </a>
+                            <Button size="sm" variant="outline" onClick={() => handleSelectCustomer(customer)}>
+                              Select
+                            </Button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                    {overdueCustomers.length === 0 && (
+                      <p className="text-muted-foreground text-sm">No overdue contacts</p>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Callbacks Needed */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-lg">
+                    <AlertCircle className="w-5 h-5 text-valoa-teal" />
+                    Callbacks Needed
+                  </CardTitle>
+                  <CardDescription>Upcoming and past-due callbacks</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2 max-h-48 overflow-y-auto">
+                    {openCallbackTasks.slice(0, 5).map(task => {
+                      const customer = getCustomerById(task.customer_id);
+                      const isPastDue = new Date(task.due_at) < new Date();
+                      const assignedAgent = profiles.find(p => p.id === task.assigned_to);
+                      return (
+                        <div key={task.id} className={`flex items-center justify-between p-2 rounded-lg ${isPastDue ? 'bg-destructive/10' : 'bg-muted/50'}`}>
+                          <div>
+                            <p className="font-medium text-sm">
+                              {customer ? `${customer.first_name} ${customer.last_name}` : 'Unknown'}
+                            </p>
+                            <p className={`text-xs ${isPastDue ? 'text-destructive' : 'text-muted-foreground'}`}>
+                              Due: {format(new Date(task.due_at), 'MMM d, h:mm a')}
+                              {assignedAgent && ` • ${assignedAgent.first_name}`}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Button 
+                              size="sm" 
+                              variant="outline" 
+                              onClick={() => customer && handleSelectCustomer(customer)}
+                            >
+                              Select
+                            </Button>
+                            <Button 
+                              size="sm" 
+                              variant="secondary"
+                              onClick={() => handleMarkCallbackComplete(task.id)}
+                            >
+                              <CheckCircle2 className="w-3 h-3" />
+                            </Button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                    {openCallbackTasks.length === 0 && (
+                      <p className="text-muted-foreground text-sm">No pending callbacks</p>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* All Customers Table */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <Users className="w-5 h-5" />
+                  All Customers
+                </CardTitle>
+                <div className="flex items-center gap-4 mt-2">
+                  <div className="relative flex-1 max-w-md">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Search by name or address..."
+                      value={customerSearch}
+                      onChange={(e) => setCustomerSearch(e.target.value)}
+                      className="pl-10"
+                    />
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent>
+                {loading ? (
+                  <div className="text-center py-8 text-muted-foreground">Loading customers...</div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Name</TableHead>
+                          <TableHead>Last Contacted</TableHead>
+                          <TableHead>Address</TableHead>
+                          <TableHead>Phone</TableHead>
+                          <TableHead>Sales Rep</TableHead>
+                          <TableHead>Finance Partner</TableHead>
+                          <TableHead>Next Call Needed</TableHead>
+                          <TableHead></TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {filteredCustomers.map((customer) => {
+                          const project = getCustomerProject(customer.id);
+                          return (
+                            <TableRow 
+                              key={customer.id} 
+                              className="cursor-pointer hover:bg-muted/50"
+                              onClick={() => handleSelectCustomer(customer)}
+                            >
+                              <TableCell className="font-medium">
+                                <Link 
+                                  to={`/customers/${customer.id}`}
+                                  className="text-valoa-teal hover:underline"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  {customer.first_name} {customer.last_name}
+                                </Link>
+                              </TableCell>
+                              <TableCell>
+                                {customer.last_contacted_at 
+                                  ? format(parseISO(customer.last_contacted_at), 'MMM d, yyyy')
+                                  : '—'}
+                              </TableCell>
+                              <TableCell className="text-muted-foreground">
+                                {customer.address}
+                                {customer.city && `, ${customer.city}`}
+                              </TableCell>
+                              <TableCell>
+                                <a 
+                                  href={`tel:${customer.phone}`} 
+                                  className="text-valoa-teal hover:underline"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  {customer.phone || '—'}
+                                </a>
+                              </TableCell>
+                              <TableCell>{getRepName(customer.assigned_rep_id)}</TableCell>
+                              <TableCell>{project?.finance_type || '—'}</TableCell>
+                              <TableCell>
+                                <div className="flex items-center gap-2">
+                                  {customer.next_call_needed ? (
+                                    <Badge variant="secondary">{customer.next_call_needed}</Badge>
+                                  ) : (
+                                    <span className="text-muted-foreground">—</span>
+                                  )}
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleEditNextCall(customer);
+                                    }}
+                                  >
+                                    <Edit2 className="w-3 h-3" />
+                                  </Button>
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                <Button 
+                                  size="sm" 
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleSelectCustomer(customer);
+                                  }}
+                                >
+                                  Select
+                                </Button>
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                    {filteredCustomers.length === 0 && (
+                      <p className="text-center py-8 text-muted-foreground">No customers found</p>
+                    )}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* OUTBOUND CALLS TAB */}
           <TabsContent value="outbound">
             <div className="grid lg:grid-cols-3 gap-6">
               {/* Customer Lookup */}
@@ -101,7 +616,7 @@ export default function CustomerService() {
                     onChange={(e) => setCustomerSearch(e.target.value)}
                   />
                   <div className="space-y-2 max-h-64 overflow-y-auto">
-                    {filteredCustomers.map((customer) => (
+                    {filteredCustomers.slice(0, 10).map((customer) => (
                       <div
                         key={customer.id}
                         onClick={() => setSelectedCustomer(customer)}
@@ -111,7 +626,7 @@ export default function CustomerService() {
                             : "border-border hover:border-valoa-gold/50"
                         }`}
                       >
-                        <p className="font-medium text-foreground">{customer.name}</p>
+                        <p className="font-medium text-foreground">{customer.first_name} {customer.last_name}</p>
                         <p className="text-sm text-muted-foreground">{customer.address}</p>
                         <p className="text-sm text-valoa-mint">{customer.phone}</p>
                       </div>
@@ -129,7 +644,7 @@ export default function CustomerService() {
                   </CardTitle>
                   <CardDescription>
                     {selectedCustomer 
-                      ? `Logging call for: ${selectedCustomer.name}` 
+                      ? `Logging call for: ${selectedCustomer.first_name} ${selectedCustomer.last_name}` 
                       : "Select a customer to begin"}
                   </CardDescription>
                 </CardHeader>
@@ -160,159 +675,40 @@ export default function CustomerService() {
                       </RadioGroup>
                     </div>
 
-                    {/* PTO Form */}
-                    {outboundCallType === "pto" && (
-                      <div className="space-y-4 p-4 rounded-lg bg-muted/50 border border-border">
-                        <h3 className="font-semibold text-valoa-gold">PTO Call Checklist</h3>
-                        <div className="space-y-3">
-                          <div className="flex items-center space-x-2">
-                            <Checkbox id="pto-confirmed" />
-                            <Label htmlFor="pto-confirmed">Confirmed PTO received from utility</Label>
-                          </div>
-                          <div className="flex items-center space-x-2">
-                            <Checkbox id="pto-system-on" />
-                            <Label htmlFor="pto-system-on">System is operational</Label>
-                          </div>
-                          <div className="flex items-center space-x-2">
-                            <Checkbox id="pto-monitoring" />
-                            <Label htmlFor="pto-monitoring">Monitoring app walkthrough completed</Label>
-                          </div>
-                          <div className="flex items-center space-x-2">
-                            <Checkbox id="pto-warranty" />
-                            <Label htmlFor="pto-warranty">Warranty information reviewed</Label>
-                          </div>
-                          <div className="flex items-center space-x-2">
-                            <Checkbox id="pto-questions" />
-                            <Label htmlFor="pto-questions">Customer questions addressed</Label>
-                          </div>
-                        </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="pto-notes">Additional Notes</Label>
-                          <Textarea id="pto-notes" placeholder="Any additional details..." />
-                        </div>
-                      </div>
+                    {/* WELCOME CALL SCRIPT */}
+                    {outboundCallType === "welcome" && selectedCustomer && (
+                      <WelcomeCallScript 
+                        customer={selectedCustomer} 
+                        agentName={agentName}
+                        project={getCustomerProject(selectedCustomer.id)}
+                        salesRepName={getRepName(selectedCustomer.assigned_rep_id)}
+                      />
                     )}
 
-                    {/* Post-Install Survey Form */}
-                    {outboundCallType === "post-install" && (
-                      <div className="space-y-4 p-4 rounded-lg bg-muted/50 border border-border">
-                        <h3 className="font-semibold text-valoa-gold">Post-Install Survey</h3>
-                        <div className="space-y-4">
-                          <div className="space-y-2">
-                            <Label>Overall satisfaction (1-10)</Label>
-                            <Select>
-                              <SelectTrigger>
-                                <SelectValue placeholder="Select rating" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {[1,2,3,4,5,6,7,8,9,10].map(n => (
-                                  <SelectItem key={n} value={n.toString()}>{n}</SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div className="space-y-2">
-                            <Label>Installation crew rating (1-10)</Label>
-                            <Select>
-                              <SelectTrigger>
-                                <SelectValue placeholder="Select rating" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {[1,2,3,4,5,6,7,8,9,10].map(n => (
-                                  <SelectItem key={n} value={n.toString()}>{n}</SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div className="space-y-2">
-                            <Label>Sales experience rating (1-10)</Label>
-                            <Select>
-                              <SelectTrigger>
-                                <SelectValue placeholder="Select rating" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {[1,2,3,4,5,6,7,8,9,10].map(n => (
-                                  <SelectItem key={n} value={n.toString()}>{n}</SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div className="flex items-center space-x-2">
-                            <Checkbox id="survey-referral" />
-                            <Label htmlFor="survey-referral">Would refer to friends/family</Label>
-                          </div>
-                          <div className="space-y-2">
-                            <Label htmlFor="survey-feedback">Customer Feedback</Label>
-                            <Textarea id="survey-feedback" placeholder="What did the customer say?" />
-                          </div>
-                        </div>
-                      </div>
+                    {/* POST-INSTALL SURVEY SCRIPT */}
+                    {outboundCallType === "post-install" && selectedCustomer && (
+                      <PostInstallSurveyScript agentName={agentName} />
                     )}
 
-                    {/* Welcome Call Form */}
-                    {outboundCallType === "welcome" && (
-                      <div className="space-y-4 p-4 rounded-lg bg-muted/50 border border-border">
-                        <h3 className="font-semibold text-valoa-gold">Welcome Call Checklist</h3>
-                        <div className="space-y-3">
-                          <div className="flex items-center space-x-2">
-                            <Checkbox id="welcome-intro" />
-                            <Label htmlFor="welcome-intro">Introduced self and company</Label>
-                          </div>
-                          <div className="flex items-center space-x-2">
-                            <Checkbox id="welcome-timeline" />
-                            <Label htmlFor="welcome-timeline">Explained installation timeline</Label>
-                          </div>
-                          <div className="flex items-center space-x-2">
-                            <Checkbox id="welcome-expectations" />
-                            <Label htmlFor="welcome-expectations">Set expectations for next steps</Label>
-                          </div>
-                          <div className="flex items-center space-x-2">
-                            <Checkbox id="welcome-contact" />
-                            <Label htmlFor="welcome-contact">Provided contact information</Label>
-                          </div>
-                          <div className="flex items-center space-x-2">
-                            <Checkbox id="welcome-questions" />
-                            <Label htmlFor="welcome-questions">Answered initial questions</Label>
-                          </div>
-                        </div>
-                        <div className="space-y-2">
-                          <Label>Customer's mood/reception</Label>
-                          <Select>
-                            <SelectTrigger>
-                              <SelectValue placeholder="Select mood" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="very-positive">Very Positive</SelectItem>
-                              <SelectItem value="positive">Positive</SelectItem>
-                              <SelectItem value="neutral">Neutral</SelectItem>
-                              <SelectItem value="concerned">Has Concerns</SelectItem>
-                              <SelectItem value="negative">Negative</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="welcome-notes">Notes</Label>
-                          <Textarea id="welcome-notes" placeholder="Any concerns or questions raised..." />
-                        </div>
-                      </div>
+                    {/* PTO CALL SCRIPT */}
+                    {outboundCallType === "pto" && selectedCustomer && (
+                      <PTOCallScript 
+                        customer={selectedCustomer} 
+                        agentName={agentName} 
+                      />
                     )}
 
-                    {/* Call Outcome */}
-                    {outboundCallType && (
-                      <div className="space-y-3">
-                        <Label>Call Outcome</Label>
-                        <Select>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select outcome" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="completed">Completed Successfully</SelectItem>
-                            <SelectItem value="voicemail">Left Voicemail</SelectItem>
-                            <SelectItem value="no-answer">No Answer</SelectItem>
-                            <SelectItem value="callback">Callback Requested</SelectItem>
-                            <SelectItem value="wrong-number">Wrong Number</SelectItem>
-                          </SelectContent>
-                        </Select>
+                    {/* Clear Next Call option */}
+                    {outboundCallType && selectedCustomer?.next_call_needed && (
+                      <div className="flex items-center space-x-2 p-3 rounded-lg bg-muted/50">
+                        <Checkbox 
+                          id="clear-next-call" 
+                          checked={clearNextCallOnSave}
+                          onCheckedChange={(checked) => setClearNextCallOnSave(checked === true)}
+                        />
+                        <Label htmlFor="clear-next-call" className="cursor-pointer">
+                          Mark "{selectedCustomer.next_call_needed}" as completed/clear
+                        </Label>
                       </div>
                     )}
 
@@ -330,7 +726,7 @@ export default function CustomerService() {
             </div>
           </TabsContent>
 
-          {/* Incoming Calls Tab */}
+          {/* INCOMING CALLS TAB */}
           <TabsContent value="incoming">
             <div className="grid lg:grid-cols-3 gap-6">
               {/* Customer Lookup */}
@@ -349,7 +745,7 @@ export default function CustomerService() {
                     onChange={(e) => setCustomerSearch(e.target.value)}
                   />
                   <div className="space-y-2 max-h-48 overflow-y-auto">
-                    {filteredCustomers.map((customer) => (
+                    {filteredCustomers.slice(0, 8).map((customer) => (
                       <div
                         key={customer.id}
                         onClick={() => setSelectedCustomer(customer)}
@@ -359,7 +755,7 @@ export default function CustomerService() {
                             : "border-border hover:border-valoa-gold/50"
                         }`}
                       >
-                        <p className="font-medium text-foreground">{customer.name}</p>
+                        <p className="font-medium text-foreground">{customer.first_name} {customer.last_name}</p>
                         <p className="text-sm text-muted-foreground">{customer.address}</p>
                       </div>
                     ))}
@@ -525,50 +921,6 @@ export default function CustomerService() {
                             </Select>
                           </div>
                           <div className="space-y-2">
-                            <Label>Lead Source</Label>
-                            <Select>
-                              <SelectTrigger>
-                                <SelectValue placeholder="How did they hear about us?" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="referral">Customer Referral</SelectItem>
-                                <SelectItem value="online">Online Search</SelectItem>
-                                <SelectItem value="social">Social Media</SelectItem>
-                                <SelectItem value="ad">Advertisement</SelectItem>
-                                <SelectItem value="event">Event/Trade Show</SelectItem>
-                                <SelectItem value="other">Other</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                              <Label>Property Type</Label>
-                              <Select>
-                                <SelectTrigger>
-                                  <SelectValue placeholder="Select" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="single-family">Single Family</SelectItem>
-                                  <SelectItem value="multi-family">Multi-Family</SelectItem>
-                                  <SelectItem value="commercial">Commercial</SelectItem>
-                                </SelectContent>
-                              </Select>
-                            </div>
-                            <div className="space-y-2">
-                              <Label>Homeowner?</Label>
-                              <Select>
-                                <SelectTrigger>
-                                  <SelectValue placeholder="Select" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="yes">Yes</SelectItem>
-                                  <SelectItem value="no">No</SelectItem>
-                                  <SelectItem value="unknown">Unknown</SelectItem>
-                                </SelectContent>
-                              </Select>
-                            </div>
-                          </div>
-                          <div className="space-y-2">
                             <Label htmlFor="sales-notes">Additional Notes</Label>
                             <Textarea 
                               id="sales-notes" 
@@ -583,10 +935,70 @@ export default function CustomerService() {
                       </div>
                     )}
 
+                    {/* Callback Promise Section */}
+                    {incomingCallType && (
+                      <div className="space-y-4 p-4 rounded-lg bg-muted/50 border border-border">
+                        <div className="flex items-center justify-between">
+                          <Label className="text-base font-semibold">Callback Promised?</Label>
+                          <Switch 
+                            checked={callbackPromised} 
+                            onCheckedChange={setCallbackPromised}
+                          />
+                        </div>
+                        
+                        {callbackPromised && (
+                          <div className="space-y-4 pt-2">
+                            <div className="grid grid-cols-2 gap-4">
+                              <div className="space-y-2">
+                                <Label>Callback Due Date *</Label>
+                                <Input 
+                                  type="date" 
+                                  value={callbackDueDate}
+                                  onChange={(e) => setCallbackDueDate(e.target.value)}
+                                  required={callbackPromised}
+                                />
+                              </div>
+                              <div className="space-y-2">
+                                <Label>Callback Due Time *</Label>
+                                <Input 
+                                  type="time" 
+                                  value={callbackDueTime}
+                                  onChange={(e) => setCallbackDueTime(e.target.value)}
+                                  required={callbackPromised}
+                                />
+                              </div>
+                            </div>
+                            <div className="space-y-2">
+                              <Label>Callback Reason/Notes</Label>
+                              <Textarea 
+                                placeholder="Why is the callback needed?"
+                                value={callbackNotes}
+                                onChange={(e) => setCallbackNotes(e.target.value)}
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Clear Next Call option */}
+                    {incomingCallType && selectedCustomer?.next_call_needed && (
+                      <div className="flex items-center space-x-2 p-3 rounded-lg bg-muted/50">
+                        <Checkbox 
+                          id="clear-next-call-incoming" 
+                          checked={clearNextCallOnSave}
+                          onCheckedChange={(checked) => setClearNextCallOnSave(checked === true)}
+                        />
+                        <Label htmlFor="clear-next-call-incoming" className="cursor-pointer">
+                          Mark "{selectedCustomer.next_call_needed}" as completed/clear
+                        </Label>
+                      </div>
+                    )}
+
                     <Button 
                       type="submit" 
                       className="w-full gradient-accent"
-                      disabled={!incomingCallType}
+                      disabled={!selectedCustomer || !incomingCallType || (callbackPromised && (!callbackDueDate || !callbackDueTime))}
                     >
                       <CheckCircle2 className="w-4 h-4 mr-2" />
                       Log Incoming Call
@@ -598,6 +1010,496 @@ export default function CustomerService() {
           </TabsContent>
         </Tabs>
       </div>
+
+      {/* Edit Next Call Dialog */}
+      <Dialog open={editNextCallOpen} onOpenChange={setEditNextCallOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Next Call Needed</DialogTitle>
+            <DialogDescription>
+              {editingCustomer && `${editingCustomer.first_name} ${editingCustomer.last_name}`}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Next Call Needed</Label>
+              <Select value={nextCallValue} onValueChange={setNextCallValue}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select next call type" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">None</SelectItem>
+                  {NEXT_CALL_OPTIONS.map(option => (
+                    <SelectItem key={option} value={option}>{option}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Notes</Label>
+              <Textarea 
+                placeholder="Additional context for the next call..."
+                value={nextCallNotesValue}
+                onChange={(e) => setNextCallNotesValue(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditNextCallOpen(false)}>Cancel</Button>
+            <Button onClick={handleSaveNextCall}>Save</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </MainLayout>
+  );
+}
+
+// Welcome Call Script Component
+function WelcomeCallScript({ customer, agentName, project, salesRepName }: { 
+  customer: Customer; 
+  agentName: string;
+  project?: Project;
+  salesRepName: string;
+}) {
+  return (
+    <div className="space-y-6 p-4 rounded-lg bg-valoa-gold/10 border border-valoa-gold/30 max-h-[60vh] overflow-y-auto">
+      <h3 className="font-semibold text-valoa-gold text-lg">Welcome Call Script</h3>
+      
+      {/* Introduction */}
+      <div className="space-y-3">
+        <h4 className="font-medium text-foreground">Introduction</h4>
+        <div className="p-3 rounded bg-background/50 italic text-sm">
+          <p>Hello, this is <strong>{agentName}</strong> calling from Valoa Solar.</p>
+          <p className="mt-2">Am I speaking with <strong>{customer.first_name} {customer.last_name}</strong>?</p>
+          <p className="mt-2">First, congratulations on signing for your new solar energy system, and thank you for your business.</p>
+          <p className="mt-2">Do you have a few minutes so I can confirm some important details with you?</p>
+        </div>
+      </div>
+
+      {/* Confirm Site Details */}
+      <div className="space-y-3">
+        <h4 className="font-medium text-foreground">Confirm Site Details</h4>
+        <div className="p-3 rounded bg-background/50 italic text-sm">
+          <p>I just want to confirm the address where the panels are being installed. I have <strong>{customer.address}{customer.city && `, ${customer.city}`}{customer.state && `, ${customer.state}`}</strong> — is that correct?</p>
+        </div>
+        <div className="space-y-2">
+          <Label>Address correct?</Label>
+          <RadioGroup>
+            <div className="flex items-center space-x-2">
+              <RadioGroupItem value="yes" id="addr-yes" />
+              <Label htmlFor="addr-yes">Yes</Label>
+            </div>
+            <div className="flex items-center space-x-2">
+              <RadioGroupItem value="no" id="addr-no" />
+              <Label htmlFor="addr-no">No</Label>
+            </div>
+          </RadioGroup>
+        </div>
+        <div className="p-3 rounded bg-background/50 italic text-sm mt-2">
+          <p>And is your name on the title of the home?</p>
+        </div>
+        <div className="space-y-2">
+          <Label>On title?</Label>
+          <RadioGroup>
+            <div className="flex items-center space-x-2">
+              <RadioGroupItem value="yes" id="title-yes" />
+              <Label htmlFor="title-yes">Yes</Label>
+            </div>
+            <div className="flex items-center space-x-2">
+              <RadioGroupItem value="no" id="title-no" />
+              <Label htmlFor="title-no">No</Label>
+            </div>
+          </RadioGroup>
+        </div>
+      </div>
+
+      {/* Finance Details */}
+      <div className="space-y-3">
+        <h4 className="font-medium text-foreground">Confirm Finance Details</h4>
+        <div className="p-3 rounded bg-background/50 italic text-sm">
+          <p>It looks like your system is financed through <strong>{project?.finance_type || '[lender]'}</strong>. Have you received a copy of your financing documents or been contacted by them?</p>
+        </div>
+        <div className="space-y-2">
+          <Label>Finance documents received?</Label>
+          <RadioGroup>
+            <div className="flex items-center space-x-2">
+              <RadioGroupItem value="yes" id="fin-yes" />
+              <Label htmlFor="fin-yes">Yes</Label>
+            </div>
+            <div className="flex items-center space-x-2">
+              <RadioGroupItem value="no" id="fin-no" />
+              <Label htmlFor="fin-no">No</Label>
+            </div>
+          </RadioGroup>
+        </div>
+        <div className="p-3 rounded bg-background/50 italic text-sm">
+          <p>Just a reminder — financing is handled directly by <strong>{project?.finance_type || '[lender]'}</strong>. Valoa Solar is responsible for installation and system performance, but payment questions go directly to them.</p>
+          <p className="mt-2">Does that make sense?</p>
+        </div>
+        <div className="space-y-2">
+          <Label>Financing explanation understood?</Label>
+          <RadioGroup>
+            <div className="flex items-center space-x-2">
+              <RadioGroupItem value="yes" id="finexp-yes" />
+              <Label htmlFor="finexp-yes">Yes</Label>
+            </div>
+            <div className="flex items-center space-x-2">
+              <RadioGroupItem value="no" id="finexp-no" />
+              <Label htmlFor="finexp-no">No</Label>
+            </div>
+          </RadioGroup>
+        </div>
+      </div>
+
+      {/* Utility & Net Metering */}
+      <div className="space-y-3">
+        <h4 className="font-medium text-foreground">Utility Billing & Incentives</h4>
+        <div className="p-3 rounded bg-background/50 italic text-sm">
+          <p>Have you heard the term "net metering" before?</p>
+        </div>
+        <div className="space-y-2">
+          <Label>Familiar with net metering?</Label>
+          <RadioGroup>
+            <div className="flex items-center space-x-2">
+              <RadioGroupItem value="yes" id="nm-yes" />
+              <Label htmlFor="nm-yes">Yes</Label>
+            </div>
+            <div className="flex items-center space-x-2">
+              <RadioGroupItem value="no" id="nm-no" />
+              <Label htmlFor="nm-no">No</Label>
+            </div>
+          </RadioGroup>
+        </div>
+        <div className="p-3 rounded bg-background/50 italic text-sm">
+          <p>Net metering is how your utility credits you for extra power your system produces. If you use more than you produce, you'll still see a utility bill for that difference.</p>
+          <p className="mt-2">Does that make sense?</p>
+        </div>
+        <div className="space-y-2">
+          <Label>Utility billing explanation understood?</Label>
+          <RadioGroup>
+            <div className="flex items-center space-x-2">
+              <RadioGroupItem value="yes" id="util-yes" />
+              <Label htmlFor="util-yes">Yes</Label>
+            </div>
+            <div className="flex items-center space-x-2">
+              <RadioGroupItem value="no" id="util-no" />
+              <Label htmlFor="util-no">No</Label>
+            </div>
+          </RadioGroup>
+        </div>
+      </div>
+
+      {/* Sales Rep Confirmation */}
+      <div className="space-y-3">
+        <h4 className="font-medium text-foreground">Review System Details</h4>
+        <div className="p-3 rounded bg-background/50 italic text-sm">
+          <p>I show your sales representative as <strong>{salesRepName}</strong> — is that correct?</p>
+        </div>
+        <div className="space-y-2">
+          <Label>Sales rep confirmed?</Label>
+          <RadioGroup>
+            <div className="flex items-center space-x-2">
+              <RadioGroupItem value="yes" id="rep-yes" />
+              <Label htmlFor="rep-yes">Yes</Label>
+            </div>
+            <div className="flex items-center space-x-2">
+              <RadioGroupItem value="no" id="rep-no" />
+              <Label htmlFor="rep-no">No</Label>
+            </div>
+          </RadioGroup>
+        </div>
+        <div className="p-3 rounded bg-background/50 italic text-sm">
+          <p>Did <strong>{salesRepName}</strong> review the panel layout with you?</p>
+        </div>
+        <div className="space-y-2">
+          <Label>Layout reviewed?</Label>
+          <RadioGroup>
+            <div className="flex items-center space-x-2">
+              <RadioGroupItem value="yes" id="layout-yes" />
+              <Label htmlFor="layout-yes">Yes</Label>
+            </div>
+            <div className="flex items-center space-x-2">
+              <RadioGroupItem value="no" id="layout-no" />
+              <Label htmlFor="layout-no">No</Label>
+            </div>
+          </RadioGroup>
+        </div>
+      </div>
+
+      {/* Off-agreement promises */}
+      <div className="space-y-3">
+        <h4 className="font-medium text-foreground">Sales Rep Promises</h4>
+        <div className="p-3 rounded bg-background/50 italic text-sm">
+          <p>Has <strong>{salesRepName}</strong> promised anything not written in the agreement — such as roof work, tree removal, or cash incentives?</p>
+        </div>
+        <div className="space-y-2">
+          <Label>Off-agreement promises?</Label>
+          <RadioGroup>
+            <div className="flex items-center space-x-2">
+              <RadioGroupItem value="yes" id="promise-yes" />
+              <Label htmlFor="promise-yes">Yes</Label>
+            </div>
+            <div className="flex items-center space-x-2">
+              <RadioGroupItem value="no" id="promise-no" />
+              <Label htmlFor="promise-no">No</Label>
+            </div>
+          </RadioGroup>
+        </div>
+        <div className="space-y-2">
+          <Label>If Yes, details:</Label>
+          <Textarea placeholder="Describe any off-agreement promises..." />
+        </div>
+      </div>
+
+      {/* Warranty */}
+      <div className="space-y-3">
+        <h4 className="font-medium text-foreground">Policy Acknowledgement</h4>
+        <div className="p-3 rounded bg-background/50 italic text-sm">
+          <p>Your system includes a 25-year manufacturer warranty and a 5-year workmanship warranty.</p>
+          <p className="mt-2">Damage unrelated to installation, such as animals chewing wiring, is not covered.</p>
+          <p className="mt-2">Does that make sense?</p>
+        </div>
+        <div className="space-y-2">
+          <Label>Warranty explained and understood?</Label>
+          <RadioGroup>
+            <div className="flex items-center space-x-2">
+              <RadioGroupItem value="yes" id="warranty-yes" />
+              <Label htmlFor="warranty-yes">Yes</Label>
+            </div>
+            <div className="flex items-center space-x-2">
+              <RadioGroupItem value="no" id="warranty-no" />
+              <Label htmlFor="warranty-no">No</Label>
+            </div>
+          </RadioGroup>
+        </div>
+      </div>
+
+      {/* Closing */}
+      <div className="space-y-3">
+        <h4 className="font-medium text-foreground">Closing</h4>
+        <div className="p-3 rounded bg-background/50 italic text-sm">
+          <p>Thank you so much for your time today. If you ever have questions or need service, Valoa Solar will be your point of contact.</p>
+          <p className="mt-2">If possible, we recommend saving our number so you can reach us quickly if needed.</p>
+          <p className="mt-2">Have a great day!</p>
+        </div>
+        <div className="space-y-2">
+          <Label>Additional notes</Label>
+          <Textarea placeholder="Any additional notes from the call..." />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Post-Install Survey Script Component
+function PostInstallSurveyScript({ agentName }: { agentName: string }) {
+  return (
+    <div className="space-y-6 p-4 rounded-lg bg-valoa-teal/10 border border-valoa-teal/30 max-h-[60vh] overflow-y-auto">
+      <h3 className="font-semibold text-valoa-teal text-lg">Post-Install Survey Script</h3>
+      
+      {/* Introduction */}
+      <div className="space-y-3">
+        <h4 className="font-medium text-foreground">Introduction</h4>
+        <div className="p-3 rounded bg-background/50 italic text-sm">
+          <p>Hi, this is <strong>{agentName}</strong> from Valoa Solar.</p>
+          <p className="mt-2">I'm calling to follow up on your recent installation and make sure everything went smoothly.</p>
+          <p className="mt-2">Do you have a few minutes for some quick questions?</p>
+        </div>
+      </div>
+
+      {/* Survey Questions */}
+      <div className="space-y-3">
+        <h4 className="font-medium text-foreground">Survey Questions</h4>
+        
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <Label>1. Were our team members professional, courteous, and respectful?</Label>
+            <RadioGroup>
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="yes" id="q1-yes" />
+                <Label htmlFor="q1-yes">Yes</Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="no" id="q1-no" />
+                <Label htmlFor="q1-no">No</Label>
+              </div>
+            </RadioGroup>
+            <Textarea placeholder="If No, comment..." className="mt-2" />
+          </div>
+
+          <div className="space-y-2">
+            <Label>2. Were you satisfied with how clean your home was left after installation?</Label>
+            <RadioGroup>
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="yes" id="q2-yes" />
+                <Label htmlFor="q2-yes">Yes</Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="no" id="q2-no" />
+                <Label htmlFor="q2-no">No</Label>
+              </div>
+            </RadioGroup>
+            <Textarea placeholder="If No, comment..." className="mt-2" />
+          </div>
+
+          <div className="space-y-2">
+            <Label>3. Are you satisfied with the final appearance of your solar system?</Label>
+            <RadioGroup>
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="yes" id="q3-yes" />
+                <Label htmlFor="q3-yes">Yes</Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="no" id="q3-no" />
+                <Label htmlFor="q3-no">No</Label>
+              </div>
+            </RadioGroup>
+            <Textarea placeholder="If No, comment..." className="mt-2" />
+          </div>
+
+          <div className="space-y-2">
+            <Label>4. Did the crew effectively communicate progress and status?</Label>
+            <RadioGroup>
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="yes" id="q4-yes" />
+                <Label htmlFor="q4-yes">Yes</Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <RadioGroupItem value="no" id="q4-no" />
+                <Label htmlFor="q4-no">No</Label>
+              </div>
+            </RadioGroup>
+            <Textarea placeholder="If No, comment..." className="mt-2" />
+          </div>
+        </div>
+      </div>
+
+      {/* Next Steps */}
+      <div className="space-y-3">
+        <h4 className="font-medium text-foreground">Next Steps Explanation</h4>
+        <div className="p-3 rounded bg-background/50 italic text-sm">
+          <p>Did the crew explain what still needs to happen before we can turn your system on?</p>
+        </div>
+        <div className="space-y-2">
+          <Label>Next steps explained?</Label>
+          <RadioGroup>
+            <div className="flex items-center space-x-2">
+              <RadioGroupItem value="yes" id="next-yes" />
+              <Label htmlFor="next-yes">Yes</Label>
+            </div>
+            <div className="flex items-center space-x-2">
+              <RadioGroupItem value="no" id="next-no" />
+              <Label htmlFor="next-no">No</Label>
+            </div>
+          </RadioGroup>
+        </div>
+        <div className="p-3 rounded bg-background/50 italic text-sm">
+          <p className="text-muted-foreground">(If No, explain:)</p>
+          <p className="mt-2">Before your system can be turned on, the city must complete a final inspection, which can happen even if you're not home.</p>
+          <p className="mt-2">After that, the utility must grant Permission to Operate. We've submitted everything and are waiting for approval.</p>
+          <p className="mt-2">We'll keep you updated as soon as we hear anything.</p>
+        </div>
+      </div>
+
+      {/* Closing */}
+      <div className="space-y-3">
+        <h4 className="font-medium text-foreground">Closing</h4>
+        <div className="p-3 rounded bg-background/50 italic text-sm">
+          <p>That's all the questions I had. Before I let you go, do you have any questions for me?</p>
+        </div>
+        <div className="space-y-2">
+          <Label>Customer questions / feedback</Label>
+          <Textarea placeholder="Record any questions or feedback..." />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// PTO Call Script Component
+function PTOCallScript({ customer, agentName }: { customer: Customer; agentName: string }) {
+  return (
+    <div className="space-y-6 p-4 rounded-lg bg-valoa-mint/10 border border-valoa-mint/30 max-h-[60vh] overflow-y-auto">
+      <h3 className="font-semibold text-valoa-mint text-lg">PTO (Permission to Operate) Call Script</h3>
+      
+      {/* Introduction */}
+      <div className="space-y-3">
+        <h4 className="font-medium text-foreground">Introduction</h4>
+        <div className="p-3 rounded bg-background/50 italic text-sm">
+          <p>Hi, this is <strong>{agentName}</strong> from Valoa Solar calling on a recorded line.</p>
+          <p className="mt-2">Am I speaking with <strong>{customer.first_name} {customer.last_name}</strong>?</p>
+          <p className="mt-2">I'm calling with great news — your system has officially received Permission to Operate from the utility. Congratulations!</p>
+        </div>
+      </div>
+
+      {/* Monitoring App */}
+      <div className="space-y-3">
+        <h4 className="font-medium text-foreground">Monitoring App</h4>
+        <div className="p-3 rounded bg-background/50 italic text-sm">
+          <p>You should now have access to your monitoring app to track production and usage.</p>
+          <p className="mt-2">Does that sound familiar, or would you like me to request that your login details be resent?</p>
+        </div>
+        <div className="space-y-2">
+          <Label>Monitoring login needs resend?</Label>
+          <RadioGroup>
+            <div className="flex items-center space-x-2">
+              <RadioGroupItem value="yes" id="mon-yes" />
+              <Label htmlFor="mon-yes">Yes</Label>
+            </div>
+            <div className="flex items-center space-x-2">
+              <RadioGroupItem value="no" id="mon-no" />
+              <Label htmlFor="mon-no">No</Label>
+            </div>
+          </RadioGroup>
+        </div>
+      </div>
+
+      {/* System Activation */}
+      <div className="space-y-3">
+        <h4 className="font-medium text-foreground">System Activation</h4>
+        <div className="p-3 rounded bg-background/50 italic text-sm">
+          <p>Now that your system is approved, our master electrician will call you to walk you through turning the system on.</p>
+          <p className="mt-2">It's usually just a lever on the side of your home — no wiring or changes required.</p>
+        </div>
+        <div className="space-y-2">
+          <Label>Activation assistance needed?</Label>
+          <RadioGroup>
+            <div className="flex items-center space-x-2">
+              <RadioGroupItem value="yes" id="act-yes" />
+              <Label htmlFor="act-yes">Yes</Label>
+            </div>
+            <div className="flex items-center space-x-2">
+              <RadioGroupItem value="no" id="act-no" />
+              <Label htmlFor="act-no">No</Label>
+            </div>
+          </RadioGroup>
+        </div>
+        <div className="space-y-2">
+          <Label>If Yes, availability in next few days:</Label>
+          <Textarea placeholder="Customer availability..." />
+        </div>
+      </div>
+
+      {/* Utility Reminder */}
+      <div className="space-y-3">
+        <h4 className="font-medium text-foreground">Utility Reminder</h4>
+        <div className="p-3 rounded bg-background/50 italic text-sm">
+          <p>Valoa Solar does not have access to your utility account. If production ever seems off or your bill seems higher than expected, please contact us so we can help.</p>
+        </div>
+      </div>
+
+      {/* Closing */}
+      <div className="space-y-3">
+        <h4 className="font-medium text-foreground">Closing</h4>
+        <div className="p-3 rounded bg-background/50 italic text-sm">
+          <p>If you ever need support or want to report a referral, you can reach us at <strong>816-857-2637</strong> or <strong>support@valoasolar.com</strong>.</p>
+          <p className="mt-2">Congratulations again, and welcome to solar!</p>
+        </div>
+        <div className="space-y-2">
+          <Label>Additional notes</Label>
+          <Textarea placeholder="Any additional notes from the call..." />
+        </div>
+      </div>
+    </div>
   );
 }
