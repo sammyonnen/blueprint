@@ -293,7 +293,7 @@ export default function CX() {
     if (!selectedCustomer) return;
 
     try {
-      const { error: callError } = await supabase
+      const { data: callData, error: callError } = await supabase
         .from('call_logs')
         .insert({
           customer_id: selectedCustomer.id,
@@ -301,7 +301,9 @@ export default function CX() {
           script_type: outboundCallType,
           called_by_id: user?.id,
           called_at: new Date().toISOString()
-        });
+        })
+        .select()
+        .single();
       
       if (callError) throw callError;
 
@@ -310,6 +312,24 @@ export default function CX() {
         .from('customers')
         .update({ last_contacted_at: new Date().toISOString() })
         .eq('id', selectedCustomer.id);
+
+      // Create callback task if promised
+      if (callbackPromised && callbackDueDate && callbackDueTime) {
+        const dueAt = new Date(`${callbackDueDate}T${callbackDueTime}`);
+        const { error: taskError } = await supabase
+          .from('callback_tasks')
+          .insert({
+            customer_id: selectedCustomer.id,
+            related_call_id: callData.id,
+            task_type: 'Callback',
+            due_at: dueAt.toISOString(),
+            assigned_to: user?.id,
+            status: 'Open',
+            notes: callbackNotes || null
+          });
+        
+        if (taskError) throw taskError;
+      }
 
       if (clearNextCallOnSave) {
         await supabase
@@ -321,6 +341,10 @@ export default function CX() {
       toast.success("Outbound call logged successfully!");
       setSelectedCustomer(null);
       setOutboundCallType("");
+      setCallbackPromised(false);
+      setCallbackDueDate("");
+      setCallbackDueTime("");
+      setCallbackNotes("");
       setClearNextCallOnSave(false);
       fetchData();
     } catch (error: any) {
@@ -820,6 +844,12 @@ export default function CX() {
                         </div>
                       </RadioGroup>
                     </div>
+                    {/* Show message if no customer selected but call type is selected */}
+                    {outboundCallType && !selectedCustomer && (
+                      <div className="p-4 rounded-lg bg-valoa-orange/10 border border-valoa-orange/30 text-center">
+                        <p className="text-valoa-orange font-medium">Please select a customer to view the call script</p>
+                      </div>
+                    )}
 
                     {/* WELCOME CALL SCRIPT */}
                     {outboundCallType === "welcome" && selectedCustomer && (
@@ -844,6 +874,54 @@ export default function CX() {
                       />
                     )}
 
+                    {/* Callback Section for Outbound Calls */}
+                    {outboundCallType && selectedCustomer && (
+                      <div className="space-y-4 p-4 rounded-lg bg-muted/50 border">
+                        <h3 className="font-semibold">Callback</h3>
+                        <div className="flex items-center space-x-2">
+                          <Switch 
+                            id="outbound-callback-promised"
+                            checked={callbackPromised}
+                            onCheckedChange={setCallbackPromised}
+                          />
+                          <Label htmlFor="outbound-callback-promised">Callback promised?</Label>
+                        </div>
+                        
+                        {callbackPromised && (
+                          <div className="space-y-4 mt-4">
+                            <div className="grid grid-cols-2 gap-4">
+                              <div className="space-y-2">
+                                <Label>Callback Due Date</Label>
+                                <Input 
+                                  type="date" 
+                                  value={callbackDueDate}
+                                  onChange={(e) => setCallbackDueDate(e.target.value)}
+                                  required
+                                />
+                              </div>
+                              <div className="space-y-2">
+                                <Label>Callback Due Time</Label>
+                                <Input 
+                                  type="time" 
+                                  value={callbackDueTime}
+                                  onChange={(e) => setCallbackDueTime(e.target.value)}
+                                  required
+                                />
+                              </div>
+                            </div>
+                            <div className="space-y-2">
+                              <Label>Callback Reason/Notes (optional)</Label>
+                              <Textarea 
+                                placeholder="Why is the callback needed..."
+                                value={callbackNotes}
+                                onChange={(e) => setCallbackNotes(e.target.value)}
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                     {/* Clear Next Call option */}
                     {outboundCallType && selectedCustomer?.next_call_needed && (
                       <div className="flex items-center space-x-2 p-3 rounded-lg bg-muted/50">
@@ -861,7 +939,7 @@ export default function CX() {
                     <Button 
                       type="submit" 
                       className="w-full gradient-accent"
-                      disabled={!selectedCustomer || !outboundCallType}
+                      disabled={!selectedCustomer || !outboundCallType || (callbackPromised && (!callbackDueDate || !callbackDueTime))}
                     >
                       <CheckCircle2 className="w-4 h-4 mr-2" />
                       Log Outbound Call
