@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { 
   Users, 
   Building2, 
@@ -19,14 +20,29 @@ import {
   Calendar,
   Wrench,
   Edit,
-  MoreHorizontal
+  MoreHorizontal,
+  Send
 } from "lucide-react";
 import { mockSubcontractors, mockProjects, mockProjectEvents, getCustomerById } from "@/data/mockData";
 import { format } from "date-fns";
+import { useToast } from "@/hooks/use-toast";
+
+const OFFICES = ['KC', 'STL', 'Wichita'];
+const ZAPIER_WEBHOOK_URL = 'https://hooks.zapier.com/hooks/catch/20977365/uqzqzkg/';
 
 export default function Subcontractors() {
+  const { toast } = useToast();
   const [searchTerm, setSearchTerm] = useState("");
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
+  const [inviteSubmitting, setInviteSubmitting] = useState(false);
+  
+  // Invite Sub form state
+  const [inviteForm, setInviteForm] = useState({
+    companyName: '',
+    signeeName: '',
+    signeeEmail: '',
+    office: ''
+  });
 
   const filteredSubcontractors = mockSubcontractors.filter(s =>
     s.companyName.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -42,6 +58,51 @@ export default function Subcontractors() {
   // Get events assigned to each subcontractor
   const getSubcontractorEvents = (subcontractorId: string) => {
     return mockProjectEvents.filter(e => e.subcontractorId === subcontractorId);
+  };
+
+  const handleInviteSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!inviteForm.companyName || !inviteForm.signeeName || !inviteForm.signeeEmail || !inviteForm.office) {
+      toast({
+        title: "Missing fields",
+        description: "Please fill out all required fields",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    setInviteSubmitting(true);
+    try {
+      const response = await fetch(ZAPIER_WEBHOOK_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        mode: 'no-cors',
+        body: JSON.stringify({
+          company_name: inviteForm.companyName,
+          signee_name: inviteForm.signeeName,
+          signee_email: inviteForm.signeeEmail,
+          office: inviteForm.office
+        })
+      });
+
+      toast({
+        title: "Invitation sent",
+        description: `Invite sent to ${inviteForm.signeeName} at ${inviteForm.companyName}`
+      });
+      
+      setInviteForm({ companyName: '', signeeName: '', signeeEmail: '', office: '' });
+      setIsAddDialogOpen(false);
+    } catch (error) {
+      console.error('Error sending invite:', error);
+      toast({
+        title: "Error sending invitation",
+        description: "Please try again later",
+        variant: "destructive"
+      });
+    } finally {
+      setInviteSubmitting(false);
+    }
   };
 
   return (
@@ -63,46 +124,72 @@ export default function Subcontractors() {
           <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
             <DialogTrigger asChild>
               <Button className="gradient-valoa text-primary-foreground font-semibold w-full md:w-auto">
-                <Plus className="w-4 h-4 mr-2" />
-                Add Subcontractor
+                <Send className="w-4 h-4 mr-2" />
+                Invite Sub
               </Button>
             </DialogTrigger>
             <DialogContent className="max-w-md">
               <DialogHeader>
-                <DialogTitle>Add New Subcontractor</DialogTitle>
+                <DialogTitle>Invite Subcontractor</DialogTitle>
                 <DialogDescription>
-                  Enter the subcontractor's information below.
+                  Send an invitation to a new subcontractor partner.
                 </DialogDescription>
               </DialogHeader>
-              <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); setIsAddDialogOpen(false); }}>
+              <form className="space-y-4" onSubmit={handleInviteSubmit}>
                 <div className="space-y-2">
-                  <Label htmlFor="companyName">Company Name</Label>
-                  <Input id="companyName" placeholder="Enter company name" />
+                  <Label htmlFor="companyName">Company Name *</Label>
+                  <Input 
+                    id="companyName" 
+                    placeholder="Enter company name"
+                    value={inviteForm.companyName}
+                    onChange={(e) => setInviteForm(prev => ({ ...prev, companyName: e.target.value }))}
+                    required
+                  />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="contactName">Primary Contact</Label>
-                  <Input id="contactName" placeholder="Enter contact name" />
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="phone">Phone</Label>
-                    <Input id="phone" type="tel" placeholder="(555) 555-5555" />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="email">Email</Label>
-                    <Input id="email" type="email" placeholder="email@company.com" />
-                  </div>
+                  <Label htmlFor="signeeName">Signee Name *</Label>
+                  <Input 
+                    id="signeeName" 
+                    placeholder="Enter signee name"
+                    value={inviteForm.signeeName}
+                    onChange={(e) => setInviteForm(prev => ({ ...prev, signeeName: e.target.value }))}
+                    required
+                  />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="serviceArea">Service Area</Label>
-                  <Input id="serviceArea" placeholder="e.g., Chicago Metro" />
+                  <Label htmlFor="signeeEmail">Signee Email *</Label>
+                  <Input 
+                    id="signeeEmail" 
+                    type="email" 
+                    placeholder="email@company.com"
+                    value={inviteForm.signeeEmail}
+                    onChange={(e) => setInviteForm(prev => ({ ...prev, signeeEmail: e.target.value }))}
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="office">Office *</Label>
+                  <Select 
+                    value={inviteForm.office} 
+                    onValueChange={(value) => setInviteForm(prev => ({ ...prev, office: value }))}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select office" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {OFFICES.map(office => (
+                        <SelectItem key={office} value={office}>{office}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div className="flex justify-end gap-3 pt-4">
                   <Button type="button" variant="outline" onClick={() => setIsAddDialogOpen(false)}>
                     Cancel
                   </Button>
-                  <Button type="submit" className="gradient-valoa text-primary-foreground">
-                    Add Subcontractor
+                  <Button type="submit" className="gradient-valoa text-primary-foreground" disabled={inviteSubmitting}>
+                    <Send className="w-4 h-4 mr-2" />
+                    {inviteSubmitting ? 'Sending...' : 'Send Invite'}
                   </Button>
                 </div>
               </form>
