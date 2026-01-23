@@ -611,6 +611,8 @@ export type Database = {
       }
       projects: {
         Row: {
+          adders: Json | null
+          adders_total: number | null
           ahj_id: string | null
           assigned_crew_id: string | null
           assigned_subcontractor_id: string | null
@@ -618,21 +620,40 @@ export type Database = {
           created_at: string | null
           customer_id: string
           days_in_status: number | null
+          dealer_fee_percent: number | null
+          dealer_fees: number | null
+          discounts: number | null
+          equipment: Json | null
           finance_type: string | null
+          financing: Json | null
           funding_milestone: string | null
+          gross_cost: number | null
+          gross_ppw: number | null
           id: string
           install_status: string | null
           last_status_change: string | null
+          net_cost: number | null
+          net_cost_with_adders: number | null
+          net_ppw: number | null
           open_solar_project_id: string | null
           open_solar_proposal_url: string | null
+          opensolar_url: string | null
           permitting_status: string | null
+          rebates: Json | null
+          sales_company: string | null
+          sales_rep_email: string | null
+          sales_rep_name: string | null
+          sales_rep_phone: string | null
           scheduled_install_date: string | null
           scheduled_survey_date: string | null
+          sold_date: string | null
           system_size: number | null
           type: string | null
           updated_at: string | null
         }
         Insert: {
+          adders?: Json | null
+          adders_total?: number | null
           ahj_id?: string | null
           assigned_crew_id?: string | null
           assigned_subcontractor_id?: string | null
@@ -640,21 +661,40 @@ export type Database = {
           created_at?: string | null
           customer_id: string
           days_in_status?: number | null
+          dealer_fee_percent?: number | null
+          dealer_fees?: number | null
+          discounts?: number | null
+          equipment?: Json | null
           finance_type?: string | null
+          financing?: Json | null
           funding_milestone?: string | null
+          gross_cost?: number | null
+          gross_ppw?: number | null
           id?: string
           install_status?: string | null
           last_status_change?: string | null
+          net_cost?: number | null
+          net_cost_with_adders?: number | null
+          net_ppw?: number | null
           open_solar_project_id?: string | null
           open_solar_proposal_url?: string | null
+          opensolar_url?: string | null
           permitting_status?: string | null
+          rebates?: Json | null
+          sales_company?: string | null
+          sales_rep_email?: string | null
+          sales_rep_name?: string | null
+          sales_rep_phone?: string | null
           scheduled_install_date?: string | null
           scheduled_survey_date?: string | null
+          sold_date?: string | null
           system_size?: number | null
           type?: string | null
           updated_at?: string | null
         }
         Update: {
+          adders?: Json | null
+          adders_total?: number | null
           ahj_id?: string | null
           assigned_crew_id?: string | null
           assigned_subcontractor_id?: string | null
@@ -662,16 +702,33 @@ export type Database = {
           created_at?: string | null
           customer_id?: string
           days_in_status?: number | null
+          dealer_fee_percent?: number | null
+          dealer_fees?: number | null
+          discounts?: number | null
+          equipment?: Json | null
           finance_type?: string | null
+          financing?: Json | null
           funding_milestone?: string | null
+          gross_cost?: number | null
+          gross_ppw?: number | null
           id?: string
           install_status?: string | null
           last_status_change?: string | null
+          net_cost?: number | null
+          net_cost_with_adders?: number | null
+          net_ppw?: number | null
           open_solar_project_id?: string | null
           open_solar_proposal_url?: string | null
+          opensolar_url?: string | null
           permitting_status?: string | null
+          rebates?: Json | null
+          sales_company?: string | null
+          sales_rep_email?: string | null
+          sales_rep_name?: string | null
+          sales_rep_phone?: string | null
           scheduled_install_date?: string | null
           scheduled_survey_date?: string | null
+          sold_date?: string | null
           system_size?: number | null
           type?: string | null
           updated_at?: string | null

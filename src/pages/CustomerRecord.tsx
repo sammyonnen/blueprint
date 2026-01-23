@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
@@ -16,6 +17,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import { 
   User, 
   Phone, 
@@ -30,7 +37,13 @@ import {
   DollarSign,
   AlertCircle,
   CheckCircle2,
-  Edit
+  Edit,
+  ExternalLink,
+  Package,
+  Receipt,
+  Wallet,
+  Gift,
+  UserCheck
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -62,6 +75,25 @@ interface Project {
   finance_type: string;
   system_size: number | null;
   contract_value: number | null;
+  opensolar_url: string | null;
+  sold_date: string | null;
+  gross_cost: number | null;
+  gross_ppw: number | null;
+  discounts: number | null;
+  dealer_fees: number | null;
+  dealer_fee_percent: number | null;
+  net_cost_with_adders: number | null;
+  adders_total: number | null;
+  net_cost: number | null;
+  net_ppw: number | null;
+  equipment: unknown;
+  adders: unknown;
+  financing: unknown;
+  rebates: unknown;
+  sales_rep_name: string | null;
+  sales_rep_phone: string | null;
+  sales_rep_email: string | null;
+  sales_company: string | null;
 }
 
 interface Activity {
@@ -519,6 +551,33 @@ export default function CustomerRecord() {
               </div>
             )}
 
+            {/* OpenSolar Link */}
+            {selectedProject && (
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="flex items-center gap-2 text-lg">
+                    <ExternalLink className="w-5 h-5" />
+                    OpenSolar Project
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {selectedProject.opensolar_url ? (
+                    <a 
+                      href={selectedProject.opensolar_url} 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 text-primary hover:underline"
+                    >
+                      <ExternalLink className="w-4 h-4" />
+                      View in OpenSolar
+                    </a>
+                  ) : (
+                    <p className="text-muted-foreground text-sm">No OpenSolar link added</p>
+                  )}
+                </CardContent>
+              </Card>
+            )}
+
             {/* Project Status - Only show if there are projects */}
             {selectedProject && (
               <Card>
@@ -558,7 +617,7 @@ export default function CustomerRecord() {
                           <Edit className="w-3 h-3" />
                         </Button>
                       </div>
-                      <Badge variant="outline" className="bg-purple-600/20 text-purple-400 border-purple-600/30">
+                      <Badge variant="outline" className="bg-primary/20 text-primary border-primary/30">
                         {selectedProject.permitting_status}
                       </Badge>
                     </div>
@@ -602,6 +661,236 @@ export default function CustomerRecord() {
                   </div>
                 </CardContent>
               </Card>
+            )}
+
+            {/* Project Details Accordion */}
+            {selectedProject && (
+              <Accordion type="multiple" className="space-y-2">
+                {/* 1. Costs */}
+                <AccordionItem value="costs" className="border rounded-lg px-4 bg-card">
+                  <AccordionTrigger className="hover:no-underline">
+                    <div className="flex items-center gap-2">
+                      <DollarSign className="w-5 h-5 text-valoa-gold" />
+                      <span className="font-semibold">Costs</span>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="space-y-3 pt-2">
+                    <div className="grid grid-cols-2 gap-3 text-sm">
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Gross Cost</span>
+                        <span className="font-medium">{selectedProject.gross_cost ? `$${selectedProject.gross_cost.toLocaleString()}` : '-'}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Gross PPW</span>
+                        <span className="font-medium">{selectedProject.gross_ppw ? `$${selectedProject.gross_ppw.toFixed(2)}` : '-'}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Discounts</span>
+                        <span className="font-medium">{selectedProject.discounts !== null ? `$${selectedProject.discounts.toLocaleString()}` : '$0.00'}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Dealer Fees ({selectedProject.dealer_fee_percent || 0}%)</span>
+                        <span className="font-medium">{selectedProject.dealer_fees !== null ? `$${selectedProject.dealer_fees.toLocaleString()}` : '$0.00'}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Net Cost with Adders</span>
+                        <span className="font-medium">{selectedProject.net_cost_with_adders ? `$${selectedProject.net_cost_with_adders.toLocaleString()}` : '-'}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Adders Total</span>
+                        <span className="font-medium text-valoa-teal">{selectedProject.adders_total ? `-$${Math.abs(selectedProject.adders_total).toLocaleString()}` : '-'}</span>
+                      </div>
+                      <div className="flex justify-between font-semibold border-t pt-2">
+                        <span>Net Cost</span>
+                        <span>{selectedProject.net_cost ? `$${selectedProject.net_cost.toLocaleString()}` : '-'}</span>
+                      </div>
+                      <div className="flex justify-between font-semibold border-t pt-2">
+                        <span>Net PPW</span>
+                        <span>{selectedProject.net_ppw ? `$${selectedProject.net_ppw.toFixed(2)}` : '-'}</span>
+                      </div>
+                    </div>
+                  </AccordionContent>
+                </AccordionItem>
+
+                {/* 2. Equipment */}
+                <AccordionItem value="equipment" className="border rounded-lg px-4 bg-card">
+                  <AccordionTrigger className="hover:no-underline">
+                    <div className="flex items-center gap-2">
+                      <Package className="w-5 h-5 text-valoa-teal" />
+                      <span className="font-semibold">Equipment</span>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="space-y-2 pt-2 text-sm">
+                    {selectedProject.equipment && typeof selectedProject.equipment === 'object' ? (
+                      <>
+                        {(selectedProject.equipment as Record<string, unknown>).panel && (
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground">Panel</span>
+                            <span className="font-medium">{String((selectedProject.equipment as Record<string, unknown>).panel)}</span>
+                          </div>
+                        )}
+                        {(selectedProject.equipment as Record<string, unknown>).inverter && (
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground">Inverter</span>
+                            <span className="font-medium">{String((selectedProject.equipment as Record<string, unknown>).inverter)}</span>
+                          </div>
+                        )}
+                        {(selectedProject.equipment as Record<string, unknown>).battery && (
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground">Battery</span>
+                            <span className="font-medium">{String((selectedProject.equipment as Record<string, unknown>).battery)}</span>
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <p className="text-muted-foreground">No equipment data</p>
+                    )}
+                  </AccordionContent>
+                </AccordionItem>
+
+                {/* 3. Adders */}
+                <AccordionItem value="adders" className="border rounded-lg px-4 bg-card">
+                  <AccordionTrigger className="hover:no-underline">
+                    <div className="flex items-center gap-2">
+                      <Receipt className="w-5 h-5 text-valoa-orange" />
+                      <span className="font-semibold">Adders</span>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="space-y-2 pt-2 text-sm">
+                    {Array.isArray(selectedProject.adders) && selectedProject.adders.length > 0 ? (
+                      <>
+                        {selectedProject.adders.map((adder, index) => {
+                          const adderObj = adder as { name?: string; amount?: number };
+                          return (
+                            <div key={index} className="flex justify-between">
+                              <span className="text-muted-foreground">{adderObj.name || 'Unknown'}</span>
+                              <span className="font-medium">${(adderObj.amount || 0).toLocaleString()}</span>
+                            </div>
+                          );
+                        })}
+                        <div className="flex justify-between font-semibold border-t pt-2">
+                          <span>Total</span>
+                          <span>${Math.abs(selectedProject.adders_total || 0).toLocaleString()}</span>
+                        </div>
+                      </>
+                    ) : (
+                      <p className="text-muted-foreground">No adders</p>
+                    )}
+                  </AccordionContent>
+                </AccordionItem>
+
+                {/* 4. Financing */}
+                <AccordionItem value="financing" className="border rounded-lg px-4 bg-card">
+                  <AccordionTrigger className="hover:no-underline">
+                    <div className="flex items-center gap-2">
+                      <Wallet className="w-5 h-5 text-primary" />
+                      <span className="font-semibold">Financing</span>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="space-y-2 pt-2 text-sm">
+                    {selectedProject.financing && typeof selectedProject.financing === 'object' ? (
+                      <>
+                        {(selectedProject.financing as Record<string, unknown>).lender && (
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground">Lender</span>
+                            <span className="font-medium">{String((selectedProject.financing as Record<string, unknown>).lender)}</span>
+                          </div>
+                        )}
+                        {(selectedProject.financing as Record<string, unknown>).term && (
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground">Term</span>
+                            <span className="font-medium">{String((selectedProject.financing as Record<string, unknown>).term)}</span>
+                          </div>
+                        )}
+                        {(selectedProject.financing as Record<string, unknown>).rate && (
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground">Rate</span>
+                            <span className="font-medium">{String((selectedProject.financing as Record<string, unknown>).rate)}</span>
+                          </div>
+                        )}
+                        {(selectedProject.financing as Record<string, unknown>).escalator && (
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground">Escalator</span>
+                            <span className="font-medium">{String((selectedProject.financing as Record<string, unknown>).escalator)}</span>
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <p className="text-muted-foreground">No financing data</p>
+                    )}
+                  </AccordionContent>
+                </AccordionItem>
+
+                {/* 5. Rebates */}
+                <AccordionItem value="rebates" className="border rounded-lg px-4 bg-card">
+                  <AccordionTrigger className="hover:no-underline">
+                    <div className="flex items-center gap-2">
+                      <Gift className="w-5 h-5 text-green-500" />
+                      <span className="font-semibold">Rebates</span>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="space-y-2 pt-2 text-sm">
+                    {Array.isArray(selectedProject.rebates) && selectedProject.rebates.length > 0 ? (
+                      <>
+                        {selectedProject.rebates.map((rebate, index) => {
+                          const rebateObj = rebate as { name?: string; amount?: number };
+                          return (
+                            <div key={index} className="flex justify-between">
+                              <span className="text-muted-foreground">{rebateObj.name || 'Unknown'}</span>
+                              <span className="font-medium text-green-500">${(rebateObj.amount || 0).toLocaleString()}</span>
+                            </div>
+                          );
+                        })}
+                        <div className="flex justify-between font-semibold border-t pt-2">
+                          <span>Total</span>
+                          <span className="text-green-500">
+                            ${selectedProject.rebates.reduce((sum, r) => sum + ((r as { amount?: number }).amount || 0), 0).toLocaleString()}
+                          </span>
+                        </div>
+                      </>
+                    ) : (
+                      <p className="text-muted-foreground">No rebates</p>
+                    )}
+                  </AccordionContent>
+                </AccordionItem>
+
+                {/* Sales Dealer Info */}
+                <AccordionItem value="sales" className="border rounded-lg px-4 bg-card">
+                  <AccordionTrigger className="hover:no-underline">
+                    <div className="flex items-center gap-2">
+                      <UserCheck className="w-5 h-5 text-primary" />
+                      <span className="font-semibold">Sales Dealer Info</span>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="space-y-4 pt-2 text-sm">
+                    {/* Sales Rep */}
+                    <div>
+                      <p className="font-medium mb-2">Sales Rep</p>
+                      <div className="space-y-1 pl-2">
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Name</span>
+                          <span className="font-medium">{selectedProject.sales_rep_name || '-'}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Phone</span>
+                          <span className="font-medium">{selectedProject.sales_rep_phone || '-'}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Email</span>
+                          <span className="font-medium">{selectedProject.sales_rep_email || '-'}</span>
+                        </div>
+                      </div>
+                    </div>
+                    {/* Sales Company */}
+                    <div>
+                      <p className="font-medium mb-2">Sales Company</p>
+                      <div className="pl-2">
+                        <span className="font-medium">{selectedProject.sales_company || '-'}</span>
+                      </div>
+                    </div>
+                  </AccordionContent>
+                </AccordionItem>
+              </Accordion>
             )}
           </div>
 
