@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import { Progress } from "@/components/ui/progress";
 import { 
   Dialog,
   DialogContent,
@@ -43,12 +44,17 @@ import {
   Receipt,
   Wallet,
   Gift,
-  UserCheck
+  UserCheck,
+  Calendar,
+  History,
+  Plus,
+  Loader2
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
+import { PieChart, Pie, Cell, ResponsiveContainer } from "recharts";
 
 interface Customer {
   id: string;
@@ -76,7 +82,10 @@ interface Project {
   system_size: number | null;
   contract_value: number | null;
   opensolar_url: string | null;
+  open_solar_project_id: string | null;
   sold_date: string | null;
+  type: string | null;
+  assigned_subcontractor_id: string | null;
   gross_cost: number | null;
   gross_ppw: number | null;
   discounts: number | null;
@@ -94,6 +103,25 @@ interface Project {
   sales_rep_phone: string | null;
   sales_rep_email: string | null;
   sales_company: string | null;
+}
+
+interface ProjectEvent {
+  id: string;
+  event_type: string;
+  scheduled_start: string;
+  scheduled_end: string;
+  inspection_required: boolean | null;
+  notes: string | null;
+  subcontractor_id: string | null;
+}
+
+interface CallLog {
+  id: string;
+  call_type: string;
+  script_type: string | null;
+  called_at: string | null;
+  notes: string | null;
+  called_by_id: string | null;
 }
 
 interface Activity {
@@ -114,6 +142,11 @@ interface Profile {
   email: string;
 }
 
+interface Subcontractor {
+  id: string;
+  company_name: string;
+}
+
 const activityIcons: Record<string, React.ReactNode> = {
   note: <MessageSquare className="w-4 h-4" />,
   status_change: <AlertCircle className="w-4 h-4" />,
@@ -132,85 +165,89 @@ const activityColors: Record<string, string> = {
   system: "bg-muted text-muted-foreground"
 };
 
-const LEAD_STATUSES = [
-  'Scheduled',
-  'Sat',
-  'Canceled',
-  'DQ',
-  'Credit Fail',
-  'No Sale',
-  'No Show',
-  'Reschedule - Call Center'
-];
+const LEAD_STATUSES = ['Scheduled', 'Sat', 'Canceled', 'DQ', 'Credit Fail', 'No Sale', 'No Show', 'Reschedule - Call Center'];
 
 const INSTALL_STATUSES = [
-  'PENDING WELCOME CALL',
-  'READY FOR SITE SURVEY',
-  'SITE SURVEY SCHEDULED',
-  'REVIEW SITE SURVEY',
-  'READY FOR DESIGN',
-  'SUBMITTED TO DESIGN',
-  'PENDING PERMIT',
-  'ASSIGN & SCHEDULE INSTALL',
-  'ORDER MATERIALS',
-  'INSTALL SCHEDULED',
-  'INSTALL IN PROGRESS',
-  'READY FOR INSPECTION',
-  'AHJ INSPECTION SCHEDULED',
-  'PENDING CONTRACT APPROVAL',
-  'AHJ INSPECTION FAILED',
-  'AHJ RE-INSP. SCHEDULED',
-  'PENDING UTILITY SUBMISSION',
-  'UTILITY INSP. REQUESTED',
-  'UTILITY INSPECTION FAILED',
-  'UTILITY RE-INSP. SCHEDULED',
-  'PENDING PTO',
-  'PENDING FUNDING (M3)',
-  'COMPLETE'
+  'PENDING WELCOME CALL', 'READY FOR SITE SURVEY', 'SITE SURVEY SCHEDULED', 'REVIEW SITE SURVEY',
+  'READY FOR DESIGN', 'SUBMITTED TO DESIGN', 'PENDING PERMIT', 'ASSIGN & SCHEDULE INSTALL',
+  'ORDER MATERIALS', 'INSTALL SCHEDULED', 'INSTALL IN PROGRESS', 'READY FOR INSPECTION',
+  'AHJ INSPECTION SCHEDULED', 'PENDING CONTRACT APPROVAL', 'AHJ INSPECTION FAILED',
+  'AHJ RE-INSP. SCHEDULED', 'PENDING UTILITY SUBMISSION', 'UTILITY INSP. REQUESTED',
+  'UTILITY INSPECTION FAILED', 'UTILITY RE-INSP. SCHEDULED', 'PENDING PTO',
+  'PENDING FUNDING (M3)', 'COMPLETE'
 ];
 
 const PERMITTING_STATUSES = [
-  'Verify Approved System Size',
-  'AHJ Discovery',
-  'Pending Design',
-  'Submit to Utility',
-  'Submit Permit Application',
-  'Permit Application Submitted',
-  'Permit Approved',
-  'Schedule Shut-Off',
-  'Pending Install',
-  'Verify/Schedule AHJ Inspection',
-  'Request Utility Inspection',
-  'Utility Inspection Requested',
-  'Utility Inspection Failed',
-  'PTO Granted'
+  'Verify Approved System Size', 'AHJ Discovery', 'Pending Design', 'Submit to Utility',
+  'Submit Permit Application', 'Permit Application Submitted', 'Permit Approved',
+  'Schedule Shut-Off', 'Pending Install', 'Verify/Schedule AHJ Inspection',
+  'Request Utility Inspection', 'Utility Inspection Requested', 'Utility Inspection Failed', 'PTO Granted'
 ];
 
-const FUNDING_MILESTONES = {
-  lightreach: [
-    'Intake', 'Ready for NTP', 'Submitted for NTP', 'Pending Install', 
-    'Submit Install Package (M2)', 'Install Package Submitted', 
-    'Pending PTO', 'Submit Activation Package (M3)', 'Activation Package Submitted', 'Complete'
-  ],
-  enfin: [
-    'Submit Contract', 'Ready for M1', 'M1 Submitted', 'Ready for M2', 
-    'M2 Submitted', 'Ready for M3', 'M3 Submitted', 'M3 Complete'
-  ],
-  cash: [
-    '70% Due', 'Pending Install', '20% Due', 'Pending PTO', '10% Due', 'Complete'
-  ]
+const FUNDING_MILESTONES: Record<string, string[]> = {
+  lightreach: ['Intake', 'Ready for NTP', 'Submitted for NTP', 'Pending Install', 'Submit Install Package (M2)', 'Install Package Submitted', 'Pending PTO', 'Submit Activation Package (M3)', 'Activation Package Submitted', 'Complete'],
+  enfin: ['Submit Contract', 'Ready for M1', 'M1 Submitted', 'Ready for M2', 'M2 Submitted', 'Ready for M3', 'M3 Submitted', 'M3 Complete'],
+  cash: ['70% Due', 'Pending Install', '20% Due', 'Pending PTO', '10% Due', 'Complete']
 };
+
+const PROJECT_TYPES = ['valoa', 'subcontract', 'service'];
+
+// Status progress calculation
+const getStatusProgress = (currentStatus: string, statusList: string[]): number => {
+  const index = statusList.indexOf(currentStatus);
+  if (index === -1) return 0;
+  return Math.round(((index + 1) / statusList.length) * 100);
+};
+
+// Donut chart component
+function StatusDonut({ progress, color, label }: { progress: number; color: string; label: string }) {
+  const data = [
+    { value: progress, color },
+    { value: 100 - progress, color: 'hsl(var(--muted))' }
+  ];
+
+  return (
+    <div className="flex flex-col items-center">
+      <div className="w-20 h-20 relative">
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Pie
+              data={data}
+              innerRadius={25}
+              outerRadius={35}
+              paddingAngle={2}
+              dataKey="value"
+              startAngle={90}
+              endAngle={-270}
+            >
+              {data.map((entry, index) => (
+                <Cell key={`cell-${index}`} fill={entry.color} />
+              ))}
+            </Pie>
+          </PieChart>
+        </ResponsiveContainer>
+        <div className="absolute inset-0 flex items-center justify-center">
+          <span className="text-sm font-bold">{progress}%</span>
+        </div>
+      </div>
+      <span className="text-xs text-muted-foreground mt-1">{label}</span>
+    </div>
+  );
+}
 
 export default function CustomerRecord() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { user, profile: currentUserProfile } = useAuth();
+  const { user } = useAuth();
   const { toast } = useToast();
 
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
+  const [events, setEvents] = useState<ProjectEvent[]>([]);
+  const [callLogs, setCallLogs] = useState<CallLog[]>([]);
   const [activities, setActivities] = useState<Activity[]>([]);
   const [allProfiles, setAllProfiles] = useState<Profile[]>([]);
+  const [subcontractors, setSubcontractors] = useState<Subcontractor[]>([]);
   const [newNote, setNewNote] = useState("");
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -220,6 +257,15 @@ export default function CustomerRecord() {
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
   const [statusType, setStatusType] = useState<'install' | 'permitting' | 'funding' | 'lead'>('install');
   const [newStatus, setNewStatus] = useState("");
+
+  // OpenSolar URL edit dialog
+  const [openSolarDialogOpen, setOpenSolarDialogOpen] = useState(false);
+  const [openSolarUrl, setOpenSolarUrl] = useState("");
+
+  // Project type edit dialog
+  const [projectTypeDialogOpen, setProjectTypeDialogOpen] = useState(false);
+  const [newProjectType, setNewProjectType] = useState("");
+  const [newSubcontractorId, setNewSubcontractorId] = useState("");
 
   useEffect(() => {
     if (id) fetchData();
@@ -257,6 +303,31 @@ export default function CustomerRecord() {
       if (projectsError) throw projectsError;
       setProjects(projectsData || []);
 
+      // Get project IDs for related queries
+      const projectIds = (projectsData || []).map(p => p.id);
+
+      // Fetch events
+      if (projectIds.length > 0) {
+        const { data: eventsData, error: eventsError } = await supabase
+          .from('project_events')
+          .select('*')
+          .in('project_id', projectIds)
+          .order('scheduled_start', { ascending: true });
+
+        if (eventsError) throw eventsError;
+        setEvents(eventsData || []);
+
+        // Fetch call logs
+        const { data: logsData, error: logsError } = await supabase
+          .from('call_logs')
+          .select('*')
+          .eq('customer_id', id)
+          .order('called_at', { ascending: false });
+
+        if (logsError) throw logsError;
+        setCallLogs(logsData || []);
+      }
+
       // Fetch all profiles for tagging
       const { data: profilesData, error: profilesError } = await supabase
         .from('profiles')
@@ -266,7 +337,16 @@ export default function CustomerRecord() {
       if (profilesError) throw profilesError;
       setAllProfiles(profilesData || []);
 
-      // Fetch activities separately (without join that was failing)
+      // Fetch subcontractors
+      const { data: subsData, error: subsError } = await supabase
+        .from('subcontractors')
+        .select('id, company_name')
+        .eq('is_active', true);
+
+      if (subsError) throw subsError;
+      setSubcontractors(subsData || []);
+
+      // Fetch activities
       const { data: activitiesData, error: activitiesError } = await supabase
         .from('activities')
         .select('*')
@@ -275,7 +355,6 @@ export default function CustomerRecord() {
 
       if (activitiesError) throw activitiesError;
       
-      // Map user names from profiles
       const profileMap = new Map(profilesData?.map(p => [p.id, `${p.first_name || ''} ${p.last_name || ''}`.trim()]) || []);
       const transformedActivities = (activitiesData || []).map(a => ({
         ...a,
@@ -284,10 +363,7 @@ export default function CustomerRecord() {
       setActivities(transformedActivities);
     } catch (error) {
       console.error('Error fetching data:', error);
-      toast({
-        title: "Error loading customer",
-        variant: "destructive"
-      });
+      toast({ title: "Error loading customer", variant: "destructive" });
     } finally {
       setLoading(false);
     }
@@ -310,18 +386,12 @@ export default function CustomerRecord() {
 
       if (error) throw error;
 
-      toast({
-        title: "Note added",
-        description: "Your note has been saved"
-      });
+      toast({ title: "Note added", description: "Your note has been saved" });
       setNewNote("");
       fetchData();
     } catch (error) {
       console.error('Error adding note:', error);
-      toast({
-        title: "Error adding note",
-        variant: "destructive"
-      });
+      toast({ title: "Error adding note", variant: "destructive" });
     } finally {
       setSubmitting(false);
     }
@@ -332,12 +402,10 @@ export default function CustomerRecord() {
 
     try {
       if (statusType === 'lead') {
-        // Update lead status on customer
         const { error } = await supabase
           .from('customers')
           .update({ lead_status: newStatus })
           .eq('id', id);
-
         if (error) throw error;
       } else if (selectedProjectId) {
         const updateData = statusType === 'install' 
@@ -350,7 +418,6 @@ export default function CustomerRecord() {
           .from('projects')
           .update(updateData)
           .eq('id', selectedProjectId);
-
         if (error) throw error;
       }
 
@@ -361,6 +428,53 @@ export default function CustomerRecord() {
     } catch (error) {
       console.error('Error updating status:', error);
       toast({ title: "Error updating status", variant: "destructive" });
+    }
+  };
+
+  const handleUpdateOpenSolarUrl = async () => {
+    if (!selectedProjectId) return;
+
+    try {
+      const { error } = await supabase
+        .from('projects')
+        .update({ opensolar_url: openSolarUrl || null })
+        .eq('id', selectedProjectId);
+
+      if (error) throw error;
+
+      toast({ title: "OpenSolar URL updated" });
+      setOpenSolarDialogOpen(false);
+      fetchData();
+    } catch (error) {
+      console.error('Error updating OpenSolar URL:', error);
+      toast({ title: "Error updating OpenSolar URL", variant: "destructive" });
+    }
+  };
+
+  const handleUpdateProjectType = async () => {
+    if (!selectedProjectId || !newProjectType) return;
+
+    try {
+      const updateData: Record<string, unknown> = { type: newProjectType };
+      if (newProjectType === 'subcontract' && newSubcontractorId) {
+        updateData.assigned_subcontractor_id = newSubcontractorId;
+      } else if (newProjectType !== 'subcontract') {
+        updateData.assigned_subcontractor_id = null;
+      }
+
+      const { error } = await supabase
+        .from('projects')
+        .update(updateData)
+        .eq('id', selectedProjectId);
+
+      if (error) throw error;
+
+      toast({ title: "Project type updated" });
+      setProjectTypeDialogOpen(false);
+      fetchData();
+    } catch (error) {
+      console.error('Error updating project type:', error);
+      toast({ title: "Error updating project type", variant: "destructive" });
     }
   };
 
@@ -381,13 +495,16 @@ export default function CustomerRecord() {
     if (statusType === 'lead') return LEAD_STATUSES;
     if (statusType === 'install') return INSTALL_STATUSES;
     if (statusType === 'permitting') return PERMITTING_STATUSES;
-    // For funding, get milestones based on finance type
     const currentProject = projects.find(p => p.id === selectedProjectId);
     const financeType = (currentProject?.finance_type || 'lightreach') as keyof typeof FUNDING_MILESTONES;
     return FUNDING_MILESTONES[financeType] || FUNDING_MILESTONES.lightreach;
   };
 
-  // Parse note content to highlight @mentions
+  const getSubcontractorName = (subId: string | null) => {
+    if (!subId) return null;
+    return subcontractors.find(s => s.id === subId)?.company_name;
+  };
+
   const parseNoteContent = (content: string) => {
     const mentionRegex = /@(\w+\s\w+)/g;
     const parts = content.split(mentionRegex);
@@ -395,28 +512,30 @@ export default function CustomerRecord() {
     return parts.map((part, index) => {
       const isMatch = allProfiles.some(p => `${p.first_name} ${p.last_name}` === part);
       if (isMatch) {
-        return (
-          <span key={index} className="text-valoa-teal font-medium">
-            @{part}
-          </span>
-        );
+        return <span key={index} className="text-valoa-teal font-medium">@{part}</span>;
       }
       return part;
     });
   };
 
-  // Filter activities for selected project
   const projectActivities = selectedProjectId 
     ? activities.filter(a => a.project_id === selectedProjectId || a.project_id === null)
     : activities;
 
   const isLead = customer?.is_lead !== false && projects.length === 0;
+  const selectedProject = projects.find(p => p.id === selectedProjectId);
+
+  // Progress calculations
+  const installProgress = selectedProject ? getStatusProgress(selectedProject.install_status, INSTALL_STATUSES) : 0;
+  const permittingProgress = selectedProject ? getStatusProgress(selectedProject.permitting_status, PERMITTING_STATUSES) : 0;
+  const fundingMilestones = FUNDING_MILESTONES[(selectedProject?.finance_type || 'lightreach') as keyof typeof FUNDING_MILESTONES] || FUNDING_MILESTONES.lightreach;
+  const fundingProgress = selectedProject ? getStatusProgress(selectedProject.funding_milestone, fundingMilestones) : 0;
 
   if (loading) {
     return (
       <MainLayout>
         <div className="flex items-center justify-center h-64">
-          <div className="animate-pulse text-muted-foreground">Loading...</div>
+          <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
         </div>
       </MainLayout>
     );
@@ -432,106 +551,83 @@ export default function CustomerRecord() {
     );
   }
 
-  const selectedProject = projects.find(p => p.id === selectedProjectId);
-
   return (
     <MainLayout title={`${customer.first_name} ${customer.last_name}`}>
       <div className="space-y-6">
         {/* Header with back button */}
-        <div className="flex items-center gap-4">
-          <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
-            <ArrowLeft className="w-5 h-5" />
-          </Button>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-bold">
-                {customer.first_name} {customer.last_name}
-              </h1>
-              <Badge variant="outline" className={isLead ? "bg-valoa-gold/20 text-valoa-gold border-valoa-gold/30" : "bg-valoa-teal/20 text-valoa-teal border-valoa-teal/30"}>
-                {isLead ? 'Lead' : 'Customer'}
-              </Badge>
+        <div className="flex items-center justify-between flex-wrap gap-4">
+          <div className="flex items-center gap-4">
+            <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
+              <ArrowLeft className="w-5 h-5" />
+            </Button>
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-2xl font-bold">
+                  {customer.first_name} {customer.last_name}
+                </h1>
+                <Badge variant="outline" className={isLead ? "bg-valoa-gold/20 text-valoa-gold border-valoa-gold/30" : "bg-valoa-teal/20 text-valoa-teal border-valoa-teal/30"}>
+                  {isLead ? 'Lead' : 'Customer'}
+                </Badge>
+              </div>
+              <p className="text-muted-foreground">{customer.address}</p>
             </div>
-            <p className="text-muted-foreground">{customer.address}</p>
           </div>
+          
+          {selectedProject?.opensolar_url && (
+            <a 
+              href={selectedProject.opensolar_url} 
+              target="_blank" 
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 text-primary hover:underline"
+            >
+              <ExternalLink className="w-4 h-4" />
+              View in OpenSolar
+            </a>
+          )}
         </div>
 
-        <div className="grid lg:grid-cols-3 gap-6">
-          {/* Left Column - Customer Info & Projects/Lead Status */}
-          <div className="lg:col-span-2 space-y-6">
-            {/* Customer Info */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <User className="w-5 h-5" />
-                  Customer Information
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="grid sm:grid-cols-2 gap-4">
-                  <div className="flex items-center gap-3">
-                    <Mail className="w-4 h-4 text-muted-foreground" />
-                    <div>
-                      <p className="text-sm text-muted-foreground">Email</p>
-                      <p className="font-medium">{customer.email || 'Not provided'}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <Phone className="w-4 h-4 text-muted-foreground" />
-                    <div>
-                      <p className="text-sm text-muted-foreground">Phone</p>
-                      <p className="font-medium">{customer.phone || 'Not provided'}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <MapPin className="w-4 h-4 text-muted-foreground" />
-                    <div>
-                      <p className="text-sm text-muted-foreground">Address</p>
-                      <p className="font-medium">
-                        {customer.address}
-                        {customer.city && `, ${customer.city}`}
-                        {customer.state && `, ${customer.state}`}
-                        {customer.zip && ` ${customer.zip}`}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <Building className="w-4 h-4 text-muted-foreground" />
-                    <div>
-                      <p className="text-sm text-muted-foreground">Office</p>
-                      <p className="font-medium">{customer.office || 'Not assigned'}</p>
-                    </div>
+        {/* Progress Card with Donut Charts */}
+        {selectedProject && (
+          <Card>
+            <CardContent className="py-4">
+              <div className="flex flex-col md:flex-row items-center justify-around gap-6">
+                <div className="flex items-center gap-4">
+                  <StatusDonut progress={installProgress} color="hsl(var(--primary))" label="Install" />
+                  <div className="text-left">
+                    <p className="text-sm font-medium">{selectedProject.install_status}</p>
+                    <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => openStatusDialog('install')}>
+                      <Edit className="w-3 h-3 mr-1" /> Update
+                    </Button>
                   </div>
                 </div>
-              </CardContent>
-            </Card>
-
-            {/* Lead Status Section - Only show if this is a lead */}
-            {isLead && (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center justify-between">
-                    <span className="flex items-center gap-2">
-                      <Clock className="w-5 h-5" />
-                      Lead Status
-                    </span>
-                    <Button 
-                      variant="outline" 
-                      size="sm"
-                      onClick={() => openStatusDialog('lead')}
-                    >
-                      <Edit className="w-4 h-4 mr-1" />
-                      Update Status
+                <Separator orientation="vertical" className="hidden md:block h-16" />
+                <div className="flex items-center gap-4">
+                  <StatusDonut progress={permittingProgress} color="hsl(168, 76%, 46%)" label="Permitting" />
+                  <div className="text-left">
+                    <p className="text-sm font-medium">{selectedProject.permitting_status}</p>
+                    <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => openStatusDialog('permitting')}>
+                      <Edit className="w-3 h-3 mr-1" /> Update
                     </Button>
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <Badge variant="outline" className="text-lg px-4 py-2 bg-valoa-gold/20 text-valoa-gold border-valoa-gold/30">
-                    {customer.lead_status || 'Scheduled'}
-                  </Badge>
-                </CardContent>
-              </Card>
-            )}
+                  </div>
+                </div>
+                <Separator orientation="vertical" className="hidden md:block h-16" />
+                <div className="flex items-center gap-4">
+                  <StatusDonut progress={fundingProgress} color="hsl(45, 93%, 47%)" label="Funding" />
+                  <div className="text-left">
+                    <p className="text-sm font-medium">{selectedProject.funding_milestone}</p>
+                    <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => openStatusDialog('funding')}>
+                      <Edit className="w-3 h-3 mr-1" /> Update
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
+        <div className="grid lg:grid-cols-3 gap-6">
+          {/* Main Content */}
+          <div className="lg:col-span-2 space-y-6">
             {/* Project Selector (if multiple projects) */}
             {projects.length > 1 && (
               <div className="flex items-center gap-4">
@@ -551,366 +647,465 @@ export default function CustomerRecord() {
               </div>
             )}
 
-            {/* OpenSolar Link */}
-            {selectedProject && (
-              <Card>
-                <CardHeader className="pb-3">
-                  <CardTitle className="flex items-center gap-2 text-lg">
-                    <ExternalLink className="w-5 h-5" />
-                    OpenSolar Project
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  {selectedProject.opensolar_url ? (
-                    <a 
-                      href={selectedProject.opensolar_url} 
-                      target="_blank" 
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 text-primary hover:underline"
-                    >
-                      <ExternalLink className="w-4 h-4" />
-                      View in OpenSolar
-                    </a>
-                  ) : (
-                    <p className="text-muted-foreground text-sm">No OpenSolar link added</p>
-                  )}
-                </CardContent>
-              </Card>
-            )}
+            {/* Tabs: Overview, Events, Calls, History */}
+            <Tabs defaultValue="overview" className="space-y-4">
+              <TabsList>
+                <TabsTrigger value="overview">Overview</TabsTrigger>
+                <TabsTrigger value="events">Events</TabsTrigger>
+                <TabsTrigger value="calls">Calls</TabsTrigger>
+                <TabsTrigger value="history">History</TabsTrigger>
+              </TabsList>
 
-            {/* Project Status - Only show if there are projects */}
-            {selectedProject && (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Wrench className="w-5 h-5" />
-                    Project Status
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid sm:grid-cols-3 gap-4">
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <p className="text-sm text-muted-foreground">Install Status</p>
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
-                          className="h-6 w-6"
-                          onClick={() => openStatusDialog('install')}
-                        >
-                          <Edit className="w-3 h-3" />
-                        </Button>
-                      </div>
-                      <Badge variant="outline" className="bg-valoa-teal/20 text-valoa-teal border-valoa-teal/30">
-                        {selectedProject.install_status}
-                      </Badge>
-                    </div>
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <p className="text-sm text-muted-foreground">Permitting Status</p>
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
-                          className="h-6 w-6"
-                          onClick={() => openStatusDialog('permitting')}
-                        >
-                          <Edit className="w-3 h-3" />
-                        </Button>
-                      </div>
-                      <Badge variant="outline" className="bg-primary/20 text-primary border-primary/30">
-                        {selectedProject.permitting_status}
-                      </Badge>
-                    </div>
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <p className="text-sm text-muted-foreground">Funding Milestone</p>
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
-                          className="h-6 w-6"
-                          onClick={() => openStatusDialog('funding')}
-                        >
-                          <Edit className="w-3 h-3" />
-                        </Button>
-                      </div>
-                      <Badge variant="outline" className="bg-valoa-gold/20 text-valoa-gold border-valoa-gold/30">
-                        {selectedProject.funding_milestone}
-                      </Badge>
-                    </div>
-                  </div>
-
-                  <Separator className="my-4" />
-
-                  <div className="grid sm:grid-cols-3 gap-4">
-                    <div>
-                      <p className="text-sm text-muted-foreground">Finance Type</p>
-                      <p className="font-medium capitalize">{selectedProject.finance_type}</p>
-                    </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">System Size</p>
-                      <p className="font-medium">{selectedProject.system_size} kW</p>
-                    </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">Contract Value</p>
-                      <p className="font-medium">
-                        {selectedProject.contract_value 
-                          ? `$${selectedProject.contract_value.toLocaleString()}` 
-                          : 'Not set'}
-                      </p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-
-            {/* Project Details Accordion */}
-            {selectedProject && (
-              <Accordion type="multiple" className="space-y-2">
-                {/* 1. Costs */}
-                <AccordionItem value="costs" className="border rounded-lg px-4 bg-card">
-                  <AccordionTrigger className="hover:no-underline">
-                    <div className="flex items-center gap-2">
-                      <DollarSign className="w-5 h-5 text-valoa-gold" />
-                      <span className="font-semibold">Costs</span>
-                    </div>
-                  </AccordionTrigger>
-                  <AccordionContent className="space-y-3 pt-2">
-                    <div className="grid grid-cols-2 gap-3 text-sm">
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">Gross Cost</span>
-                        <span className="font-medium">{selectedProject.gross_cost ? `$${selectedProject.gross_cost.toLocaleString()}` : '-'}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">Gross PPW</span>
-                        <span className="font-medium">{selectedProject.gross_ppw ? `$${selectedProject.gross_ppw.toFixed(2)}` : '-'}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">Discounts</span>
-                        <span className="font-medium">{selectedProject.discounts !== null ? `$${selectedProject.discounts.toLocaleString()}` : '$0.00'}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">Dealer Fees ({selectedProject.dealer_fee_percent || 0}%)</span>
-                        <span className="font-medium">{selectedProject.dealer_fees !== null ? `$${selectedProject.dealer_fees.toLocaleString()}` : '$0.00'}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">Net Cost with Adders</span>
-                        <span className="font-medium">{selectedProject.net_cost_with_adders ? `$${selectedProject.net_cost_with_adders.toLocaleString()}` : '-'}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">Adders Total</span>
-                        <span className="font-medium text-valoa-teal">{selectedProject.adders_total ? `-$${Math.abs(selectedProject.adders_total).toLocaleString()}` : '-'}</span>
-                      </div>
-                      <div className="flex justify-between font-semibold border-t pt-2">
-                        <span>Net Cost</span>
-                        <span>{selectedProject.net_cost ? `$${selectedProject.net_cost.toLocaleString()}` : '-'}</span>
-                      </div>
-                      <div className="flex justify-between font-semibold border-t pt-2">
-                        <span>Net PPW</span>
-                        <span>{selectedProject.net_ppw ? `$${selectedProject.net_ppw.toFixed(2)}` : '-'}</span>
-                      </div>
-                    </div>
-                  </AccordionContent>
-                </AccordionItem>
-
-                {/* 2. Equipment */}
-                <AccordionItem value="equipment" className="border rounded-lg px-4 bg-card">
-                  <AccordionTrigger className="hover:no-underline">
-                    <div className="flex items-center gap-2">
-                      <Package className="w-5 h-5 text-valoa-teal" />
-                      <span className="font-semibold">Equipment</span>
-                    </div>
-                  </AccordionTrigger>
-                  <AccordionContent className="space-y-2 pt-2 text-sm">
-                    {selectedProject.equipment && typeof selectedProject.equipment === 'object' ? (
-                      <>
-                        {(selectedProject.equipment as Record<string, unknown>).panel && (
-                          <div className="flex justify-between">
-                            <span className="text-muted-foreground">Panel</span>
-                            <span className="font-medium">{String((selectedProject.equipment as Record<string, unknown>).panel)}</span>
-                          </div>
-                        )}
-                        {(selectedProject.equipment as Record<string, unknown>).inverter && (
-                          <div className="flex justify-between">
-                            <span className="text-muted-foreground">Inverter</span>
-                            <span className="font-medium">{String((selectedProject.equipment as Record<string, unknown>).inverter)}</span>
-                          </div>
-                        )}
-                        {(selectedProject.equipment as Record<string, unknown>).battery && (
-                          <div className="flex justify-between">
-                            <span className="text-muted-foreground">Battery</span>
-                            <span className="font-medium">{String((selectedProject.equipment as Record<string, unknown>).battery)}</span>
-                          </div>
-                        )}
-                      </>
-                    ) : (
-                      <p className="text-muted-foreground">No equipment data</p>
-                    )}
-                  </AccordionContent>
-                </AccordionItem>
-
-                {/* 3. Adders */}
-                <AccordionItem value="adders" className="border rounded-lg px-4 bg-card">
-                  <AccordionTrigger className="hover:no-underline">
-                    <div className="flex items-center gap-2">
-                      <Receipt className="w-5 h-5 text-valoa-orange" />
-                      <span className="font-semibold">Adders</span>
-                    </div>
-                  </AccordionTrigger>
-                  <AccordionContent className="space-y-2 pt-2 text-sm">
-                    {Array.isArray(selectedProject.adders) && selectedProject.adders.length > 0 ? (
-                      <>
-                        {selectedProject.adders.map((adder, index) => {
-                          const adderObj = adder as { name?: string; amount?: number };
-                          return (
-                            <div key={index} className="flex justify-between">
-                              <span className="text-muted-foreground">{adderObj.name || 'Unknown'}</span>
-                              <span className="font-medium">${(adderObj.amount || 0).toLocaleString()}</span>
-                            </div>
-                          );
-                        })}
-                        <div className="flex justify-between font-semibold border-t pt-2">
-                          <span>Total</span>
-                          <span>${Math.abs(selectedProject.adders_total || 0).toLocaleString()}</span>
-                        </div>
-                      </>
-                    ) : (
-                      <p className="text-muted-foreground">No adders</p>
-                    )}
-                  </AccordionContent>
-                </AccordionItem>
-
-                {/* 4. Financing */}
-                <AccordionItem value="financing" className="border rounded-lg px-4 bg-card">
-                  <AccordionTrigger className="hover:no-underline">
-                    <div className="flex items-center gap-2">
-                      <Wallet className="w-5 h-5 text-primary" />
-                      <span className="font-semibold">Financing</span>
-                    </div>
-                  </AccordionTrigger>
-                  <AccordionContent className="space-y-2 pt-2 text-sm">
-                    {selectedProject.financing && typeof selectedProject.financing === 'object' ? (
-                      <>
-                        {(selectedProject.financing as Record<string, unknown>).lender && (
-                          <div className="flex justify-between">
-                            <span className="text-muted-foreground">Lender</span>
-                            <span className="font-medium">{String((selectedProject.financing as Record<string, unknown>).lender)}</span>
-                          </div>
-                        )}
-                        {(selectedProject.financing as Record<string, unknown>).term && (
-                          <div className="flex justify-between">
-                            <span className="text-muted-foreground">Term</span>
-                            <span className="font-medium">{String((selectedProject.financing as Record<string, unknown>).term)}</span>
-                          </div>
-                        )}
-                        {(selectedProject.financing as Record<string, unknown>).rate && (
-                          <div className="flex justify-between">
-                            <span className="text-muted-foreground">Rate</span>
-                            <span className="font-medium">{String((selectedProject.financing as Record<string, unknown>).rate)}</span>
-                          </div>
-                        )}
-                        {(selectedProject.financing as Record<string, unknown>).escalator && (
-                          <div className="flex justify-between">
-                            <span className="text-muted-foreground">Escalator</span>
-                            <span className="font-medium">{String((selectedProject.financing as Record<string, unknown>).escalator)}</span>
-                          </div>
-                        )}
-                      </>
-                    ) : (
-                      <p className="text-muted-foreground">No financing data</p>
-                    )}
-                  </AccordionContent>
-                </AccordionItem>
-
-                {/* 5. Rebates */}
-                <AccordionItem value="rebates" className="border rounded-lg px-4 bg-card">
-                  <AccordionTrigger className="hover:no-underline">
-                    <div className="flex items-center gap-2">
-                      <Gift className="w-5 h-5 text-green-500" />
-                      <span className="font-semibold">Rebates</span>
-                    </div>
-                  </AccordionTrigger>
-                  <AccordionContent className="space-y-2 pt-2 text-sm">
-                    {Array.isArray(selectedProject.rebates) && selectedProject.rebates.length > 0 ? (
-                      <>
-                        {selectedProject.rebates.map((rebate, index) => {
-                          const rebateObj = rebate as { name?: string; amount?: number };
-                          return (
-                            <div key={index} className="flex justify-between">
-                              <span className="text-muted-foreground">{rebateObj.name || 'Unknown'}</span>
-                              <span className="font-medium text-green-500">${(rebateObj.amount || 0).toLocaleString()}</span>
-                            </div>
-                          );
-                        })}
-                        <div className="flex justify-between font-semibold border-t pt-2">
-                          <span>Total</span>
-                          <span className="text-green-500">
-                            ${selectedProject.rebates.reduce((sum, r) => sum + ((r as { amount?: number }).amount || 0), 0).toLocaleString()}
+              {/* Overview Tab */}
+              <TabsContent value="overview" className="space-y-4">
+                {/* Project Info */}
+                {selectedProject && (
+                  <>
+                    {/* Project Type & Subcontractor */}
+                    <Card>
+                      <CardHeader className="pb-3">
+                        <CardTitle className="flex items-center justify-between text-lg">
+                          <span className="flex items-center gap-2">
+                            <Wrench className="w-5 h-5" />
+                            Project Details
                           </span>
+                          <Button variant="outline" size="sm" onClick={() => {
+                            setNewProjectType(selectedProject.type || 'valoa');
+                            setNewSubcontractorId(selectedProject.assigned_subcontractor_id || '');
+                            setProjectTypeDialogOpen(true);
+                          }}>
+                            <Edit className="w-4 h-4 mr-1" /> Edit
+                          </Button>
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="grid sm:grid-cols-3 gap-4">
+                        <div>
+                          <p className="text-sm text-muted-foreground">Project Type</p>
+                          <Badge variant="outline" className="capitalize mt-1">{selectedProject.type || 'valoa'}</Badge>
                         </div>
-                      </>
-                    ) : (
-                      <p className="text-muted-foreground">No rebates</p>
-                    )}
-                  </AccordionContent>
-                </AccordionItem>
+                        <div>
+                          <p className="text-sm text-muted-foreground">Finance Type</p>
+                          <p className="font-medium capitalize">{selectedProject.finance_type}</p>
+                        </div>
+                        <div>
+                          <p className="text-sm text-muted-foreground">System Size</p>
+                          <p className="font-medium">{selectedProject.system_size} kW</p>
+                        </div>
+                        {selectedProject.type === 'subcontract' && (
+                          <div className="sm:col-span-3">
+                            <p className="text-sm text-muted-foreground">Assigned Subcontractor</p>
+                            <p className="font-medium">{getSubcontractorName(selectedProject.assigned_subcontractor_id) || 'Not assigned'}</p>
+                          </div>
+                        )}
+                      </CardContent>
+                    </Card>
 
-                {/* Sales Dealer Info */}
-                <AccordionItem value="sales" className="border rounded-lg px-4 bg-card">
-                  <AccordionTrigger className="hover:no-underline">
-                    <div className="flex items-center gap-2">
-                      <UserCheck className="w-5 h-5 text-primary" />
-                      <span className="font-semibold">Sales Dealer Info</span>
-                    </div>
-                  </AccordionTrigger>
-                  <AccordionContent className="space-y-4 pt-2 text-sm">
-                    {/* Sales Rep */}
-                    <div>
-                      <p className="font-medium mb-2">Sales Rep</p>
-                      <div className="space-y-1 pl-2">
-                        <div className="flex justify-between">
-                          <span className="text-muted-foreground">Name</span>
-                          <span className="font-medium">{selectedProject.sales_rep_name || '-'}</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-muted-foreground">Phone</span>
-                          <span className="font-medium">{selectedProject.sales_rep_phone || '-'}</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-muted-foreground">Email</span>
-                          <span className="font-medium">{selectedProject.sales_rep_email || '-'}</span>
-                        </div>
+                    {/* OpenSolar Link */}
+                    <Card>
+                      <CardHeader className="pb-3">
+                        <CardTitle className="flex items-center justify-between text-lg">
+                          <span className="flex items-center gap-2">
+                            <ExternalLink className="w-5 h-5" />
+                            OpenSolar Project
+                          </span>
+                          <Button variant="outline" size="sm" onClick={() => {
+                            setOpenSolarUrl(selectedProject.opensolar_url || '');
+                            setOpenSolarDialogOpen(true);
+                          }}>
+                            <Edit className="w-4 h-4 mr-1" /> {selectedProject.opensolar_url ? 'Edit' : 'Add'}
+                          </Button>
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        {selectedProject.opensolar_url ? (
+                          <a 
+                            href={selectedProject.opensolar_url} 
+                            target="_blank" 
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-2 text-primary hover:underline"
+                          >
+                            <ExternalLink className="w-4 h-4" />
+                            View in OpenSolar
+                          </a>
+                        ) : (
+                          <p className="text-muted-foreground text-sm">No OpenSolar link added</p>
+                        )}
+                      </CardContent>
+                    </Card>
+
+                    {/* Scheduled Dates */}
+                    <Card>
+                      <CardHeader className="pb-3">
+                        <CardTitle className="flex items-center gap-2 text-lg">
+                          <Calendar className="w-5 h-5" />
+                          Scheduled Events
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        {events.length === 0 ? (
+                          <p className="text-muted-foreground text-sm">No scheduled events</p>
+                        ) : (
+                          <div className="space-y-3">
+                            {events.map(event => (
+                              <div key={event.id} className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
+                                <div>
+                                  <p className="font-medium capitalize">{event.event_type.replace('_', ' ')}</p>
+                                  <p className="text-sm text-muted-foreground">
+                                    {format(new Date(event.scheduled_start), 'MMM d, yyyy h:mm a')}
+                                  </p>
+                                  {event.notes && <p className="text-xs text-muted-foreground">{event.notes}</p>}
+                                </div>
+                                <div className="text-right">
+                                  {event.inspection_required && <Badge variant="outline" className="text-xs">Inspection</Badge>}
+                                  {event.subcontractor_id && (
+                                    <p className="text-xs text-muted-foreground mt-1">
+                                      {getSubcontractorName(event.subcontractor_id)}
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </CardContent>
+                    </Card>
+
+                    {/* Accordion for detailed project data */}
+                    <Accordion type="multiple" className="space-y-2">
+                      {/* Costs */}
+                      <AccordionItem value="costs" className="border rounded-lg px-4 bg-card">
+                        <AccordionTrigger className="hover:no-underline">
+                          <div className="flex items-center gap-2">
+                            <DollarSign className="w-5 h-5 text-valoa-gold" />
+                            <span className="font-semibold">Costs</span>
+                          </div>
+                        </AccordionTrigger>
+                        <AccordionContent className="space-y-3 pt-2">
+                          <div className="grid grid-cols-2 gap-3 text-sm">
+                            <div className="flex justify-between"><span className="text-muted-foreground">Gross Cost</span><span className="font-medium">{selectedProject.gross_cost ? `$${selectedProject.gross_cost.toLocaleString()}` : '-'}</span></div>
+                            <div className="flex justify-between"><span className="text-muted-foreground">Gross PPW</span><span className="font-medium">{selectedProject.gross_ppw ? `$${selectedProject.gross_ppw.toFixed(2)}` : '-'}</span></div>
+                            <div className="flex justify-between"><span className="text-muted-foreground">Discounts</span><span className="font-medium">{selectedProject.discounts !== null ? `$${selectedProject.discounts.toLocaleString()}` : '$0'}</span></div>
+                            <div className="flex justify-between"><span className="text-muted-foreground">Dealer Fees ({selectedProject.dealer_fee_percent || 0}%)</span><span className="font-medium">{selectedProject.dealer_fees !== null ? `$${selectedProject.dealer_fees.toLocaleString()}` : '$0'}</span></div>
+                            <div className="flex justify-between"><span className="text-muted-foreground">Net Cost with Adders</span><span className="font-medium">{selectedProject.net_cost_with_adders ? `$${selectedProject.net_cost_with_adders.toLocaleString()}` : '-'}</span></div>
+                            <div className="flex justify-between"><span className="text-muted-foreground">Adders Total</span><span className="font-medium text-valoa-teal">{selectedProject.adders_total ? `-$${Math.abs(selectedProject.adders_total).toLocaleString()}` : '-'}</span></div>
+                            <div className="flex justify-between font-semibold border-t pt-2"><span>Net Cost</span><span>{selectedProject.net_cost ? `$${selectedProject.net_cost.toLocaleString()}` : '-'}</span></div>
+                            <div className="flex justify-between font-semibold border-t pt-2"><span>Net PPW</span><span>{selectedProject.net_ppw ? `$${selectedProject.net_ppw.toFixed(2)}` : '-'}</span></div>
+                          </div>
+                        </AccordionContent>
+                      </AccordionItem>
+
+                      {/* Equipment */}
+                      <AccordionItem value="equipment" className="border rounded-lg px-4 bg-card">
+                        <AccordionTrigger className="hover:no-underline">
+                          <div className="flex items-center gap-2">
+                            <Package className="w-5 h-5 text-valoa-teal" />
+                            <span className="font-semibold">Equipment</span>
+                          </div>
+                        </AccordionTrigger>
+                        <AccordionContent className="space-y-2 pt-2 text-sm">
+                          {selectedProject.equipment && typeof selectedProject.equipment === 'object' ? (
+                            <>
+                              {(selectedProject.equipment as Record<string, unknown>).panel && <div className="flex justify-between"><span className="text-muted-foreground">Panel</span><span className="font-medium">{String((selectedProject.equipment as Record<string, unknown>).panel)}</span></div>}
+                              {(selectedProject.equipment as Record<string, unknown>).inverter && <div className="flex justify-between"><span className="text-muted-foreground">Inverter</span><span className="font-medium">{String((selectedProject.equipment as Record<string, unknown>).inverter)}</span></div>}
+                              {(selectedProject.equipment as Record<string, unknown>).battery && <div className="flex justify-between"><span className="text-muted-foreground">Battery</span><span className="font-medium">{String((selectedProject.equipment as Record<string, unknown>).battery)}</span></div>}
+                            </>
+                          ) : (
+                            <p className="text-muted-foreground">No equipment data</p>
+                          )}
+                        </AccordionContent>
+                      </AccordionItem>
+
+                      {/* Adders */}
+                      <AccordionItem value="adders" className="border rounded-lg px-4 bg-card">
+                        <AccordionTrigger className="hover:no-underline">
+                          <div className="flex items-center gap-2">
+                            <Receipt className="w-5 h-5 text-valoa-orange" />
+                            <span className="font-semibold">Adders</span>
+                          </div>
+                        </AccordionTrigger>
+                        <AccordionContent className="space-y-2 pt-2 text-sm">
+                          {Array.isArray(selectedProject.adders) && selectedProject.adders.length > 0 ? (
+                            <>
+                              {selectedProject.adders.map((adder, index) => {
+                                const adderObj = adder as { name?: string; amount?: number };
+                                return <div key={index} className="flex justify-between"><span className="text-muted-foreground">{adderObj.name || 'Unknown'}</span><span className="font-medium">${(adderObj.amount || 0).toLocaleString()}</span></div>;
+                              })}
+                              <div className="flex justify-between font-semibold border-t pt-2"><span>Total</span><span>${Math.abs(selectedProject.adders_total || 0).toLocaleString()}</span></div>
+                            </>
+                          ) : (
+                            <p className="text-muted-foreground">No adders</p>
+                          )}
+                        </AccordionContent>
+                      </AccordionItem>
+
+                      {/* Financing */}
+                      <AccordionItem value="financing" className="border rounded-lg px-4 bg-card">
+                        <AccordionTrigger className="hover:no-underline">
+                          <div className="flex items-center gap-2">
+                            <Wallet className="w-5 h-5 text-primary" />
+                            <span className="font-semibold">Financing</span>
+                          </div>
+                        </AccordionTrigger>
+                        <AccordionContent className="space-y-2 pt-2 text-sm">
+                          {selectedProject.financing && typeof selectedProject.financing === 'object' ? (
+                            <>
+                              {(selectedProject.financing as Record<string, unknown>).lender && <div className="flex justify-between"><span className="text-muted-foreground">Lender</span><span className="font-medium">{String((selectedProject.financing as Record<string, unknown>).lender)}</span></div>}
+                              {(selectedProject.financing as Record<string, unknown>).term && <div className="flex justify-between"><span className="text-muted-foreground">Term</span><span className="font-medium">{String((selectedProject.financing as Record<string, unknown>).term)}</span></div>}
+                              {(selectedProject.financing as Record<string, unknown>).rate && <div className="flex justify-between"><span className="text-muted-foreground">Rate</span><span className="font-medium">{String((selectedProject.financing as Record<string, unknown>).rate)}</span></div>}
+                            </>
+                          ) : (
+                            <p className="text-muted-foreground">No financing data</p>
+                          )}
+                        </AccordionContent>
+                      </AccordionItem>
+
+                      {/* Rebates */}
+                      <AccordionItem value="rebates" className="border rounded-lg px-4 bg-card">
+                        <AccordionTrigger className="hover:no-underline">
+                          <div className="flex items-center gap-2">
+                            <Gift className="w-5 h-5 text-green-500" />
+                            <span className="font-semibold">Rebates</span>
+                          </div>
+                        </AccordionTrigger>
+                        <AccordionContent className="space-y-2 pt-2 text-sm">
+                          {Array.isArray(selectedProject.rebates) && selectedProject.rebates.length > 0 ? (
+                            <>
+                              {selectedProject.rebates.map((rebate, index) => {
+                                const rebateObj = rebate as { name?: string; amount?: number };
+                                return <div key={index} className="flex justify-between"><span className="text-muted-foreground">{rebateObj.name || 'Unknown'}</span><span className="font-medium text-green-500">${(rebateObj.amount || 0).toLocaleString()}</span></div>;
+                              })}
+                            </>
+                          ) : (
+                            <p className="text-muted-foreground">No rebates</p>
+                          )}
+                        </AccordionContent>
+                      </AccordionItem>
+
+                      {/* Sales Dealer Info */}
+                      <AccordionItem value="sales" className="border rounded-lg px-4 bg-card">
+                        <AccordionTrigger className="hover:no-underline">
+                          <div className="flex items-center gap-2">
+                            <UserCheck className="w-5 h-5 text-primary" />
+                            <span className="font-semibold">Sales Dealer Info</span>
+                          </div>
+                        </AccordionTrigger>
+                        <AccordionContent className="space-y-4 pt-2 text-sm">
+                          <div>
+                            <p className="font-medium mb-2">Sales Rep</p>
+                            <div className="space-y-1 pl-2">
+                              <div className="flex justify-between"><span className="text-muted-foreground">Name</span><span className="font-medium">{selectedProject.sales_rep_name || '-'}</span></div>
+                              <div className="flex justify-between"><span className="text-muted-foreground">Phone</span><span className="font-medium">{selectedProject.sales_rep_phone || '-'}</span></div>
+                              <div className="flex justify-between"><span className="text-muted-foreground">Email</span><span className="font-medium">{selectedProject.sales_rep_email || '-'}</span></div>
+                            </div>
+                          </div>
+                          <div>
+                            <p className="font-medium mb-2">Sales Company</p>
+                            <div className="pl-2"><span className="font-medium">{selectedProject.sales_company || '-'}</span></div>
+                          </div>
+                        </AccordionContent>
+                      </AccordionItem>
+                    </Accordion>
+                  </>
+                )}
+
+                {/* Lead Status Section */}
+                {isLead && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center justify-between">
+                        <span className="flex items-center gap-2"><Clock className="w-5 h-5" />Lead Status</span>
+                        <Button variant="outline" size="sm" onClick={() => openStatusDialog('lead')}><Edit className="w-4 h-4 mr-1" />Update Status</Button>
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <Badge variant="outline" className="text-lg px-4 py-2 bg-valoa-gold/20 text-valoa-gold border-valoa-gold/30">
+                        {customer.lead_status || 'Scheduled'}
+                      </Badge>
+                    </CardContent>
+                  </Card>
+                )}
+              </TabsContent>
+
+              {/* Events Tab */}
+              <TabsContent value="events">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Scheduled Events</CardTitle>
+                    <CardDescription>Site surveys, installs, and inspections</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {events.length === 0 ? (
+                      <div className="text-center py-8">
+                        <Calendar className="w-12 h-12 mx-auto text-muted-foreground mb-2" />
+                        <p className="text-muted-foreground">No events scheduled</p>
                       </div>
-                    </div>
-                    {/* Sales Company */}
-                    <div>
-                      <p className="font-medium mb-2">Sales Company</p>
-                      <div className="pl-2">
-                        <span className="font-medium">{selectedProject.sales_company || '-'}</span>
+                    ) : (
+                      <div className="space-y-3">
+                        {events.map(event => (
+                          <div key={event.id} className="flex items-start justify-between p-4 rounded-lg border">
+                            <div className="space-y-1">
+                              <p className="font-medium capitalize">{event.event_type.replace('_', ' ')}</p>
+                              <p className="text-sm text-muted-foreground">
+                                Start: {format(new Date(event.scheduled_start), 'MMM d, yyyy h:mm a')}
+                              </p>
+                              <p className="text-sm text-muted-foreground">
+                                End: {format(new Date(event.scheduled_end), 'MMM d, yyyy h:mm a')}
+                              </p>
+                              {event.notes && <p className="text-sm">{event.notes}</p>}
+                            </div>
+                            <div className="text-right space-y-1">
+                              {event.inspection_required && <Badge>Inspection Required</Badge>}
+                              {event.subcontractor_id && (
+                                <p className="text-sm text-muted-foreground">{getSubcontractorName(event.subcontractor_id)}</p>
+                              )}
+                            </div>
+                          </div>
+                        ))}
                       </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              {/* Calls Tab */}
+              <TabsContent value="calls">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Call Logs</CardTitle>
+                    <CardDescription>Outbound and incoming call history</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {callLogs.length === 0 ? (
+                      <div className="text-center py-8">
+                        <Phone className="w-12 h-12 mx-auto text-muted-foreground mb-2" />
+                        <p className="text-muted-foreground">No calls logged</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        {callLogs.map(log => (
+                          <div key={log.id} className="flex items-start justify-between p-4 rounded-lg border">
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-2">
+                                <Badge variant="outline" className="capitalize">{log.call_type}</Badge>
+                                {log.script_type && <Badge variant="secondary" className="capitalize">{log.script_type.replace('_', ' ')}</Badge>}
+                              </div>
+                              {log.notes && <p className="text-sm">{log.notes}</p>}
+                            </div>
+                            <p className="text-sm text-muted-foreground">
+                              {log.called_at ? format(new Date(log.called_at), 'MMM d, yyyy h:mm a') : '-'}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              {/* History Tab */}
+              <TabsContent value="history">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <History className="w-5 h-5" />
+                      Status History
+                    </CardTitle>
+                    <CardDescription>Timeline of status changes</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-4">
+                      {activities.filter(a => a.activity_type === 'status_change').length === 0 ? (
+                        <p className="text-center text-muted-foreground py-4">No status changes recorded</p>
+                      ) : (
+                        activities.filter(a => a.activity_type === 'status_change').map(activity => (
+                          <div key={activity.id} className="flex items-start gap-3 p-3 rounded-lg bg-muted/50">
+                            <div className="w-8 h-8 rounded-full bg-amber-600/20 text-amber-400 flex items-center justify-center">
+                              <AlertCircle className="w-4 h-4" />
+                            </div>
+                            <div className="flex-1">
+                              <p className="text-sm">{activity.content}</p>
+                              <p className="text-xs text-muted-foreground mt-1">
+                                {format(new Date(activity.created_at), 'MMM d, yyyy h:mm a')} • {activity.user_name}
+                              </p>
+                            </div>
+                          </div>
+                        ))
+                      )}
                     </div>
-                  </AccordionContent>
-                </AccordionItem>
-              </Accordion>
-            )}
+                  </CardContent>
+                </Card>
+              </TabsContent>
+            </Tabs>
           </div>
 
-          {/* Right Column - Activity Feed / Chat */}
-          <div className="lg:col-span-1">
-            <Card className="h-fit">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
+          {/* Sidebar */}
+          <div className="space-y-6">
+            {/* Customer Info */}
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <User className="w-5 h-5" />
+                  Contact
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="flex items-center gap-3">
+                  <Phone className="w-4 h-4 text-muted-foreground" />
+                  <a href={`tel:${customer.phone}`} className="hover:text-primary">{customer.phone || 'No phone'}</a>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Mail className="w-4 h-4 text-muted-foreground" />
+                  <a href={`mailto:${customer.email}`} className="hover:text-primary truncate">{customer.email || 'No email'}</a>
+                </div>
+                <div className="flex items-start gap-3">
+                  <MapPin className="w-4 h-4 text-muted-foreground mt-0.5" />
+                  <div>
+                    <p>{customer.address}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {customer.city}, {customer.state} {customer.zip}
+                    </p>
+                  </div>
+                </div>
+                {customer.office && (
+                  <div className="flex items-center gap-3">
+                    <Building className="w-4 h-4 text-muted-foreground" />
+                    <span>{customer.office}</span>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Quick Actions */}
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-lg">Quick Actions</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <Button variant="outline" className="w-full justify-start" onClick={() => navigate('/installs')}>
+                  <Calendar className="w-4 h-4 mr-2" /> Schedule Event
+                </Button>
+                <Button variant="outline" className="w-full justify-start" onClick={() => navigate('/cx')}>
+                  <Phone className="w-4 h-4 mr-2" /> Log Call
+                </Button>
+                <Button variant="outline" className="w-full justify-start" onClick={() => document.getElementById('add-note-input')?.focus()}>
+                  <Plus className="w-4 h-4 mr-2" /> Add Note
+                </Button>
+              </CardContent>
+            </Card>
+
+            {/* Activity Feed */}
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-lg">
                   <MessageSquare className="w-5 h-5" />
                   Activity Feed
                 </CardTitle>
-                <CardDescription>
-                  Notes and updates for this {isLead ? 'lead' : 'customer'}
-                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                {/* Add Note Input */}
                 <div className="space-y-2">
                   <Textarea
-                    placeholder="Add a note... Use @name to mention someone"
+                    id="add-note-input"
+                    placeholder="Add a note... Use @name to mention"
                     value={newNote}
                     onChange={(e) => setNewNote(e.target.value)}
                     className="min-h-[80px]"
@@ -927,12 +1122,9 @@ export default function CustomerRecord() {
 
                 <Separator />
 
-                {/* Activity List */}
-                <ScrollArea className="h-[400px] pr-4">
+                <ScrollArea className="h-[300px] pr-2">
                   {projectActivities.length === 0 ? (
-                    <p className="text-center text-muted-foreground py-8">
-                      No activity yet
-                    </p>
+                    <p className="text-center text-muted-foreground py-4">No activity yet</p>
                   ) : (
                     <div className="space-y-4">
                       {projectActivities.map((activity) => (
@@ -942,9 +1134,7 @@ export default function CustomerRecord() {
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 mb-1">
-                              <span className="font-medium text-sm">
-                                {activity.user_name || 'System'}
-                              </span>
+                              <span className="font-medium text-sm">{activity.user_name || 'System'}</span>
                               <span className="text-xs text-muted-foreground">
                                 {format(new Date(activity.created_at), 'MMM d, h:mm a')}
                               </span>
@@ -976,25 +1166,79 @@ export default function CustomerRecord() {
             <div className="space-y-2">
               <Label>New Status</Label>
               <Select value={newStatus} onValueChange={setNewStatus}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
+                <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {getStatusOptions().map(status => (
-                    <SelectItem key={status} value={status}>
-                      {status}
-                    </SelectItem>
+                    <SelectItem key={status} value={status}>{status}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
             <div className="flex justify-end gap-3">
-              <Button variant="outline" onClick={() => setStatusDialogOpen(false)}>
-                Cancel
-              </Button>
-              <Button className="gradient-valoa text-primary-foreground" onClick={handleUpdateStatus}>
-                Update Status
-              </Button>
+              <Button variant="outline" onClick={() => setStatusDialogOpen(false)}>Cancel</Button>
+              <Button className="gradient-valoa text-primary-foreground" onClick={handleUpdateStatus}>Update Status</Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* OpenSolar URL Dialog */}
+      <Dialog open={openSolarDialogOpen} onOpenChange={setOpenSolarDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit OpenSolar URL</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>OpenSolar Project URL</Label>
+              <Input 
+                placeholder="https://app.opensolar.com/..."
+                value={openSolarUrl}
+                onChange={(e) => setOpenSolarUrl(e.target.value)}
+              />
+            </div>
+            <div className="flex justify-end gap-3">
+              <Button variant="outline" onClick={() => setOpenSolarDialogOpen(false)}>Cancel</Button>
+              <Button className="gradient-valoa text-primary-foreground" onClick={handleUpdateOpenSolarUrl}>Save</Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Project Type Dialog */}
+      <Dialog open={projectTypeDialogOpen} onOpenChange={setProjectTypeDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Project Type</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Project Type</Label>
+              <Select value={newProjectType} onValueChange={setNewProjectType}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {PROJECT_TYPES.map(type => (
+                    <SelectItem key={type} value={type} className="capitalize">{type}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            {newProjectType === 'subcontract' && (
+              <div className="space-y-2">
+                <Label>Assign Subcontractor</Label>
+                <Select value={newSubcontractorId} onValueChange={setNewSubcontractorId}>
+                  <SelectTrigger><SelectValue placeholder="Select subcontractor..." /></SelectTrigger>
+                  <SelectContent>
+                    {subcontractors.map(sub => (
+                      <SelectItem key={sub.id} value={sub.id}>{sub.company_name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+            <div className="flex justify-end gap-3">
+              <Button variant="outline" onClick={() => setProjectTypeDialogOpen(false)}>Cancel</Button>
+              <Button className="gradient-valoa text-primary-foreground" onClick={handleUpdateProjectType}>Save</Button>
             </div>
           </div>
         </DialogContent>

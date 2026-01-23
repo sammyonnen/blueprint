@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -11,11 +12,13 @@ import {
   AlertTriangle,
   Clock,
   CheckCircle2,
-  Calendar
+  Calendar,
+  Loader2
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import { mockProjects, getProjectsWithCustomers, getAgingProjects } from "@/data/mockData";
 import { cn } from "@/lib/utils";
+import { supabase } from "@/integrations/supabase/client";
+import { differenceInDays } from "date-fns";
 
 const departmentTiles = [
   { 
@@ -62,18 +65,78 @@ const departmentTiles = [
   },
 ];
 
+interface ProjectWithCustomer {
+  id: string;
+  customer_id: string;
+  install_status: string | null;
+  days_in_status: number | null;
+  last_status_change: string | null;
+  scheduled_install_date: string | null;
+  customer: {
+    id: string;
+    first_name: string;
+    last_name: string;
+    city: string | null;
+  };
+}
+
 export default function Dashboard() {
-  const projects = getProjectsWithCustomers();
-  const agingProjects = getAgingProjects(7);
-  
+  const [loading, setLoading] = useState(true);
+  const [projects, setProjects] = useState<ProjectWithCustomer[]>([]);
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from('projects')
+        .select(`
+          id,
+          customer_id,
+          install_status,
+          days_in_status,
+          last_status_change,
+          scheduled_install_date,
+          customer:customers(id, first_name, last_name, city)
+        `)
+        .order('last_status_change', { ascending: false });
+
+      if (error) throw error;
+      setProjects((data as unknown as ProjectWithCustomer[]) || []);
+    } catch (error) {
+      console.error('Error fetching projects:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const calculateDays = (project: ProjectWithCustomer): number => {
+    if (project.days_in_status !== null) return project.days_in_status;
+    if (!project.last_status_change) return 0;
+    return differenceInDays(new Date(), new Date(project.last_status_change));
+  };
+
   // Status counts
   const inProgress = projects.filter(p => 
-    p.installStatus !== 'COMPLETE' && p.installStatus !== 'PENDING WELCOME CALL'
+    p.install_status !== 'COMPLETE' && p.install_status !== 'PENDING WELCOME CALL'
   ).length;
-  const pendingAction = projects.filter(p => 
-    p.installStatus.includes('PENDING') || p.installStatus.includes('READY')
-  ).length;
-  const completedThisMonth = projects.filter(p => p.installStatus === 'COMPLETE').length;
+  
+  const agingProjects = projects.filter(p => calculateDays(p) >= 7);
+  
+  const completedThisMonth = projects.filter(p => p.install_status === 'COMPLETE').length;
+
+  if (loading) {
+    return (
+      <MainLayout title="Dashboard">
+        <div className="flex items-center justify-center h-64">
+          <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+        </div>
+      </MainLayout>
+    );
+  }
 
   return (
     <MainLayout title="Dashboard">
@@ -184,16 +247,16 @@ export default function Dashboard() {
               {agingProjects.slice(0, 5).map((project) => (
                 <Link 
                   key={project.id} 
-                  to={`/projects/${project.id}`}
+                  to={`/customers/${project.customer.id}`}
                   className="flex items-center justify-between p-3 rounded-lg bg-background hover:bg-muted transition-colors"
                 >
                   <div>
                     <p className="font-medium">
-                      {project.customer.firstName} {project.customer.lastName}
+                      {project.customer.first_name} {project.customer.last_name}
                     </p>
-                    <p className="text-sm text-muted-foreground">{project.installStatus}</p>
+                    <p className="text-sm text-muted-foreground">{project.install_status}</p>
                   </div>
-                  <Badge variant="destructive">{project.daysInStatus} days</Badge>
+                  <Badge variant="destructive">{calculateDays(project)} days</Badge>
                 </Link>
               ))}
             </div>
@@ -213,19 +276,22 @@ export default function Dashboard() {
           <CardContent>
             <div className="space-y-3">
               {projects
-                .filter(p => p.scheduledInstallDate)
+                .filter(p => p.scheduled_install_date)
                 .slice(0, 4)
                 .map((project) => (
                   <div key={project.id} className="flex items-center justify-between p-2 rounded bg-muted/50">
                     <div>
                       <p className="font-medium text-sm">
-                        {project.customer.firstName} {project.customer.lastName}
+                        {project.customer.first_name} {project.customer.last_name}
                       </p>
-                      <p className="text-xs text-muted-foreground">{project.customer.city}</p>
+                      <p className="text-xs text-muted-foreground">{project.customer.city || 'N/A'}</p>
                     </div>
-                    <Badge variant="outline">{project.installStatus}</Badge>
+                    <Badge variant="outline">{project.install_status}</Badge>
                   </div>
                 ))}
+              {projects.filter(p => p.scheduled_install_date).length === 0 && (
+                <p className="text-muted-foreground text-sm">No scheduled events</p>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -240,19 +306,22 @@ export default function Dashboard() {
           <CardContent>
             <div className="space-y-3">
               {projects
-                .filter(p => p.installStatus === 'PENDING WELCOME CALL')
+                .filter(p => p.install_status === 'PENDING WELCOME CALL')
                 .slice(0, 4)
                 .map((project) => (
                   <div key={project.id} className="flex items-center justify-between p-2 rounded bg-muted/50">
                     <div>
                       <p className="font-medium text-sm">
-                        {project.customer.firstName} {project.customer.lastName}
+                        {project.customer.first_name} {project.customer.last_name}
                       </p>
                       <p className="text-xs text-muted-foreground">Welcome call pending</p>
                     </div>
-                    <Badge variant="secondary">{project.daysInStatus}d</Badge>
+                    <Badge variant="secondary">{calculateDays(project)}d</Badge>
                   </div>
                 ))}
+              {projects.filter(p => p.install_status === 'PENDING WELCOME CALL').length === 0 && (
+                <p className="text-muted-foreground text-sm">No pending follow-ups</p>
+              )}
             </div>
           </CardContent>
         </Card>
