@@ -22,7 +22,7 @@ const navigation = [
   { name: "Installs", path: "/installs", icon: Wrench, roles: null },
   { name: "Permitting", path: "/permitting", icon: FileText, roles: null },
   { name: "Funding", path: "/funding", icon: DollarSign, roles: null },
-  { name: "Customer Service", path: "/customer-service", icon: Headphones, roles: null },
+  { name: "CX", path: "/cx", icon: Headphones, roles: null },
   { name: "Subcontractors", path: "/subcontractors", icon: Users, roles: null },
   { name: "Accounting", path: "/accounting", icon: Calculator, roles: ['accounting', 'admin'] as const },
   { name: "Admin", path: "/admin", icon: Settings, roles: ['admin'] as const },

@@ -10,7 +10,7 @@ import Sales from "./pages/Sales";
 import Installs from "./pages/Installs";
 import Permitting from "./pages/Permitting";
 import Funding from "./pages/Funding";
-import CustomerService from "./pages/CustomerService";
+import CX from "./pages/CX";
 import Subcontractors from "./pages/Subcontractors";
 import Admin from "./pages/Admin";
 import Accounting from "./pages/Accounting";
@@ -41,7 +41,7 @@ const App = () => (
               <Route path="/installs" element={<ProtectedRoute><Installs /></ProtectedRoute>} />
               <Route path="/permitting" element={<ProtectedRoute><Permitting /></ProtectedRoute>} />
               <Route path="/funding" element={<ProtectedRoute><Funding /></ProtectedRoute>} />
-              <Route path="/customer-service" element={<ProtectedRoute><CustomerService /></ProtectedRoute>} />
+              <Route path="/cx" element={<ProtectedRoute><CX /></ProtectedRoute>} />
               <Route path="/subcontractors" element={<ProtectedRoute><Subcontractors /></ProtectedRoute>} />
               <Route path="/admin" element={<ProtectedRoute requiredRoles={['admin']}><Admin /></ProtectedRoute>} />
               <Route path="/accounting" element={<ProtectedRoute requiredRoles={['accounting', 'admin']}><Accounting /></ProtectedRoute>} />

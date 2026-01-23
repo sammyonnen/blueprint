@@ -47,8 +47,8 @@ const departmentTiles = [
     description: "Milestones by finance type" 
   },
   { 
-    title: "Customer Service", 
-    path: "/customer-service", 
+    title: "CX", 
+    path: "/cx", 
     icon: Headphones, 
     color: "valoa-orange",
     description: "Call logs, service cases" 
