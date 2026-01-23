@@ -41,7 +41,7 @@ const roleLabels: Record<AppRole, string> = {
   admin: 'Admin',
   sales_rep: 'Sales Rep',
   sales_admin: 'Sales Admin',
-  customer_service: 'Customer Service',
+  customer_service: 'CX',
   permitting: 'Permitting',
   field_ops: 'Field Ops',
   funding: 'Funding',
@@ -64,7 +64,7 @@ const roleColors: Record<AppRole, string> = {
 const pageLabels: Record<string, string> = {
   dashboard: 'Dashboard',
   sales: 'Sales',
-  customer_service: 'Customer Service',
+  cx: 'CX',
   permitting: 'Permitting',
   installs: 'Installs',
   funding: 'Funding',

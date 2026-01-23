@@ -250,6 +250,67 @@ export type Database = {
           },
         ]
       }
+      callback_tasks: {
+        Row: {
+          assigned_to: string | null
+          created_at: string | null
+          customer_id: string
+          due_at: string
+          id: string
+          notes: string | null
+          related_call_id: string | null
+          status: string
+          task_type: string
+          updated_at: string | null
+        }
+        Insert: {
+          assigned_to?: string | null
+          created_at?: string | null
+          customer_id: string
+          due_at: string
+          id?: string
+          notes?: string | null
+          related_call_id?: string | null
+          status?: string
+          task_type?: string
+          updated_at?: string | null
+        }
+        Update: {
+          assigned_to?: string | null
+          created_at?: string | null
+          customer_id?: string
+          due_at?: string
+          id?: string
+          notes?: string | null
+          related_call_id?: string | null
+          status?: string
+          task_type?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "callback_tasks_assigned_to_fkey"
+            columns: ["assigned_to"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "callback_tasks_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "callback_tasks_related_call_id_fkey"
+            columns: ["related_call_id"]
+            isOneToOne: false
+            referencedRelation: "call_logs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       customers: {
         Row: {
           address: string
@@ -260,9 +321,12 @@ export type Database = {
           first_name: string
           id: string
           is_lead: boolean | null
+          last_contacted_at: string | null
           last_name: string
           lead_source_id: string | null
           lead_status: string | null
+          next_call_needed: string | null
+          next_call_notes: string | null
           office: string | null
           open_solar_customer_id: string | null
           phone: string | null
@@ -279,9 +343,12 @@ export type Database = {
           first_name: string
           id?: string
           is_lead?: boolean | null
+          last_contacted_at?: string | null
           last_name: string
           lead_source_id?: string | null
           lead_status?: string | null
+          next_call_needed?: string | null
+          next_call_notes?: string | null
           office?: string | null
           open_solar_customer_id?: string | null
           phone?: string | null
@@ -298,9 +365,12 @@ export type Database = {
           first_name?: string
           id?: string
           is_lead?: boolean | null
+          last_contacted_at?: string | null
           last_name?: string
           lead_source_id?: string | null
           lead_status?: string | null
+          next_call_needed?: string | null
+          next_call_notes?: string | null
           office?: string | null
           open_solar_customer_id?: string | null
           phone?: string | null

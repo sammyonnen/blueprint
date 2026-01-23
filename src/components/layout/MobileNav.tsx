@@ -23,7 +23,7 @@ const navigation = [
   { name: "Installs", path: "/installs", icon: Wrench },
   { name: "Permitting", path: "/permitting", icon: FileText },
   { name: "Funding", path: "/funding", icon: DollarSign },
-  { name: "Customer Service", path: "/customer-service", icon: Headphones },
+  { name: "CX", path: "/cx", icon: Headphones },
   { name: "Subcontractors", path: "/subcontractors", icon: Users },
   { name: "Admin", path: "/admin", icon: Settings },
 ];
