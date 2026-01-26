@@ -264,9 +264,44 @@ export default function Admin() {
       return;
     }
 
+    if (tempPassword.length < 6) {
+      toast({ title: "Password must be at least 6 characters", variant: "destructive" });
+      return;
+    }
+
     try {
-      // Create the user account via edge function or admin API
-      // For now, we'll update the request status and show instructions
+      // Create the user account via edge function
+      const { data, error: createError } = await supabase.functions.invoke('create-user', {
+        body: {
+          email: selectedRequest.email,
+          password: tempPassword,
+          first_name: selectedRequest.first_name,
+          last_name: selectedRequest.last_name,
+          office: selectedRequest.office,
+          roles: approveRoles
+        }
+      });
+
+      if (createError) {
+        console.error('Error creating user:', createError);
+        toast({ 
+          title: "Error creating user", 
+          description: createError.message,
+          variant: "destructive" 
+        });
+        return;
+      }
+
+      if (data?.error) {
+        toast({ 
+          title: "Error creating user", 
+          description: data.error,
+          variant: "destructive" 
+        });
+        return;
+      }
+
+      // Update the access request status
       const { error: updateError } = await supabase
         .from('access_requests')
         .update({ 
@@ -276,11 +311,13 @@ export default function Admin() {
         })
         .eq('id', selectedRequest.id);
 
-      if (updateError) throw updateError;
+      if (updateError) {
+        console.error('Error updating request status:', updateError);
+      }
 
       toast({ 
-        title: "Request approved", 
-        description: `Create account for ${selectedRequest.email} in the Supabase dashboard with password: ${tempPassword}` 
+        title: "User created successfully", 
+        description: `${selectedRequest.email} can now log in with the provided password.`
       });
       
       setApproveDialogOpen(false);
