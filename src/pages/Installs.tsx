@@ -31,12 +31,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ProjectProgress } from "@/components/projects/ProjectProgress";
+import { AddInstallDialog } from "@/components/installs/AddInstallDialog";
 import { 
   Search, 
   Calendar, 
   LayoutGrid, 
   List,
-  Loader2
+  Loader2,
+  Plus
 } from "lucide-react";
 import { format, differenceInDays } from "date-fns";
 import { Link } from "react-router-dom";
@@ -61,6 +63,7 @@ interface Customer {
   state: string | null;
   zip: string | null;
   phone: string | null;
+  email: string | null;
 }
 
 interface Project {
@@ -87,6 +90,7 @@ export default function Installs() {
   const [search, setSearch] = useState("");
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
   const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false);
+  const [addInstallOpen, setAddInstallOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   
@@ -134,7 +138,7 @@ export default function Installs() {
       // Fetch all customers for schedule dialog
       const { data: customersData, error: customersError } = await supabase
         .from('customers')
-        .select('id, first_name, last_name, address, city, state, zip, phone')
+        .select('id, first_name, last_name, address, city, state, zip, phone, email')
         .order('last_name');
 
       if (customersError) throw customersError;
@@ -417,6 +421,12 @@ export default function Installs() {
               </Button>
             </div>
 
+            {/* Add Install Button */}
+            <Button variant="outline" onClick={() => setAddInstallOpen(true)}>
+              <Plus className="w-4 h-4 mr-2" />
+              Add Install
+            </Button>
+
             {/* Schedule Event Button */}
             <Dialog open={scheduleDialogOpen} onOpenChange={setScheduleDialogOpen}>
               <DialogTrigger asChild>
@@ -542,6 +552,14 @@ export default function Installs() {
                 </form>
               </DialogContent>
             </Dialog>
+
+            {/* Add Install Dialog */}
+            <AddInstallDialog
+              open={addInstallOpen}
+              onOpenChange={setAddInstallOpen}
+              onSuccess={fetchData}
+              customers={customers}
+            />
           </div>
         </div>
 

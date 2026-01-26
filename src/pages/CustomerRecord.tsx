@@ -48,13 +48,15 @@ import {
   Calendar,
   History,
   Plus,
-  Loader2
+  Loader2,
+  Trash2
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { PieChart, Pie, Cell, ResponsiveContainer } from "recharts";
+import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 
 interface Customer {
   id: string;
@@ -238,7 +240,7 @@ function StatusDonut({ progress, color, label }: { progress: number; color: stri
 export default function CustomerRecord() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const { toast } = useToast();
 
   const [customer, setCustomer] = useState<Customer | null>(null);
@@ -266,6 +268,11 @@ export default function CustomerRecord() {
   const [projectTypeDialogOpen, setProjectTypeDialogOpen] = useState(false);
   const [newProjectType, setNewProjectType] = useState("");
   const [newSubcontractorId, setNewSubcontractorId] = useState("");
+
+  // Delete dialogs (admin only)
+  const [deleteCustomerOpen, setDeleteCustomerOpen] = useState(false);
+  const [deleteProjectOpen, setDeleteProjectOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (id) fetchData();
@@ -500,6 +507,52 @@ export default function CustomerRecord() {
     return FUNDING_MILESTONES[financeType] || FUNDING_MILESTONES.lightreach;
   };
 
+  // Delete handlers (admin only)
+  const handleDeleteCustomer = async () => {
+    if (!id) return;
+    setDeleting(true);
+    try {
+      const { error } = await supabase
+        .from('customers')
+        .delete()
+        .eq('id', id);
+
+      if (error) throw error;
+
+      toast({ title: "Customer deleted successfully" });
+      navigate('/sales');
+    } catch (error: any) {
+      console.error('Error deleting customer:', error);
+      toast({ title: "Error deleting customer", description: error.message, variant: "destructive" });
+    } finally {
+      setDeleting(false);
+      setDeleteCustomerOpen(false);
+    }
+  };
+
+  const handleDeleteProject = async () => {
+    if (!selectedProjectId) return;
+    setDeleting(true);
+    try {
+      const { error } = await supabase
+        .from('projects')
+        .delete()
+        .eq('id', selectedProjectId);
+
+      if (error) throw error;
+
+      toast({ title: "Project deleted successfully" });
+      setSelectedProjectId(null);
+      fetchData();
+    } catch (error: any) {
+      console.error('Error deleting project:', error);
+      toast({ title: "Error deleting project", description: error.message, variant: "destructive" });
+    } finally {
+      setDeleting(false);
+      setDeleteProjectOpen(false);
+    }
+  };
+
   const getSubcontractorName = (subId: string | null) => {
     if (!subId) return null;
     return subcontractors.find(s => s.id === subId)?.company_name;
@@ -573,17 +626,45 @@ export default function CustomerRecord() {
             </div>
           </div>
           
-          {selectedProject?.opensolar_url && (
-            <a 
-              href={selectedProject.opensolar_url} 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 text-primary hover:underline"
-            >
-              <ExternalLink className="w-4 h-4" />
-              View in OpenSolar
-            </a>
-          )}
+          <div className="flex items-center gap-2">
+            {selectedProject?.opensolar_url && (
+              <a 
+                href={selectedProject.opensolar_url} 
+                target="_blank" 
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 text-primary hover:underline"
+              >
+                <ExternalLink className="w-4 h-4" />
+                View in OpenSolar
+              </a>
+            )}
+            
+            {/* Admin-only delete buttons */}
+            {isAdmin() && (
+              <div className="flex items-center gap-2 ml-4">
+                {selectedProject && (
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    className="text-destructive border-destructive/50 hover:bg-destructive/10"
+                    onClick={() => setDeleteProjectOpen(true)}
+                  >
+                    <Trash2 className="w-4 h-4 mr-1" />
+                    Delete Project
+                  </Button>
+                )}
+                <Button 
+                  variant="outline" 
+                  size="sm"
+                  className="text-destructive border-destructive/50 hover:bg-destructive/10"
+                  onClick={() => setDeleteCustomerOpen(true)}
+                >
+                  <Trash2 className="w-4 h-4 mr-1" />
+                  Delete Customer
+                </Button>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Progress Card with Donut Charts */}
@@ -1243,6 +1324,25 @@ export default function CustomerRecord() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Delete Confirmation Dialogs */}
+      <DeleteConfirmDialog
+        open={deleteCustomerOpen}
+        onOpenChange={setDeleteCustomerOpen}
+        onConfirm={handleDeleteCustomer}
+        title="Delete Customer"
+        description={`Are you sure you want to delete ${customer.first_name} ${customer.last_name}? This will also delete all associated projects, activities, and call logs. This action cannot be undone.`}
+        loading={deleting}
+      />
+
+      <DeleteConfirmDialog
+        open={deleteProjectOpen}
+        onOpenChange={setDeleteProjectOpen}
+        onConfirm={handleDeleteProject}
+        title="Delete Project"
+        description="Are you sure you want to delete this project? This will also delete all associated events and activities. This action cannot be undone."
+        loading={deleting}
+      />
     </MainLayout>
   );
 }
