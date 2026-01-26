@@ -89,42 +89,31 @@ export default function Auth() {
 
     setIsLoading(true);
     try {
-      // Check if request already exists
-      const { data: existing } = await supabase
-        .from('access_requests')
-        .select('id, status')
-        .eq('email', requestEmail.toLowerCase())
-        .maybeSingle();
+      // Insert new access request.
+      // We intentionally do NOT read from access_requests here (PII / privacy).
+      // The DB enforces one request per email and will return a unique-violation error.
+      const normalizedEmail = requestEmail.toLowerCase().trim();
 
-      if (existing) {
-        if (existing.status === 'pending') {
-          toast({
-            title: "Request already submitted",
-            description: "Your access request is pending admin approval.",
-            variant: "default"
-          });
-        } else if (existing.status === 'denied') {
-          toast({
-            title: "Request previously denied",
-            description: "Please contact an administrator for assistance.",
-            variant: "destructive"
-          });
-        }
-        setIsLoading(false);
-        return;
-      }
-
-      // Insert new access request
       const { error } = await supabase
         .from('access_requests')
         .insert({
-          email: requestEmail.toLowerCase(),
-          first_name: firstName,
-          last_name: lastName,
+          email: normalizedEmail,
+          first_name: firstName.trim(),
+          last_name: lastName.trim(),
           office
         });
 
-      if (error) throw error;
+      if (error) {
+        // Unique constraint: access_requests_email_unique
+        if (error.code === '23505') {
+          toast({
+            title: "Request already received",
+            description: "If you’ve already been approved, try signing in. Otherwise, an administrator will review your request.",
+          });
+          return;
+        }
+        throw error;
+      }
 
       setRequestSubmitted(true);
       toast({
