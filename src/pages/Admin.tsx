@@ -131,6 +131,16 @@ export default function Admin() {
   const [approveRoles, setApproveRoles] = useState<AppRole[]>(['sales_rep']);
   const [tempPassword, setTempPassword] = useState("");
 
+  // Add user manually dialog
+  const [addUserOpen, setAddUserOpen] = useState(false);
+  const [newUserEmail, setNewUserEmail] = useState("");
+  const [newUserFirstName, setNewUserFirstName] = useState("");
+  const [newUserLastName, setNewUserLastName] = useState("");
+  const [newUserOffice, setNewUserOffice] = useState("");
+  const [newUserPassword, setNewUserPassword] = useState("");
+  const [newUserRoles, setNewUserRoles] = useState<AppRole[]>(['sales_rep']);
+  const [creatingUser, setCreatingUser] = useState(false);
+
   useEffect(() => {
     fetchData();
   }, []);
@@ -352,6 +362,69 @@ export default function Admin() {
     }
   };
 
+  const handleAddUser = async () => {
+    if (!newUserEmail || !newUserPassword || !newUserFirstName || !newUserLastName) {
+      toast({ title: "Please fill in all required fields", variant: "destructive" });
+      return;
+    }
+
+    if (newUserPassword.length < 6) {
+      toast({ title: "Password must be at least 6 characters", variant: "destructive" });
+      return;
+    }
+
+    setCreatingUser(true);
+    try {
+      const { data, error: createError } = await supabase.functions.invoke('create-user', {
+        body: {
+          email: newUserEmail.toLowerCase().trim(),
+          password: newUserPassword,
+          first_name: newUserFirstName.trim(),
+          last_name: newUserLastName.trim(),
+          office: newUserOffice || null,
+          roles: newUserRoles
+        }
+      });
+
+      if (createError) {
+        toast({ 
+          title: "Error creating user", 
+          description: createError.message,
+          variant: "destructive" 
+        });
+        return;
+      }
+
+      if (data?.error) {
+        toast({ 
+          title: "Error creating user", 
+          description: data.error,
+          variant: "destructive" 
+        });
+        return;
+      }
+
+      toast({ 
+        title: "User created successfully", 
+        description: `${newUserEmail} can now log in.`
+      });
+      
+      setAddUserOpen(false);
+      setNewUserEmail("");
+      setNewUserFirstName("");
+      setNewUserLastName("");
+      setNewUserOffice("");
+      setNewUserPassword("");
+      setNewUserRoles(['sales_rep']);
+      fetchData();
+    } catch (error) {
+      console.error('Error creating user:', error);
+      toast({ title: "Error creating user", variant: "destructive" });
+    } finally {
+      setCreatingUser(false);
+    }
+  };
+
   const handleAddLeadSource = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newLeadSourceName.trim()) return;
@@ -548,6 +621,98 @@ export default function Admin() {
                   className="pl-10"
                 />
               </div>
+              <Dialog open={addUserOpen} onOpenChange={setAddUserOpen}>
+                <DialogTrigger asChild>
+                  <Button className="gradient-valoa text-primary-foreground">
+                    <UserPlus className="w-4 h-4 mr-2" />
+                    Add User
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="max-w-md">
+                  <DialogHeader>
+                    <DialogTitle>Add New User</DialogTitle>
+                    <DialogDescription>Create a new user account manually</DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-2">
+                        <Label>First Name *</Label>
+                        <Input
+                          value={newUserFirstName}
+                          onChange={(e) => setNewUserFirstName(e.target.value)}
+                          placeholder="John"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Last Name *</Label>
+                        <Input
+                          value={newUserLastName}
+                          onChange={(e) => setNewUserLastName(e.target.value)}
+                          placeholder="Doe"
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Email *</Label>
+                      <Input
+                        type="email"
+                        value={newUserEmail}
+                        onChange={(e) => setNewUserEmail(e.target.value)}
+                        placeholder="john@example.com"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Temporary Password *</Label>
+                      <Input
+                        type="password"
+                        value={newUserPassword}
+                        onChange={(e) => setNewUserPassword(e.target.value)}
+                        placeholder="Min 6 characters"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Office</Label>
+                      <Input
+                        value={newUserOffice}
+                        onChange={(e) => setNewUserOffice(e.target.value)}
+                        placeholder="Kansas City"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Roles</Label>
+                      <div className="grid grid-cols-2 gap-2">
+                        {(Object.keys(roleLabels) as AppRole[]).map((role) => (
+                          <label key={role} className="flex items-center gap-2 cursor-pointer">
+                            <Checkbox
+                              checked={newUserRoles.includes(role)}
+                              onCheckedChange={(checked) => {
+                                if (checked) {
+                                  setNewUserRoles(prev => [...prev, role]);
+                                } else {
+                                  setNewUserRoles(prev => prev.filter(r => r !== role));
+                                }
+                              }}
+                            />
+                            <span className="text-sm">{roleLabels[role]}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="flex justify-end gap-2 pt-4">
+                      <Button variant="outline" onClick={() => setAddUserOpen(false)}>
+                        Cancel
+                      </Button>
+                      <Button 
+                        onClick={handleAddUser} 
+                        disabled={creatingUser}
+                        className="gradient-valoa text-primary-foreground"
+                      >
+                        {creatingUser ? "Creating..." : "Create User"}
+                      </Button>
+                    </div>
+                  </div>
+                </DialogContent>
+              </Dialog>
             </div>
 
             <Card>
