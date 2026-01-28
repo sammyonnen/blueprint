@@ -71,6 +71,7 @@ interface Project {
   id: string;
   customer_id: string;
   install_status: string | null;
+  deal_status: string | null;
   type: string | null;
   scheduled_install_date: string | null;
   scheduled_survey_date: string | null;
@@ -117,13 +118,14 @@ export default function Installs() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      // Fetch projects with customer data - filter for active projects sold after Jan 1 2025
+      // Fetch projects with customer data - filter for Active deal_status AND sold after Jan 1 2025
       const { data: projectsData, error: projectsError } = await supabase
         .from('projects')
         .select(`
           id,
           customer_id,
           install_status,
+          deal_status,
           type,
           scheduled_install_date,
           scheduled_survey_date,
@@ -133,14 +135,13 @@ export default function Installs() {
           sold_date,
           customer:customers(id, first_name, last_name, address, city, state, zip, phone)
         `)
+        .eq('deal_status', 'Active')
         .gte('sold_date', ACTIVE_PROJECT_CUTOFF_DATE)
         .order('last_status_change', { ascending: false });
 
       if (projectsError) throw projectsError;
       
-      // Filter to only active projects
-      const activeProjects = ((projectsData as unknown as Project[]) || []).filter(isActiveProject);
-      setProjects(activeProjects);
+      setProjects((projectsData as unknown as Project[]) || []);
 
       // Fetch all customers for schedule dialog
       const { data: customersData, error: customersError } = await supabase
@@ -266,10 +267,19 @@ export default function Installs() {
     });
   };
 
-  // Group by type
-  const valoaProjects = projects.filter(p => p.type === 'valoa' || !p.type);
-  const subcontractProjects = projects.filter(p => p.type === 'subcontract');
-  const serviceProjects = projects.filter(p => p.type === 'service');
+  // Group by type - match CSV Type column (case-insensitive)
+  const valoaProjects = projects.filter(p => {
+    const projectType = (p.type || '').toLowerCase();
+    return projectType === 'valoa' || projectType === '';
+  });
+  const subcontractProjects = projects.filter(p => {
+    const projectType = (p.type || '').toLowerCase();
+    return projectType === 'subcontract';
+  });
+  const serviceProjects = projects.filter(p => {
+    const projectType = (p.type || '').toLowerCase();
+    return projectType === 'service';
+  });
 
   const selectedCustomer = customers.find(c => c.id === selectedCustomerId);
 
