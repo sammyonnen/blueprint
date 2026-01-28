@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Upload, FileText, Loader2 } from "lucide-react";
+import { Separator } from "@/components/ui/separator";
+import { Upload, FileText, Loader2, Users, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 
@@ -13,11 +14,18 @@ export function DataImportCard() {
   const [csvContent, setCsvContent] = useState("");
   const [clearExisting, setClearExisting] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [restructuring, setRestructuring] = useState(false);
   const [result, setResult] = useState<{
     success: boolean;
     successCount: number;
     errorCount: number;
     errors: string[];
+  } | null>(null);
+  const [restructureResult, setRestructureResult] = useState<{
+    success: boolean;
+    customersCreated: number;
+    projectsUpdated: number;
+    deletedCount: number;
   } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -71,6 +79,37 @@ export function DataImportCard() {
       });
     } finally {
       setImporting(false);
+    }
+  };
+
+  const handleRestructureCustomers = async () => {
+    setRestructuring(true);
+    setRestructureResult(null);
+
+    try {
+      const { data, error } = await supabase.functions.invoke('restructure-customers');
+
+      if (error) {
+        throw error;
+      }
+
+      setRestructureResult(data);
+      
+      if (data.success) {
+        toast({
+          title: "Customer Restructuring Complete",
+          description: `Created ${data.customersCreated} unique customers, updated ${data.projectsUpdated} projects`,
+        });
+      }
+    } catch (err) {
+      console.error('Restructure error:', err);
+      toast({
+        title: "Restructuring Failed",
+        description: err instanceof Error ? err.message : "An error occurred during restructuring",
+        variant: "destructive"
+      });
+    } finally {
+      setRestructuring(false);
     }
   };
 
@@ -164,6 +203,47 @@ export function DataImportCard() {
             )}
           </div>
         )}
+
+        <Separator className="my-4" />
+
+        <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <Users className="w-5 h-5" />
+            <Label className="text-base font-medium">Customer Restructuring</Label>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Consolidate duplicate customers by name. This will create one customer record per unique person and link all their projects together.
+          </p>
+          <Button 
+            onClick={handleRestructureCustomers} 
+            disabled={restructuring}
+            variant="secondary"
+            className="w-full"
+          >
+            {restructuring ? (
+              <>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                Restructuring Customers...
+              </>
+            ) : (
+              <>
+                <RefreshCw className="w-4 h-4 mr-2" />
+                Consolidate Duplicate Customers
+              </>
+            )}
+          </Button>
+
+          {restructureResult && (
+            <div className={`p-4 rounded-lg ${restructureResult.success ? 'bg-green-900/20 border border-green-600/30' : 'bg-red-900/20 border border-red-600/30'}`}>
+              <p className="font-medium">
+                {restructureResult.success ? 'Restructuring completed' : 'Restructuring failed'}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                Created {restructureResult.customersCreated} unique customers, updated {restructureResult.projectsUpdated} projects, removed {restructureResult.deletedCount} duplicates
+              </p>
+            </div>
+          )}
+        </div>
       </CardContent>
     </Card>
   );
