@@ -323,8 +323,10 @@ export type Database = {
           is_lead: boolean | null
           last_contacted_at: string | null
           last_name: string
+          lat: number | null
           lead_source_id: string | null
           lead_status: string | null
+          lng: number | null
           next_call_needed: string | null
           next_call_notes: string | null
           office: string | null
@@ -345,8 +347,10 @@ export type Database = {
           is_lead?: boolean | null
           last_contacted_at?: string | null
           last_name: string
+          lat?: number | null
           lead_source_id?: string | null
           lead_status?: string | null
+          lng?: number | null
           next_call_needed?: string | null
           next_call_notes?: string | null
           office?: string | null
@@ -367,8 +371,10 @@ export type Database = {
           is_lead?: boolean | null
           last_contacted_at?: string | null
           last_name?: string
+          lat?: number | null
           lead_source_id?: string | null
           lead_status?: string | null
+          lng?: number | null
           next_call_needed?: string | null
           next_call_notes?: string | null
           office?: string | null
@@ -617,6 +623,10 @@ export type Database = {
           assigned_crew_id: string | null
           assigned_subcontractor_id: string | null
           contract_value: number | null
+          cost_ppw_base: number | null
+          cost_ppw_full: number | null
+          cost_ppw_gross: number | null
+          cost_ppw_net: number | null
           created_at: string | null
           customer_id: string
           days_in_status: number | null
@@ -632,14 +642,23 @@ export type Database = {
           gross_ppw: number | null
           id: string
           install_status: string | null
+          inverter_count: number | null
+          inverter_name: string | null
           last_status_change: string | null
+          lead_source: string | null
+          lender: string | null
+          monthly_payment_adjusted: number | null
+          monthly_payment_initial: number | null
           net_cost: number | null
           net_cost_with_adders: number | null
           net_ppw: number | null
           open_solar_project_id: string | null
           open_solar_proposal_url: string | null
           opensolar_url: string | null
+          panel_count: number | null
+          panel_name: string | null
           permitting_status: string | null
+          project_type: string | null
           rebates: Json | null
           sales_company: string | null
           sales_rep_email: string | null
@@ -648,9 +667,18 @@ export type Database = {
           scheduled_install_date: string | null
           scheduled_survey_date: string | null
           sold_date: string | null
+          system_cost_base: number | null
+          system_cost_base_adders: number | null
+          system_cost_base_gross: number | null
+          system_offset: number | null
           system_size: number | null
+          term: number | null
+          tpo_escalator: number | null
+          tpo_rate: number | null
           type: string | null
           updated_at: string | null
+          utility_bill_pre: number | null
+          utility_company_name: string | null
         }
         Insert: {
           adders?: Json | null
@@ -659,6 +687,10 @@ export type Database = {
           assigned_crew_id?: string | null
           assigned_subcontractor_id?: string | null
           contract_value?: number | null
+          cost_ppw_base?: number | null
+          cost_ppw_full?: number | null
+          cost_ppw_gross?: number | null
+          cost_ppw_net?: number | null
           created_at?: string | null
           customer_id: string
           days_in_status?: number | null
@@ -674,14 +706,23 @@ export type Database = {
           gross_ppw?: number | null
           id?: string
           install_status?: string | null
+          inverter_count?: number | null
+          inverter_name?: string | null
           last_status_change?: string | null
+          lead_source?: string | null
+          lender?: string | null
+          monthly_payment_adjusted?: number | null
+          monthly_payment_initial?: number | null
           net_cost?: number | null
           net_cost_with_adders?: number | null
           net_ppw?: number | null
           open_solar_project_id?: string | null
           open_solar_proposal_url?: string | null
           opensolar_url?: string | null
+          panel_count?: number | null
+          panel_name?: string | null
           permitting_status?: string | null
+          project_type?: string | null
           rebates?: Json | null
           sales_company?: string | null
           sales_rep_email?: string | null
@@ -690,9 +731,18 @@ export type Database = {
           scheduled_install_date?: string | null
           scheduled_survey_date?: string | null
           sold_date?: string | null
+          system_cost_base?: number | null
+          system_cost_base_adders?: number | null
+          system_cost_base_gross?: number | null
+          system_offset?: number | null
           system_size?: number | null
+          term?: number | null
+          tpo_escalator?: number | null
+          tpo_rate?: number | null
           type?: string | null
           updated_at?: string | null
+          utility_bill_pre?: number | null
+          utility_company_name?: string | null
         }
         Update: {
           adders?: Json | null
@@ -701,6 +751,10 @@ export type Database = {
           assigned_crew_id?: string | null
           assigned_subcontractor_id?: string | null
           contract_value?: number | null
+          cost_ppw_base?: number | null
+          cost_ppw_full?: number | null
+          cost_ppw_gross?: number | null
+          cost_ppw_net?: number | null
           created_at?: string | null
           customer_id?: string
           days_in_status?: number | null
@@ -716,14 +770,23 @@ export type Database = {
           gross_ppw?: number | null
           id?: string
           install_status?: string | null
+          inverter_count?: number | null
+          inverter_name?: string | null
           last_status_change?: string | null
+          lead_source?: string | null
+          lender?: string | null
+          monthly_payment_adjusted?: number | null
+          monthly_payment_initial?: number | null
           net_cost?: number | null
           net_cost_with_adders?: number | null
           net_ppw?: number | null
           open_solar_project_id?: string | null
           open_solar_proposal_url?: string | null
           opensolar_url?: string | null
+          panel_count?: number | null
+          panel_name?: string | null
           permitting_status?: string | null
+          project_type?: string | null
           rebates?: Json | null
           sales_company?: string | null
           sales_rep_email?: string | null
@@ -732,9 +795,18 @@ export type Database = {
           scheduled_install_date?: string | null
           scheduled_survey_date?: string | null
           sold_date?: string | null
+          system_cost_base?: number | null
+          system_cost_base_adders?: number | null
+          system_cost_base_gross?: number | null
+          system_offset?: number | null
           system_size?: number | null
+          term?: number | null
+          tpo_escalator?: number | null
+          tpo_rate?: number | null
           type?: string | null
           updated_at?: string | null
+          utility_bill_pre?: number | null
+          utility_company_name?: string | null
         }
         Relationships: [
           {

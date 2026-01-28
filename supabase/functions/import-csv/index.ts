@@ -205,6 +205,15 @@ serve(async (req) => {
 
         if (existingCustomer) {
           customerId = existingCustomer.id;
+          // Update existing customer with lat/lng
+          await supabase
+            .from('customers')
+            .update({
+              lat: parseNumber(row.customer_lat),
+              lng: parseNumber(row.customer_lng),
+              office: row.office || null,
+            })
+            .eq('id', customerId);
         } else {
           // Create new customer
           const { data: newCustomer, error: customerError } = await supabase
@@ -219,6 +228,8 @@ serve(async (req) => {
               state: row.customer_state || null,
               zip: row.customer_zip || null,
               office: row.office || null,
+              lat: parseNumber(row.customer_lat),
+              lng: parseNumber(row.customer_lng),
               is_lead: false,
             })
             .select('id')
@@ -253,16 +264,38 @@ serve(async (req) => {
           utility_bill_pre: parseNumber(row.utilityBill_pre),
         };
 
-        // Create project
+        // Create project with all new columns mapped directly
         const { error: projectError } = await supabase
           .from('projects')
           .insert({
             customer_id: customerId,
             type: mapProjectType(row.Type),
+            project_type: row.Type || null,
             finance_type: mapFinanceType(row.lender),
             deal_status: normalizeDealStatus(row.status),
             install_status: getDefaultMilestone(),
             system_size: parseNumber(row.system_size),
+            system_offset: parseNumber(row.system_offset),
+            panel_count: parseNumber(row.panel_count),
+            inverter_count: parseNumber(row.inverter_count),
+            tpo_rate: parseNumber(row.tpo_rate),
+            panel_name: row.panel_name || null,
+            inverter_name: row.inverter_name || null,
+            lender: row.lender || null,
+            term: parseNumber(row.term),
+            tpo_escalator: parseNumber(row.tpo_escalator),
+            monthly_payment_initial: parseNumber(row.monthlyPayment_initial),
+            monthly_payment_adjusted: parseNumber(row.monthlyPayment_adjusted),
+            system_cost_base: parseNumber(row.systemCost_base),
+            system_cost_base_adders: parseNumber(row.systemCost_baseAdders),
+            system_cost_base_gross: parseNumber(row.systemCost_baseGross),
+            cost_ppw_net: parseNumber(row.costPPW_net),
+            cost_ppw_full: parseNumber(row.costPPW_full),
+            cost_ppw_gross: parseNumber(row.costPPW_gross),
+            cost_ppw_base: parseNumber(row.costPPW_base),
+            utility_bill_pre: parseNumber(row.utilityBill_pre),
+            utility_company_name: row.utilityCompany_name || null,
+            lead_source: row.lead_source || null,
             sold_date: parseDate(row.sold_date),
             gross_cost: parseNumber(row.systemCost_baseGross),
             net_cost: parseNumber(row.systemCost_base),
