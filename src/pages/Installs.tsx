@@ -45,6 +45,7 @@ import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { isActiveProject, ACTIVE_PROJECT_CUTOFF_DATE } from "@/lib/projectFilters";
 
 const EVENT_TYPES = [
   "Site Survey",
@@ -76,6 +77,7 @@ interface Project {
   last_status_change: string | null;
   days_in_status: number | null;
   assigned_subcontractor_id: string | null;
+  sold_date: string | null;
   customer?: Customer;
 }
 
@@ -115,7 +117,7 @@ export default function Installs() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      // Fetch projects with customer data
+      // Fetch projects with customer data - filter for active projects sold after Jan 1 2025
       const { data: projectsData, error: projectsError } = await supabase
         .from('projects')
         .select(`
@@ -128,12 +130,17 @@ export default function Installs() {
           last_status_change,
           days_in_status,
           assigned_subcontractor_id,
+          sold_date,
           customer:customers(id, first_name, last_name, address, city, state, zip, phone)
         `)
+        .gte('sold_date', ACTIVE_PROJECT_CUTOFF_DATE)
         .order('last_status_change', { ascending: false });
 
       if (projectsError) throw projectsError;
-      setProjects((projectsData as unknown as Project[]) || []);
+      
+      // Filter to only active projects
+      const activeProjects = ((projectsData as unknown as Project[]) || []).filter(isActiveProject);
+      setProjects(activeProjects);
 
       // Fetch all customers for schedule dialog
       const { data: customersData, error: customersError } = await supabase
