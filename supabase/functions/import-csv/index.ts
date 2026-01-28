@@ -192,15 +192,14 @@ serve(async (req) => {
 
     for (const row of rows) {
       try {
-        // Check if customer exists by email and address
+        // Check if customer exists by name only (not address) to consolidate multi-project customers
         let customerId: string;
         
         const { data: existingCustomer } = await supabase
           .from('customers')
           .select('id')
-          .eq('address', row.customer_address)
-          .eq('first_name', row.customer_firstName)
-          .eq('last_name', row.customer_lastName)
+          .ilike('first_name', row.customer_firstName.trim())
+          .ilike('last_name', row.customer_lastName.trim())
           .maybeSingle();
 
         if (existingCustomer) {
