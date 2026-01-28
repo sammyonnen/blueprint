@@ -17,6 +17,7 @@ import {
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { isActiveProject, ACTIVE_PROJECT_CUTOFF_DATE } from "@/lib/projectFilters";
 
 // Funding milestone definitions
 const LIGHTREACH_MILESTONES = [
@@ -40,6 +41,8 @@ interface ProjectWithCustomer {
   finance_type: string;
   system_size: number | null;
   customer_id: string;
+  install_status: string | null;
+  sold_date: string | null;
   customer: {
     id: string;
     first_name: string;
@@ -78,8 +81,11 @@ export default function Funding() {
           finance_type,
           system_size,
           customer_id,
+          install_status,
+          sold_date,
           customers!inner(id, first_name, last_name, city, address)
         `)
+        .gte('sold_date', ACTIVE_PROJECT_CUTOFF_DATE)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
@@ -90,6 +96,8 @@ export default function Funding() {
         finance_type: p.finance_type || 'lightreach',
         system_size: p.system_size,
         customer_id: p.customer_id,
+        install_status: p.install_status,
+        sold_date: p.sold_date,
         customer: {
           id: (p.customers as any).id,
           first_name: (p.customers as any).first_name,
@@ -97,7 +105,7 @@ export default function Funding() {
           city: (p.customers as any).city,
           address: (p.customers as any).address
         }
-      }));
+      })).filter(isActiveProject);
 
       setProjects(transformedData);
     } catch (error) {

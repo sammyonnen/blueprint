@@ -46,6 +46,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { isActiveProject, ACTIVE_PROJECT_CUTOFF_DATE } from "@/lib/projectFilters";
 
 type PermittingStatus = 
   | 'Verify Approved System Size'
@@ -86,6 +87,7 @@ interface Project {
   permitting_status: string | null;
   install_status: string | null;
   days_in_status: number | null;
+  sold_date: string | null;
   customer?: {
     id: string;
     first_name: string;
@@ -154,7 +156,7 @@ export default function Permitting() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      // Fetch projects with customers
+      // Fetch projects with customers - filter for active projects sold after Jan 1 2025
       const { data: projectsData, error: projectsError } = await supabase
         .from('projects')
         .select(`
@@ -163,15 +165,17 @@ export default function Permitting() {
           permitting_status,
           install_status,
           days_in_status,
+          sold_date,
           customer:customers(id, first_name, last_name, address, city, state)
-        `);
+        `)
+        .gte('sold_date', ACTIVE_PROJECT_CUTOFF_DATE);
 
       if (projectsError) throw projectsError;
       
       const transformedProjects = (projectsData || []).map(p => ({
         ...p,
         customer: Array.isArray(p.customer) ? p.customer[0] : p.customer
-      }));
+      })).filter(isActiveProject);
       setProjects(transformedProjects);
 
       // Fetch AHJ records

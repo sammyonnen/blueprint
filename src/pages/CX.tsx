@@ -144,23 +144,43 @@ export default function CX() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      // Fetch customers (not leads)
-      const { data: customersData, error: customersError } = await supabase
-        .from('customers')
-        .select('*')
-        .or('is_lead.is.null,is_lead.eq.false')
-        .order('last_name');
-      
-      if (customersError) throw customersError;
-      setCustomers(customersData || []);
-
-      // Fetch projects for panel type
+      // Fetch all projects with customer data for CX (all customers with projects)
       const { data: projectsData, error: projectsError } = await supabase
         .from('projects')
-        .select('id, customer_id, finance_type, system_size');
-      
+        .select(`
+          id,
+          customer_id,
+          finance_type,
+          system_size,
+          customer:customers(
+            id, first_name, last_name, email, phone, address, city, state,
+            is_lead, next_call_needed, next_call_notes, last_contacted_at, assigned_rep_id
+          )
+        `)
+        .order('created_at', { ascending: false });
+
       if (projectsError) throw projectsError;
-      setProjects(projectsData || []);
+      
+      // Extract unique customers from projects
+      const projectsList = (projectsData || []) as any[];
+      setProjects(projectsList.map(p => ({
+        id: p.id,
+        customer_id: p.customer_id,
+        finance_type: p.finance_type,
+        system_size: p.system_size
+      })));
+      
+      // Build unique customer list from projects
+      const customerMap = new Map<string, Customer>();
+      projectsList.forEach(p => {
+        const cust = Array.isArray(p.customer) ? p.customer[0] : p.customer;
+        if (cust && !customerMap.has(cust.id)) {
+          customerMap.set(cust.id, cust);
+        }
+      });
+      setCustomers(Array.from(customerMap.values()).sort((a, b) => 
+        (a.last_name || '').localeCompare(b.last_name || '')
+      ));
 
       // Fetch profiles for sales rep names
       const { data: profilesData, error: profilesError } = await supabase
