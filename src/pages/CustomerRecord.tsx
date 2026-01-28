@@ -88,6 +88,11 @@ interface Project {
   sold_date: string | null;
   type: string | null;
   assigned_subcontractor_id: string | null;
+  // Project-level address fields
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  zip: string | null;
   gross_cost: number | null;
   gross_ppw: number | null;
   discounts: number | null;
@@ -621,8 +626,22 @@ export default function CustomerRecord() {
                 <Badge variant="outline" className={isLead ? "bg-valoa-gold/20 text-valoa-gold border-valoa-gold/30" : "bg-valoa-teal/20 text-valoa-teal border-valoa-teal/30"}>
                   {isLead ? 'Lead' : 'Customer'}
                 </Badge>
+                {projects.length > 1 && (
+                  <Badge variant="secondary">{projects.length} projects</Badge>
+                )}
               </div>
-              <p className="text-muted-foreground">{customer.address}</p>
+              {/* Show selected project address if available, otherwise customer contact */}
+              {selectedProject?.address ? (
+                <p className="text-muted-foreground flex items-center gap-1">
+                  <MapPin className="w-3 h-3" />
+                  {selectedProject.address}
+                  {selectedProject.city && `, ${selectedProject.city}`}
+                  {selectedProject.state && `, ${selectedProject.state}`}
+                  {selectedProject.zip && ` ${selectedProject.zip}`}
+                </p>
+              ) : (
+                <p className="text-muted-foreground">{customer.email || customer.phone || 'No contact info'}</p>
+              )}
             </div>
           </div>
           
@@ -711,21 +730,33 @@ export default function CustomerRecord() {
           <div className="lg:col-span-2 space-y-6">
             {/* Project Selector (if multiple projects) */}
             {projects.length > 1 && (
-              <div className="flex items-center gap-4">
-                <Label>Select Project:</Label>
-                <Select value={selectedProjectId || ''} onValueChange={setSelectedProjectId}>
-                  <SelectTrigger className="w-64">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {projects.map(p => (
-                      <SelectItem key={p.id} value={p.id}>
-                        {p.finance_type} - {p.system_size}kW
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              <Card className="bg-muted/30">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium flex items-center gap-2">
+                    <MapPin className="w-4 h-4" />
+                    Select Project Location
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="pt-0">
+                  <Select value={selectedProjectId || ''} onValueChange={setSelectedProjectId}>
+                    <SelectTrigger className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {projects.map(p => (
+                        <SelectItem key={p.id} value={p.id}>
+                          <div className="flex flex-col items-start">
+                            <span className="font-medium">{p.address || 'No address'}</span>
+                            <span className="text-xs text-muted-foreground">
+                              {p.city}{p.city && p.state ? ', ' : ''}{p.state} {p.zip}
+                            </span>
+                          </div>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </CardContent>
+              </Card>
             )}
 
             {/* Tabs: Overview, Events, Calls, History */}

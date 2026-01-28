@@ -269,6 +269,11 @@ serve(async (req) => {
           .from('projects')
           .insert({
             customer_id: customerId,
+            // Store address on project level
+            address: row.customer_address || null,
+            city: row.customer_city || null,
+            state: row.customer_state || null,
+            zip: row.customer_zip || null,
             type: mapProjectType(row.Type),
             project_type: row.Type || null,
             finance_type: mapFinanceType(row.lender),

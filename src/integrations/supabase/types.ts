@@ -619,9 +619,11 @@ export type Database = {
         Row: {
           adders: Json | null
           adders_total: number | null
+          address: string | null
           ahj_id: string | null
           assigned_crew_id: string | null
           assigned_subcontractor_id: string | null
+          city: string | null
           contract_value: number | null
           cost_ppw_base: number | null
           cost_ppw_full: number | null
@@ -667,6 +669,7 @@ export type Database = {
           scheduled_install_date: string | null
           scheduled_survey_date: string | null
           sold_date: string | null
+          state: string | null
           system_cost_base: number | null
           system_cost_base_adders: number | null
           system_cost_base_gross: number | null
@@ -679,13 +682,16 @@ export type Database = {
           updated_at: string | null
           utility_bill_pre: number | null
           utility_company_name: string | null
+          zip: string | null
         }
         Insert: {
           adders?: Json | null
           adders_total?: number | null
+          address?: string | null
           ahj_id?: string | null
           assigned_crew_id?: string | null
           assigned_subcontractor_id?: string | null
+          city?: string | null
           contract_value?: number | null
           cost_ppw_base?: number | null
           cost_ppw_full?: number | null
@@ -731,6 +737,7 @@ export type Database = {
           scheduled_install_date?: string | null
           scheduled_survey_date?: string | null
           sold_date?: string | null
+          state?: string | null
           system_cost_base?: number | null
           system_cost_base_adders?: number | null
           system_cost_base_gross?: number | null
@@ -743,13 +750,16 @@ export type Database = {
           updated_at?: string | null
           utility_bill_pre?: number | null
           utility_company_name?: string | null
+          zip?: string | null
         }
         Update: {
           adders?: Json | null
           adders_total?: number | null
+          address?: string | null
           ahj_id?: string | null
           assigned_crew_id?: string | null
           assigned_subcontractor_id?: string | null
+          city?: string | null
           contract_value?: number | null
           cost_ppw_base?: number | null
           cost_ppw_full?: number | null
@@ -795,6 +805,7 @@ export type Database = {
           scheduled_install_date?: string | null
           scheduled_survey_date?: string | null
           sold_date?: string | null
+          state?: string | null
           system_cost_base?: number | null
           system_cost_base_adders?: number | null
           system_cost_base_gross?: number | null
@@ -807,6 +818,7 @@ export type Database = {
           updated_at?: string | null
           utility_bill_pre?: number | null
           utility_company_name?: string | null
+          zip?: string | null
         }
         Relationships: [
           {

@@ -79,6 +79,11 @@ interface Project {
   days_in_status: number | null;
   assigned_subcontractor_id: string | null;
   sold_date: string | null;
+  // Project-level address
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  zip: string | null;
   customer?: Customer;
 }
 
@@ -134,7 +139,11 @@ export default function Installs() {
           days_in_status,
           assigned_subcontractor_id,
           sold_date,
-          customer:customers(id, first_name, last_name, address, city, state, zip, phone)
+          address,
+          city,
+          state,
+          zip,
+          customer:customers(id, first_name, last_name, phone)
         `)
         .eq('deal_status', 'Active')
         .order('last_status_change', { ascending: false });
@@ -250,7 +259,7 @@ export default function Installs() {
     setNotes("");
   };
 
-  // Filter projects
+  // Filter projects - search by customer name OR project address
   const filterProjects = (projectList: Project[]) => {
     if (!search) return projectList;
     const searchLower = search.toLowerCase();
@@ -260,8 +269,8 @@ export default function Installs() {
       return (
         customer.first_name.toLowerCase().includes(searchLower) ||
         customer.last_name.toLowerCase().includes(searchLower) ||
-        customer.address.toLowerCase().includes(searchLower) ||
-        (customer.city?.toLowerCase().includes(searchLower)) ||
+        (p.address?.toLowerCase().includes(searchLower)) ||
+        (p.city?.toLowerCase().includes(searchLower)) ||
         (p.install_status?.toLowerCase().includes(searchLower))
       );
     });
@@ -300,12 +309,15 @@ export default function Installs() {
                       {customer.first_name} {customer.last_name}
                     </div>
                     <div className="text-xs text-muted-foreground md:hidden">
-                      {customer.city}, {customer.state}
+                      {project.city || ''}{project.city && project.state ? ', ' : ''}{project.state || ''}
                     </div>
                   </Link>
                 </TableCell>
                 <TableCell className="hidden md:table-cell">
-                  {customer.address}
+                  <div>{project.address || '-'}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {project.city || ''}{project.city && project.state ? ', ' : ''}{project.state || ''} {project.zip || ''}
+                  </div>
                 </TableCell>
                 <TableCell className="hidden lg:table-cell">
                   <Badge variant="outline" className="capitalize">
