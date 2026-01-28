@@ -27,9 +27,11 @@ import {
   UserPlus,
   Clock,
   Check,
-  X
+  X,
+  Upload
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { DataImportCard } from "@/components/admin/DataImportCard";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { format } from "date-fns";
@@ -546,6 +548,10 @@ export default function Admin() {
               <Plug className="w-4 h-4" />
               <span className="hidden sm:inline">Integrations</span>
             </TabsTrigger>
+            <TabsTrigger value="data-import" className="flex items-center gap-2">
+              <Upload className="w-4 h-4" />
+              <span className="hidden sm:inline">Data Import</span>
+            </TabsTrigger>
           </TabsList>
 
           {/* Access Requests Tab */}
@@ -1030,6 +1036,11 @@ export default function Admin() {
                 </CardContent>
               </Card>
             </div>
+          </TabsContent>
+
+          {/* Data Import Tab */}
+          <TabsContent value="data-import" className="space-y-4">
+            <DataImportCard />
           </TabsContent>
         </Tabs>
       </div>

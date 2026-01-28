@@ -1,1 +1,4 @@
 project_id = "ujxofjtfqsdpdbgqmfcq"
+
+[functions.import-csv]
+verify_jwt = false
