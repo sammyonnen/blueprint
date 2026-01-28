@@ -135,11 +135,11 @@ function getDefaultMilestone(): string {
 }
 
 function mapProjectType(type: string): string {
-  const typeLower = type.toLowerCase();
-  if (typeLower === 'valoa') return 'valoa';
-  if (typeLower === 'subcontract') return 'subcontract';
-  if (typeLower === 'service') return 'service';
-  return 'valoa';
+  const typeLower = (type || '').toLowerCase().trim();
+  if (typeLower === 'valoa') return 'Valoa';
+  if (typeLower === 'subcontract') return 'Subcontract';
+  if (typeLower === 'service') return 'Service';
+  return 'Valoa';
 }
 
 function parseNumber(value: string): number | null {

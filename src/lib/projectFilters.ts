@@ -9,8 +9,8 @@ export const isActiveProject = (project: {
   install_status?: string | null;
   sold_date?: string | null;
 }): boolean => {
-  // Check deal_status - must be 'Active' (not Cancelled, Voided, etc.)
-  const dealStatus = project.deal_status?.toLowerCase() || 'active';
+  // Check deal_status - must be 'Active' (case-insensitive)
+  const dealStatus = (project.deal_status || 'Active').toLowerCase().trim();
   if (dealStatus !== 'active') return false;
   
   // Check sold_date if present - must be on or after Jan 1, 2025
