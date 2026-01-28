@@ -313,7 +313,7 @@ export default function Installs() {
                 </TableCell>
                 <TableCell>
                   <div className="max-w-[200px]">
-                    <ProjectProgress status={project.install_status || 'PENDING WELCOME CALL'} size="sm" />
+                    <ProjectProgress milestone={project.install_status || 'PENDING WELCOME CALL'} size="sm" />
                   </div>
                 </TableCell>
                 <TableCell className="hidden md:table-cell">
@@ -366,7 +366,7 @@ export default function Installs() {
                 <Badge variant="outline" className="capitalize">{project.type || 'valoa'}</Badge>
                 <Badge variant={days > 7 ? "destructive" : "secondary"}>{days} days</Badge>
               </div>
-              <ProjectProgress status={project.install_status || 'PENDING WELCOME CALL'} size="sm" />
+              <ProjectProgress milestone={project.install_status || 'PENDING WELCOME CALL'} size="sm" />
             </CardContent>
           </Card>
         );

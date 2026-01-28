@@ -1,11 +1,11 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Project, Customer } from "@/types";
+import { Project, Customer, InstallMilestone } from "@/types";
 import { ProjectProgress } from "./ProjectProgress";
 import { MapPin, Calendar, Clock } from "lucide-react";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
-import { isStatusAging } from "@/lib/statusUtils";
+import { isMilestoneAging } from "@/lib/statusUtils";
 import { Link } from "react-router-dom";
 
 interface ProjectCardProps {
@@ -13,7 +13,7 @@ interface ProjectCardProps {
 }
 
 export function ProjectCard({ project }: ProjectCardProps) {
-  const isAging = isStatusAging(project.installStatus, project.daysInStatus);
+  const isAging = isMilestoneAging(project.installStatus as InstallMilestone, project.daysInStatus);
 
   return (
     <Link to={`/projects/${project.id}`}>
@@ -45,7 +45,7 @@ export function ProjectCard({ project }: ProjectCardProps) {
           </div>
         </CardHeader>
         <CardContent className="space-y-3">
-          <ProjectProgress status={project.installStatus} size="sm" />
+          <ProjectProgress milestone={project.installStatus} size="sm" />
           
           <div className="flex items-center justify-between text-xs text-muted-foreground">
             <div className="flex items-center gap-1">
