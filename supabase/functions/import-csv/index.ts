@@ -118,11 +118,19 @@ function mapFinanceType(lender: string): string {
   return 'lightreach';
 }
 
-function mapInstallStatus(status: string): string {
-  const statusUpper = status.toUpperCase();
-  if (statusUpper === 'CANCELLED' || statusUpper === 'VOIDED') return 'CANCELLED';
-  if (statusUpper === 'COMPLETE') return 'COMPLETE';
-  // Default active projects to PENDING WELCOME CALL
+// Keep original deal status from CSV
+function normalizeDealStatus(status: string): string {
+  const statusUpper = status.toUpperCase().trim();
+  if (statusUpper === 'ACTIVE') return 'Active';
+  if (statusUpper === 'CANCELLED' || statusUpper === 'CANCELED') return 'Cancelled';
+  if (statusUpper === 'COMPLETE' || statusUpper === 'COMPLETED') return 'Complete';
+  if (statusUpper === 'VOIDED') return 'Voided';
+  if (statusUpper === 'PENDING') return 'Pending';
+  return status || 'Active';
+}
+
+// Default install milestone for new projects
+function getDefaultMilestone(): string {
   return 'PENDING WELCOME CALL';
 }
 
@@ -252,7 +260,8 @@ serve(async (req) => {
             customer_id: customerId,
             type: mapProjectType(row.Type),
             finance_type: mapFinanceType(row.lender),
-            install_status: mapInstallStatus(row.status),
+            deal_status: normalizeDealStatus(row.status),
+            install_status: getDefaultMilestone(),
             system_size: parseNumber(row.system_size),
             sold_date: parseDate(row.sold_date),
             gross_cost: parseNumber(row.systemCost_baseGross),

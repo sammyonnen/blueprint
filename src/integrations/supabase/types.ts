@@ -620,6 +620,7 @@ export type Database = {
           created_at: string | null
           customer_id: string
           days_in_status: number | null
+          deal_status: string | null
           dealer_fee_percent: number | null
           dealer_fees: number | null
           discounts: number | null
@@ -661,6 +662,7 @@ export type Database = {
           created_at?: string | null
           customer_id: string
           days_in_status?: number | null
+          deal_status?: string | null
           dealer_fee_percent?: number | null
           dealer_fees?: number | null
           discounts?: number | null
@@ -702,6 +704,7 @@ export type Database = {
           created_at?: string | null
           customer_id?: string
           days_in_status?: number | null
+          deal_status?: string | null
           dealer_fee_percent?: number | null
           dealer_fees?: number | null
           discounts?: number | null

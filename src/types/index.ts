@@ -63,8 +63,16 @@ export interface Deal {
   createdAt: Date;
 }
 
-// Install statuses as specified
-export type InstallStatus =
+// Deal status from sales (Active, Cancelled, etc.)
+export type DealStatus = 
+  | 'Active'
+  | 'Cancelled'
+  | 'Complete'
+  | 'Voided'
+  | 'Pending';
+
+// Install milestones (workflow progression)
+export type InstallMilestone =
   | 'PENDING WELCOME CALL'
   | 'READY FOR SITE SURVEY'
   | 'SITE SURVEY SCHEDULED'
@@ -88,6 +96,9 @@ export type InstallStatus =
   | 'PENDING PTO'
   | 'PENDING FUNDING (M3)'
   | 'COMPLETE';
+
+// Legacy alias for backwards compatibility
+export type InstallStatus = InstallMilestone;
 
 export type PermittingStatus =
   | 'Verify Approved System Size'

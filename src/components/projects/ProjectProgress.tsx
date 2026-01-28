@@ -1,17 +1,17 @@
 import { Progress } from "@/components/ui/progress";
-import { InstallStatus } from "@/types";
-import { getInstallProgress, getStatusColor } from "@/lib/statusUtils";
+import { InstallMilestone } from "@/types";
+import { getMilestoneProgress, getMilestoneColor } from "@/lib/statusUtils";
 import { cn } from "@/lib/utils";
 
 interface ProjectProgressProps {
-  status: string;
+  milestone: string;
   showLabel?: boolean;
   size?: 'sm' | 'md' | 'lg';
 }
 
-export function ProjectProgress({ status, showLabel = true, size = 'md' }: ProjectProgressProps) {
-  const progress = getInstallProgress(status as InstallStatus);
-  const colorClass = getStatusColor(status as InstallStatus);
+export function ProjectProgress({ milestone, showLabel = true, size = 'md' }: ProjectProgressProps) {
+  const progress = getMilestoneProgress(milestone as InstallMilestone);
+  const colorClass = getMilestoneColor(milestone as InstallMilestone);
 
   const heightClass = {
     sm: 'h-1.5',
@@ -23,7 +23,7 @@ export function ProjectProgress({ status, showLabel = true, size = 'md' }: Proje
     <div className="space-y-1">
       {showLabel && (
         <div className="flex justify-between text-xs">
-          <span className={cn("font-medium", colorClass)}>{status}</span>
+          <span className={cn("font-medium", colorClass)}>{milestone}</span>
           <span className="text-muted-foreground">{progress}%</span>
         </div>
       )}

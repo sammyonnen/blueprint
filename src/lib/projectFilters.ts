@@ -1,19 +1,17 @@
 // Shared project filtering utilities
 
-// Projects are considered "active" if they have install_status set to a non-complete status
+// Projects are considered "active" if they have deal_status = 'Active'
 // and were sold after January 1, 2025
 export const ACTIVE_PROJECT_CUTOFF_DATE = '2025-01-01';
 
 export const isActiveProject = (project: {
-  install_status: string | null;
+  deal_status?: string | null;
+  install_status?: string | null;
   sold_date?: string | null;
 }): boolean => {
-  // Must have an install_status that's not null
-  if (!project.install_status) return false;
-  
-  // Exclude completed projects
-  const completedStatuses = ['COMPLETE', 'CANCELLED', 'CANCELED'];
-  if (completedStatuses.includes(project.install_status.toUpperCase())) return false;
+  // Check deal_status - must be 'Active' (not Cancelled, Voided, etc.)
+  const dealStatus = project.deal_status?.toLowerCase() || 'active';
+  if (dealStatus !== 'active') return false;
   
   // Check sold_date if present - must be on or after Jan 1, 2025
   if (project.sold_date) {
@@ -23,4 +21,11 @@ export const isActiveProject = (project: {
   }
   
   return true;
+};
+
+// Check if a project's milestone indicates completion
+export const isCompletedMilestone = (milestone: string | null): boolean => {
+  if (!milestone) return false;
+  const completedMilestones = ['COMPLETE', 'PENDING FUNDING (M3)'];
+  return completedMilestones.includes(milestone.toUpperCase());
 };
