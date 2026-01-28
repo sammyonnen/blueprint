@@ -267,19 +267,10 @@ export default function Installs() {
     });
   };
 
-  // Group by type - match CSV Type column (case-insensitive)
-  const valoaProjects = projects.filter(p => {
-    const projectType = (p.type || '').toLowerCase();
-    return projectType === 'valoa' || projectType === '';
-  });
-  const subcontractProjects = projects.filter(p => {
-    const projectType = (p.type || '').toLowerCase();
-    return projectType === 'subcontract';
-  });
-  const serviceProjects = projects.filter(p => {
-    const projectType = (p.type || '').toLowerCase();
-    return projectType === 'service';
-  });
+  // Group by type - values stored as lowercase in database
+  const valoaProjects = projects.filter(p => p.type === 'valoa' || !p.type);
+  const subcontractProjects = projects.filter(p => p.type === 'subcontract');
+  const serviceProjects = projects.filter(p => p.type === 'service');
 
   const selectedCustomer = customers.find(c => c.id === selectedCustomerId);
 
