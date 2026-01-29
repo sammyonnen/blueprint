@@ -851,6 +851,12 @@ export default function CX() {
                           </Label>
                         </div>
                         <div className="flex items-center space-x-2">
+                          <RadioGroupItem value="design-approval" id="design-approval" />
+                          <Label htmlFor="design-approval" className="cursor-pointer">
+                            Design Approval
+                          </Label>
+                        </div>
+                        <div className="flex items-center space-x-2">
                           <RadioGroupItem value="post-install" id="post-install" />
                           <Label htmlFor="post-install" className="cursor-pointer">
                             Post-Install Survey
@@ -878,6 +884,14 @@ export default function CX() {
                         agentName={agentName}
                         project={getCustomerProject(selectedCustomer.id)}
                         salesRepName={getRepName(selectedCustomer.assigned_rep_id)}
+                      />
+                    )}
+
+                    {/* DESIGN APPROVAL CALL SCRIPT */}
+                    {outboundCallType === "design-approval" && selectedCustomer && (
+                      <DesignApprovalScript 
+                        customer={selectedCustomer}
+                        agentName={agentName}
                       />
                     )}
 
@@ -1042,6 +1056,10 @@ export default function CX() {
                           <RadioGroupItem value="sales" id="sales" />
                           <Label htmlFor="sales" className="cursor-pointer">Sales Inquiry</Label>
                         </div>
+                        <div className="flex items-center space-x-2">
+                          <RadioGroupItem value="marketing" id="marketing" />
+                          <Label htmlFor="marketing" className="cursor-pointer">Marketing</Label>
+                        </div>
                       </RadioGroup>
                     </div>
 
@@ -1151,6 +1169,51 @@ export default function CX() {
                               placeholder="Capture details of the inquiry..."
                               rows={4}
                             />
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Marketing Form */}
+                    {incomingCallType === "marketing" && (
+                      <div className="space-y-4 p-4 rounded-lg bg-valoa-mint/10 border border-valoa-mint/30">
+                        <h3 className="font-semibold text-valoa-mint">Marketing Inquiry Details</h3>
+                        <div className="space-y-4">
+                          <div className="space-y-2">
+                            <Label>Marketing Type</Label>
+                            <Select>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select marketing type" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="sponsorship">Sponsorship Request</SelectItem>
+                                <SelectItem value="media">Media/Press Inquiry</SelectItem>
+                                <SelectItem value="partnership">Partnership Opportunity</SelectItem>
+                                <SelectItem value="advertising">Advertising/Ad Sales</SelectItem>
+                                <SelectItem value="event">Event/Conference</SelectItem>
+                                <SelectItem value="other">Other</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="space-y-2">
+                            <Label>Caller Organization</Label>
+                            <Input placeholder="Company/Publication name..." />
+                          </div>
+                          <div className="space-y-2">
+                            <Label>Contact Email</Label>
+                            <Input type="email" placeholder="email@organization.com" />
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="marketing-notes">Details/Notes</Label>
+                            <Textarea 
+                              id="marketing-notes"
+                              placeholder="What are they proposing? Sponsorship details, article topic, partnership idea..."
+                              rows={4}
+                            />
+                          </div>
+                          <div className="p-3 rounded bg-background/50 text-sm text-muted-foreground">
+                            <p className="font-medium mb-2">Standard Response:</p>
+                            <p className="italic">"Thank you for reaching out. I'll take down your information and have our marketing team review your inquiry. Someone will get back to you within 2-3 business days if there's interest."</p>
                           </div>
                         </div>
                       </div>
@@ -1751,6 +1814,96 @@ function PTOCallScript({ customer, agentName }: { customer: Customer; agentName:
         <div className="p-3 rounded bg-background/50 italic text-sm">
           <p>If you ever need support or want to report a referral, you can reach us at <strong>816-857-2637</strong> or <strong>support@valoasolar.com</strong>.</p>
           <p className="mt-2">Congratulations again, and welcome to solar!</p>
+        </div>
+        <div className="space-y-2">
+          <Label>Additional notes</Label>
+          <Textarea placeholder="Any additional notes from the call..." />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Design Approval Call Script Component
+function DesignApprovalScript({ customer, agentName }: { 
+  customer: Customer; 
+  agentName: string;
+}) {
+  return (
+    <div className="space-y-6 p-4 rounded-lg bg-valoa-teal/10 border border-valoa-teal/30 max-h-[60vh] overflow-y-auto">
+      <h3 className="font-semibold text-valoa-teal text-lg">Design Approval Call Script</h3>
+      
+      {/* Introduction */}
+      <div className="space-y-3">
+        <h4 className="font-medium text-foreground">Introduction</h4>
+        <div className="p-3 rounded bg-background/50 italic text-sm">
+          <p>Hello, this is <strong>{agentName}</strong> calling from Valoa Solar.</p>
+          <p className="mt-2">Am I speaking with <strong>{customer.first_name} {customer.last_name}</strong>?</p>
+          <p className="mt-2">I'm calling with great news — your solar system design has been completed by our engineering team and is ready for your review!</p>
+        </div>
+      </div>
+
+      {/* Design Ready */}
+      <div className="space-y-3">
+        <h4 className="font-medium text-foreground">Design Explanation</h4>
+        <div className="p-3 rounded bg-background/50 italic text-sm">
+          <p>Our engineers have finalized your custom solar system design based on your home's specifications and energy needs.</p>
+          <p className="mt-2">Once you approve the design, we'll move forward with submitting it to your local permitting office. This is an important step before installation can be scheduled.</p>
+        </div>
+      </div>
+
+      {/* Customer Portal */}
+      <div className="space-y-3">
+        <h4 className="font-medium text-foreground">Customer Portal Access</h4>
+        <div className="p-3 rounded bg-background/50 italic text-sm">
+          <p>You can view your design and all project details through your <strong>Customer Portal</strong>. Have you been able to access your portal yet?</p>
+        </div>
+        <div className="space-y-2">
+          <Label>Has customer accessed portal?</Label>
+          <RadioGroup>
+            <div className="flex items-center space-x-2">
+              <RadioGroupItem value="yes" id="portal-yes" />
+              <Label htmlFor="portal-yes">Yes</Label>
+            </div>
+            <div className="flex items-center space-x-2">
+              <RadioGroupItem value="no" id="portal-no" />
+              <Label htmlFor="portal-no">No - provide login instructions</Label>
+            </div>
+          </RadioGroup>
+        </div>
+      </div>
+
+      {/* Next Steps */}
+      <div className="space-y-3">
+        <h4 className="font-medium text-foreground">Next Steps</h4>
+        <div className="p-3 rounded bg-background/50 italic text-sm">
+          <p>After you review and approve the design, here's what happens next:</p>
+          <ol className="list-decimal list-inside mt-2 space-y-1">
+            <li>We submit the design to your local permitting office</li>
+            <li>Once the permit is approved, we'll schedule your installation date</li>
+            <li>You'll receive updates at every step through your portal and from our team</li>
+          </ol>
+        </div>
+      </div>
+
+      {/* Questions */}
+      <div className="space-y-3">
+        <h4 className="font-medium text-foreground">Questions & Concerns</h4>
+        <div className="p-3 rounded bg-background/50 italic text-sm">
+          <p>Do you have any questions about the design or the next steps?</p>
+        </div>
+        <div className="space-y-2">
+          <Label>Customer questions or concerns:</Label>
+          <Textarea placeholder="Note any questions or concerns the customer has..." rows={3} />
+        </div>
+      </div>
+
+      {/* Closing */}
+      <div className="space-y-3">
+        <h4 className="font-medium text-foreground">Closing</h4>
+        <div className="p-3 rounded bg-background/50 italic text-sm">
+          <p>Please take your time reviewing the design in your portal. If you have any questions, don't hesitate to reach out to us at <strong>816-857-2637</strong> or <strong>support@valoasolar.com</strong>.</p>
+          <p className="mt-2">Thank you for choosing Valoa Solar!</p>
         </div>
         <div className="space-y-2">
           <Label>Additional notes</Label>

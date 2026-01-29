@@ -18,6 +18,7 @@ import ProjectDetail from "./pages/ProjectDetail";
 import CustomerRecord from "./pages/CustomerRecord";
 import CustomerPortal from "./pages/CustomerPortal";
 import SalesRepPortal from "./pages/SalesRepPortal";
+import UserProfile from "./pages/UserProfile";
 import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
 
@@ -47,6 +48,7 @@ const App = () => (
               <Route path="/accounting" element={<ProtectedRoute requiredRoles={['accounting', 'admin']}><Accounting /></ProtectedRoute>} />
               <Route path="/projects/:id" element={<ProtectedRoute><ProjectDetail /></ProtectedRoute>} />
               <Route path="/customers/:id" element={<ProtectedRoute><CustomerRecord /></ProtectedRoute>} />
+              <Route path="/profile" element={<ProtectedRoute><UserProfile /></ProtectedRoute>} />
               
               {/* Portal Routes */}
               <Route path="/customer-portal" element={<CustomerPortal />} />

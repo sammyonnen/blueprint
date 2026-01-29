@@ -233,7 +233,7 @@ export default function Accounting() {
                     <TableHead>Customer</TableHead>
                     <TableHead>Address</TableHead>
                     <TableHead>Current Milestone</TableHead>
-                    <TableHead>Amount Expected</TableHead>
+                    <TableHead>Payout Expected</TableHead>
                     <TableHead>Commission Owed</TableHead>
                     <TableHead>Subcontractor Owed</TableHead>
                     <TableHead>Status</TableHead>
@@ -412,7 +412,7 @@ export default function Accounting() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>Amount Expected</Label>
+                  <Label>Payout Expected</Label>
                   <Input 
                     type="number"
                     value={selectedPayment.amount_expected}

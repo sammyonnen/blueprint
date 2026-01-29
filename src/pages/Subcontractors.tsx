@@ -265,10 +265,10 @@ export default function Subcontractors() {
         </div>
 
         {/* Subcontractors List */}
-        <Tabs defaultValue="list" className="space-y-4">
+        <Tabs defaultValue="cards" className="space-y-4">
           <TabsList>
-            <TabsTrigger value="list">List View</TabsTrigger>
             <TabsTrigger value="cards">Card View</TabsTrigger>
+            <TabsTrigger value="list">List View</TabsTrigger>
           </TabsList>
 
           <TabsContent value="list">
