@@ -8,9 +8,10 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Users, Plus, Edit, Upload } from "lucide-react";
+import { Users, Plus, Edit } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { MARKETS } from "@/lib/constants";
 
 interface SalesRep {
   id: string;
@@ -28,6 +29,7 @@ interface SalesRep {
 interface SalesOrg {
   id: string;
   name: string;
+  redline: number | null;
 }
 
 export function SalesRepManagement() {
@@ -59,7 +61,7 @@ export function SalesRepManagement() {
     try {
       const [repsRes, orgsRes] = await Promise.all([
         supabase.from('sales_reps').select('*').order('name'),
-        supabase.from('sales_orgs').select('id, name').eq('is_active', true).order('name')
+        supabase.from('sales_orgs').select('id, name, redline').eq('is_active', true).order('name')
       ]);
 
       if (repsRes.error) throw repsRes.error;
@@ -83,15 +85,18 @@ export function SalesRepManagement() {
     }
 
     try {
+      // External reps inherit redline from their sales org - no individual redline or doc URL
+      const isExternal = form.rep_type === 'external';
+      
       const data = {
         name: form.name.trim(),
         email: form.email || null,
         phone: form.phone || null,
         rep_type: form.rep_type,
-        redline: form.redline ? parseFloat(form.redline) : null,
+        redline: isExternal ? null : (form.redline ? parseFloat(form.redline) : null),
         market: form.market || null,
-        documentation_url: form.documentation_url || null,
-        sales_org_id: form.sales_org_id || null
+        documentation_url: isExternal ? null : (form.documentation_url || null),
+        sales_org_id: isExternal ? (form.sales_org_id || null) : null
       };
 
       if (editingRep) {
@@ -160,6 +165,13 @@ export function SalesRepManagement() {
     return orgs.find(o => o.id === orgId)?.name || "-";
   };
 
+  const getOrgRedline = (orgId: string | null) => {
+    if (!orgId) return null;
+    return orgs.find(o => o.id === orgId)?.redline || null;
+  };
+
+  const isExternal = form.rep_type === 'external';
+
   return (
     <Card>
       <CardHeader>
@@ -197,7 +209,7 @@ export function SalesRepManagement() {
                     </SelectContent>
                   </Select>
                 </div>
-                {form.rep_type === "external" && (
+                {isExternal && (
                   <div className="space-y-2">
                     <Label>Sales Organization</Label>
                     <Select value={form.sales_org_id} onValueChange={(v) => setForm(p => ({ ...p, sales_org_id: v }))}>
@@ -208,6 +220,11 @@ export function SalesRepManagement() {
                         ))}
                       </SelectContent>
                     </Select>
+                    {form.sales_org_id && (
+                      <p className="text-xs text-muted-foreground">
+                        Redline inherited from org: {getOrgRedline(form.sales_org_id) || 'Not set'}
+                      </p>
+                    )}
                   </div>
                 )}
                 <div className="grid grid-cols-2 gap-3">
@@ -220,20 +237,53 @@ export function SalesRepManagement() {
                     <Input value={form.phone} onChange={(e) => setForm(p => ({ ...p, phone: e.target.value }))} />
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                
+                {/* Redline and documentation only for internal reps */}
+                {!isExternal && (
+                  <>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-2">
+                        <Label>Redline</Label>
+                        <Input type="number" step="0.01" value={form.redline} onChange={(e) => setForm(p => ({ ...p, redline: e.target.value }))} placeholder="0.00" />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Market</Label>
+                        <Select value={form.market} onValueChange={(v) => setForm(p => ({ ...p, market: v }))}>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select market..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {MARKETS.map(market => (
+                              <SelectItem key={market} value={market}>{market}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Documentation URL</Label>
+                      <Input value={form.documentation_url} onChange={(e) => setForm(p => ({ ...p, documentation_url: e.target.value }))} placeholder="https://..." />
+                    </div>
+                  </>
+                )}
+                
+                {/* Market for external reps */}
+                {isExternal && (
                   <div className="space-y-2">
-                    <Label>Redline</Label>
-                    <Input type="number" step="0.01" value={form.redline} onChange={(e) => setForm(p => ({ ...p, redline: e.target.value }))} placeholder="0.00" />
+                    <Label>Market</Label>
+                    <Select value={form.market} onValueChange={(v) => setForm(p => ({ ...p, market: v }))}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select market..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {MARKETS.map(market => (
+                          <SelectItem key={market} value={market}>{market}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
-                  <div className="space-y-2">
-                    <Label>Market/Office</Label>
-                    <Input value={form.market} onChange={(e) => setForm(p => ({ ...p, market: e.target.value }))} placeholder="Kansas City" />
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <Label>Documentation URL</Label>
-                  <Input value={form.documentation_url} onChange={(e) => setForm(p => ({ ...p, documentation_url: e.target.value }))} placeholder="https://..." />
-                </div>
+                )}
+                
                 <div className="flex justify-end gap-2 pt-4">
                   <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
                   <Button type="submit" className="gradient-valoa text-primary-foreground">
@@ -281,7 +331,12 @@ export function SalesRepManagement() {
                     </Badge>
                   </TableCell>
                   <TableCell className="hidden md:table-cell">{getOrgName(rep.sales_org_id)}</TableCell>
-                  <TableCell className="hidden lg:table-cell">{rep.redline || "-"}</TableCell>
+                  <TableCell className="hidden lg:table-cell">
+                    {rep.rep_type === 'external' 
+                      ? (getOrgRedline(rep.sales_org_id) || '-')
+                      : (rep.redline || "-")
+                    }
+                  </TableCell>
                   <TableCell className="hidden lg:table-cell">{rep.market || "-"}</TableCell>
                   <TableCell>
                     <Switch checked={rep.is_active ?? true} onCheckedChange={() => handleToggleActive(rep)} />

@@ -5,11 +5,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Building2, Plus, Edit } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { MARKETS } from "@/lib/constants";
 
 interface SalesOrg {
   id: string;
@@ -68,11 +70,19 @@ export function SalesOrgManagement() {
     }
 
     try {
-      const data = {
+      // When creating, don't include manager fields - admin attaches later
+      // When editing, include all fields
+      const data = editingOrg ? {
         name: form.name.trim(),
         manager_name: form.manager_name || null,
         manager_email: form.manager_email || null,
         manager_phone: form.manager_phone || null,
+        redline: form.redline ? parseFloat(form.redline) : null,
+        market: form.market || null,
+        documentation_url: form.documentation_url || null,
+        payment_schedule: form.payment_schedule || null
+      } : {
+        name: form.name.trim(),
         redline: form.redline ? parseFloat(form.redline) : null,
         market: form.market || null,
         documentation_url: form.documentation_url || null,
@@ -167,28 +177,44 @@ export function SalesOrgManagement() {
                   <Label>Company Name *</Label>
                   <Input value={form.name} onChange={(e) => setForm(p => ({ ...p, name: e.target.value }))} placeholder="Company name" />
                 </div>
-                <div className="space-y-2">
-                  <Label>Manager Name</Label>
-                  <Input value={form.manager_name} onChange={(e) => setForm(p => ({ ...p, manager_name: e.target.value }))} />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-2">
-                    <Label>Manager Email</Label>
-                    <Input type="email" value={form.manager_email} onChange={(e) => setForm(p => ({ ...p, manager_email: e.target.value }))} />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Manager Phone</Label>
-                    <Input value={form.manager_phone} onChange={(e) => setForm(p => ({ ...p, manager_phone: e.target.value }))} />
-                  </div>
-                </div>
+                
+                {/* Manager fields only shown when editing */}
+                {editingOrg && (
+                  <>
+                    <div className="space-y-2">
+                      <Label>Manager Name</Label>
+                      <Input value={form.manager_name} onChange={(e) => setForm(p => ({ ...p, manager_name: e.target.value }))} />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-2">
+                        <Label>Manager Email</Label>
+                        <Input type="email" value={form.manager_email} onChange={(e) => setForm(p => ({ ...p, manager_email: e.target.value }))} />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Manager Phone</Label>
+                        <Input value={form.manager_phone} onChange={(e) => setForm(p => ({ ...p, manager_phone: e.target.value }))} />
+                      </div>
+                    </div>
+                  </>
+                )}
+                
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-2">
                     <Label>Redline</Label>
                     <Input type="number" step="0.01" value={form.redline} onChange={(e) => setForm(p => ({ ...p, redline: e.target.value }))} placeholder="0.00" />
                   </div>
                   <div className="space-y-2">
-                    <Label>Market/Office</Label>
-                    <Input value={form.market} onChange={(e) => setForm(p => ({ ...p, market: e.target.value }))} />
+                    <Label>Market</Label>
+                    <Select value={form.market} onValueChange={(v) => setForm(p => ({ ...p, market: v }))}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select market..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {MARKETS.map(market => (
+                          <SelectItem key={market} value={market}>{market}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
                 </div>
                 <div className="space-y-2">
