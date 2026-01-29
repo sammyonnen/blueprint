@@ -114,6 +114,22 @@ interface Appointment {
   customer?: Customer;
 }
 
+interface MondayAppointment {
+  id: string;
+  monday_item_id: string;
+  name: string | null;
+  status: string | null;
+  appointment_date: string | null;
+  appointment_time: string | null;
+  assigned_rep: string | null;
+  location: string | null;
+  call_center_notes: string | null;
+  rep_notes: string | null;
+  language: string | null;
+  customer_id: string | null;
+  customer?: Customer;
+}
+
 interface RepStats {
   name: string;
   email: string | null;
@@ -124,16 +140,20 @@ interface RepStats {
   cancelRate: number;
 }
 
-const APPOINTMENT_STATUSES = ['Scheduled', 'Sat', 'Canceled', 'No Sale', 'Reschedule', 'Sale', 'Credit Fail', 'No Show'];
 const APPOINTMENT_STATUS_COLORS: Record<string, string> = {
   'Scheduled': '#3b82f6',
+  'Solar': '#10b981',
   'Sat': '#10b981',
   'Canceled': '#ef4444',
   'No Sale': '#f59e0b',
-  'Reschedule': '#6366f1',
+  'Reschedule - CC': '#6366f1',
+  'Reschedule - SR': '#8b5cf6',
+  'Re-Scheduled': '#a78bfa',
   'Sale': '#22c55e',
   'Credit Fail': '#f97316',
-  'No Show': '#6b7280'
+  'No Show': '#6b7280',
+  'DQ': '#dc2626',
+  'Virtual': '#0ea5e9'
 };
 
 export default function Sales() {
@@ -169,7 +189,7 @@ export default function Sales() {
   const [appointmentSubmitting, setAppointmentSubmitting] = useState(false);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
-
+  const [mondayAppointments, setMondayAppointments] = useState<MondayAppointment[]>([]);
   // Leaderboard data
   const [salesReps, setSalesReps] = useState<SalesRep[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -251,14 +271,20 @@ export default function Sales() {
   // Refetch appointments when selected date changes
   useEffect(() => {
     const fetchAppointments = async () => {
-      const monthStart = startOfMonth(selectedDate).toISOString();
-      const monthEnd = endOfMonth(selectedDate).toISOString();
-      const { data: appointmentsData } = await supabase
-        .from('appointments')
+      const monthStart = startOfMonth(selectedDate);
+      const monthEnd = endOfMonth(selectedDate);
+      const startStr = format(monthStart, 'yyyy-MM-dd');
+      const endStr = format(monthEnd, 'yyyy-MM-dd');
+      
+      // Fetch monday appointments for the selected month
+      const { data: mondayData } = await supabase
+        .from('monday_appointments')
         .select('*, customer:customers(*)')
-        .gte('scheduled_at', monthStart)
-        .lte('scheduled_at', monthEnd);
-      setAppointments((appointmentsData || []).map(a => ({
+        .gte('appointment_date', startStr)
+        .lte('appointment_date', endStr)
+        .order('appointment_date', { ascending: false });
+      
+      setMondayAppointments((mondayData || []).map(a => ({
         ...a,
         customer: Array.isArray(a.customer) ? a.customer[0] : a.customer
       })));
@@ -396,10 +422,10 @@ export default function Sales() {
 
   const leadSourceMetrics = getLeadSourceMetrics();
 
-  // Appointment status pie chart data
+  // Appointment status pie chart data - use monday appointments
   const getAppointmentStatusData = () => {
     const statusCounts: Record<string, number> = {};
-    appointments.forEach(apt => {
+    mondayAppointments.forEach(apt => {
       const status = apt.status || 'Scheduled';
       statusCounts[status] = (statusCounts[status] || 0) + 1;
     });
@@ -791,26 +817,26 @@ export default function Sales() {
                 <CardContent className="space-y-4">
                   <div className="grid grid-cols-2 gap-4">
                     <div className="p-4 rounded-lg bg-muted/50">
-                      <p className="text-2xl font-bold">{appointments.length}</p>
+                      <p className="text-2xl font-bold">{mondayAppointments.length}</p>
                       <p className="text-sm text-muted-foreground">Total Appointments</p>
                     </div>
                     <div className="p-4 rounded-lg bg-muted/50">
                       <p className="text-2xl font-bold">
-                        {appointments.filter(a => a.status === 'Sat' || a.status === 'Sale').length}
+                        {mondayAppointments.filter(a => a.status === 'Solar' || a.status === 'Sale').length}
                       </p>
-                      <p className="text-sm text-muted-foreground">Sat / Sales</p>
+                      <p className="text-sm text-muted-foreground">Solar / Sales</p>
                     </div>
                     <div className="p-4 rounded-lg bg-muted/50">
                       <p className="text-2xl font-bold">
-                        {appointments.filter(a => a.status === 'No Show').length}
+                        {mondayAppointments.filter(a => a.status === 'No Show').length}
                       </p>
                       <p className="text-sm text-muted-foreground">No Shows</p>
                     </div>
                     <div className="p-4 rounded-lg bg-muted/50">
                       <p className="text-2xl font-bold">
-                        {appointments.filter(a => a.status === 'Canceled').length}
+                        {mondayAppointments.filter(a => a.status === 'DQ').length}
                       </p>
-                      <p className="text-sm text-muted-foreground">Canceled</p>
+                      <p className="text-sm text-muted-foreground">DQ</p>
                     </div>
                   </div>
                 </CardContent>
