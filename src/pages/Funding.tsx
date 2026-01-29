@@ -12,12 +12,14 @@ import {
   TrendingUp, 
   Clock,
   CheckCircle2,
-  Edit
+  Edit,
+  AlertTriangle
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { isActiveProject, ACTIVE_PROJECT_CUTOFF_DATE } from "@/lib/projectFilters";
+import { differenceInDays } from "date-fns";
 
 // Funding milestone definitions
 const LIGHTREACH_MILESTONES = [
@@ -36,6 +38,31 @@ const CASH_MILESTONES = [
   '60% Due (Sale)', 'Pending Install', '30% Due (Ready for Install)', 'Pending PTO', '10% Due (PTO)', 'Complete'
 ];
 
+// Aging thresholds per milestone (days)
+const AGING_THRESHOLDS: Record<string, number> = {
+  'Intake': 3,
+  'Ready for NTP Submission': 5,
+  'Submitted for NTP': 7,
+  'Pending Install': 14,
+  'Submit Install Package (M2)': 5,
+  'Install Package Submitted': 7,
+  'Pending PTO': 21,
+  'Submit Activation Package (M3)': 5,
+  'Activation Package Submitted': 14,
+  // EnFin
+  'Submit Contract': 3,
+  'Ready for M1': 5,
+  'M1 Submitted': 7,
+  'Ready for M2': 5,
+  'M2 Submitted': 7,
+  'Ready for M3': 5,
+  'M3 Submitted': 7,
+  // Cash
+  '60% Due (Sale)': 7,
+  '30% Due (Ready for Install)': 7,
+  '10% Due (PTO)': 14,
+};
+
 interface ProjectWithCustomer {
   id: string;
   funding_milestone: string;
@@ -44,6 +71,7 @@ interface ProjectWithCustomer {
   customer_id: string;
   install_status: string | null;
   sold_date: string | null;
+  last_status_change: string | null;
   customer: {
     id: string;
     first_name: string;
@@ -57,6 +85,16 @@ function getMilestoneProgress(milestone: string, milestones: string[]): number {
   const index = milestones.indexOf(milestone);
   if (index === -1) return 0;
   return Math.round((index / (milestones.length - 1)) * 100);
+}
+
+function getDaysInMilestone(lastStatusChange: string | null): number {
+  if (!lastStatusChange) return 0;
+  return differenceInDays(new Date(), new Date(lastStatusChange));
+}
+
+function isAging(milestone: string, daysInMilestone: number): boolean {
+  const threshold = AGING_THRESHOLDS[milestone] || 7;
+  return daysInMilestone > threshold;
 }
 
 export default function Funding() {
@@ -84,6 +122,7 @@ export default function Funding() {
           customer_id,
           install_status,
           sold_date,
+          last_status_change,
           customers!inner(id, first_name, last_name, city, address)
         `)
         .gte('sold_date', ACTIVE_PROJECT_CUTOFF_DATE)
@@ -99,6 +138,7 @@ export default function Funding() {
         customer_id: p.customer_id,
         install_status: p.install_status,
         sold_date: p.sold_date,
+        last_status_change: p.last_status_change,
         customer: {
           id: (p.customers as any).id,
           first_name: (p.customers as any).first_name,
@@ -121,6 +161,12 @@ export default function Funding() {
   const enfinProjects = projects.filter(p => p.finance_type === 'enfin');
   const cashProjects = projects.filter(p => p.finance_type === 'cash');
 
+  // Get aging projects (projects that have been in their milestone too long)
+  const agingProjects = projects.filter(p => {
+    const days = getDaysInMilestone(p.last_status_change);
+    return isAging(p.funding_milestone, days);
+  });
+
   const openStatusDialog = (project: ProjectWithCustomer) => {
     setSelectedProject(project);
     setNewMilestone(project.funding_milestone);
@@ -139,7 +185,10 @@ export default function Funding() {
     try {
       const { error } = await supabase
         .from('projects')
-        .update({ funding_milestone: newMilestone })
+        .update({ 
+          funding_milestone: newMilestone,
+          last_status_change: new Date().toISOString()
+        })
         .eq('id', selectedProject.id);
 
       if (error) throw error;
@@ -153,7 +202,8 @@ export default function Funding() {
     }
   };
 
-  const FundingMilestoneCard = ({ 
+  // Vertical stacked card for each project
+  const FundingProjectCard = ({ 
     project, 
     milestones 
   }: { 
@@ -161,25 +211,35 @@ export default function Funding() {
     milestones: string[];
   }) => {
     const progress = getMilestoneProgress(project.funding_milestone, milestones);
+    const daysInMilestone = getDaysInMilestone(project.last_status_change);
+    const projectIsAging = isAging(project.funding_milestone, daysInMilestone);
     
     return (
-      <Card className="hover:border-valoa-teal/50 transition-all">
+      <Card className={`hover:border-valoa-teal/50 transition-all ${projectIsAging ? 'border-valoa-orange/50 bg-valoa-orange/5' : ''}`}>
         <CardContent className="p-4">
           <div className="flex items-start justify-between mb-3">
-            <Link to={`/customers/${project.customer.id}`} className="hover:text-valoa-teal transition-colors">
+            <Link to={`/customers/${project.customer.id}`} className="hover:text-valoa-teal transition-colors flex-1">
               <p className="font-medium">
                 {project.customer.first_name} {project.customer.last_name}
               </p>
               <p className="text-sm text-muted-foreground">{project.customer.city}</p>
             </Link>
-            <Button 
-              variant="ghost" 
-              size="icon" 
-              className="h-8 w-8"
-              onClick={() => openStatusDialog(project)}
-            >
-              <Edit className="w-4 h-4" />
-            </Button>
+            <div className="flex items-center gap-2">
+              {projectIsAging && (
+                <Badge variant="outline" className="bg-valoa-orange/20 text-valoa-orange border-valoa-orange/30 text-xs">
+                  <AlertTriangle className="w-3 h-3 mr-1" />
+                  {daysInMilestone}d
+                </Badge>
+              )}
+              <Button 
+                variant="ghost" 
+                size="icon" 
+                className="h-8 w-8"
+                onClick={() => openStatusDialog(project)}
+              >
+                <Edit className="w-4 h-4" />
+              </Button>
+            </div>
           </div>
           
           <div className="space-y-2">
@@ -199,7 +259,8 @@ export default function Funding() {
     );
   };
 
-  const MilestoneColumn = ({ 
+  // Vertical milestone section
+  const VerticalMilestoneSection = ({ 
     milestone, 
     projectList, 
     milestones 
@@ -209,32 +270,22 @@ export default function Funding() {
     milestones: string[];
   }) => {
     const milestoneProjects = projectList.filter(p => p.funding_milestone === milestone);
+    if (milestoneProjects.length === 0) return null;
     
     return (
-      <div className="min-w-[280px]">
-        <div className="p-3 rounded-t-lg bg-muted border border-b-0 border-border">
-          <div className="flex items-center justify-between">
-            <h4 className="font-medium text-sm truncate">{milestone}</h4>
-            <Badge variant="secondary">{milestoneProjects.length}</Badge>
-          </div>
+      <div className="space-y-3">
+        <div className="flex items-center justify-between p-3 rounded-lg bg-muted border border-border">
+          <h4 className="font-medium">{milestone}</h4>
+          <Badge variant="secondary">{milestoneProjects.length}</Badge>
         </div>
-        <div className="p-2 border border-t-0 border-border rounded-b-lg bg-card min-h-[200px] space-y-2">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 pl-4 border-l-2 border-valoa-teal/30">
           {milestoneProjects.map(project => (
-            <div key={project.id} className="p-2 rounded bg-muted/50 text-sm">
-              <Link 
-                to={`/customers/${project.customer.id}`}
-                className="font-medium truncate hover:text-valoa-teal transition-colors block"
-              >
-                {project.customer.first_name} {project.customer.last_name}
-              </Link>
-              <p className="text-muted-foreground mt-1">{project.customer.city}</p>
-            </div>
+            <FundingProjectCard 
+              key={project.id} 
+              project={project} 
+              milestones={milestones}
+            />
           ))}
-          {milestoneProjects.length === 0 && (
-            <p className="text-xs text-muted-foreground text-center py-8">
-              No projects
-            </p>
-          )}
         </div>
       </div>
     );
@@ -261,8 +312,8 @@ export default function Funding() {
           </p>
         </div>
 
-        {/* Summary Cards - Project counts only, no dollar amounts */}
-        <div className="grid grid-cols-3 gap-4">
+        {/* Summary Cards with Aging Highlight */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <Card>
             <CardContent className="p-4">
               <div className="flex items-center gap-3">
@@ -294,8 +345,8 @@ export default function Funding() {
           <Card>
             <CardContent className="p-4">
               <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-valoa-orange/20">
-                  <CheckCircle2 className="w-5 h-5 text-valoa-orange" />
+                <div className="p-2 rounded-lg bg-valoa-gold/20">
+                  <CheckCircle2 className="w-5 h-5 text-valoa-gold" />
                 </div>
                 <div>
                   <p className="text-xl lg:text-2xl font-bold">{cashProjects.length}</p>
@@ -304,9 +355,24 @@ export default function Funding() {
               </div>
             </CardContent>
           </Card>
+
+          {/* Aging Projects Highlight Card */}
+          <Card className={agingProjects.length > 0 ? "border-valoa-orange/50 bg-valoa-orange/5" : ""}>
+            <CardContent className="p-4">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-lg bg-valoa-orange/20">
+                  <AlertTriangle className="w-5 h-5 text-valoa-orange" />
+                </div>
+                <div>
+                  <p className="text-xl lg:text-2xl font-bold">{agingProjects.length}</p>
+                  <p className="text-xs text-muted-foreground">Needs Attention</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
         </div>
 
-        {/* Finance Type Tabs - no dollar amounts */}
+        {/* Finance Type Tabs - Vertical Stacked Layout */}
         <Tabs defaultValue="lightreach" className="space-y-4">
           <TabsList className="w-full lg:w-auto">
             <TabsTrigger value="lightreach" className="flex-1 lg:flex-none">
@@ -320,7 +386,7 @@ export default function Funding() {
             </TabsTrigger>
           </TabsList>
 
-          {/* Lightreach */}
+          {/* Lightreach - Vertical Layout */}
           <TabsContent value="lightreach">
             <Card>
               <CardHeader>
@@ -329,34 +395,23 @@ export default function Funding() {
                   Track projects through Lightreach funding milestones
                 </CardDescription>
               </CardHeader>
-              <CardContent>
-                <div className="overflow-x-auto pb-4">
-                  <div className="flex gap-4" style={{ minWidth: 'max-content' }}>
-                    {LIGHTREACH_MILESTONES.map(milestone => (
-                      <MilestoneColumn 
-                        key={milestone} 
-                        milestone={milestone} 
-                        projectList={lightreachProjects}
-                        milestones={LIGHTREACH_MILESTONES}
-                      />
-                    ))}
-                  </div>
-                </div>
+              <CardContent className="space-y-6">
+                {LIGHTREACH_MILESTONES.map(milestone => (
+                  <VerticalMilestoneSection 
+                    key={milestone} 
+                    milestone={milestone} 
+                    projectList={lightreachProjects}
+                    milestones={LIGHTREACH_MILESTONES}
+                  />
+                ))}
+                {lightreachProjects.length === 0 && (
+                  <p className="text-center text-muted-foreground py-8">No Lightreach projects</p>
+                )}
               </CardContent>
             </Card>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-6">
-              {lightreachProjects.map(project => (
-                <FundingMilestoneCard 
-                  key={project.id} 
-                  project={project} 
-                  milestones={LIGHTREACH_MILESTONES}
-                />
-              ))}
-            </div>
           </TabsContent>
 
-          {/* EnFin */}
+          {/* EnFin - Vertical Layout */}
           <TabsContent value="enfin">
             <Card>
               <CardHeader>
@@ -365,67 +420,45 @@ export default function Funding() {
                   Track projects through EnFin funding milestones
                 </CardDescription>
               </CardHeader>
-              <CardContent>
-                <div className="overflow-x-auto pb-4">
-                  <div className="flex gap-4" style={{ minWidth: 'max-content' }}>
-                    {ENFIN_MILESTONES.map(milestone => (
-                      <MilestoneColumn 
-                        key={milestone} 
-                        milestone={milestone} 
-                        projectList={enfinProjects}
-                        milestones={ENFIN_MILESTONES}
-                      />
-                    ))}
-                  </div>
-                </div>
+              <CardContent className="space-y-6">
+                {ENFIN_MILESTONES.map(milestone => (
+                  <VerticalMilestoneSection 
+                    key={milestone} 
+                    milestone={milestone} 
+                    projectList={enfinProjects}
+                    milestones={ENFIN_MILESTONES}
+                  />
+                ))}
+                {enfinProjects.length === 0 && (
+                  <p className="text-center text-muted-foreground py-8">No EnFin projects</p>
+                )}
               </CardContent>
             </Card>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-6">
-              {enfinProjects.map(project => (
-                <FundingMilestoneCard 
-                  key={project.id} 
-                  project={project} 
-                  milestones={ENFIN_MILESTONES}
-                />
-              ))}
-            </div>
           </TabsContent>
 
-          {/* Cash */}
+          {/* Cash - Vertical Layout */}
           <TabsContent value="cash">
             <Card>
               <CardHeader>
                 <CardTitle>Cash Funding Pipeline</CardTitle>
                 <CardDescription>
-                  Track projects through cash payment milestones
+                  Track projects through cash payment milestones (60/30/10%)
                 </CardDescription>
               </CardHeader>
-              <CardContent>
-                <div className="overflow-x-auto pb-4">
-                  <div className="flex gap-4" style={{ minWidth: 'max-content' }}>
-                    {CASH_MILESTONES.map(milestone => (
-                      <MilestoneColumn 
-                        key={milestone} 
-                        milestone={milestone} 
-                        projectList={cashProjects}
-                        milestones={CASH_MILESTONES}
-                      />
-                    ))}
-                  </div>
-                </div>
+              <CardContent className="space-y-6">
+                {CASH_MILESTONES.map(milestone => (
+                  <VerticalMilestoneSection 
+                    key={milestone} 
+                    milestone={milestone} 
+                    projectList={cashProjects}
+                    milestones={CASH_MILESTONES}
+                  />
+                ))}
+                {cashProjects.length === 0 && (
+                  <p className="text-center text-muted-foreground py-8">No Cash projects</p>
+                )}
               </CardContent>
             </Card>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-6">
-              {cashProjects.map(project => (
-                <FundingMilestoneCard 
-                  key={project.id} 
-                  project={project} 
-                  milestones={CASH_MILESTONES}
-                />
-              ))}
-            </div>
           </TabsContent>
         </Tabs>
       </div>

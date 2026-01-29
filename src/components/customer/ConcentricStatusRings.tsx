@@ -49,16 +49,16 @@ export function ConcentricStatusRings({
   ];
 
   return (
-    <div className="flex items-center gap-8 p-4">
-      {/* Concentric Rings Chart */}
-      <div className="relative w-40 h-40 flex-shrink-0">
+    <div className="flex flex-col lg:flex-row items-center gap-6 p-6">
+      {/* Concentric Rings Chart - Made larger as focal point */}
+      <div className="relative w-64 h-64 lg:w-72 lg:h-72 flex-shrink-0">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             {/* Inner ring - Permitting */}
             <Pie
               data={permittingData}
-              innerRadius={20}
-              outerRadius={32}
+              innerRadius="22%"
+              outerRadius="36%"
               paddingAngle={2}
               dataKey="value"
               startAngle={90}
@@ -73,8 +73,8 @@ export function ConcentricStatusRings({
             {/* Middle ring - Install */}
             <Pie
               data={installData}
-              innerRadius={36}
-              outerRadius={50}
+              innerRadius="40%"
+              outerRadius="58%"
               paddingAngle={2}
               dataKey="value"
               startAngle={90}
@@ -89,8 +89,8 @@ export function ConcentricStatusRings({
             {/* Outer ring - Funding */}
             <Pie
               data={fundingData}
-              innerRadius={54}
-              outerRadius={70}
+              innerRadius="62%"
+              outerRadius="82%"
               paddingAngle={2}
               dataKey="value"
               startAngle={90}
@@ -103,52 +103,62 @@ export function ConcentricStatusRings({
             </Pie>
           </PieChart>
         </ResponsiveContainer>
+        
+        {/* Center label */}
+        <div className="absolute inset-0 flex items-center justify-center">
+          <div className="text-center">
+            <span className="text-2xl font-bold">
+              {Math.round((permittingProgress + installProgress + fundingProgress) / 3)}%
+            </span>
+            <p className="text-xs text-muted-foreground">Overall</p>
+          </div>
+        </div>
       </div>
 
-      {/* Legend */}
-      <div className="flex flex-col gap-3 flex-1">
+      {/* Legend - Larger and more prominent */}
+      <div className="flex flex-col gap-4 flex-1 w-full lg:w-auto">
         {/* Permitting (inner) */}
         <button 
           onClick={onUpdatePermitting}
-          className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted/50 transition-colors text-left"
+          className="flex items-center gap-4 p-3 rounded-xl hover:bg-muted/50 transition-colors text-left border border-transparent hover:border-border"
         >
-          <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: COLORS.permitting }} />
+          <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: COLORS.permitting }} />
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground">Permitting</span>
-              <span className="text-xs font-semibold">{permittingProgress}%</span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-medium text-muted-foreground">Permitting</span>
+              <span className="text-lg font-bold">{permittingProgress}%</span>
             </div>
-            <p className="text-sm font-medium truncate">{permittingStatus}</p>
+            <p className="text-base font-medium truncate mt-0.5">{permittingStatus}</p>
           </div>
         </button>
 
         {/* Install (middle) */}
         <button 
           onClick={onUpdateInstall}
-          className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted/50 transition-colors text-left"
+          className="flex items-center gap-4 p-3 rounded-xl hover:bg-muted/50 transition-colors text-left border border-transparent hover:border-border"
         >
-          <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: COLORS.install }} />
+          <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: COLORS.install }} />
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground">Install</span>
-              <span className="text-xs font-semibold">{installProgress}%</span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-medium text-muted-foreground">Install</span>
+              <span className="text-lg font-bold">{installProgress}%</span>
             </div>
-            <p className="text-sm font-medium truncate">{installStatus}</p>
+            <p className="text-base font-medium truncate mt-0.5">{installStatus}</p>
           </div>
         </button>
 
         {/* Funding (outer) */}
         <button 
           onClick={onUpdateFunding}
-          className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted/50 transition-colors text-left"
+          className="flex items-center gap-4 p-3 rounded-xl hover:bg-muted/50 transition-colors text-left border border-transparent hover:border-border"
         >
-          <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: COLORS.funding }} />
+          <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: COLORS.funding }} />
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground">Funding</span>
-              <span className="text-xs font-semibold">{fundingProgress}%</span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-medium text-muted-foreground">Funding</span>
+              <span className="text-lg font-bold">{fundingProgress}%</span>
             </div>
-            <p className="text-sm font-medium truncate">{fundingStatus}</p>
+            <p className="text-base font-medium truncate mt-0.5">{fundingStatus}</p>
           </div>
         </button>
       </div>

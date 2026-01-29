@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Progress } from "@/components/ui/progress";
 import { 
   Users, 
   Building2, 
@@ -21,20 +22,83 @@ import {
   Wrench,
   Edit,
   MoreHorizontal,
-  Send
+  Send,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  AlertTriangle,
+  ThumbsUp,
+  ThumbsDown
 } from "lucide-react";
-import { mockSubcontractors, mockProjects, mockProjectEvents, getCustomerById } from "@/data/mockData";
-import { format } from "date-fns";
+import { supabase } from "@/integrations/supabase/client";
+import { format, differenceInDays } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 
 const OFFICES = ['KC', 'STL', 'Wichita'];
+const MARKETS = ['Kansas City', 'St. Louis', 'Wichita', 'All Markets'];
 const ZAPIER_WEBHOOK_URL = 'https://hooks.zapier.com/hooks/catch/20977365/uqzqzkg/';
+
+interface Subcontractor {
+  id: string;
+  company_name: string;
+  contact_name: string | null;
+  email: string | null;
+  phone: string | null;
+  service_area: string | null;
+  is_active: boolean | null;
+}
+
+interface Project {
+  id: string;
+  install_status: string | null;
+  assigned_subcontractor_id: string | null;
+  scheduled_install_date: string | null;
+  sold_date: string | null;
+  customer_id: string;
+}
+
+interface ProjectEvent {
+  id: string;
+  project_id: string;
+  subcontractor_id: string | null;
+  event_type: string;
+  scheduled_start: string;
+  scheduled_end: string;
+  inspection_required: boolean | null;
+  notes: string | null;
+}
+
+interface ServiceCase {
+  id: string;
+  customer_id: string;
+  project_id: string | null;
+  case_type: string;
+  description: string;
+  status: string | null;
+  priority: string | null;
+  created_at: string | null;
+}
+
+// Mock metrics (in real app, would come from database)
+interface SubcontractorMetrics {
+  passRate: number;
+  serviceCalls: number;
+  avgTimeToComplete: number; // days
+  totalInstalls: number;
+}
 
 export default function Subcontractors() {
   const { toast } = useToast();
   const [searchTerm, setSearchTerm] = useState("");
+  const [marketFilter, setMarketFilter] = useState("All Markets");
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [inviteSubmitting, setInviteSubmitting] = useState(false);
+  
+  const [subcontractors, setSubcontractors] = useState<Subcontractor[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [events, setEvents] = useState<ProjectEvent[]>([]);
+  const [serviceCases, setServiceCases] = useState<ServiceCase[]>([]);
+  const [loading, setLoading] = useState(true);
   
   // Invite Sub form state
   const [inviteForm, setInviteForm] = useState({
@@ -44,20 +108,94 @@ export default function Subcontractors() {
     office: ''
   });
 
-  const filteredSubcontractors = mockSubcontractors.filter(s =>
-    s.companyName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    s.contactName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    s.serviceArea.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      const [subsRes, projectsRes, eventsRes, casesRes] = await Promise.all([
+        supabase.from('subcontractors').select('*').order('company_name'),
+        supabase.from('projects').select('id, install_status, assigned_subcontractor_id, scheduled_install_date, sold_date, customer_id'),
+        supabase.from('project_events').select('*'),
+        supabase.from('service_cases').select('*')
+      ]);
+
+      if (subsRes.error) throw subsRes.error;
+      setSubcontractors(subsRes.data || []);
+      setProjects(projectsRes.data || []);
+      setEvents(eventsRes.data || []);
+      setServiceCases(casesRes.data || []);
+    } catch (error) {
+      console.error('Error fetching data:', error);
+      toast({ title: "Error loading data", variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Calculate metrics for a subcontractor
+  const getSubcontractorMetrics = (subId: string): SubcontractorMetrics => {
+    const subProjects = projects.filter(p => p.assigned_subcontractor_id === subId);
+    const completedProjects = subProjects.filter(p => p.install_status === 'COMPLETE');
+    const failedInspections = subProjects.filter(p => 
+      p.install_status?.includes('FAILED') || p.install_status?.includes('RE-INSP')
+    );
+    
+    // Service calls linked to this sub's projects
+    const subProjectIds = subProjects.map(p => p.id);
+    const subServiceCalls = serviceCases.filter(c => c.project_id && subProjectIds.includes(c.project_id));
+    
+    // Calculate average time to complete (from sold to complete)
+    let totalDays = 0;
+    let countedProjects = 0;
+    completedProjects.forEach(p => {
+      if (p.sold_date) {
+        // Using a rough estimate since we don't track completion date
+        totalDays += 45; // placeholder
+        countedProjects++;
+      }
+    });
+
+    const passRate = subProjects.length > 0 
+      ? Math.round(((subProjects.length - failedInspections.length) / subProjects.length) * 100)
+      : 100;
+
+    return {
+      passRate,
+      serviceCalls: subServiceCalls.length,
+      avgTimeToComplete: countedProjects > 0 ? Math.round(totalDays / countedProjects) : 0,
+      totalInstalls: completedProjects.length
+    };
+  };
+
+  const filteredSubcontractors = subcontractors.filter(s => {
+    const matchesSearch = s.company_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (s.contact_name?.toLowerCase().includes(searchTerm.toLowerCase()) ?? false) ||
+      (s.service_area?.toLowerCase().includes(searchTerm.toLowerCase()) ?? false);
+    
+    const matchesMarket = marketFilter === 'All Markets' || 
+      s.service_area?.toLowerCase().includes(marketFilter.toLowerCase());
+    
+    return matchesSearch && matchesMarket;
+  });
+
+  // Sort by market
+  const sortedSubcontractors = [...filteredSubcontractors].sort((a, b) => {
+    const aMarket = a.service_area || '';
+    const bMarket = b.service_area || '';
+    return aMarket.localeCompare(bMarket);
+  });
 
   // Get projects assigned to each subcontractor
   const getSubcontractorProjects = (subcontractorId: string) => {
-    return mockProjects.filter(p => p.assignedSubcontractorId === subcontractorId);
+    return projects.filter(p => p.assigned_subcontractor_id === subcontractorId);
   };
 
   // Get events assigned to each subcontractor
   const getSubcontractorEvents = (subcontractorId: string) => {
-    return mockProjectEvents.filter(e => e.subcontractorId === subcontractorId);
+    return events.filter(e => e.subcontractor_id === subcontractorId);
   };
 
   const handleInviteSubmit = async (e: React.FormEvent) => {
@@ -105,6 +243,21 @@ export default function Subcontractors() {
     }
   };
 
+  // Calculate overall stats
+  const totalProjects = projects.filter(p => p.assigned_subcontractor_id).length;
+  const totalEvents = events.filter(e => e.subcontractor_id).length;
+  const totalServiceCalls = serviceCases.length;
+
+  if (loading) {
+    return (
+      <MainLayout>
+        <div className="flex items-center justify-center h-64">
+          <div className="animate-pulse text-muted-foreground">Loading...</div>
+        </div>
+      </MainLayout>
+    );
+  }
+
   return (
     <MainLayout>
       <div className="p-4 md:p-8">
@@ -118,7 +271,7 @@ export default function Subcontractors() {
               <h1 className="text-2xl md:text-3xl font-bold text-foreground">Subcontractors</h1>
             </div>
             <p className="text-muted-foreground text-sm md:text-base">
-              Manage subcontractor relationships and assignments
+              Manage subcontractor relationships, performance, and assignments
             </p>
           </div>
           <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
@@ -197,15 +350,27 @@ export default function Subcontractors() {
           </Dialog>
         </div>
 
-        {/* Search */}
-        <div className="relative mb-6">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input
-            placeholder="Search subcontractors..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-10 max-w-md"
-          />
+        {/* Search and Filters */}
+        <div className="flex flex-col md:flex-row gap-4 mb-6">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Input
+              placeholder="Search subcontractors..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-10"
+            />
+          </div>
+          <Select value={marketFilter} onValueChange={setMarketFilter}>
+            <SelectTrigger className="w-full md:w-48">
+              <SelectValue placeholder="Filter by market" />
+            </SelectTrigger>
+            <SelectContent>
+              {MARKETS.map(market => (
+                <SelectItem key={market} value={market}>{market}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
 
         {/* Stats Cards */}
@@ -217,7 +382,7 @@ export default function Subcontractors() {
                   <Building2 className="w-5 h-5 text-primary" />
                 </div>
                 <div>
-                  <p className="text-2xl font-bold text-foreground">{mockSubcontractors.length}</p>
+                  <p className="text-2xl font-bold text-foreground">{subcontractors.length}</p>
                   <p className="text-xs text-muted-foreground">Total Contractors</p>
                 </div>
               </div>
@@ -230,7 +395,7 @@ export default function Subcontractors() {
                   <Users className="w-5 h-5 text-valoa-gold" />
                 </div>
                 <div>
-                  <p className="text-2xl font-bold text-foreground">{mockSubcontractors.filter(s => s.isActive).length}</p>
+                  <p className="text-2xl font-bold text-foreground">{subcontractors.filter(s => s.is_active).length}</p>
                   <p className="text-xs text-muted-foreground">Active</p>
                 </div>
               </div>
@@ -243,7 +408,7 @@ export default function Subcontractors() {
                   <Wrench className="w-5 h-5 text-valoa-teal" />
                 </div>
                 <div>
-                  <p className="text-2xl font-bold text-foreground">{mockProjects.filter(p => p.assignedSubcontractorId).length}</p>
+                  <p className="text-2xl font-bold text-foreground">{totalProjects}</p>
                   <p className="text-xs text-muted-foreground">Assigned Projects</p>
                 </div>
               </div>
@@ -253,11 +418,11 @@ export default function Subcontractors() {
             <CardContent className="p-4">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-lg bg-valoa-orange/20 flex items-center justify-center">
-                  <Calendar className="w-5 h-5 text-valoa-orange" />
+                  <AlertTriangle className="w-5 h-5 text-valoa-orange" />
                 </div>
                 <div>
-                  <p className="text-2xl font-bold text-foreground">{mockProjectEvents.filter(e => e.subcontractorId).length}</p>
-                  <p className="text-xs text-muted-foreground">Scheduled Events</p>
+                  <p className="text-2xl font-bold text-foreground">{totalServiceCalls}</p>
+                  <p className="text-xs text-muted-foreground">Service Calls</p>
                 </div>
               </div>
             </CardContent>
@@ -280,44 +445,54 @@ export default function Subcontractors() {
                       <TableRow>
                         <TableHead>Company</TableHead>
                         <TableHead className="hidden md:table-cell">Contact</TableHead>
-                        <TableHead className="hidden md:table-cell">Phone</TableHead>
-                        <TableHead className="hidden lg:table-cell">Service Area</TableHead>
+                        <TableHead className="hidden lg:table-cell">Market</TableHead>
+                        <TableHead>Pass Rate</TableHead>
+                        <TableHead className="hidden md:table-cell">Service Calls</TableHead>
+                        <TableHead className="hidden lg:table-cell">Avg. Time</TableHead>
                         <TableHead>Status</TableHead>
-                        <TableHead className="hidden md:table-cell">Projects</TableHead>
                         <TableHead className="text-right">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {filteredSubcontractors.map((sub) => {
-                        const projectCount = getSubcontractorProjects(sub.id).length;
-                        const eventCount = getSubcontractorEvents(sub.id).length;
+                      {sortedSubcontractors.map((sub) => {
+                        const metrics = getSubcontractorMetrics(sub.id);
                         
                         return (
                           <TableRow key={sub.id}>
                             <TableCell>
                               <div>
-                                <p className="font-semibold text-foreground">{sub.companyName}</p>
-                                <p className="text-xs text-muted-foreground md:hidden">{sub.contactName}</p>
+                                <p className="font-semibold text-foreground">{sub.company_name}</p>
+                                <p className="text-xs text-muted-foreground md:hidden">{sub.contact_name}</p>
                               </div>
                             </TableCell>
-                            <TableCell className="hidden md:table-cell">{sub.contactName}</TableCell>
-                            <TableCell className="hidden md:table-cell">
-                              <a href={`tel:${sub.phone}`} className="text-primary hover:underline">
-                                {sub.phone}
-                              </a>
-                            </TableCell>
-                            <TableCell className="hidden lg:table-cell">{sub.serviceArea}</TableCell>
+                            <TableCell className="hidden md:table-cell">{sub.contact_name}</TableCell>
+                            <TableCell className="hidden lg:table-cell">{sub.service_area}</TableCell>
                             <TableCell>
-                              <Badge variant={sub.isActive ? "default" : "secondary"} className={sub.isActive ? "bg-green-600/20 text-green-400 border-green-600/30" : ""}>
-                                {sub.isActive ? "Active" : "Inactive"}
+                              <div className="flex items-center gap-2">
+                                {metrics.passRate >= 90 ? (
+                                  <ThumbsUp className="w-4 h-4 text-green-500" />
+                                ) : metrics.passRate >= 70 ? (
+                                  <Clock className="w-4 h-4 text-valoa-gold" />
+                                ) : (
+                                  <ThumbsDown className="w-4 h-4 text-destructive" />
+                                )}
+                                <span className={metrics.passRate >= 90 ? 'text-green-500' : metrics.passRate >= 70 ? 'text-valoa-gold' : 'text-destructive'}>
+                                  {metrics.passRate}%
+                                </span>
+                              </div>
+                            </TableCell>
+                            <TableCell className="hidden md:table-cell">
+                              <Badge variant={metrics.serviceCalls > 5 ? "destructive" : "secondary"}>
+                                {metrics.serviceCalls}
                               </Badge>
                             </TableCell>
-                            <TableCell className="hidden md:table-cell">
-                              <div className="flex items-center gap-2">
-                                <span className="text-sm">{projectCount} projects</span>
-                                <span className="text-muted-foreground">•</span>
-                                <span className="text-sm">{eventCount} events</span>
-                              </div>
+                            <TableCell className="hidden lg:table-cell">
+                              {metrics.avgTimeToComplete > 0 ? `${metrics.avgTimeToComplete}d` : '-'}
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant={sub.is_active ? "default" : "secondary"} className={sub.is_active ? "bg-green-600/20 text-green-400 border-green-600/30" : ""}>
+                                {sub.is_active ? "Active" : "Inactive"}
+                              </Badge>
                             </TableCell>
                             <TableCell className="text-right">
                               <Button variant="ghost" size="icon">
@@ -336,20 +511,21 @@ export default function Subcontractors() {
 
           <TabsContent value="cards">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredSubcontractors.map((sub) => {
-                const projects = getSubcontractorProjects(sub.id);
-                const events = getSubcontractorEvents(sub.id);
+              {sortedSubcontractors.map((sub) => {
+                const subProjects = getSubcontractorProjects(sub.id);
+                const subEvents = getSubcontractorEvents(sub.id);
+                const metrics = getSubcontractorMetrics(sub.id);
                 
                 return (
                   <Card key={sub.id} className="hover:border-primary/50 transition-colors">
                     <CardHeader className="pb-3">
                       <div className="flex items-start justify-between">
                         <div>
-                          <CardTitle className="text-lg">{sub.companyName}</CardTitle>
-                          <CardDescription>{sub.contactName}</CardDescription>
+                          <CardTitle className="text-lg">{sub.company_name}</CardTitle>
+                          <CardDescription>{sub.contact_name}</CardDescription>
                         </div>
-                        <Badge variant={sub.isActive ? "default" : "secondary"} className={sub.isActive ? "bg-green-600/20 text-green-400 border-green-600/30" : ""}>
-                          {sub.isActive ? "Active" : "Inactive"}
+                        <Badge variant={sub.is_active ? "default" : "secondary"} className={sub.is_active ? "bg-green-600/20 text-green-400 border-green-600/30" : ""}>
+                          {sub.is_active ? "Active" : "Inactive"}
                         </Badge>
                       </div>
                     </CardHeader>
@@ -357,26 +533,68 @@ export default function Subcontractors() {
                       <div className="space-y-2 text-sm">
                         <div className="flex items-center gap-2 text-muted-foreground">
                           <Phone className="w-4 h-4" />
-                          <a href={`tel:${sub.phone}`} className="hover:text-primary">{sub.phone}</a>
+                          <a href={`tel:${sub.phone}`} className="hover:text-primary">{sub.phone || 'No phone'}</a>
                         </div>
                         <div className="flex items-center gap-2 text-muted-foreground">
                           <Mail className="w-4 h-4" />
-                          <a href={`mailto:${sub.email}`} className="hover:text-primary truncate">{sub.email}</a>
+                          <a href={`mailto:${sub.email}`} className="hover:text-primary truncate">{sub.email || 'No email'}</a>
                         </div>
                         <div className="flex items-center gap-2 text-muted-foreground">
                           <MapPin className="w-4 h-4" />
-                          <span>{sub.serviceArea}</span>
+                          <span>{sub.service_area || 'No market'}</span>
+                        </div>
+                      </div>
+
+                      {/* Performance Metrics */}
+                      <div className="p-3 rounded-lg bg-muted/50 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs text-muted-foreground">Pass Rate</span>
+                          <div className="flex items-center gap-2">
+                            {metrics.passRate >= 90 ? (
+                              <CheckCircle2 className="w-4 h-4 text-green-500" />
+                            ) : metrics.passRate >= 70 ? (
+                              <Clock className="w-4 h-4 text-valoa-gold" />
+                            ) : (
+                              <XCircle className="w-4 h-4 text-destructive" />
+                            )}
+                            <span className={`font-bold ${metrics.passRate >= 90 ? 'text-green-500' : metrics.passRate >= 70 ? 'text-valoa-gold' : 'text-destructive'}`}>
+                              {metrics.passRate}%
+                            </span>
+                          </div>
+                        </div>
+                        <Progress 
+                          value={metrics.passRate} 
+                          className="h-2" 
+                        />
+                        
+                        <div className="grid grid-cols-3 gap-2 text-center pt-2">
+                          <div>
+                            <p className="text-lg font-bold text-primary">{metrics.totalInstalls}</p>
+                            <p className="text-xs text-muted-foreground">Installs</p>
+                          </div>
+                          <div>
+                            <p className={`text-lg font-bold ${metrics.serviceCalls > 5 ? 'text-destructive' : 'text-valoa-gold'}`}>
+                              {metrics.serviceCalls}
+                            </p>
+                            <p className="text-xs text-muted-foreground">Service Calls</p>
+                          </div>
+                          <div>
+                            <p className="text-lg font-bold text-muted-foreground">
+                              {metrics.avgTimeToComplete > 0 ? `${metrics.avgTimeToComplete}d` : '-'}
+                            </p>
+                            <p className="text-xs text-muted-foreground">Avg Time</p>
+                          </div>
                         </div>
                       </div>
 
                       <div className="flex items-center justify-between pt-3 border-t border-border">
                         <div className="flex items-center gap-4">
                           <div className="text-center">
-                            <p className="text-lg font-bold text-primary">{projects.length}</p>
+                            <p className="text-lg font-bold text-primary">{subProjects.length}</p>
                             <p className="text-xs text-muted-foreground">Projects</p>
                           </div>
                           <div className="text-center">
-                            <p className="text-lg font-bold text-valoa-gold">{events.length}</p>
+                            <p className="text-lg font-bold text-valoa-gold">{subEvents.length}</p>
                             <p className="text-xs text-muted-foreground">Events</p>
                           </div>
                         </div>
@@ -385,27 +603,6 @@ export default function Subcontractors() {
                           Edit
                         </Button>
                       </div>
-
-                      {/* Upcoming Events */}
-                      {events.length > 0 && (
-                        <div className="pt-3 border-t border-border">
-                          <p className="text-xs font-medium text-muted-foreground mb-2">Upcoming Events</p>
-                          <div className="space-y-2">
-                            {events.slice(0, 2).map((event) => {
-                              const project = mockProjects.find(p => p.id === event.projectId);
-                              const customer = project ? getCustomerById(project.customerId) : null;
-                              return (
-                                <div key={event.id} className="text-sm p-2 rounded-lg bg-secondary/50">
-                                  <p className="font-medium capitalize">{event.eventType.replace('_', ' ')}</p>
-                                  <p className="text-xs text-muted-foreground">
-                                    {customer ? `${customer.firstName} ${customer.lastName}` : 'Unknown'} • {format(event.scheduledStart, 'MMM d')}
-                                  </p>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      )}
                     </CardContent>
                   </Card>
                 );

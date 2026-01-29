@@ -8,6 +8,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
   User, 
   Calculator, 
@@ -19,14 +21,20 @@ import {
   MapPin,
   Eye,
   Calendar,
-  Clock
+  Clock,
+  Trophy,
+  TrendingUp,
+  Target,
+  Award,
+  Medal,
+  Crown
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { useNavigate } from "react-router-dom";
 import { z } from "zod";
-import { format } from "date-fns";
+import { format, startOfMonth, endOfMonth, startOfYear, subMonths } from "date-fns";
 
 // Lead entry validation schema
 const leadSchema = z.object({
@@ -67,6 +75,38 @@ interface Profile {
   office: string | null;
 }
 
+interface SalesRep {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  market: string | null;
+  rep_type: string;
+  sales_org_id: string | null;
+  sales_org?: {
+    name: string;
+  } | null;
+}
+
+interface Project {
+  id: string;
+  sales_rep_name: string | null;
+  sales_rep_email: string | null;
+  system_size: number | null;
+  sold_date: string | null;
+  deal_status: string | null;
+  finance_type: string | null;
+}
+
+interface RepStats {
+  name: string;
+  email: string | null;
+  salesCount: number;
+  totalKw: number;
+  avgSystemSize: number;
+  cancelRate: number;
+}
+
 export default function Sales() {
   const navigate = useNavigate();
   const { user, profile: currentProfile } = useAuth();
@@ -104,25 +144,119 @@ export default function Sales() {
   const [appointmentSubmitting, setAppointmentSubmitting] = useState(false);
   const [webhookUrl, setWebhookUrl] = useState("");
 
+  // Leaderboard data
+  const [salesReps, setSalesReps] = useState<SalesRep[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [leaderboardPeriod, setLeaderboardPeriod] = useState<'month' | 'year'>('month');
+
   useEffect(() => {
     fetchInitialData();
   }, []);
 
   const fetchInitialData = async () => {
-    // Fetch lead sources
-    const { data: sourcesData } = await supabase
-      .from('lead_sources')
-      .select('*')
-      .eq('is_active', true);
-    setLeadSources(sourcesData || []);
+    setLoading(true);
+    try {
+      // Fetch lead sources
+      const { data: sourcesData } = await supabase
+        .from('lead_sources')
+        .select('*')
+        .eq('is_active', true);
+      setLeadSources(sourcesData || []);
 
-    // Fetch reps (profiles)
-    const { data: repsData } = await supabase
-      .from('profiles')
-      .select('id, first_name, last_name, email, office')
-      .eq('is_active', true);
-    setReps(repsData || []);
+      // Fetch reps (profiles)
+      const { data: repsData } = await supabase
+        .from('profiles')
+        .select('id, first_name, last_name, email, office')
+        .eq('is_active', true);
+      setReps(repsData || []);
+
+      // Fetch sales reps with orgs
+      const { data: salesRepsData } = await supabase
+        .from('sales_reps')
+        .select(`
+          *,
+          sales_orgs(name)
+        `)
+        .eq('is_active', true);
+      setSalesReps((salesRepsData || []).map(sr => ({
+        ...sr,
+        sales_org: sr.sales_orgs
+      })));
+
+      // Fetch projects for stats
+      const startDate = startOfYear(new Date()).toISOString();
+      const { data: projectsData } = await supabase
+        .from('projects')
+        .select('id, sales_rep_name, sales_rep_email, system_size, sold_date, deal_status, finance_type')
+        .gte('sold_date', startDate);
+      setProjects(projectsData || []);
+    } catch (error) {
+      console.error('Error fetching data:', error);
+    } finally {
+      setLoading(false);
+    }
   };
+
+  // Calculate rep statistics
+  const calculateRepStats = (): RepStats[] => {
+    const startDate = leaderboardPeriod === 'month' 
+      ? startOfMonth(new Date())
+      : startOfYear(new Date());
+    const endDate = leaderboardPeriod === 'month'
+      ? endOfMonth(new Date())
+      : new Date();
+
+    const periodProjects = projects.filter(p => {
+      if (!p.sold_date) return false;
+      const soldDate = new Date(p.sold_date);
+      return soldDate >= startDate && soldDate <= endDate;
+    });
+
+    const repStatsMap = new Map<string, RepStats>();
+
+    periodProjects.forEach(p => {
+      const repKey = p.sales_rep_email || p.sales_rep_name || 'Unknown';
+      const existing = repStatsMap.get(repKey) || {
+        name: p.sales_rep_name || 'Unknown',
+        email: p.sales_rep_email,
+        salesCount: 0,
+        totalKw: 0,
+        avgSystemSize: 0,
+        cancelRate: 0
+      };
+
+      existing.salesCount++;
+      existing.totalKw += (p.system_size || 0) / 1000; // Convert to kW
+
+      repStatsMap.set(repKey, existing);
+    });
+
+    // Calculate averages and cancel rates
+    repStatsMap.forEach((stats, key) => {
+      stats.avgSystemSize = stats.salesCount > 0 ? stats.totalKw / stats.salesCount : 0;
+      
+      const repProjects = periodProjects.filter(p => 
+        (p.sales_rep_email || p.sales_rep_name) === key
+      );
+      const cancelledCount = repProjects.filter(p => 
+        p.deal_status === 'Cancelled' || p.deal_status === 'Voided'
+      ).length;
+      stats.cancelRate = repProjects.length > 0 
+        ? Math.round((cancelledCount / repProjects.length) * 100)
+        : 0;
+    });
+
+    return Array.from(repStatsMap.values())
+      .sort((a, b) => b.totalKw - a.totalKw);
+  };
+
+  const repStats = calculateRepStats();
+
+  // Summary stats
+  const periodLabel = leaderboardPeriod === 'month' ? 'This Month' : 'This Year';
+  const totalSales = repStats.reduce((sum, r) => sum + r.salesCount, 0);
+  const totalKw = repStats.reduce((sum, r) => sum + r.totalKw, 0);
 
   const handleCustomerSearch = async () => {
     if (!customerSearch.trim()) return;
@@ -298,24 +432,33 @@ export default function Sales() {
     }
   };
 
+  const getRankIcon = (index: number) => {
+    if (index === 0) return <Crown className="w-5 h-5 text-valoa-gold" />;
+    if (index === 1) return <Medal className="w-5 h-5 text-gray-400" />;
+    if (index === 2) return <Award className="w-5 h-5 text-amber-600" />;
+    return <span className="w-5 h-5 text-center text-muted-foreground">{index + 1}</span>;
+  };
+
   return (
     <MainLayout>
-      <div className="p-4 md:p-8">
+      <div className="p-4 md:p-8 space-y-8">
         {/* Header */}
-        <div className="mb-8">
-          <div className="flex items-center gap-3 mb-2">
-            <div className="w-10 h-10 rounded-lg bg-valoa-gold/20 flex items-center justify-center">
-              <Send className="w-5 h-5 text-valoa-gold" />
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-3 mb-2">
+              <div className="w-10 h-10 rounded-lg bg-valoa-gold/20 flex items-center justify-center">
+                <Send className="w-5 h-5 text-valoa-gold" />
+              </div>
+              <h1 className="text-2xl md:text-3xl font-bold text-foreground">Sales</h1>
             </div>
-            <h1 className="text-2xl md:text-3xl font-bold text-foreground">Sales</h1>
+            <p className="text-muted-foreground">
+              Tools, leaderboards, and resources for the sales team
+            </p>
           </div>
-          <p className="text-muted-foreground">
-            Tools and resources for the sales team
-          </p>
         </div>
 
         {/* Quick Actions */}
-        <div className="flex flex-wrap gap-3 mb-8">
+        <div className="flex flex-wrap gap-3">
           <Dialog>
             <DialogTrigger asChild>
               <Button className="gradient-accent text-accent-foreground font-semibold">
@@ -503,8 +646,8 @@ export default function Sales() {
                         <SelectValue placeholder="Select office" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="Kansas City">Kansas City</SelectItem>
-                        <SelectItem value="STL">STL</SelectItem>
+                        <SelectItem value="KC">Kansas City</SelectItem>
+                        <SelectItem value="STL">St. Louis</SelectItem>
                         <SelectItem value="Wichita">Wichita</SelectItem>
                       </SelectContent>
                     </Select>
@@ -512,7 +655,7 @@ export default function Sales() {
                   </div>
                 </div>
 
-                <div className="flex justify-end gap-3 pt-2">
+                <div className="flex justify-end gap-3 pt-4">
                   <Button variant="outline" onClick={() => setIsLeadOpen(false)}>
                     Cancel
                   </Button>
@@ -527,179 +670,191 @@ export default function Sales() {
               </div>
             </DialogContent>
           </Dialog>
+        </div>
 
-          <Dialog open={isAppointmentOpen} onOpenChange={setIsAppointmentOpen}>
-            <DialogTrigger asChild>
-              <Button variant="outline">
-                <Calendar className="w-4 h-4 mr-2" />
-                Schedule Appointment
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="max-w-md">
-              <DialogHeader>
-                <DialogTitle>Schedule Appointment</DialogTitle>
-                <DialogDescription>
-                  Create an appointment for a lead
-                </DialogDescription>
-              </DialogHeader>
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <Label>Customer *</Label>
-                  <Select 
-                    value={appointmentForm.customerId}
-                    onValueChange={(value) => setAppointmentForm({...appointmentForm, customerId: value})}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select or search a customer first" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {customers.map(customer => (
-                        <SelectItem key={customer.id} value={customer.id}>
-                          {customer.first_name} {customer.last_name} - {customer.address}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <p className="text-xs text-muted-foreground">
-                    Use Customer Lookup first to search for the customer
+        {/* Summary Stats */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <Card>
+            <CardContent className="p-4">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-lg bg-valoa-gold/20">
+                  <Trophy className="w-5 h-5 text-valoa-gold" />
+                </div>
+                <div>
+                  <p className="text-2xl font-bold">{totalSales}</p>
+                  <p className="text-xs text-muted-foreground">Total Sales</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="p-4">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-lg bg-valoa-teal/20">
+                  <Sun className="w-5 h-5 text-valoa-teal" />
+                </div>
+                <div>
+                  <p className="text-2xl font-bold">{totalKw.toFixed(1)}</p>
+                  <p className="text-xs text-muted-foreground">Total kW Sold</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="p-4">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-lg bg-valoa-mint/20">
+                  <TrendingUp className="w-5 h-5 text-valoa-mint" />
+                </div>
+                <div>
+                  <p className="text-2xl font-bold">{repStats.length}</p>
+                  <p className="text-xs text-muted-foreground">Active Reps</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="p-4">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-lg bg-valoa-orange/20">
+                  <Target className="w-5 h-5 text-valoa-orange" />
+                </div>
+                <div>
+                  <p className="text-2xl font-bold">
+                    {totalSales > 0 ? (totalKw / totalSales).toFixed(1) : '0'}
                   </p>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-2">
-                    <Label>Date *</Label>
-                    <Input 
-                      type="date"
-                      value={appointmentForm.date}
-                      onChange={(e) => setAppointmentForm({...appointmentForm, date: e.target.value})}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Time *</Label>
-                    <Input 
-                      type="time"
-                      value={appointmentForm.time}
-                      onChange={(e) => setAppointmentForm({...appointmentForm, time: e.target.value})}
-                    />
-                  </div>
-                </div>
-
-                <div className="flex justify-end gap-3 pt-2">
-                  <Button variant="outline" onClick={() => setIsAppointmentOpen(false)}>
-                    Cancel
-                  </Button>
-                  <Button 
-                    className="gradient-valoa text-primary-foreground"
-                    onClick={handleScheduleAppointment}
-                    disabled={appointmentSubmitting}
-                  >
-                    {appointmentSubmitting ? "Scheduling..." : "Schedule Appointment"}
-                  </Button>
+                  <p className="text-xs text-muted-foreground">Avg kW/Sale</p>
                 </div>
               </div>
-            </DialogContent>
-          </Dialog>
-        </div>
-
-        {/* Tools Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-          <Card className="border-valoa-gold/30 hover:border-valoa-gold/50 transition-colors">
-            <CardContent className="p-6">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-lg bg-valoa-gold/20 flex items-center justify-center">
-                  <Sun className="w-6 h-6 text-valoa-gold" />
-                </div>
-                <div className="flex-1">
-                  <h3 className="font-semibold text-foreground">OpenSolar</h3>
-                  <p className="text-sm text-muted-foreground">Design & proposals</p>
-                </div>
-              </div>
-              <Button 
-                className="w-full mt-4 gradient-valoa text-primary-foreground"
-                onClick={() => window.open('https://app.opensolar.com', '_blank')}
-              >
-                Open OpenSolar
-              </Button>
-            </CardContent>
-          </Card>
-
-          <Card className="border-valoa-teal/30 hover:border-valoa-teal/50 transition-colors">
-            <CardContent className="p-6">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-lg bg-valoa-teal/20 flex items-center justify-center">
-                  <Calculator className="w-6 h-6 text-valoa-teal" />
-                </div>
-                <div className="flex-1">
-                  <h3 className="font-semibold text-foreground">Commission Calc</h3>
-                  <p className="text-sm text-muted-foreground">Calculate earnings</p>
-                </div>
-              </div>
-              <Button 
-                className="w-full mt-4" 
-                variant="outline"
-              >
-                Coming Soon
-              </Button>
-            </CardContent>
-          </Card>
-
-          <Card className="border-blue-500/30 hover:border-blue-500/50 transition-colors">
-            <CardContent className="p-6">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-lg bg-blue-500/20 flex items-center justify-center">
-                  <Clock className="w-6 h-6 text-blue-500" />
-                </div>
-                <div className="flex-1">
-                  <h3 className="font-semibold text-foreground">Appointments</h3>
-                  <p className="text-sm text-muted-foreground">View scheduled</p>
-                </div>
-              </div>
-              <Button 
-                className="w-full mt-4" 
-                variant="outline"
-                onClick={() => setIsAppointmentOpen(true)}
-              >
-                Schedule New
-              </Button>
             </CardContent>
           </Card>
         </div>
 
-        {/* Google Calendar Embed Section */}
+        {/* Leaderboard */}
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Calendar className="w-5 h-5" />
-              Google Calendar
-            </CardTitle>
-            <CardDescription>
-              Connect your Google Calendar to sync appointments
-            </CardDescription>
+            <div className="flex items-center justify-between flex-wrap gap-4">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <Trophy className="w-5 h-5 text-valoa-gold" />
+                  Sales Leaderboard
+                </CardTitle>
+                <CardDescription>Top performers by total kW sold</CardDescription>
+              </div>
+              <Tabs value={leaderboardPeriod} onValueChange={(v) => setLeaderboardPeriod(v as 'month' | 'year')}>
+                <TabsList>
+                  <TabsTrigger value="month">This Month</TabsTrigger>
+                  <TabsTrigger value="year">This Year</TabsTrigger>
+                </TabsList>
+              </Tabs>
+            </div>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label>Zapier Webhook URL</Label>
-              <Input 
-                placeholder="https://hooks.zapier.com/hooks/catch/..."
-                value={webhookUrl}
-                onChange={(e) => setWebhookUrl(e.target.value)}
-              />
-              <p className="text-xs text-muted-foreground">
-                Enter your Zapier webhook URL to automatically create calendar events when scheduling appointments.
-                Create a Zap with a Webhook trigger connected to Google Calendar.
-              </p>
-            </div>
+          <CardContent>
+            {loading ? (
+              <div className="flex items-center justify-center h-32">
+                <div className="animate-pulse text-muted-foreground">Loading...</div>
+              </div>
+            ) : repStats.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                No sales data for this period
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {repStats.slice(0, 10).map((rep, index) => (
+                  <div 
+                    key={rep.email || rep.name}
+                    className={`flex items-center gap-4 p-4 rounded-lg transition-colors ${
+                      index === 0 ? 'bg-valoa-gold/10 border border-valoa-gold/30' :
+                      index === 1 ? 'bg-muted/50' :
+                      index === 2 ? 'bg-amber-600/5' :
+                      'bg-card hover:bg-muted/30'
+                    }`}
+                  >
+                    <div className="w-8 flex justify-center">
+                      {getRankIcon(index)}
+                    </div>
+                    
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium truncate">{rep.name}</p>
+                      <p className="text-xs text-muted-foreground truncate">{rep.email}</p>
+                    </div>
 
-            <div className="p-6 border-2 border-dashed border-border rounded-lg text-center">
-              <Calendar className="w-12 h-12 mx-auto mb-4 text-muted-foreground" />
-              <h3 className="font-medium mb-2">Calendar Integration</h3>
-              <p className="text-sm text-muted-foreground mb-4">
-                To embed your Google Calendar here, go to Admin → Integrations → Google Calendar
+                    <div className="grid grid-cols-3 gap-6 text-center">
+                      <div>
+                        <p className="text-lg font-bold text-valoa-teal">{rep.totalKw.toFixed(1)}</p>
+                        <p className="text-xs text-muted-foreground">kW</p>
+                      </div>
+                      <div>
+                        <p className="text-lg font-bold">{rep.salesCount}</p>
+                        <p className="text-xs text-muted-foreground">Sales</p>
+                      </div>
+                      <div>
+                        <p className={`text-lg font-bold ${rep.cancelRate > 20 ? 'text-destructive' : 'text-muted-foreground'}`}>
+                          {rep.cancelRate}%
+                        </p>
+                        <p className="text-xs text-muted-foreground">Cancel</p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Sales Reps Directory */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Sales Reps Directory</CardTitle>
+            <CardDescription>All registered sales representatives</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {salesReps.length === 0 ? (
+              <p className="text-center py-8 text-muted-foreground">
+                No sales reps registered. Add them in Admin &gt; Sales Mgmt.
               </p>
-              <Button variant="outline" onClick={() => navigate('/admin')}>
-                Go to Admin Settings
-              </Button>
-            </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {salesReps.map(rep => (
+                  <Card key={rep.id} className="hover:border-valoa-teal/50 transition-colors">
+                    <CardContent className="p-4">
+                      <div className="flex items-start justify-between mb-2">
+                        <div>
+                          <p className="font-medium">{rep.name}</p>
+                          <p className="text-sm text-muted-foreground">{rep.email}</p>
+                        </div>
+                        <Badge variant={rep.rep_type === 'internal' ? 'default' : 'secondary'}>
+                          {rep.rep_type}
+                        </Badge>
+                      </div>
+                      <div className="space-y-1 text-sm text-muted-foreground">
+                        {rep.phone && (
+                          <div className="flex items-center gap-2">
+                            <Phone className="w-3 h-3" />
+                            {rep.phone}
+                          </div>
+                        )}
+                        {rep.market && (
+                          <div className="flex items-center gap-2">
+                            <MapPin className="w-3 h-3" />
+                            {rep.market}
+                          </div>
+                        )}
+                        {rep.sales_org && (
+                          <div className="flex items-center gap-2">
+                            <User className="w-3 h-3" />
+                            {rep.sales_org.name}
+                          </div>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
