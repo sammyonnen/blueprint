@@ -10,7 +10,8 @@ import {
   Settings,
   Sun,
   Calculator,
-  LogOut
+  LogOut,
+  BarChart3
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
@@ -24,6 +25,7 @@ const navigation = [
   { name: "Funding", path: "/funding", icon: DollarSign, roles: null },
   { name: "CX", path: "/cx", icon: Headphones, roles: null },
   { name: "Subcontractors", path: "/subcontractors", icon: Users, roles: null },
+  { name: "Marketing Report", path: "/marketing-report", icon: BarChart3, roles: null },
   { name: "Accounting", path: "/accounting", icon: Calculator, roles: ['accounting', 'admin'] as const },
   { name: "Admin", path: "/admin", icon: Settings, roles: ['admin'] as const },
 ];

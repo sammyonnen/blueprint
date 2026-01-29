@@ -478,6 +478,71 @@ export type Database = {
         }
         Relationships: []
       }
+      monday_appointments: {
+        Row: {
+          appointment_date: string | null
+          appointment_time: string | null
+          assigned_rep: string | null
+          call_center_notes: string | null
+          created_at: string
+          customer_id: string | null
+          id: string
+          language: string | null
+          location: string | null
+          monday_board_id: string
+          monday_item_id: string
+          name: string | null
+          raw_monday: Json | null
+          rep_notes: string | null
+          status: string | null
+          updated_at: string
+        }
+        Insert: {
+          appointment_date?: string | null
+          appointment_time?: string | null
+          assigned_rep?: string | null
+          call_center_notes?: string | null
+          created_at?: string
+          customer_id?: string | null
+          id?: string
+          language?: string | null
+          location?: string | null
+          monday_board_id: string
+          monday_item_id: string
+          name?: string | null
+          raw_monday?: Json | null
+          rep_notes?: string | null
+          status?: string | null
+          updated_at?: string
+        }
+        Update: {
+          appointment_date?: string | null
+          appointment_time?: string | null
+          assigned_rep?: string | null
+          call_center_notes?: string | null
+          created_at?: string
+          customer_id?: string | null
+          id?: string
+          language?: string | null
+          location?: string | null
+          monday_board_id?: string
+          monday_item_id?: string
+          name?: string | null
+          raw_monday?: Json | null
+          rep_notes?: string | null
+          status?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "monday_appointments_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string | null
