@@ -687,48 +687,45 @@ export default function CustomerRecord() {
           </div>
         </div>
 
-        {/* Status Rings - Full Width Focal Point */}
+        {/* Status Rings + Activity Feed Side by Side */}
         {selectedProject && (
-          <Card className="border-2 border-valoa-teal/20">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-lg font-semibold">Project Status</CardTitle>
-            </CardHeader>
-            <CardContent className="pt-0">
-              <ConcentricStatusRings
-                installProgress={installProgress}
-                permittingProgress={permittingProgress}
-                fundingProgress={fundingProgress}
-                installStatus={selectedProject.install_status}
-                permittingStatus={selectedProject.permitting_status}
-                fundingStatus={selectedProject.funding_milestone}
-                onUpdateInstall={() => openStatusDialog('install')}
-                onUpdatePermitting={() => openStatusDialog('permitting')}
-                onUpdateFunding={() => openStatusDialog('funding')}
-              />
-            </CardContent>
-          </Card>
-        )}
+          <div className="grid lg:grid-cols-2 gap-6">
+            {/* Status Rings Card */}
+            <Card className="border-2 border-valoa-teal/20">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-lg font-semibold">Project Status</CardTitle>
+              </CardHeader>
+              <CardContent className="pt-0">
+                <ConcentricStatusRings
+                  installProgress={installProgress}
+                  permittingProgress={permittingProgress}
+                  fundingProgress={fundingProgress}
+                  installStatus={selectedProject.install_status}
+                  permittingStatus={selectedProject.permitting_status}
+                  fundingStatus={selectedProject.funding_milestone}
+                  onUpdateInstall={() => openStatusDialog('install')}
+                  onUpdatePermitting={() => openStatusDialog('permitting')}
+                  onUpdateFunding={() => openStatusDialog('funding')}
+                />
+              </CardContent>
+            </Card>
 
-        {/* Activity Feed - Full Width Below */}
-        <div className="grid lg:grid-cols-2 gap-6">
-
-          {/* Activity Feed */}
-          <Card className="lg:col-span-2">
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-lg">
-                <MessageSquare className="w-5 h-5" />
-                Activity Feed
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid lg:grid-cols-2 gap-4">
+            {/* Activity Feed */}
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <MessageSquare className="w-5 h-5" />
+                  Activity Feed
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
                 <div className="space-y-2">
                   <Textarea
                     id="add-note-input"
                     placeholder="Add a note... Use @name to mention"
                     value={newNote}
                     onChange={(e) => setNewNote(e.target.value)}
-                    className="min-h-[100px]"
+                    className="min-h-[80px]"
                   />
                   <Button 
                     className="w-full gradient-valoa text-primary-foreground"
@@ -740,7 +737,7 @@ export default function CustomerRecord() {
                   </Button>
                 </div>
 
-                <ScrollArea className="h-[160px] pr-2 border rounded-lg p-3">
+                <ScrollArea className="h-[180px] pr-2 border rounded-lg p-3">
                   {projectActivities.length === 0 ? (
                     <p className="text-center text-muted-foreground py-4">No activity yet</p>
                   ) : (
@@ -766,10 +763,10 @@ export default function CustomerRecord() {
                     </div>
                   )}
                 </ScrollArea>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+              </CardContent>
+            </Card>
+          </div>
+        )}
 
         <div className="grid lg:grid-cols-3 gap-6">
           {/* Main Content */}

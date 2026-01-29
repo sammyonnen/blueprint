@@ -104,13 +104,13 @@ export function ConcentricStatusRings({
           </PieChart>
         </ResponsiveContainer>
         
-        {/* Center label */}
+        {/* Center label - smaller text with gap from inner rings */}
         <div className="absolute inset-0 flex items-center justify-center">
           <div className="text-center">
-            <span className="text-2xl font-bold">
+            <span className="text-lg font-bold">
               {Math.round((permittingProgress + installProgress + fundingProgress) / 3)}%
             </span>
-            <p className="text-xs text-muted-foreground">Overall</p>
+            <p className="text-[10px] text-muted-foreground">Overall</p>
           </div>
         </div>
       </div>

@@ -6,10 +6,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Progress } from "@/components/ui/progress";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import { 
   Users, 
   Building2, 
@@ -21,21 +25,22 @@ import {
   Calendar,
   Wrench,
   Edit,
-  MoreHorizontal,
   Send,
   CheckCircle2,
   XCircle,
   Clock,
   AlertTriangle,
   ThumbsUp,
-  ThumbsDown
+  ThumbsDown,
+  DollarSign,
+  Save,
+  X
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { format, differenceInDays } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 
 const OFFICES = ['KC', 'STL', 'Wichita'];
-const MARKETS = ['Kansas City', 'St. Louis', 'Wichita', 'All Markets'];
+const MARKETS = ['Kansas City', 'St. Louis', 'Wichita', 'Illinois', 'All Markets'];
 const ZAPIER_WEBHOOK_URL = 'https://hooks.zapier.com/hooks/catch/20977365/uqzqzkg/';
 
 interface Subcontractor {
@@ -48,44 +53,49 @@ interface Subcontractor {
   is_active: boolean | null;
 }
 
-interface Project {
+// Partner interface (Third-Party Partners assign projects TO us)
+interface Partner {
   id: string;
-  install_status: string | null;
-  assigned_subcontractor_id: string | null;
-  scheduled_install_date: string | null;
-  sold_date: string | null;
-  customer_id: string;
+  company_name: string;
+  contact_name: string | null;
+  email: string | null;
+  phone: string | null;
+  market: string | null;
 }
 
-interface ProjectEvent {
-  id: string;
-  project_id: string;
-  subcontractor_id: string | null;
-  event_type: string;
-  scheduled_start: string;
-  scheduled_end: string;
-  inspection_required: boolean | null;
-  notes: string | null;
+// Adder rates for subcontractors
+interface AdderRates {
+  ppw_ppp: string;
+  batteries: string;
+  electrical_upgrades: string;
+  site_adders: string;
+  other: string;
 }
 
-interface ServiceCase {
-  id: string;
-  customer_id: string;
-  project_id: string | null;
-  case_type: string;
-  description: string;
-  status: string | null;
-  priority: string | null;
-  created_at: string | null;
-}
+// Seed data
+const SEED_SUBCONTRACTOR: Omit<Subcontractor, 'id'> & { adder_rates: AdderRates } = {
+  company_name: 'Solar Star Power',
+  contact_name: 'Liuba Hernandez',
+  email: 'ssprojeccts@solarstarp.com',
+  phone: '(786) 715-8688',
+  service_area: 'Illinois / STL',
+  is_active: true,
+  adder_rates: {
+    ppw_ppp: '',
+    batteries: '',
+    electrical_upgrades: '',
+    site_adders: '',
+    other: ''
+  }
+};
 
-// Mock metrics (in real app, would come from database)
-interface SubcontractorMetrics {
-  passRate: number;
-  serviceCalls: number;
-  avgTimeToComplete: number; // days
-  totalInstalls: number;
-}
+const SEED_PARTNER: Omit<Partner, 'id'> = {
+  company_name: 'GOODPWR',
+  contact_name: 'Trey Brantley',
+  email: null,
+  phone: '(706) 768-4490',
+  market: 'KC and Illinois / STL'
+};
 
 export default function Subcontractors() {
   const { toast } = useToast();
@@ -94,11 +104,15 @@ export default function Subcontractors() {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [inviteSubmitting, setInviteSubmitting] = useState(false);
   
-  const [subcontractors, setSubcontractors] = useState<Subcontractor[]>([]);
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [events, setEvents] = useState<ProjectEvent[]>([]);
-  const [serviceCases, setServiceCases] = useState<ServiceCase[]>([]);
+  // Subcontractors stored locally (with adder rates)
+  const [subcontractors, setSubcontractors] = useState<(Subcontractor & { adder_rates?: AdderRates })[]>([]);
+  // Partners stored locally
+  const [partners, setPartners] = useState<Partner[]>([]);
   const [loading, setLoading] = useState(true);
+  
+  // Edit mode
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState<any>({});
   
   // Invite Sub form state
   const [inviteForm, setInviteForm] = useState({
@@ -108,66 +122,39 @@ export default function Subcontractors() {
     office: ''
   });
 
+  // Add Partner dialog
+  const [isAddPartnerOpen, setIsAddPartnerOpen] = useState(false);
+  const [partnerForm, setPartnerForm] = useState({
+    company_name: '',
+    contact_name: '',
+    email: '',
+    phone: '',
+    market: ''
+  });
+
   useEffect(() => {
-    fetchData();
+    initializeData();
   }, []);
 
-  const fetchData = async () => {
+  const initializeData = async () => {
     setLoading(true);
     try {
-      const [subsRes, projectsRes, eventsRes, casesRes] = await Promise.all([
-        supabase.from('subcontractors').select('*').order('company_name'),
-        supabase.from('projects').select('id, install_status, assigned_subcontractor_id, scheduled_install_date, sold_date, customer_id'),
-        supabase.from('project_events').select('*'),
-        supabase.from('service_cases').select('*')
+      // Initialize with seed data (replacing existing data as requested)
+      setSubcontractors([
+        { 
+          id: 'sub-1', 
+          ...SEED_SUBCONTRACTOR 
+        }
       ]);
-
-      if (subsRes.error) throw subsRes.error;
-      setSubcontractors(subsRes.data || []);
-      setProjects(projectsRes.data || []);
-      setEvents(eventsRes.data || []);
-      setServiceCases(casesRes.data || []);
+      setPartners([
+        { id: 'partner-1', ...SEED_PARTNER }
+      ]);
     } catch (error) {
-      console.error('Error fetching data:', error);
+      console.error('Error initializing data:', error);
       toast({ title: "Error loading data", variant: "destructive" });
     } finally {
       setLoading(false);
     }
-  };
-
-  // Calculate metrics for a subcontractor
-  const getSubcontractorMetrics = (subId: string): SubcontractorMetrics => {
-    const subProjects = projects.filter(p => p.assigned_subcontractor_id === subId);
-    const completedProjects = subProjects.filter(p => p.install_status === 'COMPLETE');
-    const failedInspections = subProjects.filter(p => 
-      p.install_status?.includes('FAILED') || p.install_status?.includes('RE-INSP')
-    );
-    
-    // Service calls linked to this sub's projects
-    const subProjectIds = subProjects.map(p => p.id);
-    const subServiceCalls = serviceCases.filter(c => c.project_id && subProjectIds.includes(c.project_id));
-    
-    // Calculate average time to complete (from sold to complete)
-    let totalDays = 0;
-    let countedProjects = 0;
-    completedProjects.forEach(p => {
-      if (p.sold_date) {
-        // Using a rough estimate since we don't track completion date
-        totalDays += 45; // placeholder
-        countedProjects++;
-      }
-    });
-
-    const passRate = subProjects.length > 0 
-      ? Math.round(((subProjects.length - failedInspections.length) / subProjects.length) * 100)
-      : 100;
-
-    return {
-      passRate,
-      serviceCalls: subServiceCalls.length,
-      avgTimeToComplete: countedProjects > 0 ? Math.round(totalDays / countedProjects) : 0,
-      totalInstalls: completedProjects.length
-    };
   };
 
   const filteredSubcontractors = subcontractors.filter(s => {
@@ -181,22 +168,16 @@ export default function Subcontractors() {
     return matchesSearch && matchesMarket;
   });
 
-  // Sort by market
-  const sortedSubcontractors = [...filteredSubcontractors].sort((a, b) => {
-    const aMarket = a.service_area || '';
-    const bMarket = b.service_area || '';
-    return aMarket.localeCompare(bMarket);
+  const filteredPartners = partners.filter(p => {
+    const matchesSearch = p.company_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (p.contact_name?.toLowerCase().includes(searchTerm.toLowerCase()) ?? false) ||
+      (p.market?.toLowerCase().includes(searchTerm.toLowerCase()) ?? false);
+    
+    const matchesMarket = marketFilter === 'All Markets' || 
+      p.market?.toLowerCase().includes(marketFilter.toLowerCase());
+    
+    return matchesSearch && matchesMarket;
   });
-
-  // Get projects assigned to each subcontractor
-  const getSubcontractorProjects = (subcontractorId: string) => {
-    return projects.filter(p => p.assigned_subcontractor_id === subcontractorId);
-  };
-
-  // Get events assigned to each subcontractor
-  const getSubcontractorEvents = (subcontractorId: string) => {
-    return events.filter(e => e.subcontractor_id === subcontractorId);
-  };
 
   const handleInviteSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -212,7 +193,7 @@ export default function Subcontractors() {
 
     setInviteSubmitting(true);
     try {
-      const response = await fetch(ZAPIER_WEBHOOK_URL, {
+      await fetch(ZAPIER_WEBHOOK_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         mode: 'no-cors',
@@ -243,10 +224,70 @@ export default function Subcontractors() {
     }
   };
 
-  // Calculate overall stats
-  const totalProjects = projects.filter(p => p.assigned_subcontractor_id).length;
-  const totalEvents = events.filter(e => e.subcontractor_id).length;
-  const totalServiceCalls = serviceCases.length;
+  const handleAddPartner = () => {
+    if (!partnerForm.company_name) {
+      toast({ title: "Company name is required", variant: "destructive" });
+      return;
+    }
+
+    const newPartner: Partner = {
+      id: `partner-${Date.now()}`,
+      company_name: partnerForm.company_name,
+      contact_name: partnerForm.contact_name || null,
+      email: partnerForm.email || null,
+      phone: partnerForm.phone || null,
+      market: partnerForm.market || null
+    };
+
+    setPartners(prev => [...prev, newPartner]);
+    setPartnerForm({ company_name: '', contact_name: '', email: '', phone: '', market: '' });
+    setIsAddPartnerOpen(false);
+    toast({ title: "Partner added successfully" });
+  };
+
+  const startEditing = (id: string, data: any, type: 'sub' | 'partner') => {
+    setEditingId(id);
+    setEditForm({ ...data, type });
+  };
+
+  const cancelEditing = () => {
+    setEditingId(null);
+    setEditForm({});
+  };
+
+  const saveEditing = () => {
+    if (editForm.type === 'sub') {
+      setSubcontractors(prev => prev.map(s => 
+        s.id === editingId 
+          ? { 
+              ...s, 
+              company_name: editForm.company_name,
+              contact_name: editForm.contact_name,
+              email: editForm.email,
+              phone: editForm.phone,
+              service_area: editForm.service_area,
+              adder_rates: editForm.adder_rates
+            }
+          : s
+      ));
+    } else {
+      setPartners(prev => prev.map(p => 
+        p.id === editingId 
+          ? { 
+              ...p, 
+              company_name: editForm.company_name,
+              contact_name: editForm.contact_name,
+              email: editForm.email,
+              phone: editForm.phone,
+              market: editForm.market
+            }
+          : p
+      ));
+    }
+    setEditingId(null);
+    setEditForm({});
+    toast({ title: "Changes saved" });
+  };
 
   if (loading) {
     return (
@@ -268,10 +309,10 @@ export default function Subcontractors() {
               <div className="w-10 h-10 rounded-lg bg-valoa-orange/20 flex items-center justify-center">
                 <Building2 className="w-5 h-5 text-valoa-orange" />
               </div>
-              <h1 className="text-2xl md:text-3xl font-bold text-foreground">Subcontractors</h1>
+              <h1 className="text-2xl md:text-3xl font-bold text-foreground">Subcontractors & Partners</h1>
             </div>
             <p className="text-muted-foreground text-sm md:text-base">
-              Manage subcontractor relationships, performance, and assignments
+              Manage subcontractors (we assign to them) and third-party partners (they assign to us)
             </p>
           </div>
           <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
@@ -355,7 +396,7 @@ export default function Subcontractors() {
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
-              placeholder="Search subcontractors..."
+              placeholder="Search..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="pl-10"
@@ -373,240 +414,333 @@ export default function Subcontractors() {
           </Select>
         </div>
 
-        {/* Stats Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-          <Card>
-            <CardContent className="p-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center">
-                  <Building2 className="w-5 h-5 text-primary" />
-                </div>
-                <div>
-                  <p className="text-2xl font-bold text-foreground">{subcontractors.length}</p>
-                  <p className="text-xs text-muted-foreground">Total Contractors</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-valoa-gold/20 flex items-center justify-center">
-                  <Users className="w-5 h-5 text-valoa-gold" />
-                </div>
-                <div>
-                  <p className="text-2xl font-bold text-foreground">{subcontractors.filter(s => s.is_active).length}</p>
-                  <p className="text-xs text-muted-foreground">Active</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-valoa-teal/20 flex items-center justify-center">
-                  <Wrench className="w-5 h-5 text-valoa-teal" />
-                </div>
-                <div>
-                  <p className="text-2xl font-bold text-foreground">{totalProjects}</p>
-                  <p className="text-xs text-muted-foreground">Assigned Projects</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-valoa-orange/20 flex items-center justify-center">
-                  <AlertTriangle className="w-5 h-5 text-valoa-orange" />
-                </div>
-                <div>
-                  <p className="text-2xl font-bold text-foreground">{totalServiceCalls}</p>
-                  <p className="text-xs text-muted-foreground">Service Calls</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Subcontractors List */}
-        <Tabs defaultValue="cards" className="space-y-4">
+        {/* Tabs: Subcontractors vs Partners */}
+        <Tabs defaultValue="subcontractors" className="space-y-4">
           <TabsList>
-            <TabsTrigger value="cards">Card View</TabsTrigger>
-            <TabsTrigger value="list">List View</TabsTrigger>
+            <TabsTrigger value="subcontractors">Subcontractors</TabsTrigger>
+            <TabsTrigger value="partners">Third-Party Partners</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="list">
-            <Card>
-              <CardContent className="p-0">
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Company</TableHead>
-                        <TableHead className="hidden md:table-cell">Contact</TableHead>
-                        <TableHead className="hidden lg:table-cell">Market</TableHead>
-                        <TableHead>Pass Rate</TableHead>
-                        <TableHead className="hidden md:table-cell">Service Calls</TableHead>
-                        <TableHead className="hidden lg:table-cell">Avg. Time</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {sortedSubcontractors.map((sub) => {
-                        const metrics = getSubcontractorMetrics(sub.id);
-                        
-                        return (
-                          <TableRow key={sub.id}>
-                            <TableCell>
-                              <div>
-                                <p className="font-semibold text-foreground">{sub.company_name}</p>
-                                <p className="text-xs text-muted-foreground md:hidden">{sub.contact_name}</p>
-                              </div>
-                            </TableCell>
-                            <TableCell className="hidden md:table-cell">{sub.contact_name}</TableCell>
-                            <TableCell className="hidden lg:table-cell">{sub.service_area}</TableCell>
-                            <TableCell>
+          {/* Subcontractors Tab */}
+          <TabsContent value="subcontractors">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filteredSubcontractors.map((sub) => (
+                <Card key={sub.id} className="hover:border-valoa-teal/50 transition-colors">
+                  <CardHeader className="pb-3">
+                    <div className="flex items-start justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-lg bg-valoa-orange/20 flex items-center justify-center">
+                          <Building2 className="w-5 h-5 text-valoa-orange" />
+                        </div>
+                        <div>
+                          {editingId === sub.id ? (
+                            <Input 
+                              value={editForm.company_name || ''}
+                              onChange={(e) => setEditForm((prev: typeof editForm) => ({ ...prev, company_name: e.target.value }))}
+                              className="h-8 mb-1"
+                            />
+                          ) : (
+                            <CardTitle className="text-lg">{sub.company_name}</CardTitle>
+                          )}
+                          <Badge variant={sub.is_active ? "default" : "secondary"} className="text-xs">
+                            {sub.is_active ? "Active" : "Inactive"}
+                          </Badge>
+                        </div>
+                      </div>
+                      {editingId === sub.id ? (
+                        <div className="flex gap-1">
+                          <Button variant="ghost" size="icon" onClick={saveEditing}>
+                            <Save className="w-4 h-4 text-green-500" />
+                          </Button>
+                          <Button variant="ghost" size="icon" onClick={cancelEditing}>
+                            <X className="w-4 h-4 text-red-500" />
+                          </Button>
+                        </div>
+                      ) : (
+                        <Button variant="ghost" size="icon" onClick={() => startEditing(sub.id, sub, 'sub')}>
+                          <Edit className="w-4 h-4" />
+                        </Button>
+                      )}
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    {editingId === sub.id ? (
+                      <div className="space-y-3">
+                        <div className="space-y-1">
+                          <Label className="text-xs">Contact Name</Label>
+                          <Input 
+                            value={editForm.contact_name || ''}
+                            onChange={(e) => setEditForm((prev: typeof editForm) => ({ ...prev, contact_name: e.target.value }))}
+                            className="h-8"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs">Email</Label>
+                          <Input 
+                            value={editForm.email || ''}
+                            onChange={(e) => setEditForm((prev: typeof editForm) => ({ ...prev, email: e.target.value }))}
+                            className="h-8"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs">Phone</Label>
+                          <Input 
+                            value={editForm.phone || ''}
+                            onChange={(e) => setEditForm((prev: typeof editForm) => ({ ...prev, phone: e.target.value }))}
+                            className="h-8"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs">Market</Label>
+                          <Input 
+                            value={editForm.service_area || ''}
+                            onChange={(e) => setEditForm((prev: typeof editForm) => ({ ...prev, service_area: e.target.value }))}
+                            className="h-8"
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="flex items-center gap-2 text-sm">
+                          <Users className="w-4 h-4 text-muted-foreground" />
+                          <span>{sub.contact_name || 'No contact'}</span>
+                        </div>
+                        {sub.email && (
+                          <div className="flex items-center gap-2 text-sm">
+                            <Mail className="w-4 h-4 text-muted-foreground" />
+                            <a href={`mailto:${sub.email}`} className="text-primary hover:underline">{sub.email}</a>
+                          </div>
+                        )}
+                        {sub.phone && (
+                          <div className="flex items-center gap-2 text-sm">
+                            <Phone className="w-4 h-4 text-muted-foreground" />
+                            <a href={`tel:${sub.phone}`} className="text-primary hover:underline">{sub.phone}</a>
+                          </div>
+                        )}
+                        <div className="flex items-center gap-2 text-sm">
+                          <MapPin className="w-4 h-4 text-muted-foreground" />
+                          <span>{sub.service_area || 'No market specified'}</span>
+                        </div>
+
+                        {/* Adder Rates Accordion */}
+                        <Accordion type="single" collapsible className="w-full">
+                          <AccordionItem value="adders" className="border-none">
+                            <AccordionTrigger className="py-2 text-sm hover:no-underline">
                               <div className="flex items-center gap-2">
-                                {metrics.passRate >= 90 ? (
-                                  <ThumbsUp className="w-4 h-4 text-green-500" />
-                                ) : metrics.passRate >= 70 ? (
-                                  <Clock className="w-4 h-4 text-valoa-gold" />
-                                ) : (
-                                  <ThumbsDown className="w-4 h-4 text-destructive" />
-                                )}
-                                <span className={metrics.passRate >= 90 ? 'text-green-500' : metrics.passRate >= 70 ? 'text-valoa-gold' : 'text-destructive'}>
-                                  {metrics.passRate}%
-                                </span>
+                                <DollarSign className="w-4 h-4" />
+                                Adder Rates
                               </div>
-                            </TableCell>
-                            <TableCell className="hidden md:table-cell">
-                              <Badge variant={metrics.serviceCalls > 5 ? "destructive" : "secondary"}>
-                                {metrics.serviceCalls}
-                              </Badge>
-                            </TableCell>
-                            <TableCell className="hidden lg:table-cell">
-                              {metrics.avgTimeToComplete > 0 ? `${metrics.avgTimeToComplete}d` : '-'}
-                            </TableCell>
-                            <TableCell>
-                              <Badge variant={sub.is_active ? "default" : "secondary"} className={sub.is_active ? "bg-green-600/20 text-green-400 border-green-600/30" : ""}>
-                                {sub.is_active ? "Active" : "Inactive"}
-                              </Badge>
-                            </TableCell>
-                            <TableCell className="text-right">
-                              <Button variant="ghost" size="icon">
-                                <MoreHorizontal className="w-4 h-4" />
-                              </Button>
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
+                            </AccordionTrigger>
+                            <AccordionContent>
+                              <div className="space-y-2 text-sm pl-6">
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">PPW/PPP:</span>
+                                  <span>{sub.adder_rates?.ppw_ppp || 'Not set'}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">Batteries:</span>
+                                  <span>{sub.adder_rates?.batteries || 'Not set'}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">Electrical Upgrades:</span>
+                                  <span>{sub.adder_rates?.electrical_upgrades || 'Not set'}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">Site Adders:</span>
+                                  <span>{sub.adder_rates?.site_adders || 'Not set'}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">Other:</span>
+                                  <span>{sub.adder_rates?.other || 'Not set'}</span>
+                                </div>
+                              </div>
+                            </AccordionContent>
+                          </AccordionItem>
+                        </Accordion>
+                      </>
+                    )}
+                  </CardContent>
+                </Card>
+              ))}
+              {filteredSubcontractors.length === 0 && (
+                <div className="col-span-full text-center text-muted-foreground py-8">
+                  No subcontractors found
                 </div>
-              </CardContent>
-            </Card>
+              )}
+            </div>
           </TabsContent>
 
-          <TabsContent value="cards">
+          {/* Partners Tab */}
+          <TabsContent value="partners">
+            <div className="mb-4">
+              <Dialog open={isAddPartnerOpen} onOpenChange={setIsAddPartnerOpen}>
+                <DialogTrigger asChild>
+                  <Button variant="outline">
+                    <Plus className="w-4 h-4 mr-2" />
+                    Add Partner
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="max-w-md">
+                  <DialogHeader>
+                    <DialogTitle>Add Third-Party Partner</DialogTitle>
+                    <DialogDescription>
+                      Partners assign projects to us.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <Label>Company Name *</Label>
+                      <Input 
+                        value={partnerForm.company_name}
+                        onChange={(e) => setPartnerForm(prev => ({ ...prev, company_name: e.target.value }))}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Contact Name</Label>
+                      <Input 
+                        value={partnerForm.contact_name}
+                        onChange={(e) => setPartnerForm(prev => ({ ...prev, contact_name: e.target.value }))}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Email</Label>
+                      <Input 
+                        type="email"
+                        value={partnerForm.email}
+                        onChange={(e) => setPartnerForm(prev => ({ ...prev, email: e.target.value }))}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Phone</Label>
+                      <Input 
+                        value={partnerForm.phone}
+                        onChange={(e) => setPartnerForm(prev => ({ ...prev, phone: e.target.value }))}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Market</Label>
+                      <Input 
+                        value={partnerForm.market}
+                        onChange={(e) => setPartnerForm(prev => ({ ...prev, market: e.target.value }))}
+                      />
+                    </div>
+                    <div className="flex justify-end gap-3 pt-2">
+                      <Button variant="outline" onClick={() => setIsAddPartnerOpen(false)}>Cancel</Button>
+                      <Button onClick={handleAddPartner}>Add Partner</Button>
+                    </div>
+                  </div>
+                </DialogContent>
+              </Dialog>
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {sortedSubcontractors.map((sub) => {
-                const subProjects = getSubcontractorProjects(sub.id);
-                const subEvents = getSubcontractorEvents(sub.id);
-                const metrics = getSubcontractorMetrics(sub.id);
-                
-                return (
-                  <Card key={sub.id} className="hover:border-primary/50 transition-colors">
-                    <CardHeader className="pb-3">
-                      <div className="flex items-start justify-between">
+              {filteredPartners.map((partner) => (
+                <Card key={partner.id} className="hover:border-valoa-mint/50 transition-colors">
+                  <CardHeader className="pb-3">
+                    <div className="flex items-start justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-lg bg-valoa-mint/20 flex items-center justify-center">
+                          <Users className="w-5 h-5 text-valoa-mint" />
+                        </div>
                         <div>
-                          <CardTitle className="text-lg">{sub.company_name}</CardTitle>
-                          <CardDescription>{sub.contact_name}</CardDescription>
-                        </div>
-                        <Badge variant={sub.is_active ? "default" : "secondary"} className={sub.is_active ? "bg-green-600/20 text-green-400 border-green-600/30" : ""}>
-                          {sub.is_active ? "Active" : "Inactive"}
-                        </Badge>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                      <div className="space-y-2 text-sm">
-                        <div className="flex items-center gap-2 text-muted-foreground">
-                          <Phone className="w-4 h-4" />
-                          <a href={`tel:${sub.phone}`} className="hover:text-primary">{sub.phone || 'No phone'}</a>
-                        </div>
-                        <div className="flex items-center gap-2 text-muted-foreground">
-                          <Mail className="w-4 h-4" />
-                          <a href={`mailto:${sub.email}`} className="hover:text-primary truncate">{sub.email || 'No email'}</a>
-                        </div>
-                        <div className="flex items-center gap-2 text-muted-foreground">
-                          <MapPin className="w-4 h-4" />
-                          <span>{sub.service_area || 'No market'}</span>
+                          {editingId === partner.id ? (
+                            <Input 
+                              value={editForm.company_name || ''}
+                              onChange={(e) => setEditForm((prev: typeof editForm) => ({ ...prev, company_name: e.target.value }))}
+                              className="h-8 mb-1"
+                            />
+                          ) : (
+                            <CardTitle className="text-lg">{partner.company_name}</CardTitle>
+                          )}
+                          <Badge variant="outline" className="text-xs bg-valoa-mint/10 text-valoa-mint">
+                            Partner
+                          </Badge>
                         </div>
                       </div>
-
-                      {/* Performance Metrics */}
-                      <div className="p-3 rounded-lg bg-muted/50 space-y-3">
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs text-muted-foreground">Pass Rate</span>
-                          <div className="flex items-center gap-2">
-                            {metrics.passRate >= 90 ? (
-                              <CheckCircle2 className="w-4 h-4 text-green-500" />
-                            ) : metrics.passRate >= 70 ? (
-                              <Clock className="w-4 h-4 text-valoa-gold" />
-                            ) : (
-                              <XCircle className="w-4 h-4 text-destructive" />
-                            )}
-                            <span className={`font-bold ${metrics.passRate >= 90 ? 'text-green-500' : metrics.passRate >= 70 ? 'text-valoa-gold' : 'text-destructive'}`}>
-                              {metrics.passRate}%
-                            </span>
-                          </div>
+                      {editingId === partner.id ? (
+                        <div className="flex gap-1">
+                          <Button variant="ghost" size="icon" onClick={saveEditing}>
+                            <Save className="w-4 h-4 text-green-500" />
+                          </Button>
+                          <Button variant="ghost" size="icon" onClick={cancelEditing}>
+                            <X className="w-4 h-4 text-red-500" />
+                          </Button>
                         </div>
-                        <Progress 
-                          value={metrics.passRate} 
-                          className="h-2" 
-                        />
-                        
-                        <div className="grid grid-cols-3 gap-2 text-center pt-2">
-                          <div>
-                            <p className="text-lg font-bold text-primary">{metrics.totalInstalls}</p>
-                            <p className="text-xs text-muted-foreground">Installs</p>
-                          </div>
-                          <div>
-                            <p className={`text-lg font-bold ${metrics.serviceCalls > 5 ? 'text-destructive' : 'text-valoa-gold'}`}>
-                              {metrics.serviceCalls}
-                            </p>
-                            <p className="text-xs text-muted-foreground">Service Calls</p>
-                          </div>
-                          <div>
-                            <p className="text-lg font-bold text-muted-foreground">
-                              {metrics.avgTimeToComplete > 0 ? `${metrics.avgTimeToComplete}d` : '-'}
-                            </p>
-                            <p className="text-xs text-muted-foreground">Avg Time</p>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between pt-3 border-t border-border">
-                        <div className="flex items-center gap-4">
-                          <div className="text-center">
-                            <p className="text-lg font-bold text-primary">{subProjects.length}</p>
-                            <p className="text-xs text-muted-foreground">Projects</p>
-                          </div>
-                          <div className="text-center">
-                            <p className="text-lg font-bold text-valoa-gold">{subEvents.length}</p>
-                            <p className="text-xs text-muted-foreground">Events</p>
-                          </div>
-                        </div>
-                        <Button variant="outline" size="sm">
-                          <Edit className="w-4 h-4 mr-1" />
-                          Edit
+                      ) : (
+                        <Button variant="ghost" size="icon" onClick={() => startEditing(partner.id, partner, 'partner')}>
+                          <Edit className="w-4 h-4" />
                         </Button>
+                      )}
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    {editingId === partner.id ? (
+                      <div className="space-y-3">
+                        <div className="space-y-1">
+                          <Label className="text-xs">Contact Name</Label>
+                          <Input 
+                            value={editForm.contact_name || ''}
+                            onChange={(e) => setEditForm((prev: typeof editForm) => ({ ...prev, contact_name: e.target.value }))}
+                            className="h-8"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs">Email</Label>
+                          <Input 
+                            value={editForm.email || ''}
+                            onChange={(e) => setEditForm((prev: typeof editForm) => ({ ...prev, email: e.target.value }))}
+                            className="h-8"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs">Phone</Label>
+                          <Input 
+                            value={editForm.phone || ''}
+                            onChange={(e) => setEditForm((prev: typeof editForm) => ({ ...prev, phone: e.target.value }))}
+                            className="h-8"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs">Market</Label>
+                          <Input 
+                            value={editForm.market || ''}
+                            onChange={(e) => setEditForm((prev: typeof editForm) => ({ ...prev, market: e.target.value }))}
+                            className="h-8"
+                          />
+                        </div>
                       </div>
-                    </CardContent>
-                  </Card>
-                );
-              })}
+                    ) : (
+                      <>
+                        <div className="flex items-center gap-2 text-sm">
+                          <Users className="w-4 h-4 text-muted-foreground" />
+                          <span>{partner.contact_name || 'No contact'}</span>
+                        </div>
+                        {partner.email && (
+                          <div className="flex items-center gap-2 text-sm">
+                            <Mail className="w-4 h-4 text-muted-foreground" />
+                            <a href={`mailto:${partner.email}`} className="text-primary hover:underline">{partner.email}</a>
+                          </div>
+                        )}
+                        {partner.phone && (
+                          <div className="flex items-center gap-2 text-sm">
+                            <Phone className="w-4 h-4 text-muted-foreground" />
+                            <a href={`tel:${partner.phone}`} className="text-primary hover:underline">{partner.phone}</a>
+                          </div>
+                        )}
+                        <div className="flex items-center gap-2 text-sm">
+                          <MapPin className="w-4 h-4 text-muted-foreground" />
+                          <span>{partner.market || 'No market specified'}</span>
+                        </div>
+                      </>
+                    )}
+                  </CardContent>
+                </Card>
+              ))}
+              {filteredPartners.length === 0 && (
+                <div className="col-span-full text-center text-muted-foreground py-8">
+                  No partners found
+                </div>
+              )}
             </div>
           </TabsContent>
         </Tabs>

@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -27,8 +27,10 @@ import {
   Target,
   Award,
   Medal,
-  Crown
+  Crown,
+  Plus
 } from "lucide-react";
+import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
@@ -60,6 +62,8 @@ interface Customer {
   address: string;
   city: string | null;
   state: string | null;
+  lead_status: string | null;
+  lead_source_id: string | null;
 }
 
 interface LeadSource {
@@ -98,6 +102,16 @@ interface Project {
   finance_type: string | null;
 }
 
+interface Appointment {
+  id: string;
+  customer_id: string;
+  sales_rep_id: string | null;
+  scheduled_at: string;
+  status: string | null;
+  type: string | null;
+  customer?: Customer;
+}
+
 interface RepStats {
   name: string;
   email: string | null;
@@ -107,15 +121,22 @@ interface RepStats {
   cancelRate: number;
 }
 
+const APPOINTMENT_STATUSES = ['Scheduled', 'Sat', 'Canceled', 'No Sale', 'Reschedule', 'Sale', 'Credit Fail', 'No Show'];
+const APPOINTMENT_STATUS_COLORS: Record<string, string> = {
+  'Scheduled': '#3b82f6',
+  'Sat': '#10b981',
+  'Canceled': '#ef4444',
+  'No Sale': '#f59e0b',
+  'Reschedule': '#6366f1',
+  'Sale': '#22c55e',
+  'Credit Fail': '#f97316',
+  'No Show': '#6b7280'
+};
+
 export default function Sales() {
   const navigate = useNavigate();
   const { user, profile: currentProfile } = useAuth();
   const { toast } = useToast();
-
-  // Customer Lookup
-  const [customerSearch, setCustomerSearch] = useState("");
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [searchLoading, setSearchLoading] = useState(false);
 
   // Lead Entry
   const [isLeadOpen, setIsLeadOpen] = useState(false);
@@ -138,11 +159,13 @@ export default function Sales() {
   const [isAppointmentOpen, setIsAppointmentOpen] = useState(false);
   const [appointmentForm, setAppointmentForm] = useState({
     customerId: "",
+    repId: "",
     date: "",
     time: ""
   });
   const [appointmentSubmitting, setAppointmentSubmitting] = useState(false);
-  const [webhookUrl, setWebhookUrl] = useState("");
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
 
   // Leaderboard data
   const [salesReps, setSalesReps] = useState<SalesRep[]>([]);
@@ -191,6 +214,27 @@ export default function Sales() {
         .select('id, sales_rep_name, sales_rep_email, system_size, sold_date, deal_status, finance_type')
         .gte('sold_date', startDate);
       setProjects(projectsData || []);
+
+      // Fetch leads/customers for appointment scheduling
+      const { data: customersData } = await supabase
+        .from('customers')
+        .select('*')
+        .eq('is_lead', true)
+        .order('last_name');
+      setCustomers(customersData || []);
+
+      // Fetch appointments for this month
+      const monthStart = startOfMonth(new Date()).toISOString();
+      const monthEnd = endOfMonth(new Date()).toISOString();
+      const { data: appointmentsData } = await supabase
+        .from('appointments')
+        .select('*, customer:customers(*)')
+        .gte('scheduled_at', monthStart)
+        .lte('scheduled_at', monthEnd);
+      setAppointments((appointmentsData || []).map(a => ({
+        ...a,
+        customer: Array.isArray(a.customer) ? a.customer[0] : a.customer
+      })));
     } catch (error) {
       console.error('Error fetching data:', error);
     } finally {
@@ -258,29 +302,67 @@ export default function Sales() {
   const totalSales = repStats.reduce((sum, r) => sum + r.salesCount, 0);
   const totalKw = repStats.reduce((sum, r) => sum + r.totalKw, 0);
 
-  const handleCustomerSearch = async () => {
-    if (!customerSearch.trim()) return;
-    
-    setSearchLoading(true);
-    try {
-      const { data, error } = await supabase
-        .from('customers')
-        .select('*')
-        .or(`first_name.ilike.%${customerSearch}%,last_name.ilike.%${customerSearch}%,email.ilike.%${customerSearch}%,phone.ilike.%${customerSearch}%,address.ilike.%${customerSearch}%`)
-        .limit(20);
+  // Marketing metrics
+  const getLeadSourceMetrics = () => {
+    const metrics: Record<string, { 
+      name: string;
+      appointmentsSet: number; 
+      satCount: number;
+      statusBreakdown: Record<string, number>;
+    }> = {};
 
-      if (error) throw error;
-      setCustomers(data || []);
-    } catch (error) {
-      console.error('Search error:', error);
-      toast({
-        title: "Search failed",
-        variant: "destructive"
-      });
-    } finally {
-      setSearchLoading(false);
-    }
+    leadSources.forEach(source => {
+      metrics[source.id] = {
+        name: source.name,
+        appointmentsSet: 0,
+        satCount: 0,
+        statusBreakdown: {}
+      };
+    });
+
+    // Get customers by lead source, then count appointments
+    customers.forEach(customer => {
+      if (customer.lead_source_id && metrics[customer.lead_source_id]) {
+        const customerAppointments = appointments.filter(a => a.customer_id === customer.id);
+        metrics[customer.lead_source_id].appointmentsSet += customerAppointments.length;
+        
+        customerAppointments.forEach(apt => {
+          const status = apt.status || 'Scheduled';
+          metrics[customer.lead_source_id].statusBreakdown[status] = 
+            (metrics[customer.lead_source_id].statusBreakdown[status] || 0) + 1;
+          if (status === 'Sat' || status === 'Sale') {
+            metrics[customer.lead_source_id].satCount++;
+          }
+        });
+      }
+    });
+
+    return Object.entries(metrics).map(([id, data]) => ({
+      id,
+      ...data,
+      satRatio: data.appointmentsSet > 0 
+        ? Math.round((data.satCount / data.appointmentsSet) * 100) 
+        : 0
+    }));
   };
+
+  const leadSourceMetrics = getLeadSourceMetrics();
+
+  // Appointment status pie chart data
+  const getAppointmentStatusData = () => {
+    const statusCounts: Record<string, number> = {};
+    appointments.forEach(apt => {
+      const status = apt.status || 'Scheduled';
+      statusCounts[status] = (statusCounts[status] || 0) + 1;
+    });
+    return Object.entries(statusCounts).map(([name, value]) => ({
+      name,
+      value,
+      color: APPOINTMENT_STATUS_COLORS[name] || '#6b7280'
+    }));
+  };
+
+  const appointmentStatusData = getAppointmentStatusData();
 
   const handleLeadSubmit = async () => {
     setLeadErrors({});
@@ -330,6 +412,7 @@ export default function Sales() {
         office: ""
       });
       setIsLeadOpen(false);
+      fetchInitialData();
     } catch (error) {
       console.error('Lead creation error:', error);
       toast({
@@ -342,7 +425,7 @@ export default function Sales() {
   };
 
   const handleScheduleAppointment = async () => {
-    if (!appointmentForm.customerId || !appointmentForm.date || !appointmentForm.time) {
+    if (!appointmentForm.customerId || !appointmentForm.repId || !appointmentForm.date || !appointmentForm.time) {
       toast({
         title: "Missing required fields",
         description: "Please fill in all required fields",
@@ -351,76 +434,31 @@ export default function Sales() {
       return;
     }
 
-    if (!webhookUrl) {
-      toast({
-        title: "Webhook URL required",
-        description: "Please enter your Zapier webhook URL below",
-        variant: "destructive"
-      });
-      return;
-    }
-
     setAppointmentSubmitting(true);
 
     try {
-      // Find the selected customer
-      const selectedCustomer = customers.find(c => c.id === appointmentForm.customerId);
-      if (!selectedCustomer) throw new Error("Customer not found");
-
       const scheduledAt = new Date(`${appointmentForm.date}T${appointmentForm.time}`);
 
-      // Create appointment in database
       const { error: dbError } = await supabase
         .from('appointments')
         .insert({
           customer_id: appointmentForm.customerId,
-          sales_rep_id: user?.id,
+          sales_rep_id: appointmentForm.repId,
           scheduled_at: scheduledAt.toISOString(),
           type: 'consultation',
-          status: 'scheduled'
+          status: 'Scheduled'
         });
 
       if (dbError) throw dbError;
 
-      // Send webhook to Zapier
-      await fetch(webhookUrl, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        mode: "no-cors",
-        body: JSON.stringify({
-          timestamp: new Date().toISOString(),
-          triggered_from: window.location.origin,
-          appointment: {
-            date: appointmentForm.date,
-            time: appointmentForm.time,
-            scheduled_at: scheduledAt.toISOString()
-          },
-          customer: {
-            id: selectedCustomer.id,
-            name: `${selectedCustomer.first_name} ${selectedCustomer.last_name}`,
-            email: selectedCustomer.email,
-            phone: selectedCustomer.phone,
-            address: selectedCustomer.address,
-            city: selectedCustomer.city,
-            state: selectedCustomer.state
-          },
-          sales_rep: {
-            name: currentProfile ? `${currentProfile.first_name} ${currentProfile.last_name}` : 'Unknown',
-            email: currentProfile?.email || user?.email,
-            office: currentProfile?.office || ''
-          }
-        }),
-      });
-
       toast({
         title: "Appointment scheduled",
-        description: "The appointment has been created and sent to your calendar"
+        description: "The appointment has been created"
       });
 
-      setAppointmentForm({ customerId: "", date: "", time: "" });
+      setAppointmentForm({ customerId: "", repId: "", date: "", time: "" });
       setIsAppointmentOpen(false);
+      fetchInitialData();
     } catch (error) {
       console.error('Appointment scheduling error:', error);
       toast({
@@ -452,411 +490,461 @@ export default function Sales() {
               <h1 className="text-2xl md:text-3xl font-bold text-foreground">Sales</h1>
             </div>
             <p className="text-muted-foreground">
-              Tools, leaderboards, and resources for the sales team
+              Leaderboards, marketing metrics, and resources for the sales team
             </p>
           </div>
         </div>
 
-        {/* Quick Actions */}
-        <div className="flex flex-wrap gap-3">
-          <Dialog>
-            <DialogTrigger asChild>
-              <Button className="gradient-accent text-accent-foreground font-semibold">
-                <User className="w-4 h-4 mr-2" />
-                Customer Lookup
+        {/* Main Tabs: Dashboard vs Marketing */}
+        <Tabs defaultValue="dashboard" className="space-y-6">
+          <TabsList>
+            <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
+            <TabsTrigger value="marketing">Marketing</TabsTrigger>
+          </TabsList>
+
+          {/* Dashboard Tab */}
+          <TabsContent value="dashboard" className="space-y-6">
+            {/* Period Toggle */}
+            <div className="flex items-center gap-4">
+              <Button
+                variant={leaderboardPeriod === 'month' ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => setLeaderboardPeriod('month')}
+              >
+                This Month
               </Button>
-            </DialogTrigger>
-            <DialogContent className="max-w-2xl">
-              <DialogHeader>
-                <DialogTitle>Customer Lookup</DialogTitle>
-                <DialogDescription>
-                  Search for customers by name, email, phone, or address
-                </DialogDescription>
-              </DialogHeader>
-              <div className="space-y-4">
-                <div className="flex gap-2">
-                  <Input
-                    placeholder="Search customers..."
-                    value={customerSearch}
-                    onChange={(e) => setCustomerSearch(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleCustomerSearch()}
-                  />
-                  <Button onClick={handleCustomerSearch} disabled={searchLoading}>
-                    <Search className="w-4 h-4" />
-                  </Button>
-                </div>
-
-                {customers.length > 0 && (
-                  <ScrollArea className="h-[300px]">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Name</TableHead>
-                          <TableHead>Contact</TableHead>
-                          <TableHead>Address</TableHead>
-                          <TableHead></TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {customers.map(customer => (
-                          <TableRow key={customer.id}>
-                            <TableCell className="font-medium">
-                              {customer.first_name} {customer.last_name}
-                            </TableCell>
-                            <TableCell>
-                              <div className="text-sm">
-                                {customer.email && <div className="flex items-center gap-1">{customer.email}</div>}
-                                {customer.phone && <div className="flex items-center gap-1"><Phone className="w-3 h-3" /> {customer.phone}</div>}
-                              </div>
-                            </TableCell>
-                            <TableCell className="text-muted-foreground">
-                              {customer.address}
-                            </TableCell>
-                            <TableCell>
-                              <Button 
-                                size="sm" 
-                                variant="ghost"
-                                onClick={() => navigate(`/customers/${customer.id}`)}
-                              >
-                                <Eye className="w-4 h-4" />
-                              </Button>
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </ScrollArea>
-                )}
-              </div>
-            </DialogContent>
-          </Dialog>
-
-          <Dialog open={isLeadOpen} onOpenChange={setIsLeadOpen}>
-            <DialogTrigger asChild>
-              <Button variant="outline">
-                <UserPlus className="w-4 h-4 mr-2" />
-                Manual Lead Entry
+              <Button
+                variant={leaderboardPeriod === 'year' ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => setLeaderboardPeriod('year')}
+              >
+                This Year
               </Button>
-            </DialogTrigger>
-            <DialogContent className="max-w-lg">
-              <DialogHeader>
-                <DialogTitle>Manual Lead Entry</DialogTitle>
-                <DialogDescription>
-                  Add a new lead to the system
-                </DialogDescription>
-              </DialogHeader>
-              <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-2">
-                    <Label>First Name *</Label>
-                    <Input 
-                      value={leadForm.firstName}
-                      onChange={(e) => setLeadForm({...leadForm, firstName: e.target.value})}
-                    />
-                    {leadErrors.firstName && <p className="text-sm text-destructive">{leadErrors.firstName}</p>}
+            </div>
+
+            {/* Summary Cards */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <Card>
+                <CardContent className="p-4">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-lg bg-valoa-gold/20">
+                      <Trophy className="w-5 h-5 text-valoa-gold" />
+                    </div>
+                    <div>
+                      <p className="text-2xl font-bold">{totalKw.toFixed(1)} kW</p>
+                      <p className="text-xs text-muted-foreground">Total Sold ({periodLabel})</p>
+                    </div>
                   </div>
-                  <div className="space-y-2">
-                    <Label>Last Name *</Label>
-                    <Input 
-                      value={leadForm.lastName}
-                      onChange={(e) => setLeadForm({...leadForm, lastName: e.target.value})}
-                    />
-                    {leadErrors.lastName && <p className="text-sm text-destructive">{leadErrors.lastName}</p>}
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-4">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-lg bg-valoa-teal/20">
+                      <Target className="w-5 h-5 text-valoa-teal" />
+                    </div>
+                    <div>
+                      <p className="text-2xl font-bold">{totalSales}</p>
+                      <p className="text-xs text-muted-foreground">Total Sales</p>
+                    </div>
                   </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label>Address *</Label>
-                  <Input 
-                    placeholder="Full address"
-                    value={leadForm.address}
-                    onChange={(e) => setLeadForm({...leadForm, address: e.target.value})}
-                  />
-                  {leadErrors.address && <p className="text-sm text-destructive">{leadErrors.address}</p>}
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-2">
-                    <Label>Phone</Label>
-                    <Input 
-                      placeholder="(555) 123-4567"
-                      value={leadForm.phone}
-                      onChange={(e) => setLeadForm({...leadForm, phone: e.target.value})}
-                    />
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-4">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-lg bg-valoa-mint/20">
+                      <TrendingUp className="w-5 h-5 text-valoa-mint" />
+                    </div>
+                    <div>
+                      <p className="text-2xl font-bold">{repStats.length}</p>
+                      <p className="text-xs text-muted-foreground">Active Reps</p>
+                    </div>
                   </div>
-                  <div className="space-y-2">
-                    <Label>Email</Label>
-                    <Input 
-                      type="email"
-                      placeholder="email@example.com"
-                      value={leadForm.email}
-                      onChange={(e) => setLeadForm({...leadForm, email: e.target.value})}
-                    />
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-4">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 rounded-lg bg-valoa-orange/20">
+                      <Sun className="w-5 h-5 text-valoa-orange" />
+                    </div>
+                    <div>
+                      <p className="text-2xl font-bold">{totalSales > 0 ? (totalKw / totalSales).toFixed(1) : 0} kW</p>
+                      <p className="text-xs text-muted-foreground">Avg System Size</p>
+                    </div>
                   </div>
-                </div>
-                {leadErrors.email && <p className="text-sm text-destructive">{leadErrors.email}</p>}
+                </CardContent>
+              </Card>
+            </div>
 
-                <div className="space-y-2">
-                  <Label>Lead Source *</Label>
-                  <Select 
-                    value={leadForm.leadSourceId}
-                    onValueChange={(value) => setLeadForm({...leadForm, leadSourceId: value})}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select source" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {leadSources.map(source => (
-                        <SelectItem key={source.id} value={source.id}>
-                          {source.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {leadErrors.leadSourceId && <p className="text-sm text-destructive">{leadErrors.leadSourceId}</p>}
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-2">
-                    <Label>Assigned Rep *</Label>
-                    <Select 
-                      value={leadForm.assignedRepId}
-                      onValueChange={(value) => setLeadForm({...leadForm, assignedRepId: value})}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select rep" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {reps.map(rep => (
-                          <SelectItem key={rep.id} value={rep.id}>
-                            {rep.first_name} {rep.last_name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    {leadErrors.assignedRepId && <p className="text-sm text-destructive">{leadErrors.assignedRepId}</p>}
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Office *</Label>
-                    <Select 
-                      value={leadForm.office}
-                      onValueChange={(value) => setLeadForm({...leadForm, office: value})}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select office" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="KC">Kansas City</SelectItem>
-                        <SelectItem value="STL">St. Louis</SelectItem>
-                        <SelectItem value="Wichita">Wichita</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    {leadErrors.office && <p className="text-sm text-destructive">{leadErrors.office}</p>}
-                  </div>
-                </div>
-
-                <div className="flex justify-end gap-3 pt-4">
-                  <Button variant="outline" onClick={() => setIsLeadOpen(false)}>
-                    Cancel
-                  </Button>
-                  <Button 
-                    className="gradient-valoa text-primary-foreground"
-                    onClick={handleLeadSubmit}
-                    disabled={leadSubmitting}
-                  >
-                    {leadSubmitting ? "Creating..." : "Create Lead"}
-                  </Button>
-                </div>
-              </div>
-            </DialogContent>
-          </Dialog>
-        </div>
-
-        {/* Summary Stats */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card>
-            <CardContent className="p-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-valoa-gold/20">
-                  <Trophy className="w-5 h-5 text-valoa-gold" />
-                </div>
-                <div>
-                  <p className="text-2xl font-bold">{totalSales}</p>
-                  <p className="text-xs text-muted-foreground">Total Sales</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="p-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-valoa-teal/20">
-                  <Sun className="w-5 h-5 text-valoa-teal" />
-                </div>
-                <div>
-                  <p className="text-2xl font-bold">{totalKw.toFixed(1)}</p>
-                  <p className="text-xs text-muted-foreground">Total kW Sold</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="p-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-valoa-mint/20">
-                  <TrendingUp className="w-5 h-5 text-valoa-mint" />
-                </div>
-                <div>
-                  <p className="text-2xl font-bold">{repStats.length}</p>
-                  <p className="text-xs text-muted-foreground">Active Reps</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="p-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-valoa-orange/20">
-                  <Target className="w-5 h-5 text-valoa-orange" />
-                </div>
-                <div>
-                  <p className="text-2xl font-bold">
-                    {totalSales > 0 ? (totalKw / totalSales).toFixed(1) : '0'}
-                  </p>
-                  <p className="text-xs text-muted-foreground">Avg kW/Sale</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Leaderboard */}
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between flex-wrap gap-4">
-              <div>
+            {/* Leaderboard */}
+            <Card>
+              <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Trophy className="w-5 h-5 text-valoa-gold" />
                   Sales Leaderboard
                 </CardTitle>
                 <CardDescription>Top performers by total kW sold</CardDescription>
-              </div>
-              <Tabs value={leaderboardPeriod} onValueChange={(v) => setLeaderboardPeriod(v as 'month' | 'year')}>
-                <TabsList>
-                  <TabsTrigger value="month">This Month</TabsTrigger>
-                  <TabsTrigger value="year">This Year</TabsTrigger>
-                </TabsList>
-              </Tabs>
-            </div>
-          </CardHeader>
-          <CardContent>
-            {loading ? (
-              <div className="flex items-center justify-center h-32">
-                <div className="animate-pulse text-muted-foreground">Loading...</div>
-              </div>
-            ) : repStats.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">
-                No sales data for this period
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {repStats.slice(0, 10).map((rep, index) => (
-                  <div 
-                    key={rep.email || rep.name}
-                    className={`flex items-center gap-4 p-4 rounded-lg transition-colors ${
-                      index === 0 ? 'bg-valoa-gold/10 border border-valoa-gold/30' :
-                      index === 1 ? 'bg-muted/50' :
-                      index === 2 ? 'bg-amber-600/5' :
-                      'bg-card hover:bg-muted/30'
-                    }`}
-                  >
-                    <div className="w-8 flex justify-center">
-                      {getRankIcon(index)}
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3">
+                  {repStats.slice(0, 10).map((rep, index) => (
+                    <div 
+                      key={rep.email || rep.name} 
+                      className={`flex items-center gap-4 p-3 rounded-lg ${index < 3 ? 'bg-muted/50' : ''}`}
+                    >
+                      <div className="w-8 flex justify-center">
+                        {getRankIcon(index)}
+                      </div>
+                      <div className="flex-1">
+                        <p className="font-medium">{rep.name}</p>
+                        <p className="text-xs text-muted-foreground">{rep.email}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-bold">{rep.totalKw.toFixed(1)} kW</p>
+                        <p className="text-xs text-muted-foreground">{rep.salesCount} sales</p>
+                      </div>
+                      <Badge variant={rep.cancelRate > 20 ? "destructive" : "secondary"}>
+                        {rep.cancelRate}% cancel
+                      </Badge>
                     </div>
-                    
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium truncate">{rep.name}</p>
-                      <p className="text-xs text-muted-foreground truncate">{rep.email}</p>
-                    </div>
+                  ))}
+                  {repStats.length === 0 && (
+                    <p className="text-center text-muted-foreground py-8">No sales data for this period</p>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
 
-                    <div className="grid grid-cols-3 gap-6 text-center">
-                      <div>
-                        <p className="text-lg font-bold text-valoa-teal">{rep.totalKw.toFixed(1)}</p>
-                        <p className="text-xs text-muted-foreground">kW</p>
-                      </div>
-                      <div>
-                        <p className="text-lg font-bold">{rep.salesCount}</p>
-                        <p className="text-xs text-muted-foreground">Sales</p>
-                      </div>
-                      <div>
-                        <p className={`text-lg font-bold ${rep.cancelRate > 20 ? 'text-destructive' : 'text-muted-foreground'}`}>
-                          {rep.cancelRate}%
-                        </p>
-                        <p className="text-xs text-muted-foreground">Cancel</p>
-                      </div>
+            {/* Rep Directory */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Rep Directory</CardTitle>
+                <CardDescription>All active sales representatives</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Name</TableHead>
+                      <TableHead className="hidden md:table-cell">Email</TableHead>
+                      <TableHead className="hidden lg:table-cell">Phone</TableHead>
+                      <TableHead>Market</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead className="hidden md:table-cell">Organization</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {salesReps.map((rep) => (
+                      <TableRow key={rep.id}>
+                        <TableCell className="font-medium">{rep.name}</TableCell>
+                        <TableCell className="hidden md:table-cell">{rep.email}</TableCell>
+                        <TableCell className="hidden lg:table-cell">{rep.phone}</TableCell>
+                        <TableCell>{rep.market}</TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className="capitalize">{rep.rep_type}</Badge>
+                        </TableCell>
+                        <TableCell className="hidden md:table-cell">{rep.sales_org?.name || '-'}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Marketing Tab */}
+          <TabsContent value="marketing" className="space-y-6">
+            {/* Action Buttons */}
+            <div className="flex flex-wrap gap-3">
+              <Button onClick={() => setIsLeadOpen(true)} className="gradient-valoa text-primary-foreground">
+                <UserPlus className="w-4 h-4 mr-2" />
+                Manual Lead Entry
+              </Button>
+              <Button onClick={() => setIsAppointmentOpen(true)} variant="outline">
+                <Calendar className="w-4 h-4 mr-2" />
+                Manual Appointment Entry
+              </Button>
+            </div>
+
+            {/* Appointment Status Pie Chart */}
+            <div className="grid lg:grid-cols-2 gap-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Appointment Statuses This Month</CardTitle>
+                  <CardDescription>Distribution of appointment outcomes</CardDescription>
+                </CardHeader>
+                <CardContent className="h-[300px]">
+                  {appointmentStatusData.length > 0 ? (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={appointmentStatusData}
+                          cx="50%"
+                          cy="50%"
+                          outerRadius={100}
+                          dataKey="value"
+                          label={({ name, value }) => `${name}: ${value}`}
+                        >
+                          {appointmentStatusData.map((entry, index) => (
+                            <Cell key={`cell-${index}`} fill={entry.color} />
+                          ))}
+                        </Pie>
+                        <Tooltip />
+                        <Legend />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  ) : (
+                    <div className="flex items-center justify-center h-full text-muted-foreground">
+                      No appointments this month
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Summary Stats */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Monthly Overview</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="p-4 rounded-lg bg-muted/50">
+                      <p className="text-2xl font-bold">{appointments.length}</p>
+                      <p className="text-sm text-muted-foreground">Total Appointments</p>
+                    </div>
+                    <div className="p-4 rounded-lg bg-muted/50">
+                      <p className="text-2xl font-bold">
+                        {appointments.filter(a => a.status === 'Sat' || a.status === 'Sale').length}
+                      </p>
+                      <p className="text-sm text-muted-foreground">Sat / Sales</p>
+                    </div>
+                    <div className="p-4 rounded-lg bg-muted/50">
+                      <p className="text-2xl font-bold">
+                        {appointments.filter(a => a.status === 'No Show').length}
+                      </p>
+                      <p className="text-sm text-muted-foreground">No Shows</p>
+                    </div>
+                    <div className="p-4 rounded-lg bg-muted/50">
+                      <p className="text-2xl font-bold">
+                        {appointments.filter(a => a.status === 'Canceled').length}
+                      </p>
+                      <p className="text-sm text-muted-foreground">Canceled</p>
                     </div>
                   </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+                </CardContent>
+              </Card>
+            </div>
 
-        {/* Sales Reps Directory */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Sales Reps Directory</CardTitle>
-            <CardDescription>All registered sales representatives</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {salesReps.length === 0 ? (
-              <p className="text-center py-8 text-muted-foreground">
-                No sales reps registered. Add them in Admin &gt; Sales Mgmt.
-              </p>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {salesReps.map(rep => (
-                  <Card key={rep.id} className="hover:border-valoa-teal/50 transition-colors">
-                    <CardContent className="p-4">
-                      <div className="flex items-start justify-between mb-2">
-                        <div>
-                          <p className="font-medium">{rep.name}</p>
-                          <p className="text-sm text-muted-foreground">{rep.email}</p>
-                        </div>
-                        <Badge variant={rep.rep_type === 'internal' ? 'default' : 'secondary'}>
-                          {rep.rep_type}
-                        </Badge>
-                      </div>
-                      <div className="space-y-1 text-sm text-muted-foreground">
-                        {rep.phone && (
-                          <div className="flex items-center gap-2">
-                            <Phone className="w-3 h-3" />
-                            {rep.phone}
-                          </div>
-                        )}
-                        {rep.market && (
-                          <div className="flex items-center gap-2">
-                            <MapPin className="w-3 h-3" />
-                            {rep.market}
-                          </div>
-                        )}
-                        {rep.sales_org && (
-                          <div className="flex items-center gap-2">
-                            <User className="w-3 h-3" />
-                            {rep.sales_org.name}
-                          </div>
-                        )}
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
+            {/* Lead Source Metrics */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Lead Source Performance</CardTitle>
+                <CardDescription>Metrics by marketing channel</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Lead Source</TableHead>
+                      <TableHead className="text-right">Appointments Set</TableHead>
+                      <TableHead className="text-right">Sat / Sales</TableHead>
+                      <TableHead className="text-right">Sat Ratio</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {leadSourceMetrics.map((source) => (
+                      <TableRow key={source.id}>
+                        <TableCell className="font-medium">{source.name}</TableCell>
+                        <TableCell className="text-right">{source.appointmentsSet}</TableCell>
+                        <TableCell className="text-right">{source.satCount}</TableCell>
+                        <TableCell className="text-right">
+                          <Badge variant={source.satRatio >= 50 ? "default" : "secondary"}>
+                            {source.satRatio}%
+                          </Badge>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                    {leadSourceMetrics.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={4} className="text-center text-muted-foreground">
+                          No lead sources configured
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
+
+        {/* Lead Entry Dialog */}
+        <Dialog open={isLeadOpen} onOpenChange={setIsLeadOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Manual Lead Entry</DialogTitle>
+              <DialogDescription>Add a new lead to the system</DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <Label>First Name *</Label>
+                  <Input 
+                    value={leadForm.firstName}
+                    onChange={(e) => setLeadForm(prev => ({ ...prev, firstName: e.target.value }))}
+                  />
+                  {leadErrors.firstName && <p className="text-xs text-destructive">{leadErrors.firstName}</p>}
+                </div>
+                <div className="space-y-2">
+                  <Label>Last Name *</Label>
+                  <Input 
+                    value={leadForm.lastName}
+                    onChange={(e) => setLeadForm(prev => ({ ...prev, lastName: e.target.value }))}
+                  />
+                  {leadErrors.lastName && <p className="text-xs text-destructive">{leadErrors.lastName}</p>}
+                </div>
               </div>
-            )}
-          </CardContent>
-        </Card>
+              <div className="space-y-2">
+                <Label>Address *</Label>
+                <Input 
+                  value={leadForm.address}
+                  onChange={(e) => setLeadForm(prev => ({ ...prev, address: e.target.value }))}
+                />
+                {leadErrors.address && <p className="text-xs text-destructive">{leadErrors.address}</p>}
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <Label>Email</Label>
+                  <Input 
+                    type="email"
+                    value={leadForm.email}
+                    onChange={(e) => setLeadForm(prev => ({ ...prev, email: e.target.value }))}
+                  />
+                  {leadErrors.email && <p className="text-xs text-destructive">{leadErrors.email}</p>}
+                </div>
+                <div className="space-y-2">
+                  <Label>Phone</Label>
+                  <Input 
+                    value={leadForm.phone}
+                    onChange={(e) => setLeadForm(prev => ({ ...prev, phone: e.target.value }))}
+                  />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label>Lead Source *</Label>
+                <Select value={leadForm.leadSourceId} onValueChange={(v) => setLeadForm(prev => ({ ...prev, leadSourceId: v }))}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select source" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {leadSources.map(s => (
+                      <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {leadErrors.leadSourceId && <p className="text-xs text-destructive">{leadErrors.leadSourceId}</p>}
+              </div>
+              <div className="space-y-2">
+                <Label>Assigned Rep *</Label>
+                <Select value={leadForm.assignedRepId} onValueChange={(v) => setLeadForm(prev => ({ ...prev, assignedRepId: v }))}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select rep" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {reps.map(r => (
+                      <SelectItem key={r.id} value={r.id}>{r.first_name} {r.last_name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {leadErrors.assignedRepId && <p className="text-xs text-destructive">{leadErrors.assignedRepId}</p>}
+              </div>
+              <div className="space-y-2">
+                <Label>Office *</Label>
+                <Select value={leadForm.office} onValueChange={(v) => setLeadForm(prev => ({ ...prev, office: v }))}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select office" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="KC">KC</SelectItem>
+                    <SelectItem value="STL">STL</SelectItem>
+                    <SelectItem value="Wichita">Wichita</SelectItem>
+                  </SelectContent>
+                </Select>
+                {leadErrors.office && <p className="text-xs text-destructive">{leadErrors.office}</p>}
+              </div>
+              <div className="flex justify-end gap-3 pt-2">
+                <Button variant="outline" onClick={() => setIsLeadOpen(false)}>Cancel</Button>
+                <Button onClick={handleLeadSubmit} disabled={leadSubmitting}>
+                  {leadSubmitting ? 'Creating...' : 'Create Lead'}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Appointment Entry Dialog */}
+        <Dialog open={isAppointmentOpen} onOpenChange={setIsAppointmentOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Manual Appointment Entry</DialogTitle>
+              <DialogDescription>Schedule an appointment for a lead</DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label>Customer *</Label>
+                <Select value={appointmentForm.customerId} onValueChange={(v) => setAppointmentForm(prev => ({ ...prev, customerId: v }))}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select customer" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {customers.map(c => (
+                      <SelectItem key={c.id} value={c.id}>{c.first_name} {c.last_name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Sales Rep *</Label>
+                <Select value={appointmentForm.repId} onValueChange={(v) => setAppointmentForm(prev => ({ ...prev, repId: v }))}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select rep" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {reps.map(r => (
+                      <SelectItem key={r.id} value={r.id}>{r.first_name} {r.last_name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <Label>Date *</Label>
+                  <Input 
+                    type="date"
+                    value={appointmentForm.date}
+                    onChange={(e) => setAppointmentForm(prev => ({ ...prev, date: e.target.value }))}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Time *</Label>
+                  <Input 
+                    type="time"
+                    value={appointmentForm.time}
+                    onChange={(e) => setAppointmentForm(prev => ({ ...prev, time: e.target.value }))}
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end gap-3 pt-2">
+                <Button variant="outline" onClick={() => setIsAppointmentOpen(false)}>Cancel</Button>
+                <Button onClick={handleScheduleAppointment} disabled={appointmentSubmitting}>
+                  {appointmentSubmitting ? 'Scheduling...' : 'Schedule Appointment'}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
     </MainLayout>
   );
