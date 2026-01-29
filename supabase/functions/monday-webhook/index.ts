@@ -5,7 +5,7 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-// Monday.com column ID mapping - these will be configured via environment or hardcoded
+// Monday.com column ID mapping - configure these to match your board
 const COLUMN_MAPPING = {
   STATUS_COLUMN_ID: Deno.env.get("MONDAY_STATUS_COLUMN_ID") || "status",
   DATE_COLUMN_ID: Deno.env.get("MONDAY_DATE_COLUMN_ID") || "date",
@@ -17,81 +17,58 @@ const COLUMN_MAPPING = {
   LANGUAGE_ID: Deno.env.get("MONDAY_LANGUAGE_ID") || "language",
 };
 
-interface MondayItem {
+interface ColumnValue {
   id: string;
-  name: string;
-  column_values: Array<{
-    id: string;
-    text: string;
-    value: string | null;
-  }>;
+  text?: string;
+  value?: string | null;
 }
 
-async function fetchMondayItem(boardId: string, itemId: string, apiToken: string): Promise<MondayItem | null> {
-  const query = `
-    query {
-      items(ids: [${itemId}]) {
-        id
-        name
-        column_values {
-          id
-          text
-          value
-        }
-      }
-    }
-  `;
-
-  const response = await fetch("https://api.monday.com/v2", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Authorization": apiToken,
-    },
-    body: JSON.stringify({ query }),
-  });
-
-  if (!response.ok) {
-    console.error("Monday API error:", response.status, await response.text());
-    return null;
+function extractColumnText(columnValues: Record<string, ColumnValue> | ColumnValue[], columnId: string): string | null {
+  if (Array.isArray(columnValues)) {
+    const col = columnValues.find(c => c.id === columnId);
+    return col?.text || null;
   }
+  return columnValues[columnId]?.text || null;
+}
 
-  const data = await response.json();
+function extractDateValue(columnValues: Record<string, ColumnValue> | ColumnValue[], columnId: string): string | null {
+  let value: string | null = null;
   
-  if (data.errors) {
-    console.error("Monday GraphQL errors:", data.errors);
-    return null;
+  if (Array.isArray(columnValues)) {
+    const col = columnValues.find(c => c.id === columnId);
+    value = col?.value || col?.text || null;
+  } else {
+    value = columnValues[columnId]?.value || columnValues[columnId]?.text || null;
   }
-
-  return data.data?.items?.[0] || null;
-}
-
-function extractColumnValue(item: MondayItem, columnId: string): string | null {
-  const column = item.column_values.find(c => c.id === columnId);
-  return column?.text || null;
-}
-
-function extractDateValue(item: MondayItem, columnId: string): string | null {
-  const column = item.column_values.find(c => c.id === columnId);
-  if (!column?.value) return null;
+  
+  if (!value) return null;
   
   try {
-    const parsed = JSON.parse(column.value);
+    const parsed = JSON.parse(value);
     return parsed.date || null;
   } catch {
-    return column.text || null;
+    // If it's not JSON, try to use the text value directly
+    return value;
   }
 }
 
-function extractTimeValue(item: MondayItem, columnId: string): string | null {
-  const column = item.column_values.find(c => c.id === columnId);
-  if (!column?.value) return null;
+function extractTimeValue(columnValues: Record<string, ColumnValue> | ColumnValue[], columnId: string): string | null {
+  let value: string | null = null;
+  
+  if (Array.isArray(columnValues)) {
+    const col = columnValues.find(c => c.id === columnId);
+    value = col?.value || col?.text || null;
+  } else {
+    value = columnValues[columnId]?.value || columnValues[columnId]?.text || null;
+  }
+  
+  if (!value) return null;
   
   try {
-    const parsed = JSON.parse(column.value);
+    const parsed = JSON.parse(value);
     return parsed.time || parsed.hour || null;
   } catch {
-    return column.text || null;
+    return value;
   }
 }
 
@@ -122,7 +99,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { boardId, pulseId: itemId } = event;
+    const { boardId, pulseId: itemId, pulseName: itemName } = event;
     
     if (!boardId || !itemId) {
       return new Response(JSON.stringify({ error: "Missing boardId or itemId" }), {
@@ -131,43 +108,33 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Get Monday API token
-    const mondayToken = Deno.env.get("MONDAY_API_TOKEN");
-    if (!mondayToken) {
-      console.error("MONDAY_API_TOKEN not configured");
-      return new Response(JSON.stringify({ error: "Server configuration error" }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    // Fetch full item from Monday
-    const item = await fetchMondayItem(boardId.toString(), itemId.toString(), mondayToken);
+    // Extract column values from webhook payload
+    // Monday can send column values in different formats depending on webhook config
+    const columnValues = event.columnValues || body.payload?.columnValues || {};
     
-    if (!item) {
-      // Return 500 so Monday retries
-      return new Response(JSON.stringify({ error: "Failed to fetch item from Monday" }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    // Extract field values
+    // Build appointment data from webhook payload
     const appointmentData = {
-      monday_item_id: item.id,
-      monday_board_id: boardId.toString(),
-      name: item.name,
-      status: extractColumnValue(item, COLUMN_MAPPING.STATUS_COLUMN_ID),
-      appointment_date: extractDateValue(item, COLUMN_MAPPING.DATE_COLUMN_ID),
-      appointment_time: extractTimeValue(item, COLUMN_MAPPING.TIME_COLUMN_ID),
-      assigned_rep: extractColumnValue(item, COLUMN_MAPPING.REP_COLUMN_ID),
-      location: extractColumnValue(item, COLUMN_MAPPING.LOCATION_COLUMN_ID),
-      call_center_notes: extractColumnValue(item, COLUMN_MAPPING.CALL_CENTER_NOTES_ID),
-      rep_notes: extractColumnValue(item, COLUMN_MAPPING.REP_NOTES_ID),
-      language: extractColumnValue(item, COLUMN_MAPPING.LANGUAGE_ID),
-      raw_monday: item,
+      monday_item_id: String(itemId),
+      monday_board_id: String(boardId),
+      name: itemName || event.itemName || null,
+      status: extractColumnText(columnValues, COLUMN_MAPPING.STATUS_COLUMN_ID) || event.value?.label?.text || null,
+      appointment_date: extractDateValue(columnValues, COLUMN_MAPPING.DATE_COLUMN_ID),
+      appointment_time: extractTimeValue(columnValues, COLUMN_MAPPING.TIME_COLUMN_ID),
+      assigned_rep: extractColumnText(columnValues, COLUMN_MAPPING.REP_COLUMN_ID),
+      location: extractColumnText(columnValues, COLUMN_MAPPING.LOCATION_COLUMN_ID),
+      call_center_notes: extractColumnText(columnValues, COLUMN_MAPPING.CALL_CENTER_NOTES_ID),
+      rep_notes: extractColumnText(columnValues, COLUMN_MAPPING.REP_NOTES_ID),
+      language: extractColumnText(columnValues, COLUMN_MAPPING.LANGUAGE_ID),
+      raw_monday: body,
       updated_at: new Date().toISOString(),
     };
+
+    // If this is a status change event, extract the new status
+    if (event.columnId === COLUMN_MAPPING.STATUS_COLUMN_ID && event.value?.label?.text) {
+      appointmentData.status = event.value.label.text;
+    }
+
+    console.log("Parsed appointment data:", JSON.stringify(appointmentData, null, 2));
 
     // Initialize Supabase client with service role
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
@@ -181,14 +148,14 @@ Deno.serve(async (req) => {
     const { data: existingAppointment } = await supabase
       .from("monday_appointments")
       .select("customer_id")
-      .eq("monday_item_id", item.id)
+      .eq("monday_item_id", String(itemId))
       .single();
 
     if (existingAppointment?.customer_id) {
       customerId = existingAppointment.customer_id;
-    } else if (item.name) {
+    } else if (appointmentData.name) {
       // Create a new customer from the appointment
-      const nameParts = item.name.split(" ");
+      const nameParts = appointmentData.name.split(" ");
       const firstName = nameParts[0] || "Unknown";
       const lastName = nameParts.slice(1).join(" ") || "Customer";
       
@@ -254,7 +221,7 @@ Deno.serve(async (req) => {
             scheduled_at: scheduledAt,
             type: "consultation",
             status: appointmentData.status?.toLowerCase() === "sold" ? "completed" : "scheduled",
-            notes: `Monday Item: ${item.name}\n${appointmentData.call_center_notes || ""}`,
+            notes: `Monday Item: ${appointmentData.name}\n${appointmentData.call_center_notes || ""}`,
           },
           {
             onConflict: "customer_id,scheduled_at",
@@ -263,9 +230,9 @@ Deno.serve(async (req) => {
         );
     }
 
-    console.log("Successfully processed Monday webhook for item:", item.id);
+    console.log("Successfully processed Monday webhook for item:", itemId);
 
-    return new Response(JSON.stringify({ success: true, itemId: item.id }), {
+    return new Response(JSON.stringify({ success: true, itemId }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
 
