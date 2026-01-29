@@ -57,6 +57,7 @@ import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { PieChart, Pie, Cell, ResponsiveContainer } from "recharts";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
+import { ConcentricStatusRings } from "@/components/customer/ConcentricStatusRings";
 
 interface Customer {
   id: string;
@@ -686,44 +687,82 @@ export default function CustomerRecord() {
           </div>
         </div>
 
-        {/* Progress Card with Donut Charts */}
+        {/* Concentric Status Rings */}
         {selectedProject && (
           <Card>
-            <CardContent className="py-4">
-              <div className="flex flex-col md:flex-row items-center justify-around gap-6">
-                <div className="flex items-center gap-4">
-                  <StatusDonut progress={installProgress} color="hsl(var(--primary))" label="Install" />
-                  <div className="text-left">
-                    <p className="text-sm font-medium">{selectedProject.install_status}</p>
-                    <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => openStatusDialog('install')}>
-                      <Edit className="w-3 h-3 mr-1" /> Update
-                    </Button>
-                  </div>
-                </div>
-                <Separator orientation="vertical" className="hidden md:block h-16" />
-                <div className="flex items-center gap-4">
-                  <StatusDonut progress={permittingProgress} color="hsl(168, 76%, 46%)" label="Permitting" />
-                  <div className="text-left">
-                    <p className="text-sm font-medium">{selectedProject.permitting_status}</p>
-                    <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => openStatusDialog('permitting')}>
-                      <Edit className="w-3 h-3 mr-1" /> Update
-                    </Button>
-                  </div>
-                </div>
-                <Separator orientation="vertical" className="hidden md:block h-16" />
-                <div className="flex items-center gap-4">
-                  <StatusDonut progress={fundingProgress} color="hsl(45, 93%, 47%)" label="Funding" />
-                  <div className="text-left">
-                    <p className="text-sm font-medium">{selectedProject.funding_milestone}</p>
-                    <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => openStatusDialog('funding')}>
-                      <Edit className="w-3 h-3 mr-1" /> Update
-                    </Button>
-                  </div>
-                </div>
-              </div>
+            <CardContent className="py-2">
+              <ConcentricStatusRings
+                installProgress={installProgress}
+                permittingProgress={permittingProgress}
+                fundingProgress={fundingProgress}
+                installStatus={selectedProject.install_status}
+                permittingStatus={selectedProject.permitting_status}
+                fundingStatus={selectedProject.funding_milestone}
+                onUpdateInstall={() => openStatusDialog('install')}
+                onUpdatePermitting={() => openStatusDialog('permitting')}
+                onUpdateFunding={() => openStatusDialog('funding')}
+              />
             </CardContent>
           </Card>
         )}
+
+        {/* Activity Feed - Now at Top */}
+        <Card className="mb-6">
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <MessageSquare className="w-5 h-5" />
+              Activity Feed / Project Chat
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Textarea
+                id="add-note-input"
+                placeholder="Add a note... Use @name to mention"
+                value={newNote}
+                onChange={(e) => setNewNote(e.target.value)}
+                className="min-h-[80px]"
+              />
+              <Button 
+                className="w-full gradient-valoa text-primary-foreground"
+                onClick={handleAddNote}
+                disabled={submitting || !newNote.trim()}
+              >
+                <Send className="w-4 h-4 mr-2" />
+                {submitting ? "Adding..." : "Add Note"}
+              </Button>
+            </div>
+
+            <Separator />
+
+            <ScrollArea className="h-[200px] pr-2">
+              {projectActivities.length === 0 ? (
+                <p className="text-center text-muted-foreground py-4">No activity yet</p>
+              ) : (
+                <div className="space-y-4">
+                  {projectActivities.map((activity) => (
+                    <div key={activity.id} className="flex gap-3">
+                      <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${activityColors[activity.activity_type] || activityColors.system}`}>
+                        {activityIcons[activity.activity_type] || activityIcons.system}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="font-medium text-sm">{activity.user_name || 'System'}</span>
+                          <span className="text-xs text-muted-foreground">
+                            {format(new Date(activity.created_at), 'MMM d, h:mm a')}
+                          </span>
+                        </div>
+                        <p className="text-sm text-muted-foreground break-words">
+                          {parseNoteContent(activity.content)}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </ScrollArea>
+          </CardContent>
+        </Card>
 
         <div className="grid lg:grid-cols-3 gap-6">
           {/* Main Content */}
@@ -914,12 +953,51 @@ export default function CustomerRecord() {
                             <span className="font-semibold">Equipment</span>
                           </div>
                         </AccordionTrigger>
-                        <AccordionContent className="space-y-2 pt-2 text-sm">
+                        <AccordionContent className="space-y-4 pt-2 text-sm">
                           {selectedProject.equipment && typeof selectedProject.equipment === 'object' ? (
                             <>
-                              {(selectedProject.equipment as Record<string, unknown>).panel && <div className="flex justify-between"><span className="text-muted-foreground">Panel</span><span className="font-medium">{String((selectedProject.equipment as Record<string, unknown>).panel)}</span></div>}
-                              {(selectedProject.equipment as Record<string, unknown>).inverter && <div className="flex justify-between"><span className="text-muted-foreground">Inverter</span><span className="font-medium">{String((selectedProject.equipment as Record<string, unknown>).inverter)}</span></div>}
-                              {(selectedProject.equipment as Record<string, unknown>).battery && <div className="flex justify-between"><span className="text-muted-foreground">Battery</span><span className="font-medium">{String((selectedProject.equipment as Record<string, unknown>).battery)}</span></div>}
+                              {/* Panels Section */}
+                              {(selectedProject.equipment as Record<string, unknown>).panel && (
+                                <div className="space-y-1">
+                                  <p className="font-medium text-muted-foreground">Panels</p>
+                                  <div className="pl-2 space-y-1">
+                                    <div className="flex justify-between"><span className="text-muted-foreground">Model</span><span className="font-medium">{String((selectedProject.equipment as Record<string, unknown>).panel)}</span></div>
+                                    {(selectedProject.equipment as Record<string, unknown>).panel_count && <div className="flex justify-between"><span className="text-muted-foreground">Count</span><span className="font-medium">{String((selectedProject.equipment as Record<string, unknown>).panel_count)}</span></div>}
+                                    {(selectedProject.equipment as Record<string, unknown>).panel_wattage && <div className="flex justify-between"><span className="text-muted-foreground">Wattage</span><span className="font-medium">{String((selectedProject.equipment as Record<string, unknown>).panel_wattage)}W</span></div>}
+                                  </div>
+                                </div>
+                              )}
+                              
+                              {/* Inverter Section */}
+                              {(selectedProject.equipment as Record<string, unknown>).inverter && (
+                                <div className="space-y-1">
+                                  <p className="font-medium text-muted-foreground">Inverter</p>
+                                  <div className="pl-2 space-y-1">
+                                    <div className="flex justify-between"><span className="text-muted-foreground">Model</span><span className="font-medium">{String((selectedProject.equipment as Record<string, unknown>).inverter)}</span></div>
+                                    {(selectedProject.equipment as Record<string, unknown>).inverter_count && <div className="flex justify-between"><span className="text-muted-foreground">Count</span><span className="font-medium">{String((selectedProject.equipment as Record<string, unknown>).inverter_count)}</span></div>}
+                                  </div>
+                                </div>
+                              )}
+                              
+                              {/* Battery Section */}
+                              {(selectedProject.equipment as Record<string, unknown>).battery && (
+                                <div className="space-y-1">
+                                  <p className="font-medium text-muted-foreground">Battery Storage</p>
+                                  <div className="pl-2 space-y-1">
+                                    <div className="flex justify-between"><span className="text-muted-foreground">Model</span><span className="font-medium">{String((selectedProject.equipment as Record<string, unknown>).battery)}</span></div>
+                                    {(selectedProject.equipment as Record<string, unknown>).battery_count && <div className="flex justify-between"><span className="text-muted-foreground">Count</span><span className="font-medium">{String((selectedProject.equipment as Record<string, unknown>).battery_count)}</span></div>}
+                                    {(selectedProject.equipment as Record<string, unknown>).battery_capacity && <div className="flex justify-between"><span className="text-muted-foreground">Capacity</span><span className="font-medium">{String((selectedProject.equipment as Record<string, unknown>).battery_capacity)} kWh</span></div>}
+                                    {(selectedProject.equipment as Record<string, unknown>).battery_manufacturer && <div className="flex justify-between"><span className="text-muted-foreground">Manufacturer</span><span className="font-medium">{String((selectedProject.equipment as Record<string, unknown>).battery_manufacturer)}</span></div>}
+                                  </div>
+                                </div>
+                              )}
+                              
+                              {/* Show message if no equipment */}
+                              {!(selectedProject.equipment as Record<string, unknown>).panel && 
+                               !(selectedProject.equipment as Record<string, unknown>).inverter && 
+                               !(selectedProject.equipment as Record<string, unknown>).battery && (
+                                <p className="text-muted-foreground">No equipment data</p>
+                              )}
                             </>
                           ) : (
                             <p className="text-muted-foreground">No equipment data</p>
@@ -1205,63 +1283,6 @@ export default function CustomerRecord() {
               </CardContent>
             </Card>
 
-            {/* Activity Feed */}
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="flex items-center gap-2 text-lg">
-                  <MessageSquare className="w-5 h-5" />
-                  Activity Feed
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Textarea
-                    id="add-note-input"
-                    placeholder="Add a note... Use @name to mention"
-                    value={newNote}
-                    onChange={(e) => setNewNote(e.target.value)}
-                    className="min-h-[80px]"
-                  />
-                  <Button 
-                    className="w-full gradient-valoa text-primary-foreground"
-                    onClick={handleAddNote}
-                    disabled={submitting || !newNote.trim()}
-                  >
-                    <Send className="w-4 h-4 mr-2" />
-                    {submitting ? "Adding..." : "Add Note"}
-                  </Button>
-                </div>
-
-                <Separator />
-
-                <ScrollArea className="h-[300px] pr-2">
-                  {projectActivities.length === 0 ? (
-                    <p className="text-center text-muted-foreground py-4">No activity yet</p>
-                  ) : (
-                    <div className="space-y-4">
-                      {projectActivities.map((activity) => (
-                        <div key={activity.id} className="flex gap-3">
-                          <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${activityColors[activity.activity_type] || activityColors.system}`}>
-                            {activityIcons[activity.activity_type] || activityIcons.system}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 mb-1">
-                              <span className="font-medium text-sm">{activity.user_name || 'System'}</span>
-                              <span className="text-xs text-muted-foreground">
-                                {format(new Date(activity.created_at), 'MMM d, h:mm a')}
-                              </span>
-                            </div>
-                            <p className="text-sm text-muted-foreground break-words">
-                              {parseNoteContent(activity.content)}
-                            </p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </ScrollArea>
-              </CardContent>
-            </Card>
           </div>
         </div>
       </div>

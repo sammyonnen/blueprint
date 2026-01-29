@@ -158,7 +158,7 @@ export function SalesOrgManagement() {
                 Add Sales Org
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
+            <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto" aria-describedby={undefined}>
               <DialogHeader>
                 <DialogTitle>{editingOrg ? "Edit Sales Org" : "Add Sales Org"}</DialogTitle>
               </DialogHeader>
