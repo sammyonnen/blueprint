@@ -20,6 +20,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { isActiveProject, ACTIVE_PROJECT_CUTOFF_DATE } from "@/lib/projectFilters";
 import { differenceInDays } from "date-fns";
+import { CollapsibleSection } from "@/components/shared/CollapsibleSection";
 
 // Funding milestone definitions
 const LIGHTREACH_MILESTONES = [
@@ -199,25 +200,19 @@ export default function Funding() {
     }
   };
 
-  // Milestone section with table layout
+  // Collapsible table section
   const MilestoneTableSection = ({ 
     milestone, 
-    projectList, 
-    milestones 
+    projectList
   }: { 
     milestone: string;
     projectList: ProjectWithCustomer[];
-    milestones: string[];
   }) => {
     const milestoneProjects = projectList.filter(p => p.funding_milestone === milestone);
     if (milestoneProjects.length === 0) return null;
     
     return (
-      <div className="space-y-3">
-        <div className="flex items-center justify-between p-3 rounded-lg bg-muted border border-border">
-          <h4 className="font-medium">{milestone}</h4>
-          <Badge variant="secondary">{milestoneProjects.length}</Badge>
-        </div>
+      <CollapsibleSection title={milestone} count={milestoneProjects.length}>
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
@@ -276,7 +271,7 @@ export default function Funding() {
             </TableBody>
           </Table>
         </div>
-      </div>
+      </CollapsibleSection>
     );
   };
 
@@ -390,7 +385,6 @@ export default function Funding() {
                     key={milestone} 
                     milestone={milestone} 
                     projectList={lightreachProjects}
-                    milestones={LIGHTREACH_MILESTONES}
                   />
                 ))}
                 {lightreachProjects.length === 0 && (
@@ -415,7 +409,6 @@ export default function Funding() {
                     key={milestone} 
                     milestone={milestone} 
                     projectList={enfinProjects}
-                    milestones={ENFIN_MILESTONES}
                   />
                 ))}
                 {enfinProjects.length === 0 && (
@@ -440,7 +433,6 @@ export default function Funding() {
                     key={milestone} 
                     milestone={milestone} 
                     projectList={cashProjects}
-                    milestones={CASH_MILESTONES}
                   />
                 ))}
                 {cashProjects.length === 0 && (
@@ -479,7 +471,7 @@ export default function Funding() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="flex justify-end gap-3">
+            <div className="flex justify-end gap-3 pt-4">
               <Button variant="outline" onClick={() => setStatusDialogOpen(false)}>
                 Cancel
               </Button>

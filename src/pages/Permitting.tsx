@@ -30,25 +30,21 @@ import {
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { 
   Search, 
   Building2, 
   Phone, 
   Mail, 
   Clock,
-  CheckCircle2,
-  AlertTriangle,
-  FileText,
   Plus,
-  ArrowUpDown,
-  ArrowUp,
-  ArrowDown,
   Edit
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { isActiveProject, ACTIVE_PROJECT_CUTOFF_DATE } from "@/lib/projectFilters";
 import { UTILITY_STATUS_OPTIONS } from "@/lib/constants";
+import { CollapsibleSection } from "@/components/shared/CollapsibleSection";
 
 type PermittingStatus = 
   | 'Verify Approved System Size'
@@ -123,9 +119,6 @@ interface AHJRecord {
   notes: string | null;
 }
 
-type SortField = 'name' | 'city' | 'state' | 'status';
-type SortDirection = 'asc' | 'desc';
-
 export default function Permitting() {
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -135,8 +128,6 @@ export default function Permitting() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [ahjRecords, setAhjRecords] = useState<AHJRecord[]>([]);
   const [loading, setLoading] = useState(true);
-  const [sortField, setSortField] = useState<SortField>('name');
-  const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
   
   // Status update dialog state
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
@@ -216,12 +207,6 @@ export default function Permitting() {
       setLoading(false);
     }
   };
-
-  // Group projects by permitting status
-  const projectsByStatus = PERMITTING_STATUS_SEQUENCE.reduce((acc, status) => {
-    acc[status] = projects.filter(p => p.permitting_status === status);
-    return acc;
-  }, {} as Record<PermittingStatus, typeof projects>);
 
   // Filter AHJ records
   const filteredAHJ = ahjRecords.filter(ahj => {
@@ -320,7 +305,7 @@ export default function Permitting() {
     setStatusDialogOpen(true);
   };
 
-  // Milestone section with table layout - columns: Utility, Utility Status, Full Address, County, Install Milestone
+  // Collapsible table section with customer name as first column
   const PermittingTableSection = ({ 
     status, 
     projectList
@@ -332,15 +317,12 @@ export default function Permitting() {
     if (statusProjects.length === 0) return null;
     
     return (
-      <div className="space-y-3">
-        <div className="flex items-center justify-between p-3 rounded-lg bg-muted border border-border">
-          <h4 className="font-medium">{status}</h4>
-          <Badge variant="secondary">{statusProjects.length}</Badge>
-        </div>
+      <CollapsibleSection title={status} count={statusProjects.length}>
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead>Customer Name</TableHead>
                 <TableHead>Utility</TableHead>
                 <TableHead>Utility Status</TableHead>
                 <TableHead>Full Address</TableHead>
@@ -360,6 +342,14 @@ export default function Permitting() {
                 return (
                   <TableRow key={project.id}>
                     <TableCell>
+                      <button
+                        onClick={() => navigate(`/customers/${project.customer_id}`)}
+                        className="font-medium hover:text-valoa-teal transition-colors text-left"
+                      >
+                        {project.customer?.first_name} {project.customer?.last_name}
+                      </button>
+                    </TableCell>
+                    <TableCell>
                       <span className="font-medium">
                         {project.utility_company_name || '-'}
                       </span>
@@ -370,12 +360,7 @@ export default function Permitting() {
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      <button
-                        onClick={() => navigate(`/customers/${project.customer_id}`)}
-                        className="text-left hover:text-valoa-teal transition-colors"
-                      >
-                        {fullAddress || '-'}
-                      </button>
+                      <span className="text-sm">{fullAddress || '-'}</span>
                     </TableCell>
                     <TableCell>
                       {project.ahj?.county || '-'}
@@ -400,7 +385,7 @@ export default function Permitting() {
             </TableBody>
           </Table>
         </div>
-      </div>
+      </CollapsibleSection>
     );
   };
 
@@ -455,7 +440,7 @@ export default function Permitting() {
             </Card>
           </TabsContent>
 
-          {/* AHJ Database */}
+          {/* AHJ Database - List on left, details on right */}
           <TabsContent value="ahj" className="space-y-4">
             <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
               <div className="relative max-w-md flex-1">
@@ -586,76 +571,130 @@ export default function Permitting() {
               </Dialog>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredAHJ.map((ahj) => (
-                <Card 
-                  key={ahj.id} 
-                  className={`hover:border-valoa-teal/50 transition-colors cursor-pointer ${selectedAHJ?.id === ahj.id ? 'border-valoa-teal' : ''}`}
-                  onClick={() => setSelectedAHJ(selectedAHJ?.id === ahj.id ? null : ahj)}
-                >
-                  <CardContent className="p-4">
-                    <div className="flex items-start justify-between mb-3">
-                      <div className="flex items-center gap-2">
-                        <Building2 className="w-5 h-5 text-valoa-teal" />
-                        <div>
-                          <h3 className="font-medium">{ahj.city}</h3>
-                          <p className="text-sm text-muted-foreground">{ahj.county} County, {ahj.state}</p>
+            {/* AHJ List on Left, Details on Right */}
+            <div className="grid lg:grid-cols-3 gap-6">
+              {/* City List */}
+              <Card className="lg:col-span-1">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-lg">Cities</CardTitle>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <ScrollArea className="h-[500px]">
+                    <div className="space-y-1 p-3">
+                      {filteredAHJ.map((ahj) => (
+                        <button
+                          key={ahj.id}
+                          onClick={() => setSelectedAHJ(ahj)}
+                          className={`w-full text-left px-3 py-2 rounded-lg transition-colors ${
+                            selectedAHJ?.id === ahj.id 
+                              ? 'bg-valoa-teal/20 text-valoa-teal' 
+                              : 'hover:bg-muted'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <p className="font-medium">{ahj.city}</p>
+                              <p className="text-xs text-muted-foreground">{ahj.county} County</p>
+                            </div>
+                            <Badge className={`text-xs ${getComplianceColor(ahj.compliance_status)}`}>
+                              {ahj.compliance_status || 'unknown'}
+                            </Badge>
+                          </div>
+                        </button>
+                      ))}
+                      {filteredAHJ.length === 0 && (
+                        <p className="text-center text-muted-foreground py-8">No AHJ records found</p>
+                      )}
+                    </div>
+                  </ScrollArea>
+                </CardContent>
+              </Card>
+
+              {/* Details Panel */}
+              <Card className="lg:col-span-2">
+                <CardHeader>
+                  <CardTitle className="text-lg">
+                    {selectedAHJ ? `${selectedAHJ.city}, ${selectedAHJ.state}` : 'Select a City'}
+                  </CardTitle>
+                  {selectedAHJ && (
+                    <CardDescription>{selectedAHJ.county} County</CardDescription>
+                  )}
+                </CardHeader>
+                <CardContent>
+                  {selectedAHJ ? (
+                    <div className="space-y-6">
+                      {/* Contact Info */}
+                      <div className="grid sm:grid-cols-2 gap-4">
+                        <div className="space-y-3">
+                          <h4 className="font-medium text-sm text-muted-foreground">Contact Information</h4>
+                          {selectedAHJ.contact_name && (
+                            <div className="flex items-center gap-2 text-sm">
+                              <Building2 className="w-4 h-4 text-muted-foreground" />
+                              <span>{selectedAHJ.contact_name}</span>
+                            </div>
+                          )}
+                          {selectedAHJ.contact_phone && (
+                            <div className="flex items-center gap-2 text-sm">
+                              <Phone className="w-4 h-4 text-muted-foreground" />
+                              <span>{selectedAHJ.contact_phone}</span>
+                            </div>
+                          )}
+                          {selectedAHJ.contact_email && (
+                            <div className="flex items-center gap-2 text-sm">
+                              <Mail className="w-4 h-4 text-muted-foreground" />
+                              <span>{selectedAHJ.contact_email}</span>
+                            </div>
+                          )}
+                          {!selectedAHJ.contact_name && !selectedAHJ.contact_phone && !selectedAHJ.contact_email && (
+                            <p className="text-sm text-muted-foreground">No contact information</p>
+                          )}
+                        </div>
+                        <div className="space-y-3">
+                          <h4 className="font-medium text-sm text-muted-foreground">Permit Details</h4>
+                          {selectedAHJ.average_permit_days && (
+                            <div className="flex items-center gap-2 text-sm">
+                              <Clock className="w-4 h-4 text-muted-foreground" />
+                              <span>Average {selectedAHJ.average_permit_days} days</span>
+                            </div>
+                          )}
+                          <Badge className={getComplianceColor(selectedAHJ.compliance_status)}>
+                            {selectedAHJ.compliance_status || 'unknown'}
+                          </Badge>
                         </div>
                       </div>
-                      <Badge className={getComplianceColor(ahj.compliance_status)}>
-                        {ahj.compliance_status || 'unknown'}
-                      </Badge>
+
+                      {/* Requirements */}
+                      {selectedAHJ.inspection_requirements && (
+                        <div className="space-y-2">
+                          <h4 className="font-medium text-sm text-muted-foreground">Inspection Requirements</h4>
+                          <p className="text-sm bg-muted p-3 rounded-lg">{selectedAHJ.inspection_requirements}</p>
+                        </div>
+                      )}
+
+                      {selectedAHJ.licensing_rules && (
+                        <div className="space-y-2">
+                          <h4 className="font-medium text-sm text-muted-foreground">Licensing Rules</h4>
+                          <p className="text-sm bg-muted p-3 rounded-lg">{selectedAHJ.licensing_rules}</p>
+                        </div>
+                      )}
+
+                      {selectedAHJ.notes && (
+                        <div className="space-y-2">
+                          <h4 className="font-medium text-sm text-muted-foreground">Notes</h4>
+                          <p className="text-sm bg-muted p-3 rounded-lg">{selectedAHJ.notes}</p>
+                        </div>
+                      )}
                     </div>
-
-                    {selectedAHJ?.id === ahj.id && (
-                      <div className="space-y-3 mt-4 pt-4 border-t">
-                        {ahj.contact_name && (
-                          <div className="flex items-center gap-2 text-sm">
-                            <span className="font-medium">{ahj.contact_name}</span>
-                          </div>
-                        )}
-                        {ahj.contact_phone && (
-                          <div className="flex items-center gap-2 text-sm">
-                            <Phone className="w-4 h-4 text-muted-foreground" />
-                            <span>{ahj.contact_phone}</span>
-                          </div>
-                        )}
-                        {ahj.contact_email && (
-                          <div className="flex items-center gap-2 text-sm">
-                            <Mail className="w-4 h-4 text-muted-foreground" />
-                            <span>{ahj.contact_email}</span>
-                          </div>
-                        )}
-                        {ahj.average_permit_days && (
-                          <div className="flex items-center gap-2 text-sm">
-                            <Clock className="w-4 h-4 text-muted-foreground" />
-                            <span>Avg {ahj.average_permit_days} days for permit</span>
-                          </div>
-                        )}
-                        {ahj.inspection_requirements && (
-                          <div className="text-sm">
-                            <p className="font-medium mb-1">Inspection Requirements:</p>
-                            <p className="text-muted-foreground">{ahj.inspection_requirements}</p>
-                          </div>
-                        )}
-                        {ahj.notes && (
-                          <div className="text-sm">
-                            <p className="font-medium mb-1">Notes:</p>
-                            <p className="text-muted-foreground">{ahj.notes}</p>
-                          </div>
-                        )}
+                  ) : (
+                    <div className="flex items-center justify-center h-64 text-muted-foreground">
+                      <div className="text-center">
+                        <Building2 className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                        <p>Select a city from the list to view details</p>
                       </div>
-                    )}
-                  </CardContent>
-                </Card>
-              ))}
-
-              {filteredAHJ.length === 0 && (
-                <div className="col-span-full text-center py-12 text-muted-foreground">
-                  <Building2 className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                  <p>No AHJ records found</p>
-                </div>
-              )}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
             </div>
           </TabsContent>
         </Tabs>
@@ -670,7 +709,7 @@ export default function Permitting() {
           <div className="space-y-4">
             {selectedProject && (
               <p className="text-muted-foreground">
-                {selectedProject.address || selectedProject.customer?.address}
+                {selectedProject.customer?.first_name} {selectedProject.customer?.last_name} - {selectedProject.address || selectedProject.customer?.address}
               </p>
             )}
             <div className="space-y-2">
