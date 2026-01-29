@@ -687,29 +687,33 @@ export default function CustomerRecord() {
           </div>
         </div>
 
-        {/* Status Rings + Activity Feed - Side by Side */}
-        <div className="grid lg:grid-cols-2 gap-6">
-          {/* Concentric Status Rings */}
-          {selectedProject && (
-            <Card>
-              <CardContent className="py-2">
-                <ConcentricStatusRings
-                  installProgress={installProgress}
-                  permittingProgress={permittingProgress}
-                  fundingProgress={fundingProgress}
-                  installStatus={selectedProject.install_status}
-                  permittingStatus={selectedProject.permitting_status}
-                  fundingStatus={selectedProject.funding_milestone}
-                  onUpdateInstall={() => openStatusDialog('install')}
-                  onUpdatePermitting={() => openStatusDialog('permitting')}
-                  onUpdateFunding={() => openStatusDialog('funding')}
-                />
-              </CardContent>
-            </Card>
-          )}
+        {/* Status Rings - Full Width Focal Point */}
+        {selectedProject && (
+          <Card className="border-2 border-valoa-teal/20">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-lg font-semibold">Project Status</CardTitle>
+            </CardHeader>
+            <CardContent className="pt-0">
+              <ConcentricStatusRings
+                installProgress={installProgress}
+                permittingProgress={permittingProgress}
+                fundingProgress={fundingProgress}
+                installStatus={selectedProject.install_status}
+                permittingStatus={selectedProject.permitting_status}
+                fundingStatus={selectedProject.funding_milestone}
+                onUpdateInstall={() => openStatusDialog('install')}
+                onUpdatePermitting={() => openStatusDialog('permitting')}
+                onUpdateFunding={() => openStatusDialog('funding')}
+              />
+            </CardContent>
+          </Card>
+        )}
 
-          {/* Activity Feed - Side by side with status rings */}
-          <Card>
+        {/* Activity Feed - Full Width Below */}
+        <div className="grid lg:grid-cols-2 gap-6">
+
+          {/* Activity Feed */}
+          <Card className="lg:col-span-2">
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2 text-lg">
                 <MessageSquare className="w-5 h-5" />
@@ -717,52 +721,52 @@ export default function CustomerRecord() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Textarea
-                  id="add-note-input"
-                  placeholder="Add a note... Use @name to mention"
-                  value={newNote}
-                  onChange={(e) => setNewNote(e.target.value)}
-                  className="min-h-[80px]"
-                />
-                <Button 
-                  className="w-full gradient-valoa text-primary-foreground"
-                  onClick={handleAddNote}
-                  disabled={submitting || !newNote.trim()}
-                >
-                  <Send className="w-4 h-4 mr-2" />
-                  {submitting ? "Adding..." : "Add Note"}
-                </Button>
-              </div>
+              <div className="grid lg:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Textarea
+                    id="add-note-input"
+                    placeholder="Add a note... Use @name to mention"
+                    value={newNote}
+                    onChange={(e) => setNewNote(e.target.value)}
+                    className="min-h-[100px]"
+                  />
+                  <Button 
+                    className="w-full gradient-valoa text-primary-foreground"
+                    onClick={handleAddNote}
+                    disabled={submitting || !newNote.trim()}
+                  >
+                    <Send className="w-4 h-4 mr-2" />
+                    {submitting ? "Adding..." : "Add Note"}
+                  </Button>
+                </div>
 
-              <Separator />
-
-              <ScrollArea className="h-[200px] pr-2">
-                {projectActivities.length === 0 ? (
-                  <p className="text-center text-muted-foreground py-4">No activity yet</p>
-                ) : (
-                  <div className="space-y-4">
-                    {projectActivities.map((activity) => (
-                      <div key={activity.id} className="flex gap-3">
-                        <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${activityColors[activity.activity_type] || activityColors.system}`}>
-                          {activityIcons[activity.activity_type] || activityIcons.system}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 mb-1">
-                            <span className="font-medium text-sm">{activity.user_name || 'System'}</span>
-                            <span className="text-xs text-muted-foreground">
-                              {format(new Date(activity.created_at), 'MMM d, h:mm a')}
-                            </span>
+                <ScrollArea className="h-[160px] pr-2 border rounded-lg p-3">
+                  {projectActivities.length === 0 ? (
+                    <p className="text-center text-muted-foreground py-4">No activity yet</p>
+                  ) : (
+                    <div className="space-y-4">
+                      {projectActivities.map((activity) => (
+                        <div key={activity.id} className="flex gap-3">
+                          <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${activityColors[activity.activity_type] || activityColors.system}`}>
+                            {activityIcons[activity.activity_type] || activityIcons.system}
                           </div>
-                          <p className="text-sm text-muted-foreground break-words">
-                            {parseNoteContent(activity.content)}
-                          </p>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 mb-1">
+                              <span className="font-medium text-sm">{activity.user_name || 'System'}</span>
+                              <span className="text-xs text-muted-foreground">
+                                {format(new Date(activity.created_at), 'MMM d, h:mm a')}
+                              </span>
+                            </div>
+                            <p className="text-sm text-muted-foreground break-words">
+                              {parseNoteContent(activity.content)}
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </ScrollArea>
+                      ))}
+                    </div>
+                  )}
+                </ScrollArea>
+              </div>
             </CardContent>
           </Card>
         </div>
