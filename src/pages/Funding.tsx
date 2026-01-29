@@ -21,7 +21,7 @@ import { isActiveProject, ACTIVE_PROJECT_CUTOFF_DATE } from "@/lib/projectFilter
 
 // Funding milestone definitions
 const LIGHTREACH_MILESTONES = [
-  'Intake', 'Ready for NTP', 'Submitted for NTP', 'Pending Install', 
+  'Intake', 'Ready for NTP Submission', 'Submitted for NTP', 'Pending Install', 
   'Submit Install Package (M2)', 'Install Package Submitted', 
   'Pending PTO', 'Submit Activation Package (M3)', 'Activation Package Submitted', 'Complete'
 ];
@@ -31,8 +31,9 @@ const ENFIN_MILESTONES = [
   'M2 Submitted', 'Ready for M3', 'M3 Submitted', 'M3 Complete'
 ];
 
+// Cash: 60% at sale, 30% ready for install, 10% at PTO
 const CASH_MILESTONES = [
-  '70% Due', 'Pending Install', '20% Due', 'Pending PTO', '10% Due', 'Complete'
+  '60% Due (Sale)', 'Pending Install', '30% Due (Ready for Install)', 'Pending PTO', '10% Due (PTO)', 'Complete'
 ];
 
 interface ProjectWithCustomer {
