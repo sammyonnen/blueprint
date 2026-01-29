@@ -34,6 +34,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { DataImportCard } from "@/components/admin/DataImportCard";
 import { AHJImportCard } from "@/components/admin/AHJImportCard";
+import { MondayAppointmentsImport } from "@/components/admin/MondayAppointmentsImport";
 import { SalesRepManagement } from "@/components/admin/SalesRepManagement";
 import { SalesOrgManagement } from "@/components/admin/SalesOrgManagement";
 import { useToast } from "@/hooks/use-toast";
@@ -1052,6 +1053,7 @@ export default function Admin() {
               <DataImportCard />
               <AHJImportCard />
             </div>
+            <MondayAppointmentsImport />
           </TabsContent>
 
           {/* Sales Management Tab */}
