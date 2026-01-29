@@ -725,136 +725,81 @@ export default function Permitting() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              {/* AHJ List */}
-              <div className="lg:col-span-1 space-y-2 max-h-[600px] overflow-y-auto">
-                {filteredAHJ.map((ahj) => (
-                  <Card 
-                    key={ahj.id}
-                    className={`cursor-pointer transition-all hover:border-valoa-teal/50 ${
-                      selectedAHJ?.id === ahj.id ? 'border-valoa-teal' : ''
-                    }`}
-                    onClick={() => setSelectedAHJ(ahj)}
-                  >
-                    <CardContent className="p-4">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="font-medium">{ahj.city}</p>
-                          <p className="text-sm text-muted-foreground">{ahj.county} County</p>
-                        </div>
+            {/* AHJ Table View */}
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>City</TableHead>
+                    <TableHead>County</TableHead>
+                    <TableHead>State</TableHead>
+                    <TableHead>Contact</TableHead>
+                    <TableHead>Phone</TableHead>
+                    <TableHead>Email</TableHead>
+                    <TableHead className="text-center">Avg Days</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Inspection Requirements</TableHead>
+                    <TableHead>Licensing Rules</TableHead>
+                    <TableHead>Notes</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredAHJ.map((ahj) => (
+                    <TableRow key={ahj.id}>
+                      <TableCell className="font-medium">{ahj.city}</TableCell>
+                      <TableCell>{ahj.county}</TableCell>
+                      <TableCell>{ahj.state}</TableCell>
+                      <TableCell>{ahj.contact_name || '-'}</TableCell>
+                      <TableCell>
+                        {ahj.contact_phone ? (
+                          <a href={`tel:${ahj.contact_phone}`} className="hover:text-primary flex items-center gap-1">
+                            <Phone className="w-3 h-3" />
+                            {ahj.contact_phone}
+                          </a>
+                        ) : '-'}
+                      </TableCell>
+                      <TableCell>
+                        {ahj.contact_email ? (
+                          <a href={`mailto:${ahj.contact_email}`} className="hover:text-primary flex items-center gap-1">
+                            <Mail className="w-3 h-3" />
+                            {ahj.contact_email}
+                          </a>
+                        ) : '-'}
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <Badge variant="secondary">{ahj.average_permit_days || '-'}</Badge>
+                      </TableCell>
+                      <TableCell>
                         <Badge className={getComplianceColor(ahj.compliance_status)}>
                           {ahj.compliance_status || 'pending'}
                         </Badge>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-                {filteredAHJ.length === 0 && (
-                  <p className="text-center text-muted-foreground py-8">No AHJ records found</p>
-                )}
-              </div>
-
-              {/* AHJ Detail */}
-              <div className="lg:col-span-2">
-                {selectedAHJ ? (
-                  <Card>
-                    <CardHeader>
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <CardTitle className="flex items-center gap-2">
-                            <Building2 className="w-5 h-5 text-valoa-teal" />
-                            {selectedAHJ.city}
-                          </CardTitle>
-                          <CardDescription>
-                            {selectedAHJ.county} County, {selectedAHJ.state}
-                          </CardDescription>
-                        </div>
-                        <Badge className={getComplianceColor(selectedAHJ.compliance_status)}>
-                          {selectedAHJ.compliance_status || 'pending'}
-                        </Badge>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="space-y-6">
-                      {/* Contact Info */}
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="flex items-center gap-3">
-                          <div className="p-2 rounded-lg bg-muted">
-                            <Phone className="w-4 h-4 text-muted-foreground" />
-                          </div>
-                          <div>
-                            <p className="text-sm text-muted-foreground">Phone</p>
-                            <p className="font-medium">{selectedAHJ.contact_phone || 'Not provided'}</p>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-3">
-                          <div className="p-2 rounded-lg bg-muted">
-                            <Mail className="w-4 h-4 text-muted-foreground" />
-                          </div>
-                          <div>
-                            <p className="text-sm text-muted-foreground">Email</p>
-                            <p className="font-medium">{selectedAHJ.contact_email || 'Not provided'}</p>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Stats */}
-                      <div className="grid grid-cols-3 gap-4">
-                        <div className="p-4 rounded-lg bg-muted/50 text-center">
-                          <Clock className="w-5 h-5 mx-auto mb-2 text-valoa-teal" />
-                          <p className="text-2xl font-bold">{selectedAHJ.average_permit_days || '-'}</p>
-                          <p className="text-xs text-muted-foreground">Avg Permit Days</p>
-                        </div>
-                        <div className="p-4 rounded-lg bg-muted/50 text-center">
-                          <FileText className="w-5 h-5 mx-auto mb-2 text-valoa-gold" />
-                          <p className="text-lg font-bold truncate">{selectedAHJ.contact_name || 'N/A'}</p>
-                          <p className="text-xs text-muted-foreground">Contact</p>
-                        </div>
-                        <div className="p-4 rounded-lg bg-muted/50 text-center">
-                          {selectedAHJ.compliance_status === 'compliant' ? (
-                            <CheckCircle2 className="w-5 h-5 mx-auto mb-2 text-green-500" />
-                          ) : (
-                            <AlertTriangle className="w-5 h-5 mx-auto mb-2 text-valoa-orange" />
-                          )}
-                          <p className="text-lg font-bold capitalize">{selectedAHJ.compliance_status || 'pending'}</p>
-                          <p className="text-xs text-muted-foreground">Status</p>
-                        </div>
-                      </div>
-
-                      {/* Requirements */}
-                      <div className="space-y-4">
-                        <div>
-                          <Label className="text-muted-foreground">Inspection Requirements</Label>
-                          <p className="mt-1">{selectedAHJ.inspection_requirements || 'Not specified'}</p>
-                        </div>
-                        <div>
-                          <Label className="text-muted-foreground">Licensing Rules</Label>
-                          <p className="mt-1">{selectedAHJ.licensing_rules || 'Not specified'}</p>
-                        </div>
-                        {selectedAHJ.notes && (
-                          <div>
-                            <Label className="text-muted-foreground">Notes</Label>
-                            <p className="mt-1">{selectedAHJ.notes}</p>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="flex gap-2">
-                        <Button variant="outline">Edit Record</Button>
-                        <Button variant="outline">View Projects</Button>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ) : (
-                  <Card className="h-full flex items-center justify-center min-h-[400px]">
-                    <CardContent className="text-center">
-                      <Building2 className="w-12 h-12 mx-auto mb-4 text-muted-foreground" />
-                      <p className="text-muted-foreground">
-                        Select a city to view AHJ details
-                      </p>
-                    </CardContent>
-                  </Card>
-                )}
-              </div>
+                      </TableCell>
+                      <TableCell className="max-w-[200px]">
+                        <p className="text-sm truncate" title={ahj.inspection_requirements || ''}>
+                          {ahj.inspection_requirements || '-'}
+                        </p>
+                      </TableCell>
+                      <TableCell className="max-w-[200px]">
+                        <p className="text-sm truncate" title={ahj.licensing_rules || ''}>
+                          {ahj.licensing_rules || '-'}
+                        </p>
+                      </TableCell>
+                      <TableCell className="max-w-[200px]">
+                        <p className="text-sm truncate" title={ahj.notes || ''}>
+                          {ahj.notes || '-'}
+                        </p>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                  {filteredAHJ.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={11} className="text-center text-muted-foreground py-8">
+                        No AHJ records found
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
             </div>
           </TabsContent>
         </Tabs>
