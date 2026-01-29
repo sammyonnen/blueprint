@@ -864,6 +864,104 @@ export type Database = {
         }
         Relationships: []
       }
+      sales_orgs: {
+        Row: {
+          created_at: string | null
+          documentation_url: string | null
+          id: string
+          is_active: boolean | null
+          manager_email: string | null
+          manager_name: string | null
+          manager_phone: string | null
+          market: string | null
+          name: string
+          payment_schedule: string | null
+          redline: number | null
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          documentation_url?: string | null
+          id?: string
+          is_active?: boolean | null
+          manager_email?: string | null
+          manager_name?: string | null
+          manager_phone?: string | null
+          market?: string | null
+          name: string
+          payment_schedule?: string | null
+          redline?: number | null
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          documentation_url?: string | null
+          id?: string
+          is_active?: boolean | null
+          manager_email?: string | null
+          manager_name?: string | null
+          manager_phone?: string | null
+          market?: string | null
+          name?: string
+          payment_schedule?: string | null
+          redline?: number | null
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
+      sales_reps: {
+        Row: {
+          created_at: string | null
+          documentation_url: string | null
+          email: string | null
+          id: string
+          is_active: boolean | null
+          market: string | null
+          name: string
+          phone: string | null
+          redline: number | null
+          rep_type: string
+          sales_org_id: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          documentation_url?: string | null
+          email?: string | null
+          id?: string
+          is_active?: boolean | null
+          market?: string | null
+          name: string
+          phone?: string | null
+          redline?: number | null
+          rep_type?: string
+          sales_org_id?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          documentation_url?: string | null
+          email?: string | null
+          id?: string
+          is_active?: boolean | null
+          market?: string | null
+          name?: string
+          phone?: string | null
+          redline?: number | null
+          rep_type?: string
+          sales_org_id?: string | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sales_reps_sales_org_id_fkey"
+            columns: ["sales_org_id"]
+            isOneToOne: false
+            referencedRelation: "sales_orgs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       service_cases: {
         Row: {
           assigned_to_id: string | null

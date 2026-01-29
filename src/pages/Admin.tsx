@@ -28,10 +28,14 @@ import {
   Clock,
   Check,
   X,
-  Upload
+  Upload,
+  Building2
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { DataImportCard } from "@/components/admin/DataImportCard";
+import { AHJImportCard } from "@/components/admin/AHJImportCard";
+import { SalesRepManagement } from "@/components/admin/SalesRepManagement";
+import { SalesOrgManagement } from "@/components/admin/SalesOrgManagement";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { format } from "date-fns";
@@ -552,6 +556,10 @@ export default function Admin() {
               <Upload className="w-4 h-4" />
               <span className="hidden sm:inline">Data Import</span>
             </TabsTrigger>
+            <TabsTrigger value="sales-management" className="flex items-center gap-2">
+              <Building2 className="w-4 h-4" />
+              <span className="hidden sm:inline">Sales Mgmt</span>
+            </TabsTrigger>
           </TabsList>
 
           {/* Access Requests Tab */}
@@ -1040,7 +1048,16 @@ export default function Admin() {
 
           {/* Data Import Tab */}
           <TabsContent value="data-import" className="space-y-4">
-            <DataImportCard />
+            <div className="grid lg:grid-cols-2 gap-6">
+              <DataImportCard />
+              <AHJImportCard />
+            </div>
+          </TabsContent>
+
+          {/* Sales Management Tab */}
+          <TabsContent value="sales-management" className="space-y-6">
+            <SalesOrgManagement />
+            <SalesRepManagement />
           </TabsContent>
         </Tabs>
       </div>

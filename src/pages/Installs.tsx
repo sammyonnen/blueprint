@@ -38,14 +38,18 @@ import {
   LayoutGrid, 
   List,
   Loader2,
-  Plus
+  Plus,
+  ChevronLeft,
+  ChevronRight,
+  ArrowUpDown,
+  Filter
 } from "lucide-react";
 import { format, differenceInDays } from "date-fns";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
-import { isActiveProject, ACTIVE_PROJECT_CUTOFF_DATE } from "@/lib/projectFilters";
+import { ACTIVE_PROJECT_CUTOFF_DATE } from "@/lib/projectFilters";
 
 const EVENT_TYPES = [
   "Site Survey",
@@ -101,6 +105,14 @@ export default function Installs() {
   const [addInstallOpen, setAddInstallOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  
+  // Pagination
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 50;
+  
+  // Sorting
+  const [sortField, setSortField] = useState<'name' | 'address' | 'status' | 'days'>('name');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
   
   // Data
   const [projects, setProjects] = useState<Project[]>([]);
@@ -261,131 +273,271 @@ export default function Installs() {
 
   // Filter projects - search by customer name OR project address
   const filterProjects = (projectList: Project[]) => {
-    if (!search) return projectList;
-    const searchLower = search.toLowerCase();
-    return projectList.filter(p => {
-      const customer = p.customer;
-      if (!customer) return false;
-      return (
-        customer.first_name.toLowerCase().includes(searchLower) ||
-        customer.last_name.toLowerCase().includes(searchLower) ||
-        (p.address?.toLowerCase().includes(searchLower)) ||
-        (p.city?.toLowerCase().includes(searchLower)) ||
-        (p.install_status?.toLowerCase().includes(searchLower))
-      );
+    let filtered = projectList;
+    
+    if (search) {
+      const searchLower = search.toLowerCase();
+      filtered = filtered.filter(p => {
+        const customer = p.customer;
+        if (!customer) return false;
+        return (
+          customer.first_name.toLowerCase().includes(searchLower) ||
+          customer.last_name.toLowerCase().includes(searchLower) ||
+          (p.address?.toLowerCase().includes(searchLower)) ||
+          (p.city?.toLowerCase().includes(searchLower)) ||
+          (p.install_status?.toLowerCase().includes(searchLower))
+        );
+      });
+    }
+    
+    // Sort
+    filtered.sort((a, b) => {
+      let aVal = '';
+      let bVal = '';
+      
+      switch (sortField) {
+        case 'name':
+          aVal = `${a.customer?.first_name || ''} ${a.customer?.last_name || ''}`.toLowerCase();
+          bVal = `${b.customer?.first_name || ''} ${b.customer?.last_name || ''}`.toLowerCase();
+          break;
+        case 'address':
+          aVal = (a.address || '').toLowerCase();
+          bVal = (b.address || '').toLowerCase();
+          break;
+        case 'status':
+          aVal = (a.install_status || '').toLowerCase();
+          bVal = (b.install_status || '').toLowerCase();
+          break;
+        case 'days':
+          return sortDirection === 'asc' 
+            ? (a.days_in_status || 0) - (b.days_in_status || 0)
+            : (b.days_in_status || 0) - (a.days_in_status || 0);
+      }
+      
+      return sortDirection === 'asc' ? aVal.localeCompare(bVal) : bVal.localeCompare(aVal);
     });
+    
+    return filtered;
   };
 
   // Group by type - values stored as lowercase in database
   const valoaProjects = projects.filter(p => p.type === 'valoa' || !p.type);
   const subcontractProjects = projects.filter(p => p.type === 'subcontract');
   const serviceProjects = projects.filter(p => p.type === 'service');
+  
+  // Pagination helpers
+  const getPaginatedProjects = (projectList: Project[]) => {
+    const filtered = filterProjects(projectList);
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    const endIndex = startIndex + itemsPerPage;
+    return {
+      items: filtered.slice(startIndex, endIndex),
+      totalItems: filtered.length,
+      totalPages: Math.ceil(filtered.length / itemsPerPage)
+    };
+  };
+
+  const handleSort = (field: typeof sortField) => {
+    if (sortField === field) {
+      setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
+    setCurrentPage(1);
+  };
 
   const selectedCustomer = customers.find(c => c.id === selectedCustomerId);
 
-  const ProjectTable = ({ projectList }: { projectList: Project[] }) => (
-    <div className="overflow-x-auto">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Customer</TableHead>
-            <TableHead className="hidden md:table-cell">Address</TableHead>
-            <TableHead className="hidden lg:table-cell">Type</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead className="hidden md:table-cell">Scheduled</TableHead>
-            <TableHead className="text-right">Days</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {filterProjects(projectList).map((project) => {
-            const customer = project.customer;
-            if (!customer) return null;
-            const days = calculateDaysInStatus(project.last_status_change, project.days_in_status);
-            return (
-              <TableRow key={project.id} className="cursor-pointer hover:bg-muted/50">
-                <TableCell>
-                  <Link to={`/customers/${customer.id}`} className="block hover:text-valoa-teal transition-colors">
-                    <div className="font-medium">
-                      {customer.first_name} {customer.last_name}
+  const ProjectTable = ({ projectList }: { projectList: Project[] }) => {
+    const { items, totalItems, totalPages } = getPaginatedProjects(projectList);
+    
+    return (
+    <div className="space-y-4">
+      <div className="overflow-x-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="cursor-pointer hover:text-foreground" onClick={() => handleSort('name')}>
+                <div className="flex items-center gap-1">
+                  Customer
+                  {sortField === 'name' && <ArrowUpDown className="w-3 h-3" />}
+                </div>
+              </TableHead>
+              <TableHead className="hidden md:table-cell cursor-pointer hover:text-foreground" onClick={() => handleSort('address')}>
+                <div className="flex items-center gap-1">
+                  Address
+                  {sortField === 'address' && <ArrowUpDown className="w-3 h-3" />}
+                </div>
+              </TableHead>
+              <TableHead className="hidden lg:table-cell">Type</TableHead>
+              <TableHead className="cursor-pointer hover:text-foreground" onClick={() => handleSort('status')}>
+                <div className="flex items-center gap-1">
+                  Status
+                  {sortField === 'status' && <ArrowUpDown className="w-3 h-3" />}
+                </div>
+              </TableHead>
+              <TableHead className="hidden md:table-cell">Scheduled</TableHead>
+              <TableHead className="text-right cursor-pointer hover:text-foreground" onClick={() => handleSort('days')}>
+                <div className="flex items-center justify-end gap-1">
+                  Days
+                  {sortField === 'days' && <ArrowUpDown className="w-3 h-3" />}
+                </div>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {items.map((project) => {
+              const customer = project.customer;
+              if (!customer) return null;
+              const days = calculateDaysInStatus(project.last_status_change, project.days_in_status);
+              return (
+                <TableRow key={project.id} className="cursor-pointer hover:bg-muted/50">
+                  <TableCell>
+                    <Link to={`/customers/${customer.id}`} className="block hover:text-valoa-teal transition-colors">
+                      <div className="font-medium">
+                        {customer.first_name} {customer.last_name}
+                      </div>
+                      <div className="text-xs text-muted-foreground md:hidden">
+                        {project.city || ''}{project.city && project.state ? ', ' : ''}{project.state || ''}
+                      </div>
+                    </Link>
+                  </TableCell>
+                  <TableCell className="hidden md:table-cell">
+                    <div>{project.address || '-'}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {project.city || ''}{project.city && project.state ? ', ' : ''}{project.state || ''} {project.zip || ''}
                     </div>
-                    <div className="text-xs text-muted-foreground md:hidden">
-                      {project.city || ''}{project.city && project.state ? ', ' : ''}{project.state || ''}
+                  </TableCell>
+                  <TableCell className="hidden lg:table-cell">
+                    <Badge variant="outline" className="capitalize">
+                      {project.type || 'valoa'}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <div className="max-w-[200px]">
+                      <ProjectProgress milestone={project.install_status || 'PENDING WELCOME CALL'} size="sm" />
                     </div>
-                  </Link>
-                </TableCell>
-                <TableCell className="hidden md:table-cell">
-                  <div>{project.address || '-'}</div>
-                  <div className="text-xs text-muted-foreground">
-                    {project.city || ''}{project.city && project.state ? ', ' : ''}{project.state || ''} {project.zip || ''}
-                  </div>
-                </TableCell>
-                <TableCell className="hidden lg:table-cell">
-                  <Badge variant="outline" className="capitalize">
-                    {project.type || 'valoa'}
-                  </Badge>
-                </TableCell>
-                <TableCell>
-                  <div className="max-w-[200px]">
-                    <ProjectProgress milestone={project.install_status || 'PENDING WELCOME CALL'} size="sm" />
-                  </div>
-                </TableCell>
-                <TableCell className="hidden md:table-cell">
-                  {project.scheduled_install_date 
-                    ? format(new Date(project.scheduled_install_date), 'MMM d, yyyy')
-                    : project.scheduled_survey_date
-                    ? format(new Date(project.scheduled_survey_date), 'MMM d, yyyy')
-                    : '-'}
-                </TableCell>
-                <TableCell className="text-right">
-                  <Badge 
-                    variant={days > 7 ? "destructive" : "secondary"}
-                  >
-                    {days}
-                  </Badge>
+                  </TableCell>
+                  <TableCell className="hidden md:table-cell">
+                    {project.scheduled_install_date 
+                      ? format(new Date(project.scheduled_install_date), 'MMM d, yyyy')
+                      : project.scheduled_survey_date
+                      ? format(new Date(project.scheduled_survey_date), 'MMM d, yyyy')
+                      : '-'}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Badge 
+                      variant={days > 7 ? "destructive" : "secondary"}
+                    >
+                      {days}
+                    </Badge>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+            {items.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                  No projects found
                 </TableCell>
               </TableRow>
-            );
-          })}
-          {filterProjects(projectList).length === 0 && (
-            <TableRow>
-              <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
-                No projects found
-              </TableCell>
-            </TableRow>
-          )}
-        </TableBody>
-      </Table>
+            )}
+          </TableBody>
+        </Table>
+      </div>
+      
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between px-2">
+          <p className="text-sm text-muted-foreground">
+            Showing {((currentPage - 1) * itemsPerPage) + 1}-{Math.min(currentPage * itemsPerPage, totalItems)} of {totalItems}
+          </p>
+          <div className="flex items-center gap-2">
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+              disabled={currentPage === 1}
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </Button>
+            <span className="text-sm">Page {currentPage} of {totalPages}</span>
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+              disabled={currentPage === totalPages}
+            >
+              <ChevronRight className="w-4 h-4" />
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
-  );
+  )};
 
-  const ProjectCards = ({ projectList }: { projectList: Project[] }) => (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-      {filterProjects(projectList).map((project) => {
-        const customer = project.customer;
-        if (!customer) return null;
-        const days = calculateDaysInStatus(project.last_status_change, project.days_in_status);
-        return (
-          <Card key={project.id} className="hover:border-valoa-teal/50 transition-colors">
-            <CardHeader className="pb-2">
-              <Link to={`/customers/${customer.id}`}>
-                <CardTitle className="text-lg hover:text-valoa-teal transition-colors">
-                  {customer.first_name} {customer.last_name}
-                </CardTitle>
-              </Link>
-              <p className="text-sm text-muted-foreground">{customer.address}</p>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="flex items-center gap-2">
-                <Badge variant="outline" className="capitalize">{project.type || 'valoa'}</Badge>
-                <Badge variant={days > 7 ? "destructive" : "secondary"}>{days} days</Badge>
-              </div>
-              <ProjectProgress milestone={project.install_status || 'PENDING WELCOME CALL'} size="sm" />
-            </CardContent>
-          </Card>
-        );
-      })}
+  const ProjectCards = ({ projectList }: { projectList: Project[] }) => {
+    const { items, totalItems, totalPages } = getPaginatedProjects(projectList);
+    
+    return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {items.map((project) => {
+          const customer = project.customer;
+          if (!customer) return null;
+          const days = calculateDaysInStatus(project.last_status_change, project.days_in_status);
+          return (
+            <Card key={project.id} className="hover:border-valoa-teal/50 transition-colors">
+              <CardHeader className="pb-2">
+                <Link to={`/customers/${customer.id}`}>
+                  <CardTitle className="text-lg hover:text-valoa-teal transition-colors">
+                    {customer.first_name} {customer.last_name}
+                  </CardTitle>
+                </Link>
+                <p className="text-sm text-muted-foreground">{project.address || '-'}</p>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <Badge variant="outline" className="capitalize">{project.type || 'valoa'}</Badge>
+                  <Badge variant={days > 7 ? "destructive" : "secondary"}>{days} days</Badge>
+                </div>
+                <ProjectProgress milestone={project.install_status || 'PENDING WELCOME CALL'} size="sm" />
+              </CardContent>
+            </Card>
+          );
+        })}
+      </div>
+      
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between px-2">
+          <p className="text-sm text-muted-foreground">
+            Showing {((currentPage - 1) * itemsPerPage) + 1}-{Math.min(currentPage * itemsPerPage, totalItems)} of {totalItems}
+          </p>
+          <div className="flex items-center gap-2">
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+              disabled={currentPage === 1}
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </Button>
+            <span className="text-sm">Page {currentPage} of {totalPages}</span>
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+              disabled={currentPage === totalPages}
+            >
+              <ChevronRight className="w-4 h-4" />
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
-  );
+  )};
 
   if (loading) {
     return (
