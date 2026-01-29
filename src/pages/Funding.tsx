@@ -3,11 +3,11 @@ import { MainLayout } from "@/components/layout/MainLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { 
   TrendingUp, 
   Clock,
@@ -72,6 +72,7 @@ interface ProjectWithCustomer {
   install_status: string | null;
   sold_date: string | null;
   last_status_change: string | null;
+  address: string | null;
   customer: {
     id: string;
     first_name: string;
@@ -79,12 +80,6 @@ interface ProjectWithCustomer {
     city: string | null;
     address: string;
   };
-}
-
-function getMilestoneProgress(milestone: string, milestones: string[]): number {
-  const index = milestones.indexOf(milestone);
-  if (index === -1) return 0;
-  return Math.round((index / (milestones.length - 1)) * 100);
 }
 
 function getDaysInMilestone(lastStatusChange: string | null): number {
@@ -123,6 +118,7 @@ export default function Funding() {
           install_status,
           sold_date,
           last_status_change,
+          address,
           customers!inner(id, first_name, last_name, city, address)
         `)
         .gte('sold_date', ACTIVE_PROJECT_CUTOFF_DATE)
@@ -139,6 +135,7 @@ export default function Funding() {
         install_status: p.install_status,
         sold_date: p.sold_date,
         last_status_change: p.last_status_change,
+        address: p.address,
         customer: {
           id: (p.customers as any).id,
           first_name: (p.customers as any).first_name,
@@ -202,65 +199,8 @@ export default function Funding() {
     }
   };
 
-  // Vertical stacked card for each project
-  const FundingProjectCard = ({ 
-    project, 
-    milestones 
-  }: { 
-    project: ProjectWithCustomer;
-    milestones: string[];
-  }) => {
-    const progress = getMilestoneProgress(project.funding_milestone, milestones);
-    const daysInMilestone = getDaysInMilestone(project.last_status_change);
-    const projectIsAging = isAging(project.funding_milestone, daysInMilestone);
-    
-    return (
-      <Card className={`hover:border-valoa-teal/50 transition-all ${projectIsAging ? 'border-valoa-orange/50 bg-valoa-orange/5' : ''}`}>
-        <CardContent className="p-4">
-          <div className="flex items-start justify-between mb-3">
-            <Link to={`/customers/${project.customer.id}`} className="hover:text-valoa-teal transition-colors flex-1">
-              <p className="font-medium">
-                {project.customer.first_name} {project.customer.last_name}
-              </p>
-              <p className="text-sm text-muted-foreground">{project.customer.city}</p>
-            </Link>
-            <div className="flex items-center gap-2">
-              {projectIsAging && (
-                <Badge variant="outline" className="bg-valoa-orange/20 text-valoa-orange border-valoa-orange/30 text-xs">
-                  <AlertTriangle className="w-3 h-3 mr-1" />
-                  {daysInMilestone}d
-                </Badge>
-              )}
-              <Button 
-                variant="ghost" 
-                size="icon" 
-                className="h-8 w-8"
-                onClick={() => openStatusDialog(project)}
-              >
-                <Edit className="w-4 h-4" />
-              </Button>
-            </div>
-          </div>
-          
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-muted-foreground">Funding Stage</span>
-              <span className="font-medium">{project.funding_milestone}</span>
-            </div>
-            <Progress value={progress} className="h-2" />
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Start</span>
-              <span>{progress}%</span>
-              <span>Complete</span>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-    );
-  };
-
-  // Vertical milestone section
-  const VerticalMilestoneSection = ({ 
+  // Milestone section with table layout
+  const MilestoneTableSection = ({ 
     milestone, 
     projectList, 
     milestones 
@@ -278,14 +218,63 @@ export default function Funding() {
           <h4 className="font-medium">{milestone}</h4>
           <Badge variant="secondary">{milestoneProjects.length}</Badge>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 pl-4 border-l-2 border-valoa-teal/30">
-          {milestoneProjects.map(project => (
-            <FundingProjectCard 
-              key={project.id} 
-              project={project} 
-              milestones={milestones}
-            />
-          ))}
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead>
+                <TableHead>Address</TableHead>
+                <TableHead>Finance Type</TableHead>
+                <TableHead>Install Milestone</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {milestoneProjects.map(project => {
+                const daysInMilestone = getDaysInMilestone(project.last_status_change);
+                const projectIsAging = isAging(project.funding_milestone, daysInMilestone);
+                
+                return (
+                  <TableRow key={project.id} className={projectIsAging ? 'bg-valoa-orange/5' : ''}>
+                    <TableCell>
+                      <Link to={`/customers/${project.customer.id}`} className="hover:text-valoa-teal transition-colors">
+                        <span className="font-medium">
+                          {project.customer.first_name} {project.customer.last_name}
+                        </span>
+                        {projectIsAging && (
+                          <Badge variant="outline" className="ml-2 bg-valoa-orange/20 text-valoa-orange border-valoa-orange/30 text-xs">
+                            {daysInMilestone}d
+                          </Badge>
+                        )}
+                      </Link>
+                    </TableCell>
+                    <TableCell>
+                      {project.address || project.customer.address || '-'}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className="capitalize">
+                        {project.finance_type}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <span className="text-sm text-muted-foreground">
+                        {project.install_status || 'PENDING WELCOME CALL'}
+                      </span>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button 
+                        variant="ghost" 
+                        size="sm"
+                        onClick={() => openStatusDialog(project)}
+                      >
+                        <Edit className="w-4 h-4" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
         </div>
       </div>
     );
@@ -372,7 +361,7 @@ export default function Funding() {
           </Card>
         </div>
 
-        {/* Finance Type Tabs - Vertical Stacked Layout */}
+        {/* Finance Type Tabs - Table Layout */}
         <Tabs defaultValue="lightreach" className="space-y-4">
           <TabsList className="w-full lg:w-auto">
             <TabsTrigger value="lightreach" className="flex-1 lg:flex-none">
@@ -386,7 +375,7 @@ export default function Funding() {
             </TabsTrigger>
           </TabsList>
 
-          {/* Lightreach - Vertical Layout */}
+          {/* Lightreach */}
           <TabsContent value="lightreach">
             <Card>
               <CardHeader>
@@ -397,7 +386,7 @@ export default function Funding() {
               </CardHeader>
               <CardContent className="space-y-6">
                 {LIGHTREACH_MILESTONES.map(milestone => (
-                  <VerticalMilestoneSection 
+                  <MilestoneTableSection 
                     key={milestone} 
                     milestone={milestone} 
                     projectList={lightreachProjects}
@@ -411,7 +400,7 @@ export default function Funding() {
             </Card>
           </TabsContent>
 
-          {/* EnFin - Vertical Layout */}
+          {/* EnFin */}
           <TabsContent value="enfin">
             <Card>
               <CardHeader>
@@ -422,7 +411,7 @@ export default function Funding() {
               </CardHeader>
               <CardContent className="space-y-6">
                 {ENFIN_MILESTONES.map(milestone => (
-                  <VerticalMilestoneSection 
+                  <MilestoneTableSection 
                     key={milestone} 
                     milestone={milestone} 
                     projectList={enfinProjects}
@@ -436,7 +425,7 @@ export default function Funding() {
             </Card>
           </TabsContent>
 
-          {/* Cash - Vertical Layout */}
+          {/* Cash */}
           <TabsContent value="cash">
             <Card>
               <CardHeader>
@@ -447,7 +436,7 @@ export default function Funding() {
               </CardHeader>
               <CardContent className="space-y-6">
                 {CASH_MILESTONES.map(milestone => (
-                  <VerticalMilestoneSection 
+                  <MilestoneTableSection 
                     key={milestone} 
                     milestone={milestone} 
                     projectList={cashProjects}

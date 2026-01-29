@@ -135,10 +135,13 @@ function getDefaultMilestone(): string {
 }
 
 function mapProjectType(type: string): string {
-  const typeLower = (type || '').toLowerCase().trim();
-  if (typeLower === 'valoa') return 'valoa';
-  if (typeLower === 'subcontract') return 'subcontract';
+  if (!type) return 'valoa';
+  const typeLower = type.toLowerCase().trim();
+  // Check for subcontract variations
+  if (typeLower === 'subcontract' || typeLower === 'sub' || typeLower === 'partner') return 'subcontract';
   if (typeLower === 'service') return 'service';
+  if (typeLower === 'valoa') return 'valoa';
+  // Default to valoa only if explicitly blank or unrecognized
   return 'valoa';
 }
 

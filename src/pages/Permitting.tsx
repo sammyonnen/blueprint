@@ -42,11 +42,13 @@ import {
   Plus,
   ArrowUpDown,
   ArrowUp,
-  ArrowDown
+  ArrowDown,
+  Edit
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { isActiveProject, ACTIVE_PROJECT_CUTOFF_DATE } from "@/lib/projectFilters";
+import { UTILITY_STATUS_OPTIONS } from "@/lib/constants";
 
 type PermittingStatus = 
   | 'Verify Approved System Size'
@@ -88,6 +90,11 @@ interface Project {
   install_status: string | null;
   days_in_status: number | null;
   sold_date: string | null;
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  utility_company_name: string | null;
+  utility_status?: string | null;
   customer?: {
     id: string;
     first_name: string;
@@ -96,6 +103,9 @@ interface Project {
     city: string | null;
     state: string | null;
   };
+  ahj?: {
+    county: string | null;
+  } | null;
 }
 
 interface AHJRecord {
@@ -132,6 +142,7 @@ export default function Permitting() {
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
   const [newStatus, setNewStatus] = useState<string>("");
+  const [newUtilityStatus, setNewUtilityStatus] = useState<string>("");
   
   // New AHJ dialog state
   const [newAhjDialogOpen, setNewAhjDialogOpen] = useState(false);
@@ -166,7 +177,13 @@ export default function Permitting() {
           install_status,
           days_in_status,
           sold_date,
-          customer:customers(id, first_name, last_name, address, city, state)
+          address,
+          city,
+          state,
+          utility_company_name,
+          ahj_id,
+          customer:customers(id, first_name, last_name, address, city, state),
+          ahj:ahj_records(county)
         `)
         .gte('sold_date', ACTIVE_PROJECT_CUTOFF_DATE);
 
@@ -174,7 +191,9 @@ export default function Permitting() {
       
       const transformedProjects = (projectsData || []).map(p => ({
         ...p,
-        customer: Array.isArray(p.customer) ? p.customer[0] : p.customer
+        customer: Array.isArray(p.customer) ? p.customer[0] : p.customer,
+        ahj: Array.isArray(p.ahj) ? p.ahj[0] : p.ahj,
+        utility_status: 'Ready to Submit' // Default utility status
       })).filter(isActiveProject);
       setProjects(transformedProjects);
 
@@ -197,50 +216,6 @@ export default function Permitting() {
       setLoading(false);
     }
   };
-
-  // Sort projects
-  const sortedProjects = [...projects].sort((a, b) => {
-    let aVal: string = '';
-    let bVal: string = '';
-    
-    switch (sortField) {
-      case 'name':
-        aVal = `${a.customer?.first_name || ''} ${a.customer?.last_name || ''}`.toLowerCase();
-        bVal = `${b.customer?.first_name || ''} ${b.customer?.last_name || ''}`.toLowerCase();
-        break;
-      case 'city':
-        aVal = (a.customer?.city || '').toLowerCase();
-        bVal = (b.customer?.city || '').toLowerCase();
-        break;
-      case 'state':
-        aVal = (a.customer?.state || '').toLowerCase();
-        bVal = (b.customer?.state || '').toLowerCase();
-        break;
-      case 'status':
-        aVal = (a.permitting_status || '').toLowerCase();
-        bVal = (b.permitting_status || '').toLowerCase();
-        break;
-    }
-    
-    if (sortDirection === 'asc') {
-      return aVal.localeCompare(bVal);
-    } else {
-      return bVal.localeCompare(aVal);
-    }
-  });
-
-  // Filter projects
-  const filteredProjects = sortedProjects.filter(p => {
-    if (!search) return true;
-    const searchLower = search.toLowerCase();
-    return (
-      (p.customer?.first_name || '').toLowerCase().includes(searchLower) ||
-      (p.customer?.last_name || '').toLowerCase().includes(searchLower) ||
-      (p.customer?.city || '').toLowerCase().includes(searchLower) ||
-      (p.customer?.address || '').toLowerCase().includes(searchLower) ||
-      (p.permitting_status || '').toLowerCase().includes(searchLower)
-    );
-  });
 
   // Group projects by permitting status
   const projectsByStatus = PERMITTING_STATUS_SEQUENCE.reduce((acc, status) => {
@@ -267,22 +242,6 @@ export default function Permitting() {
     }
   };
 
-  const handleSort = (field: SortField) => {
-    if (sortField === field) {
-      setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc');
-    } else {
-      setSortField(field);
-      setSortDirection('asc');
-    }
-  };
-
-  const getSortIcon = (field: SortField) => {
-    if (sortField !== field) return <ArrowUpDown className="w-4 h-4 ml-1 opacity-50" />;
-    return sortDirection === 'asc' 
-      ? <ArrowUp className="w-4 h-4 ml-1" /> 
-      : <ArrowDown className="w-4 h-4 ml-1" />;
-  };
-
   const handleUpdateStatus = async () => {
     if (!selectedProject || !newStatus) return;
     
@@ -298,6 +257,7 @@ export default function Permitting() {
       setStatusDialogOpen(false);
       setSelectedProject(null);
       setNewStatus("");
+      setNewUtilityStatus("");
       fetchData();
     } catch (error) {
       console.error('Error updating status:', error);
@@ -356,7 +316,92 @@ export default function Permitting() {
   const openStatusDialog = (project: Project) => {
     setSelectedProject(project);
     setNewStatus(project.permitting_status || '');
+    setNewUtilityStatus(project.utility_status || 'Ready to Submit');
     setStatusDialogOpen(true);
+  };
+
+  // Milestone section with table layout - columns: Utility, Utility Status, Full Address, County, Install Milestone
+  const PermittingTableSection = ({ 
+    status, 
+    projectList
+  }: { 
+    status: PermittingStatus;
+    projectList: Project[];
+  }) => {
+    const statusProjects = projectList.filter(p => p.permitting_status === status);
+    if (statusProjects.length === 0) return null;
+    
+    return (
+      <div className="space-y-3">
+        <div className="flex items-center justify-between p-3 rounded-lg bg-muted border border-border">
+          <h4 className="font-medium">{status}</h4>
+          <Badge variant="secondary">{statusProjects.length}</Badge>
+        </div>
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Utility</TableHead>
+                <TableHead>Utility Status</TableHead>
+                <TableHead>Full Address</TableHead>
+                <TableHead>County</TableHead>
+                <TableHead>Install Milestone</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {statusProjects.map(project => {
+                const fullAddress = [
+                  project.address || project.customer?.address,
+                  project.city || project.customer?.city,
+                  project.state || project.customer?.state
+                ].filter(Boolean).join(', ');
+                
+                return (
+                  <TableRow key={project.id}>
+                    <TableCell>
+                      <span className="font-medium">
+                        {project.utility_company_name || '-'}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="outline">
+                        {project.utility_status || 'Ready to Submit'}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <button
+                        onClick={() => navigate(`/customers/${project.customer_id}`)}
+                        className="text-left hover:text-valoa-teal transition-colors"
+                      >
+                        {fullAddress || '-'}
+                      </button>
+                    </TableCell>
+                    <TableCell>
+                      {project.ahj?.county || '-'}
+                    </TableCell>
+                    <TableCell>
+                      <span className="text-sm text-muted-foreground">
+                        {project.install_status || 'PENDING WELCOME CALL'}
+                      </span>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button 
+                        variant="ghost" 
+                        size="sm"
+                        onClick={() => openStatusDialog(project)}
+                      >
+                        <Edit className="w-4 h-4" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
+      </div>
+    );
   };
 
   if (loading) {
@@ -380,426 +425,237 @@ export default function Permitting() {
           </p>
         </div>
 
-        <Tabs defaultValue="projects" className="space-y-4">
+        <Tabs defaultValue="pipeline" className="space-y-4">
           <TabsList>
-            <TabsTrigger value="projects">Projects</TabsTrigger>
-            <TabsTrigger value="dashboard">Status Dashboard</TabsTrigger>
+            <TabsTrigger value="pipeline">Pipeline by Status</TabsTrigger>
             <TabsTrigger value="ahj">AHJ Database</TabsTrigger>
           </TabsList>
 
-          {/* Projects List */}
-          <TabsContent value="projects" className="space-y-4">
-            <div className="flex flex-col sm:flex-row gap-4">
-              <div className="relative flex-1 max-w-md">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <Input
-                  placeholder="Search projects..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="pl-9"
-                />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-muted-foreground">Sort:</span>
-                <Select value={sortField} onValueChange={(v) => { setSortField(v as SortField); setSortDirection('asc'); }}>
-                  <SelectTrigger className="w-32">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="name">Name</SelectItem>
-                    <SelectItem value="city">City</SelectItem>
-                    <SelectItem value="state">State</SelectItem>
-                    <SelectItem value="status">Status</SelectItem>
-                  </SelectContent>
-                </Select>
-                <Button 
-                  variant="outline" 
-                  size="icon"
-                  onClick={() => setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc')}
-                >
-                  {sortDirection === 'asc' ? <ArrowUp className="w-4 h-4" /> : <ArrowDown className="w-4 h-4" />}
-                </Button>
-              </div>
-            </div>
-
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead 
-                      className="cursor-pointer hover:text-foreground"
-                      onClick={() => handleSort('name')}
-                    >
-                      <div className="flex items-center">
-                        Customer {getSortIcon('name')}
-                      </div>
-                    </TableHead>
-                    <TableHead className="hidden md:table-cell">Address</TableHead>
-                    <TableHead 
-                      className="hidden lg:table-cell cursor-pointer hover:text-foreground"
-                      onClick={() => handleSort('state')}
-                    >
-                      <div className="flex items-center">
-                        State {getSortIcon('state')}
-                      </div>
-                    </TableHead>
-                    <TableHead 
-                      className="cursor-pointer hover:text-foreground"
-                      onClick={() => handleSort('status')}
-                    >
-                      <div className="flex items-center">
-                        Permitting Status {getSortIcon('status')}
-                      </div>
-                    </TableHead>
-                    <TableHead className="hidden lg:table-cell">Install Status</TableHead>
-                    <TableHead className="text-right">Days</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredProjects.map((project) => (
-                    <TableRow key={project.id}>
-                      <TableCell>
-                        <button
-                          onClick={() => navigate(`/customers/${project.customer_id}`)}
-                          className="text-left hover:text-valoa-teal transition-colors"
-                        >
-                          <div className="font-medium">
-                            {project.customer?.first_name} {project.customer?.last_name}
-                          </div>
-                          <div className="text-xs text-muted-foreground md:hidden">
-                            {project.customer?.address}
-                          </div>
-                        </button>
-                      </TableCell>
-                      <TableCell className="hidden md:table-cell">
-                        {project.customer?.address}
-                      </TableCell>
-                      <TableCell className="hidden lg:table-cell">
-                        {project.customer?.state}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="outline">{project.permitting_status}</Badge>
-                      </TableCell>
-                      <TableCell className="hidden lg:table-cell">
-                        <span className="text-sm text-muted-foreground">{project.install_status}</span>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Badge variant={(project.days_in_status || 0) > 14 ? "destructive" : "secondary"}>
-                          {project.days_in_status || 0}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button 
-                          variant="outline" 
-                          size="sm"
-                          onClick={() => openStatusDialog(project)}
-                        >
-                          Update Status
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                  {filteredProjects.length === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
-                        No projects found
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-            </div>
-          </TabsContent>
-
-          {/* Status Dashboard */}
-          <TabsContent value="dashboard" className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-              {PERMITTING_STATUS_SEQUENCE.map((status) => {
-                const statusProjects = projectsByStatus[status] || [];
-                return (
-                  <Card key={status} className={statusProjects.length > 0 ? '' : 'opacity-50'}>
-                    <CardHeader className="pb-2">
-                      <div className="flex items-center justify-between">
-                        <CardTitle className="text-sm font-medium truncate">
-                          {status}
-                        </CardTitle>
-                        <Badge variant="secondary">{statusProjects.length}</Badge>
-                      </div>
-                    </CardHeader>
-                    <CardContent>
-                      {statusProjects.length > 0 ? (
-                        <div className="space-y-2">
-                          {statusProjects.slice(0, 3).map((p) => (
-                            <button
-                              key={p.id}
-                              onClick={() => navigate(`/customers/${p.customer_id}`)}
-                              className="w-full text-left text-xs p-2 rounded bg-muted/50 hover:bg-muted transition-colors"
-                            >
-                              <p className="font-medium truncate">
-                                {p.customer?.first_name} {p.customer?.last_name}
-                              </p>
-                              <p className="text-muted-foreground">{p.customer?.city}</p>
-                            </button>
-                          ))}
-                          {statusProjects.length > 3 && (
-                            <p className="text-xs text-muted-foreground text-center">
-                              +{statusProjects.length - 3} more
-                            </p>
-                          )}
-                        </div>
-                      ) : (
-                        <p className="text-xs text-muted-foreground text-center py-4">
-                          No projects
-                        </p>
-                      )}
-                    </CardContent>
-                  </Card>
-                );
-              })}
-            </div>
+          {/* Pipeline View - Organized by Permitting Milestone */}
+          <TabsContent value="pipeline" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>Permitting Pipeline</CardTitle>
+                <CardDescription>
+                  Projects organized by permitting milestone
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                {PERMITTING_STATUS_SEQUENCE.map(status => (
+                  <PermittingTableSection 
+                    key={status} 
+                    status={status} 
+                    projectList={projects}
+                  />
+                ))}
+                {projects.length === 0 && (
+                  <p className="text-center text-muted-foreground py-8">No projects found</p>
+                )}
+              </CardContent>
+            </Card>
           </TabsContent>
 
           {/* AHJ Database */}
           <TabsContent value="ahj" className="space-y-4">
-            <div className="flex flex-col lg:flex-row gap-4">
-              <div className="relative flex-1 max-w-md">
+            <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
+              <div className="relative max-w-md flex-1">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                 <Input
-                  placeholder="Search cities or counties..."
+                  placeholder="Search AHJ by city or county..."
                   value={ahjSearch}
                   onChange={(e) => setAhjSearch(e.target.value)}
                   className="pl-9"
                 />
               </div>
-              <div className="flex items-center gap-2">
-                <Badge variant="outline" className="self-start">
-                  {ahjRecords.length} AHJ Records
-                </Badge>
-                <Dialog open={newAhjDialogOpen} onOpenChange={setNewAhjDialogOpen}>
-                  <DialogTrigger asChild>
-                    <Button className="gradient-valoa text-primary-foreground">
-                      <Plus className="w-4 h-4 mr-2" />
-                      Add AHJ Record
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
-                    <DialogHeader>
-                      <DialogTitle>Add New AHJ Record</DialogTitle>
-                    </DialogHeader>
-                    <form onSubmit={handleCreateAHJ} className="space-y-4">
+              <Dialog open={newAhjDialogOpen} onOpenChange={setNewAhjDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button className="gradient-valoa text-primary-foreground">
+                    <Plus className="w-4 h-4 mr-2" />
+                    Add AHJ Record
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+                  <DialogHeader>
+                    <DialogTitle>Add New AHJ Record</DialogTitle>
+                  </DialogHeader>
+                  <form onSubmit={handleCreateAHJ} className="space-y-4">
+                    <div className="grid grid-cols-2 gap-3">
                       <div className="space-y-2">
-                        <Label htmlFor="city">City Name *</Label>
+                        <Label>City *</Label>
                         <Input
-                          id="city"
                           value={newAhjForm.city}
-                          onChange={(e) => setNewAhjForm(prev => ({ ...prev, city: e.target.value }))}
-                          placeholder="Enter city name"
-                          required
+                          onChange={(e) => setNewAhjForm(p => ({ ...p, city: e.target.value }))}
+                          placeholder="City name"
                         />
                       </div>
-                      
                       <div className="space-y-2">
-                        <Label htmlFor="county">County *</Label>
-                        <Select 
-                          value={newAhjForm.county} 
-                          onValueChange={(v) => setNewAhjForm(prev => ({ ...prev, county: v === '__new__' ? '' : v }))}
-                        >
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select or add county" />
-                          </SelectTrigger>
+                        <Label>County *</Label>
+                        <Input
+                          value={newAhjForm.county}
+                          onChange={(e) => setNewAhjForm(p => ({ ...p, county: e.target.value }))}
+                          placeholder="County name"
+                          list="counties-list"
+                        />
+                        <datalist id="counties-list">
+                          {existingCounties.map(c => (
+                            <option key={c} value={c} />
+                          ))}
+                        </datalist>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-2">
+                        <Label>State *</Label>
+                        <Select value={newAhjForm.state} onValueChange={(v) => setNewAhjForm(p => ({ ...p, state: v }))}>
+                          <SelectTrigger><SelectValue /></SelectTrigger>
                           <SelectContent>
-                            {existingCounties.map(county => (
-                              <SelectItem key={county} value={county}>{county}</SelectItem>
-                            ))}
-                            <SelectItem value="__new__">+ Add New County</SelectItem>
+                            <SelectItem value="IL">Illinois</SelectItem>
+                            <SelectItem value="KS">Kansas</SelectItem>
+                            <SelectItem value="MO">Missouri</SelectItem>
                           </SelectContent>
                         </Select>
-                        {(newAhjForm.county === '' || !existingCounties.includes(newAhjForm.county)) && (
-                          <Input
-                            value={newAhjForm.county}
-                            onChange={(e) => setNewAhjForm(prev => ({ ...prev, county: e.target.value }))}
-                            placeholder="Enter new county name"
-                          />
-                        )}
                       </div>
-
                       <div className="space-y-2">
-                        <Label htmlFor="state">State *</Label>
+                        <Label>Avg Permit Days</Label>
                         <Input
-                          id="state"
-                          value={newAhjForm.state}
-                          onChange={(e) => setNewAhjForm(prev => ({ ...prev, state: e.target.value }))}
-                          placeholder="IL"
-                          required
-                        />
-                      </div>
-
-                      <div className="space-y-2">
-                        <Label htmlFor="contact_name">Contact Name</Label>
-                        <Input
-                          id="contact_name"
-                          value={newAhjForm.contact_name}
-                          onChange={(e) => setNewAhjForm(prev => ({ ...prev, contact_name: e.target.value }))}
-                          placeholder="Primary contact name"
-                        />
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <Label htmlFor="contact_phone">Phone</Label>
-                          <Input
-                            id="contact_phone"
-                            value={newAhjForm.contact_phone}
-                            onChange={(e) => setNewAhjForm(prev => ({ ...prev, contact_phone: e.target.value }))}
-                            placeholder="(555) 123-4567"
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="contact_email">Email</Label>
-                          <Input
-                            id="contact_email"
-                            type="email"
-                            value={newAhjForm.contact_email}
-                            onChange={(e) => setNewAhjForm(prev => ({ ...prev, contact_email: e.target.value }))}
-                            placeholder="contact@city.gov"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="space-y-2">
-                        <Label htmlFor="average_permit_days">Average Permit Days</Label>
-                        <Input
-                          id="average_permit_days"
                           type="number"
                           value={newAhjForm.average_permit_days}
-                          onChange={(e) => setNewAhjForm(prev => ({ ...prev, average_permit_days: e.target.value }))}
-                          placeholder="e.g., 14"
+                          onChange={(e) => setNewAhjForm(p => ({ ...p, average_permit_days: e.target.value }))}
+                          placeholder="14"
                         />
                       </div>
-
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Contact Name</Label>
+                      <Input
+                        value={newAhjForm.contact_name}
+                        onChange={(e) => setNewAhjForm(p => ({ ...p, contact_name: e.target.value }))}
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
                       <div className="space-y-2">
-                        <Label htmlFor="inspection_requirements">Inspection Requirements</Label>
-                        <Textarea
-                          id="inspection_requirements"
-                          value={newAhjForm.inspection_requirements}
-                          onChange={(e) => setNewAhjForm(prev => ({ ...prev, inspection_requirements: e.target.value }))}
-                          placeholder="Describe inspection requirements..."
-                          rows={2}
+                        <Label>Contact Phone</Label>
+                        <Input
+                          value={newAhjForm.contact_phone}
+                          onChange={(e) => setNewAhjForm(p => ({ ...p, contact_phone: e.target.value }))}
                         />
                       </div>
-
                       <div className="space-y-2">
-                        <Label htmlFor="licensing_rules">Licensing Rules</Label>
-                        <Textarea
-                          id="licensing_rules"
-                          value={newAhjForm.licensing_rules}
-                          onChange={(e) => setNewAhjForm(prev => ({ ...prev, licensing_rules: e.target.value }))}
-                          placeholder="Describe licensing rules..."
-                          rows={2}
+                        <Label>Contact Email</Label>
+                        <Input
+                          type="email"
+                          value={newAhjForm.contact_email}
+                          onChange={(e) => setNewAhjForm(p => ({ ...p, contact_email: e.target.value }))}
                         />
                       </div>
-
-                      <div className="space-y-2">
-                        <Label htmlFor="notes">Notes</Label>
-                        <Textarea
-                          id="notes"
-                          value={newAhjForm.notes}
-                          onChange={(e) => setNewAhjForm(prev => ({ ...prev, notes: e.target.value }))}
-                          placeholder="Any additional notes..."
-                          rows={2}
-                        />
-                      </div>
-
-                      <div className="flex justify-end gap-2 pt-4">
-                        <Button type="button" variant="outline" onClick={() => setNewAhjDialogOpen(false)}>
-                          Cancel
-                        </Button>
-                        <Button type="submit" className="gradient-valoa text-primary-foreground">
-                          Create AHJ Record
-                        </Button>
-                      </div>
-                    </form>
-                  </DialogContent>
-                </Dialog>
-              </div>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Inspection Requirements</Label>
+                      <Textarea
+                        value={newAhjForm.inspection_requirements}
+                        onChange={(e) => setNewAhjForm(p => ({ ...p, inspection_requirements: e.target.value }))}
+                        rows={2}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Licensing Rules</Label>
+                      <Textarea
+                        value={newAhjForm.licensing_rules}
+                        onChange={(e) => setNewAhjForm(p => ({ ...p, licensing_rules: e.target.value }))}
+                        rows={2}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Notes</Label>
+                      <Textarea
+                        value={newAhjForm.notes}
+                        onChange={(e) => setNewAhjForm(p => ({ ...p, notes: e.target.value }))}
+                        rows={2}
+                      />
+                    </div>
+                    <div className="flex justify-end gap-2 pt-4">
+                      <Button type="button" variant="outline" onClick={() => setNewAhjDialogOpen(false)}>
+                        Cancel
+                      </Button>
+                      <Button type="submit" className="gradient-valoa text-primary-foreground">
+                        Create AHJ Record
+                      </Button>
+                    </div>
+                  </form>
+                </DialogContent>
+              </Dialog>
             </div>
 
-            {/* AHJ Table View */}
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>City</TableHead>
-                    <TableHead>County</TableHead>
-                    <TableHead>State</TableHead>
-                    <TableHead>Contact</TableHead>
-                    <TableHead>Phone</TableHead>
-                    <TableHead>Email</TableHead>
-                    <TableHead className="text-center">Avg Days</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Inspection Requirements</TableHead>
-                    <TableHead>Licensing Rules</TableHead>
-                    <TableHead>Notes</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredAHJ.map((ahj) => (
-                    <TableRow key={ahj.id}>
-                      <TableCell className="font-medium">{ahj.city}</TableCell>
-                      <TableCell>{ahj.county}</TableCell>
-                      <TableCell>{ahj.state}</TableCell>
-                      <TableCell>{ahj.contact_name || '-'}</TableCell>
-                      <TableCell>
-                        {ahj.contact_phone ? (
-                          <a href={`tel:${ahj.contact_phone}`} className="hover:text-primary flex items-center gap-1">
-                            <Phone className="w-3 h-3" />
-                            {ahj.contact_phone}
-                          </a>
-                        ) : '-'}
-                      </TableCell>
-                      <TableCell>
-                        {ahj.contact_email ? (
-                          <a href={`mailto:${ahj.contact_email}`} className="hover:text-primary flex items-center gap-1">
-                            <Mail className="w-3 h-3" />
-                            {ahj.contact_email}
-                          </a>
-                        ) : '-'}
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <Badge variant="secondary">{ahj.average_permit_days || '-'}</Badge>
-                      </TableCell>
-                      <TableCell>
-                        <Badge className={getComplianceColor(ahj.compliance_status)}>
-                          {ahj.compliance_status || 'pending'}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="max-w-[200px]">
-                        <p className="text-sm truncate" title={ahj.inspection_requirements || ''}>
-                          {ahj.inspection_requirements || '-'}
-                        </p>
-                      </TableCell>
-                      <TableCell className="max-w-[200px]">
-                        <p className="text-sm truncate" title={ahj.licensing_rules || ''}>
-                          {ahj.licensing_rules || '-'}
-                        </p>
-                      </TableCell>
-                      <TableCell className="max-w-[200px]">
-                        <p className="text-sm truncate" title={ahj.notes || ''}>
-                          {ahj.notes || '-'}
-                        </p>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                  {filteredAHJ.length === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={11} className="text-center text-muted-foreground py-8">
-                        No AHJ records found
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filteredAHJ.map((ahj) => (
+                <Card 
+                  key={ahj.id} 
+                  className={`hover:border-valoa-teal/50 transition-colors cursor-pointer ${selectedAHJ?.id === ahj.id ? 'border-valoa-teal' : ''}`}
+                  onClick={() => setSelectedAHJ(selectedAHJ?.id === ahj.id ? null : ahj)}
+                >
+                  <CardContent className="p-4">
+                    <div className="flex items-start justify-between mb-3">
+                      <div className="flex items-center gap-2">
+                        <Building2 className="w-5 h-5 text-valoa-teal" />
+                        <div>
+                          <h3 className="font-medium">{ahj.city}</h3>
+                          <p className="text-sm text-muted-foreground">{ahj.county} County, {ahj.state}</p>
+                        </div>
+                      </div>
+                      <Badge className={getComplianceColor(ahj.compliance_status)}>
+                        {ahj.compliance_status || 'unknown'}
+                      </Badge>
+                    </div>
+
+                    {selectedAHJ?.id === ahj.id && (
+                      <div className="space-y-3 mt-4 pt-4 border-t">
+                        {ahj.contact_name && (
+                          <div className="flex items-center gap-2 text-sm">
+                            <span className="font-medium">{ahj.contact_name}</span>
+                          </div>
+                        )}
+                        {ahj.contact_phone && (
+                          <div className="flex items-center gap-2 text-sm">
+                            <Phone className="w-4 h-4 text-muted-foreground" />
+                            <span>{ahj.contact_phone}</span>
+                          </div>
+                        )}
+                        {ahj.contact_email && (
+                          <div className="flex items-center gap-2 text-sm">
+                            <Mail className="w-4 h-4 text-muted-foreground" />
+                            <span>{ahj.contact_email}</span>
+                          </div>
+                        )}
+                        {ahj.average_permit_days && (
+                          <div className="flex items-center gap-2 text-sm">
+                            <Clock className="w-4 h-4 text-muted-foreground" />
+                            <span>Avg {ahj.average_permit_days} days for permit</span>
+                          </div>
+                        )}
+                        {ahj.inspection_requirements && (
+                          <div className="text-sm">
+                            <p className="font-medium mb-1">Inspection Requirements:</p>
+                            <p className="text-muted-foreground">{ahj.inspection_requirements}</p>
+                          </div>
+                        )}
+                        {ahj.notes && (
+                          <div className="text-sm">
+                            <p className="font-medium mb-1">Notes:</p>
+                            <p className="text-muted-foreground">{ahj.notes}</p>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              ))}
+
+              {filteredAHJ.length === 0 && (
+                <div className="col-span-full text-center py-12 text-muted-foreground">
+                  <Building2 className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                  <p>No AHJ records found</p>
+                </div>
+              )}
             </div>
           </TabsContent>
         </Tabs>
@@ -809,20 +665,19 @@ export default function Permitting() {
       <Dialog open={statusDialogOpen} onOpenChange={setStatusDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Update Permitting Status</DialogTitle>
+            <DialogTitle>Update Status</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
-            <div>
-              <Label className="text-muted-foreground">Customer</Label>
-              <p className="font-medium">
-                {selectedProject?.customer?.first_name} {selectedProject?.customer?.last_name}
+            {selectedProject && (
+              <p className="text-muted-foreground">
+                {selectedProject.address || selectedProject.customer?.address}
               </p>
-            </div>
+            )}
             <div className="space-y-2">
-              <Label>New Status</Label>
+              <Label>Permitting Status</Label>
               <Select value={newStatus} onValueChange={setNewStatus}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Select status" />
+                  <SelectValue placeholder="Select status..." />
                 </SelectTrigger>
                 <SelectContent>
                   {PERMITTING_STATUS_SEQUENCE.map(status => (
@@ -831,8 +686,23 @@ export default function Permitting() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setStatusDialogOpen(false)}>Cancel</Button>
+            <div className="space-y-2">
+              <Label>Utility Status</Label>
+              <Select value={newUtilityStatus} onValueChange={setNewUtilityStatus}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select utility status..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {UTILITY_STATUS_OPTIONS.map(status => (
+                    <SelectItem key={status} value={status}>{status}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex justify-end gap-3 pt-4">
+              <Button variant="outline" onClick={() => setStatusDialogOpen(false)}>
+                Cancel
+              </Button>
               <Button className="gradient-valoa text-primary-foreground" onClick={handleUpdateStatus}>
                 Update Status
               </Button>

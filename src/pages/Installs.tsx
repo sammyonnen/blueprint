@@ -322,7 +322,7 @@ export default function Installs() {
 
   // Group by type - values stored as lowercase in database
   const valoaProjects = projects.filter(p => p.type === 'valoa' || !p.type);
-  const subcontractProjects = projects.filter(p => p.type === 'subcontract');
+  const partnerProjects = projects.filter(p => p.type === 'subcontract');
   const serviceProjects = projects.filter(p => p.type === 'service');
   
   // Pagination helpers
@@ -744,8 +744,8 @@ export default function Installs() {
             <TabsTrigger value="valoa" className="flex-1 lg:flex-none">
               Valoa ({valoaProjects.length})
             </TabsTrigger>
-            <TabsTrigger value="subcontract" className="flex-1 lg:flex-none">
-              Subcontract ({subcontractProjects.length})
+            <TabsTrigger value="partner" className="flex-1 lg:flex-none">
+              Partner ({partnerProjects.length})
             </TabsTrigger>
             <TabsTrigger value="service" className="flex-1 lg:flex-none">
               Service ({serviceProjects.length})
@@ -768,11 +768,11 @@ export default function Installs() {
             )}
           </TabsContent>
 
-          <TabsContent value="subcontract">
+          <TabsContent value="partner">
             {viewMode === 'table' ? (
-              <ProjectTable projectList={subcontractProjects} />
+              <ProjectTable projectList={partnerProjects} />
             ) : (
-              <ProjectCards projectList={subcontractProjects} />
+              <ProjectCards projectList={partnerProjects} />
             )}
           </TabsContent>
 
