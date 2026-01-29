@@ -135,8 +135,7 @@ export default function Installs() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      // Fetch projects with customer data - filter for Active deal_status
-      // Note: sold_date filter is applied only when sold_date is not null
+      // Fetch projects with customer data - filter for Active deal_status AND sold after Jan 1 2025
       const { data: projectsData, error: projectsError } = await supabase
         .from('projects')
         .select(`
@@ -158,6 +157,7 @@ export default function Installs() {
           customer:customers(id, first_name, last_name, phone)
         `)
         .eq('deal_status', 'Active')
+        .gte('sold_date', ACTIVE_PROJECT_CUTOFF_DATE)
         .order('last_status_change', { ascending: false });
 
       if (projectsError) throw projectsError;
