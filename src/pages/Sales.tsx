@@ -28,7 +28,9 @@ import {
   Award,
   Medal,
   Crown,
-  Plus
+  Plus,
+  ChevronLeft,
+  ChevronRight
 } from "lucide-react";
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
@@ -36,7 +38,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { useNavigate } from "react-router-dom";
 import { z } from "zod";
-import { format, startOfMonth, endOfMonth, startOfYear, subMonths } from "date-fns";
+import { format, startOfMonth, endOfMonth, startOfYear, subMonths, addMonths } from "date-fns";
 
 // Lead entry validation schema
 const leadSchema = z.object({
@@ -115,6 +117,7 @@ interface Appointment {
 interface RepStats {
   name: string;
   email: string | null;
+  market: string | null;
   salesCount: number;
   totalKw: number;
   avgSystemSize: number;
@@ -172,6 +175,9 @@ export default function Sales() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [leaderboardPeriod, setLeaderboardPeriod] = useState<'month' | 'year'>('month');
+  
+  // Selected month for viewing previous months
+  const [selectedDate, setSelectedDate] = useState(new Date());
 
   useEffect(() => {
     fetchInitialData();
@@ -194,7 +200,7 @@ export default function Sales() {
         .eq('is_active', true);
       setReps(repsData || []);
 
-      // Fetch sales reps with orgs
+      // Fetch sales reps with orgs (including market)
       const { data: salesRepsData } = await supabase
         .from('sales_reps')
         .select(`
@@ -207,7 +213,7 @@ export default function Sales() {
         sales_org: sr.sales_orgs
       })));
 
-      // Fetch projects for stats
+      // Fetch ALL projects for the year (we'll filter by selected month/year in calculateRepStats)
       const startDate = startOfYear(new Date()).toISOString();
       const { data: projectsData } = await supabase
         .from('projects')
@@ -223,9 +229,9 @@ export default function Sales() {
         .order('last_name');
       setCustomers(customersData || []);
 
-      // Fetch appointments for this month
-      const monthStart = startOfMonth(new Date()).toISOString();
-      const monthEnd = endOfMonth(new Date()).toISOString();
+      // Fetch appointments for selected month
+      const monthStart = startOfMonth(selectedDate).toISOString();
+      const monthEnd = endOfMonth(selectedDate).toISOString();
       const { data: appointmentsData } = await supabase
         .from('appointments')
         .select('*, customer:customers(*)')
@@ -242,15 +248,41 @@ export default function Sales() {
     }
   };
 
-  // Calculate rep statistics
+  // Refetch appointments when selected date changes
+  useEffect(() => {
+    const fetchAppointments = async () => {
+      const monthStart = startOfMonth(selectedDate).toISOString();
+      const monthEnd = endOfMonth(selectedDate).toISOString();
+      const { data: appointmentsData } = await supabase
+        .from('appointments')
+        .select('*, customer:customers(*)')
+        .gte('scheduled_at', monthStart)
+        .lte('scheduled_at', monthEnd);
+      setAppointments((appointmentsData || []).map(a => ({
+        ...a,
+        customer: Array.isArray(a.customer) ? a.customer[0] : a.customer
+      })));
+    };
+    fetchAppointments();
+  }, [selectedDate]);
+
+  // Get rep market from salesReps array based on email match
+  const getRepMarket = (repEmail: string | null): string | null => {
+    if (!repEmail) return null;
+    const matchingRep = salesReps.find(sr => sr.email?.toLowerCase() === repEmail.toLowerCase());
+    return matchingRep?.market || null;
+  };
+
+  // Calculate rep statistics based on selected date
   const calculateRepStats = (): RepStats[] => {
     const startDate = leaderboardPeriod === 'month' 
-      ? startOfMonth(new Date())
-      : startOfYear(new Date());
+      ? startOfMonth(selectedDate)
+      : startOfYear(selectedDate);
     const endDate = leaderboardPeriod === 'month'
-      ? endOfMonth(new Date())
+      ? endOfMonth(selectedDate)
       : new Date();
 
+    // Filter projects by the selected period
     const periodProjects = projects.filter(p => {
       if (!p.sold_date) return false;
       const soldDate = new Date(p.sold_date);
@@ -264,6 +296,7 @@ export default function Sales() {
       const existing = repStatsMap.get(repKey) || {
         name: p.sales_rep_name || 'Unknown',
         email: p.sales_rep_email,
+        market: getRepMarket(p.sales_rep_email),
         salesCount: 0,
         totalKw: 0,
         avgSystemSize: 0,
@@ -298,9 +331,24 @@ export default function Sales() {
   const repStats = calculateRepStats();
 
   // Summary stats
-  const periodLabel = leaderboardPeriod === 'month' ? 'This Month' : 'This Year';
+  const periodLabel = leaderboardPeriod === 'month' 
+    ? format(selectedDate, 'MMMM yyyy') 
+    : format(selectedDate, 'yyyy');
   const totalSales = repStats.reduce((sum, r) => sum + r.salesCount, 0);
   const totalKw = repStats.reduce((sum, r) => sum + r.totalKw, 0);
+
+  // Navigate months/years
+  const navigatePeriod = (direction: 'prev' | 'next') => {
+    if (leaderboardPeriod === 'month') {
+      setSelectedDate(prev => direction === 'prev' ? subMonths(prev, 1) : addMonths(prev, 1));
+    } else {
+      setSelectedDate(prev => {
+        const newDate = new Date(prev);
+        newDate.setFullYear(prev.getFullYear() + (direction === 'prev' ? -1 : 1));
+        return newDate;
+      });
+    }
+  };
 
   // Marketing metrics
   const getLeadSourceMetrics = () => {
@@ -477,6 +525,30 @@ export default function Sales() {
     return <span className="w-5 h-5 text-center text-muted-foreground">{index + 1}</span>;
   };
 
+  // Period navigation component
+  const PeriodNavigation = () => (
+    <div className="flex items-center gap-2">
+      <Button
+        variant="outline"
+        size="icon"
+        onClick={() => navigatePeriod('prev')}
+      >
+        <ChevronLeft className="w-4 h-4" />
+      </Button>
+      <span className="text-sm font-medium min-w-[120px] text-center">
+        {periodLabel}
+      </span>
+      <Button
+        variant="outline"
+        size="icon"
+        onClick={() => navigatePeriod('next')}
+        disabled={selectedDate >= new Date()}
+      >
+        <ChevronRight className="w-4 h-4" />
+      </Button>
+    </div>
+  );
+
   return (
     <MainLayout>
       <div className="p-4 md:p-8 space-y-8">
@@ -504,22 +576,25 @@ export default function Sales() {
 
           {/* Dashboard Tab */}
           <TabsContent value="dashboard" className="space-y-6">
-            {/* Period Toggle */}
-            <div className="flex items-center gap-4">
-              <Button
-                variant={leaderboardPeriod === 'month' ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setLeaderboardPeriod('month')}
-              >
-                This Month
-              </Button>
-              <Button
-                variant={leaderboardPeriod === 'year' ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setLeaderboardPeriod('year')}
-              >
-                This Year
-              </Button>
+            {/* Period Toggle and Navigation */}
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="flex items-center gap-2">
+                <Button
+                  variant={leaderboardPeriod === 'month' ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => setLeaderboardPeriod('month')}
+                >
+                  Monthly
+                </Button>
+                <Button
+                  variant={leaderboardPeriod === 'year' ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => setLeaderboardPeriod('year')}
+                >
+                  Yearly
+                </Button>
+              </div>
+              <PeriodNavigation />
             </div>
 
             {/* Summary Cards */}
@@ -599,7 +674,7 @@ export default function Sales() {
                       </div>
                       <div className="flex-1">
                         <p className="font-medium">{rep.name}</p>
-                        <p className="text-xs text-muted-foreground">{rep.email}</p>
+                        <p className="text-xs text-muted-foreground">{rep.market || 'No market'}</p>
                       </div>
                       <div className="text-right">
                         <p className="font-bold">{rep.totalKw.toFixed(1)} kW</p>
@@ -641,7 +716,7 @@ export default function Sales() {
                         <TableCell className="font-medium">{rep.name}</TableCell>
                         <TableCell className="hidden md:table-cell">{rep.email}</TableCell>
                         <TableCell className="hidden lg:table-cell">{rep.phone}</TableCell>
-                        <TableCell>{rep.market}</TableCell>
+                        <TableCell>{rep.market || '-'}</TableCell>
                         <TableCell>
                           <Badge variant="outline" className="capitalize">{rep.rep_type}</Badge>
                         </TableCell>
@@ -656,6 +731,11 @@ export default function Sales() {
 
           {/* Marketing Tab */}
           <TabsContent value="marketing" className="space-y-6">
+            {/* Period Navigation for Marketing */}
+            <div className="flex flex-wrap items-center gap-4">
+              <PeriodNavigation />
+            </div>
+
             {/* Action Buttons */}
             <div className="flex flex-wrap gap-3">
               <Button onClick={() => setIsLeadOpen(true)} className="gradient-valoa text-primary-foreground">
@@ -672,7 +752,7 @@ export default function Sales() {
             <div className="grid lg:grid-cols-2 gap-6">
               <Card>
                 <CardHeader>
-                  <CardTitle>Appointment Statuses This Month</CardTitle>
+                  <CardTitle>Appointment Statuses - {format(selectedDate, 'MMMM yyyy')}</CardTitle>
                   <CardDescription>Distribution of appointment outcomes</CardDescription>
                 </CardHeader>
                 <CardContent className="h-[300px]">
@@ -697,7 +777,7 @@ export default function Sales() {
                     </ResponsiveContainer>
                   ) : (
                     <div className="flex items-center justify-center h-full text-muted-foreground">
-                      No appointments this month
+                      No appointments for {format(selectedDate, 'MMMM yyyy')}
                     </div>
                   )}
                 </CardContent>
@@ -706,7 +786,7 @@ export default function Sales() {
               {/* Summary Stats */}
               <Card>
                 <CardHeader>
-                  <CardTitle>Monthly Overview</CardTitle>
+                  <CardTitle>Monthly Overview - {format(selectedDate, 'MMMM yyyy')}</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="grid grid-cols-2 gap-4">
