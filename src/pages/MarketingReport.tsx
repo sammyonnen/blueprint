@@ -7,14 +7,18 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Calendar, Filter, Loader2, TrendingUp, Users, MapPin, RefreshCw } from "lucide-react";
+import { Calendar, Filter, Loader2, TrendingUp, Users, RefreshCw, ChevronDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from "recharts";
 import { StatusTickerSection } from "@/components/marketing/StatusTicker";
 import { AppointmentsTable } from "@/components/marketing/AppointmentsTable";
+import { MobileAppointmentsList } from "@/components/marketing/MobileAppointmentsList";
+import { MobileStatusTickerSection } from "@/components/marketing/MobileStatusTicker";
 import { subDays, subWeeks, subMonths, format } from "date-fns";
 import { MARKETS } from "@/lib/constants";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 interface StatusCount {
   status: string;
@@ -77,6 +81,7 @@ function getStatusColor(status: string): string {
 }
 
 export default function Marketing() {
+  const isMobile = useIsMobile();
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [reportData, setReportData] = useState<ReportData | null>(null);
@@ -94,6 +99,9 @@ export default function Marketing() {
   // Ticker comparison data
   const [dayComparison, setDayComparison] = useState<StatusChange[]>([]);
   const [weekComparison, setWeekComparison] = useState<StatusChange[]>([]);
+  
+  // Collapsible filters state
+  const [filtersOpen, setFiltersOpen] = useState(!isMobile);
   const [monthComparison, setMonthComparison] = useState<StatusChange[]>([]);
 
   // Calculate Sat count (includes Sat + Credit Fail + DQ)
@@ -311,7 +319,133 @@ export default function Marketing() {
           </Button>
         </div>
 
-        {/* Status Ticker Cards */}
+        {/* Summary Cards - Moved above filters */}
+        {!loading && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <Card>
+              <CardContent className="pt-6">
+                <div className="flex items-center gap-4">
+                  <div className="p-3 rounded-full bg-primary/10">
+                    <Calendar className="w-6 h-6 text-primary" />
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">Total Appointments</p>
+                    <p className="text-2xl font-bold">{reportData?.total || 0}</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+            
+            <Card>
+              <CardContent className="pt-6">
+                <div className="flex items-center gap-4">
+                  <div className="p-3 rounded-full bg-valoa-mint/10">
+                    <TrendingUp className="w-6 h-6 text-valoa-mint" />
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">Sold</p>
+                    <p className="text-2xl font-bold">
+                      {reportData?.by_status.find(s => s.status === "Sold")?.count || 0}
+                    </p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+            
+            <Card>
+              <CardContent className="pt-6">
+                <div className="flex items-center gap-4">
+                  <div className="p-3 rounded-full bg-valoa-teal/10">
+                    <Users className="w-6 h-6 text-valoa-teal" />
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">Sat (incl. DQ, Credit Fail)</p>
+                    <p className="text-2xl font-bold">
+                      {getSatCount()}
+                    </p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        {/* Collapsible Filters */}
+        <Collapsible open={filtersOpen} onOpenChange={setFiltersOpen}>
+          <Card>
+            <CollapsibleTrigger asChild>
+              <CardHeader className="cursor-pointer hover:bg-muted/50 transition-colors">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="flex items-center gap-2 text-lg">
+                    <Filter className="w-5 h-5" />
+                    Filters
+                  </CardTitle>
+                  <ChevronDown className={`w-5 h-5 transition-transform ${filtersOpen ? 'rotate-180' : ''}`} />
+                </div>
+              </CardHeader>
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <CardContent className="pt-0">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+                  <div className="space-y-2">
+                    <Label>Start Date</Label>
+                    <Input
+                      type="date"
+                      value={startDate}
+                      onChange={(e) => setStartDate(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>End Date</Label>
+                    <Input
+                      type="date"
+                      value={endDate}
+                      onChange={(e) => setEndDate(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Lead Source</Label>
+                    <Select value={selectedLeadSource} onValueChange={setSelectedLeadSource}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="All Sources" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Sources</SelectItem>
+                        {leadSources.map((source) => (
+                          <SelectItem key={source.id} value={source.id}>{source.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Market</Label>
+                    <Select value={selectedMarket} onValueChange={setSelectedMarket}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="All Markets" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Markets</SelectItem>
+                        {MARKETS.map((market) => (
+                          <SelectItem key={market} value={market}>{market}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <Button onClick={handleApplyFilters} className="flex-1">
+                      Apply
+                    </Button>
+                    <Button variant="outline" onClick={handleClearFilters}>
+                      Clear
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </CollapsibleContent>
+          </Card>
+        </Collapsible>
+
+        {/* Status Ticker Cards - Mobile uses horizontal scroll */}
         {!loading && (dayComparison.length > 0 || weekComparison.length > 0 || monthComparison.length > 0) && (
           <Card>
             <CardHeader>
@@ -322,80 +456,22 @@ export default function Marketing() {
               <CardDescription>Performance comparison across time periods</CardDescription>
             </CardHeader>
             <CardContent>
-              <StatusTickerSection
-                dayData={dayComparison}
-                weekData={weekComparison}
-                monthData={monthComparison}
-              />
+              {isMobile ? (
+                <MobileStatusTickerSection
+                  dayData={dayComparison}
+                  weekData={weekComparison}
+                  monthData={monthComparison}
+                />
+              ) : (
+                <StatusTickerSection
+                  dayData={dayComparison}
+                  weekData={weekComparison}
+                  monthData={monthComparison}
+                />
+              )}
             </CardContent>
           </Card>
         )}
-
-        {/* Filters - Updated to Start Date, End Date, Lead Source, Market */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <Filter className="w-5 h-5" />
-              Filters
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
-              <div className="space-y-2">
-                <Label>Start Date</Label>
-                <Input
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>End Date</Label>
-                <Input
-                  type="date"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Lead Source</Label>
-                <Select value={selectedLeadSource} onValueChange={setSelectedLeadSource}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="All Sources" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Sources</SelectItem>
-                    {leadSources.map((source) => (
-                      <SelectItem key={source.id} value={source.id}>{source.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label>Market</Label>
-                <Select value={selectedMarket} onValueChange={setSelectedMarket}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="All Markets" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Markets</SelectItem>
-                    {MARKETS.map((market) => (
-                      <SelectItem key={market} value={market}>{market}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="flex items-end gap-2">
-                <Button onClick={handleApplyFilters} className="flex-1">
-                  Apply
-                </Button>
-                <Button variant="outline" onClick={handleClearFilters}>
-                  Clear
-                </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
 
         {loading ? (
           <div className="flex items-center justify-center py-12">
@@ -403,70 +479,6 @@ export default function Marketing() {
           </div>
         ) : (
           <>
-            {/* Summary Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-              <Card>
-                <CardContent className="pt-6">
-                  <div className="flex items-center gap-4">
-                    <div className="p-3 rounded-full bg-primary/10">
-                      <Calendar className="w-6 h-6 text-primary" />
-                    </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">Total Appointments</p>
-                      <p className="text-2xl font-bold">{reportData?.total || 0}</p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-              
-              <Card>
-                <CardContent className="pt-6">
-                  <div className="flex items-center gap-4">
-                    <div className="p-3 rounded-full bg-green-500/10">
-                      <TrendingUp className="w-6 h-6 text-green-500" />
-                    </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">Sold</p>
-                      <p className="text-2xl font-bold">
-                        {reportData?.by_status.find(s => s.status === "Sold")?.count || 0}
-                      </p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-              
-              <Card>
-                <CardContent className="pt-6">
-                  <div className="flex items-center gap-4">
-                    <div className="p-3 rounded-full bg-blue-500/10">
-                      <Users className="w-6 h-6 text-blue-500" />
-                    </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">Sat (incl. DQ, Credit Fail)</p>
-                      <p className="text-2xl font-bold">
-                        {getSatCount()}
-                      </p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-              
-              <Card>
-                <CardContent className="pt-6">
-                  <div className="flex items-center gap-4">
-                    <div className="p-3 rounded-full bg-amber-500/10">
-                      <MapPin className="w-6 h-6 text-amber-500" />
-                    </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">Unique Locations</p>
-                      <p className="text-2xl font-bold">
-                        {reportData?.filter_options.locations.length || 0}
-                      </p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
 
             {/* Chart, Table, and Close Ratio */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -637,8 +649,20 @@ export default function Marketing() {
               </Card>
             </div>
 
-            {/* All Appointments Table */}
-            <AppointmentsTable appointments={appointments} />
+            {/* All Appointments - Mobile shows simplified list, Desktop shows table */}
+            {isMobile ? (
+              <Card>
+                <CardHeader>
+                  <CardTitle>All Appointments</CardTitle>
+                  <CardDescription>Tap a name to view customer record</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <MobileAppointmentsList appointments={appointments} />
+                </CardContent>
+              </Card>
+            ) : (
+              <AppointmentsTable appointments={appointments} />
+            )}
           </>
         )}
       </div>

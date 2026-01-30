@@ -45,6 +45,7 @@ import { useToast } from "@/hooks/use-toast";
 import { isActiveProject, ACTIVE_PROJECT_CUTOFF_DATE } from "@/lib/projectFilters";
 import { UTILITY_STATUS_OPTIONS } from "@/lib/constants";
 import { CollapsibleSection } from "@/components/shared/CollapsibleSection";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 type PermittingStatus = 
   | 'Verify Approved System Size'
@@ -122,6 +123,7 @@ interface AHJRecord {
 export default function Permitting() {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const isMobile = useIsMobile();
   const [search, setSearch] = useState("");
   const [ahjSearch, setAhjSearch] = useState("");
   const [selectedAHJ, setSelectedAHJ] = useState<AHJRecord | null>(null);
@@ -573,42 +575,70 @@ export default function Permitting() {
 
             {/* AHJ List on Left, Details on Right */}
             <div className="grid lg:grid-cols-3 gap-6">
-              {/* City List */}
-              <Card className="lg:col-span-1">
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-lg">Cities</CardTitle>
-                </CardHeader>
-                <CardContent className="p-0">
-                  <ScrollArea className="h-[500px]">
-                    <div className="space-y-1 p-3">
-                      {filteredAHJ.map((ahj) => (
-                        <button
-                          key={ahj.id}
-                          onClick={() => setSelectedAHJ(ahj)}
-                          className={`w-full text-left px-3 py-2 rounded-lg transition-colors ${
-                            selectedAHJ?.id === ahj.id 
-                              ? 'bg-valoa-teal/20 text-valoa-teal' 
-                              : 'hover:bg-muted'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between">
-                            <div>
-                              <p className="font-medium">{ahj.city}</p>
-                              <p className="text-xs text-muted-foreground">{ahj.county} County</p>
+              {/* City Selection - Dropdown on mobile, list on desktop */}
+              {isMobile ? (
+                <Card>
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-lg">Select City</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <Select
+                      value={selectedAHJ?.id || ""}
+                      onValueChange={(id) => {
+                        const ahj = filteredAHJ.find(a => a.id === id);
+                        if (ahj) setSelectedAHJ(ahj);
+                      }}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Choose a city..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {filteredAHJ.map((ahj) => (
+                          <SelectItem key={ahj.id} value={ahj.id}>
+                            {ahj.city} ({ahj.county} County)
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </CardContent>
+                </Card>
+              ) : (
+                <Card className="lg:col-span-1">
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-lg">Cities</CardTitle>
+                  </CardHeader>
+                  <CardContent className="p-0">
+                    <ScrollArea className="h-[500px]">
+                      <div className="space-y-1 p-3">
+                        {filteredAHJ.map((ahj) => (
+                          <button
+                            key={ahj.id}
+                            onClick={() => setSelectedAHJ(ahj)}
+                            className={`w-full text-left px-3 py-2 rounded-lg transition-colors ${
+                              selectedAHJ?.id === ahj.id 
+                                ? 'bg-valoa-teal/20 text-valoa-teal' 
+                                : 'hover:bg-muted'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <div>
+                                <p className="font-medium">{ahj.city}</p>
+                                <p className="text-xs text-muted-foreground">{ahj.county} County</p>
+                              </div>
+                              <Badge className={`text-xs ${getComplianceColor(ahj.compliance_status)}`}>
+                                {ahj.compliance_status || 'unknown'}
+                              </Badge>
                             </div>
-                            <Badge className={`text-xs ${getComplianceColor(ahj.compliance_status)}`}>
-                              {ahj.compliance_status || 'unknown'}
-                            </Badge>
-                          </div>
-                        </button>
-                      ))}
-                      {filteredAHJ.length === 0 && (
-                        <p className="text-center text-muted-foreground py-8">No AHJ records found</p>
-                      )}
-                    </div>
-                  </ScrollArea>
-                </CardContent>
-              </Card>
+                          </button>
+                        ))}
+                        {filteredAHJ.length === 0 && (
+                          <p className="text-center text-muted-foreground py-8">No AHJ records found</p>
+                        )}
+                      </div>
+                    </ScrollArea>
+                  </CardContent>
+                </Card>
+              )}
 
               {/* Details Panel */}
               <Card className="lg:col-span-2">
