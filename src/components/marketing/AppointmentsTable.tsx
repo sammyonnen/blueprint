@@ -64,9 +64,30 @@ export function AppointmentsTable({ appointments }: AppointmentsTableProps) {
     return Array.from(statuses).sort();
   }, [appointments]);
 
+  // Deduplicate by customer_id - show most recent appointment per customer
+  const deduplicatedAppointments = useMemo(() => {
+    const customerMap = new Map<string, Appointment>();
+    
+    // Sort by date descending first so we keep the most recent
+    const sorted = [...appointments].sort((a, b) => {
+      const dateA = a.appointment_date || '';
+      const dateB = b.appointment_date || '';
+      return dateB.localeCompare(dateA);
+    });
+    
+    sorted.forEach(appt => {
+      const key = appt.customer_id || appt.id; // Use customer_id or fallback to id
+      if (!customerMap.has(key)) {
+        customerMap.set(key, appt);
+      }
+    });
+    
+    return Array.from(customerMap.values());
+  }, [appointments]);
+
   // Filter and sort appointments
   const filteredAppointments = useMemo(() => {
-    let filtered = [...appointments];
+    let filtered = [...deduplicatedAppointments];
 
     // Search filter
     if (searchTerm) {
@@ -115,7 +136,7 @@ export function AppointmentsTable({ appointments }: AppointmentsTableProps) {
     });
 
     return filtered;
-  }, [appointments, searchTerm, statusFilter, sortField, sortDirection]);
+  }, [deduplicatedAppointments, searchTerm, statusFilter, sortField, sortDirection]);
 
   // Pagination
   const totalPages = Math.ceil(filteredAppointments.length / pageSize);

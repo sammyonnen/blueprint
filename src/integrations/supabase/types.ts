@@ -149,6 +149,38 @@ export type Database = {
         }
         Relationships: []
       }
+      appointment_status_history: {
+        Row: {
+          changed_at: string
+          id: string
+          monday_appointment_id: string
+          previous_status: string | null
+          status: string
+        }
+        Insert: {
+          changed_at?: string
+          id?: string
+          monday_appointment_id: string
+          previous_status?: string | null
+          status: string
+        }
+        Update: {
+          changed_at?: string
+          id?: string
+          monday_appointment_id?: string
+          previous_status?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "appointment_status_history_monday_appointment_id_fkey"
+            columns: ["monday_appointment_id"]
+            isOneToOne: false
+            referencedRelation: "monday_appointments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       appointments: {
         Row: {
           created_at: string | null

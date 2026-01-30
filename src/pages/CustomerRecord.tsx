@@ -132,6 +132,14 @@ interface MondayAppointment {
   assigned_rep: string | null;
   location: string | null;
   lead_source: string | null;
+  status_history?: AppointmentStatusHistory[];
+}
+
+interface AppointmentStatusHistory {
+  id: string;
+  status: string;
+  previous_status: string | null;
+  changed_at: string;
 }
 
 interface CallLog {
@@ -353,12 +361,15 @@ export default function CustomerRecord() {
         setCallLogs(logsData || []);
       }
 
-      // Fetch monday appointments for this customer
+      // Fetch monday appointments for this customer with status history
       const { data: appointmentsData, error: appointmentsError } = await supabase
         .from('monday_appointments')
-        .select('id, name, appointment_date, appointment_time, status, assigned_rep, location, lead_source')
+        .select(`
+          id, name, appointment_date, appointment_time, status, assigned_rep, location, lead_source,
+          status_history:appointment_status_history(id, status, previous_status, changed_at)
+        `)
         .eq('customer_id', id)
-        .order('appointment_date', { ascending: true });
+        .order('appointment_date', { ascending: false });
 
       if (appointmentsError) throw appointmentsError;
       setMondayAppointments(appointmentsData || []);
@@ -915,33 +926,61 @@ export default function CustomerRecord() {
                       <CardHeader className="pb-3">
                         <CardTitle className="flex items-center gap-2 text-lg">
                           <Calendar className="w-5 h-5" />
-                          Upcoming Events
+                          Events & Appointments
                         </CardTitle>
+                        <CardDescription>All current, previous, and upcoming appointments</CardDescription>
                       </CardHeader>
                       <CardContent className="space-y-4">
-                        {/* Monday Appointments */}
+                        {/* Monday Appointments with History */}
                         {mondayAppointments.length > 0 && (
-                          <div className="space-y-2">
+                          <div className="space-y-3">
                             <p className="text-sm font-medium text-muted-foreground">Appointments</p>
                             {mondayAppointments.map(appt => (
-                              <div key={appt.id} className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
-                                <div>
-                                  <p className="font-medium">Appointment</p>
-                                  <p className="text-sm text-muted-foreground">
-                                    {appt.appointment_date ? format(new Date(appt.appointment_date), 'MMM d, yyyy') : 'No date'}
-                                    {appt.appointment_time && ` at ${(() => {
-                                      const [hours, minutes] = appt.appointment_time.split(':');
-                                      const hour = parseInt(hours);
-                                      const ampm = hour >= 12 ? 'PM' : 'AM';
-                                      const hour12 = hour % 12 || 12;
-                                      return `${hour12}:${minutes} ${ampm}`;
-                                    })()}`}
-                                  </p>
-                                  {appt.assigned_rep && (
-                                    <p className="text-xs text-muted-foreground">Rep: {appt.assigned_rep}</p>
-                                  )}
+                              <div key={appt.id} className="border rounded-lg p-3 bg-muted/30">
+                                <div className="flex items-center justify-between mb-2">
+                                  <div>
+                                    <p className="font-medium">
+                                      {appt.appointment_date ? format(new Date(appt.appointment_date), 'MMM d, yyyy') : 'No date'}
+                                      {appt.appointment_time && ` at ${(() => {
+                                        const [hours, minutes] = appt.appointment_time.split(':');
+                                        const hour = parseInt(hours);
+                                        const ampm = hour >= 12 ? 'PM' : 'AM';
+                                        const hour12 = hour % 12 || 12;
+                                        return `${hour12}:${minutes} ${ampm}`;
+                                      })()}`}
+                                    </p>
+                                    {appt.assigned_rep && (
+                                      <p className="text-sm text-muted-foreground">Rep: {appt.assigned_rep}</p>
+                                    )}
+                                    {appt.location && (
+                                      <p className="text-xs text-muted-foreground mt-1">{appt.location}</p>
+                                    )}
+                                  </div>
+                                  <Badge variant="outline">{appt.status || 'Scheduled'}</Badge>
                                 </div>
-                                <Badge variant="outline">{appt.status || 'Scheduled'}</Badge>
+                                
+                                {/* Status History */}
+                                {appt.status_history && appt.status_history.length > 0 && (
+                                  <div className="mt-2 pt-2 border-t border-border/50">
+                                    <p className="text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1">
+                                      <History className="w-3 h-3" /> Status History
+                                    </p>
+                                    <div className="space-y-1">
+                                      {appt.status_history
+                                        .sort((a, b) => new Date(b.changed_at).getTime() - new Date(a.changed_at).getTime())
+                                        .map(history => (
+                                          <div key={history.id} className="text-xs text-muted-foreground flex items-center gap-2">
+                                            <span>{format(new Date(history.changed_at), 'MMM d, h:mm a')}</span>
+                                            <span>→</span>
+                                            <Badge variant="secondary" className="text-xs py-0">{history.status}</Badge>
+                                            {history.previous_status && (
+                                              <span className="text-muted-foreground/60">(from {history.previous_status})</span>
+                                            )}
+                                          </div>
+                                        ))}
+                                    </div>
+                                  </div>
+                                )}
                               </div>
                             ))}
                           </div>
@@ -974,7 +1013,7 @@ export default function CustomerRecord() {
                         )}
                         
                         {events.length === 0 && mondayAppointments.length === 0 && (
-                          <p className="text-muted-foreground text-sm">No upcoming events</p>
+                          <p className="text-muted-foreground text-sm">No events or appointments</p>
                         )}
                       </CardContent>
                     </Card>

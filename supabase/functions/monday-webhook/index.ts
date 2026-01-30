@@ -143,18 +143,20 @@ Deno.serve(async (req) => {
 
     // Check if we need to create a customer
     let customerId: string | null = null;
+    let previousStatus: string | null = null;
     
-    // Try to find existing appointment to get customer_id
+    // Try to find existing appointment to get customer_id and current status
     const { data: existingAppointment } = await supabase
       .from("monday_appointments")
-      .select("customer_id")
+      .select("id, customer_id, status")
       .eq("monday_item_id", String(itemId))
       .single();
 
     if (existingAppointment?.customer_id) {
       customerId = existingAppointment.customer_id;
+      previousStatus = existingAppointment.status;
     } else if (appointmentData.name) {
-      // Create a new customer from the appointment
+      // Create a new customer from the appointment - extract full address
       const nameParts = appointmentData.name.split(" ");
       const firstName = nameParts[0] || "Unknown";
       const lastName = nameParts.slice(1).join(" ") || "Customer";
@@ -187,7 +189,7 @@ Deno.serve(async (req) => {
     }
 
     // Upsert appointment (idempotent)
-    const { error: upsertError } = await supabase
+    const { data: upsertedAppointment, error: upsertError } = await supabase
       .from("monday_appointments")
       .upsert(
         {
@@ -197,7 +199,9 @@ Deno.serve(async (req) => {
         {
           onConflict: "monday_item_id",
         }
-      );
+      )
+      .select("id, status")
+      .single();
 
     if (upsertError) {
       console.error("Error upserting appointment:", upsertError);
@@ -205,6 +209,17 @@ Deno.serve(async (req) => {
         status: 500,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
+    }
+
+    // Track status change in history if status changed
+    if (upsertedAppointment && appointmentData.status && appointmentData.status !== previousStatus) {
+      await supabase
+        .from("appointment_status_history")
+        .insert({
+          monday_appointment_id: upsertedAppointment.id,
+          status: appointmentData.status,
+          previous_status: previousStatus,
+        });
     }
 
     // Also create/update in the main appointments table if we have a customer and date
