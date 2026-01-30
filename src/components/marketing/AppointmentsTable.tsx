@@ -64,29 +64,50 @@ export function AppointmentsTable({ appointments }: AppointmentsTableProps) {
     return Array.from(statuses).sort();
   }, [appointments]);
 
-  // Deduplicate by customer - show most recent appointment per customer
-  // Filter out empty/null names and appointments without valid customer info
+  // Deduplicate by customer name - show best record per customer
+  // Prioritizes: 1) Has customer_id, 2) Has full address, 3) Most recent date
   const deduplicatedAppointments = useMemo(() => {
     // First filter out invalid records (no name or empty name)
     const validAppointments = appointments.filter(appt => 
       appt.name && appt.name.trim() !== ''
     );
     
+    // Helper to score an appointment for quality (higher is better)
+    const getQualityScore = (appt: Appointment): number => {
+      let score = 0;
+      // Has customer_id (can click into record)
+      if (appt.customer_id) score += 100;
+      // Has full address (contains numbers, indicating street address vs just city)
+      if (appt.location && /\d/.test(appt.location)) score += 50;
+      // Has location at all
+      if (appt.location && appt.location.trim()) score += 10;
+      return score;
+    };
+    
     const customerMap = new Map<string, Appointment>();
     
-    // Sort by date descending first so we keep the most recent
-    const sorted = [...validAppointments].sort((a, b) => {
-      const dateA = a.appointment_date || '';
-      const dateB = b.appointment_date || '';
-      return dateB.localeCompare(dateA);
-    });
-    
-    sorted.forEach(appt => {
-      // Use normalized name as key for deduplication (handles cases without customer_id)
+    validAppointments.forEach(appt => {
+      // Use normalized name as key for deduplication
       const nameKey = appt.name?.toLowerCase().trim() || '';
-      const key = appt.customer_id || nameKey || appt.id;
-      if (!customerMap.has(key)) {
-        customerMap.set(key, appt);
+      
+      const existing = customerMap.get(nameKey);
+      if (!existing) {
+        customerMap.set(nameKey, appt);
+      } else {
+        // Compare quality scores - keep the better record
+        const existingScore = getQualityScore(existing);
+        const newScore = getQualityScore(appt);
+        
+        if (newScore > existingScore) {
+          customerMap.set(nameKey, appt);
+        } else if (newScore === existingScore) {
+          // Same quality, prefer more recent date
+          const existingDate = existing.appointment_date || '';
+          const newDate = appt.appointment_date || '';
+          if (newDate > existingDate) {
+            customerMap.set(nameKey, appt);
+          }
+        }
       }
     });
     
