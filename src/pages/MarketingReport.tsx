@@ -468,21 +468,21 @@ export default function Marketing() {
 
             {/* Chart and Table */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {/* Pie Chart */}
+              {/* Pie Chart - Legend on right side */}
               <Card className="max-h-[300px]">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-base">Status Distribution</CardTitle>
                 </CardHeader>
                 <CardContent className="overflow-hidden">
                   {chartData.length > 0 ? (
-                    <ResponsiveContainer width="100%" height={180}>
+                    <ResponsiveContainer width="100%" height={220}>
                       <PieChart>
                         <Pie
                           data={chartData}
-                          cx="50%"
+                          cx="30%"
                           cy="50%"
-                          innerRadius={60}
-                          outerRadius={90}
+                          innerRadius={50}
+                          outerRadius={80}
                           paddingAngle={2}
                           dataKey="value"
                           label={false}
@@ -493,8 +493,10 @@ export default function Marketing() {
                         </Pie>
                         <Tooltip formatter={(value: number, name: string) => [`${value}`, name]} />
                         <Legend 
-                          layout="horizontal"
-                          wrapperStyle={{ fontSize: '12px' }}
+                          layout="vertical"
+                          align="right"
+                          verticalAlign="middle"
+                          wrapperStyle={{ fontSize: '11px', paddingLeft: '10px' }}
                           formatter={(value: string) => <span className="text-xs">{value}</span>}
                         />
                       </PieChart>

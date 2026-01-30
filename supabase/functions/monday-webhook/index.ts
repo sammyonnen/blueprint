@@ -113,6 +113,7 @@ Deno.serve(async (req) => {
     const columnValues = event.columnValues || body.payload?.columnValues || {};
     
     // Build appointment data from webhook payload
+    // lead_source is stored directly for analytics/reporting - defaults to IMPACC
     const appointmentData = {
       monday_item_id: String(itemId),
       monday_board_id: String(boardId),
@@ -125,6 +126,7 @@ Deno.serve(async (req) => {
       call_center_notes: extractColumnText(columnValues, COLUMN_MAPPING.CALL_CENTER_NOTES_ID),
       rep_notes: extractColumnText(columnValues, COLUMN_MAPPING.REP_NOTES_ID),
       language: extractColumnText(columnValues, COLUMN_MAPPING.LANGUAGE_ID),
+      lead_source: "IMPACC", // All Monday appointments come from IMPACC
       raw_monday: body,
       updated_at: new Date().toISOString(),
     };
