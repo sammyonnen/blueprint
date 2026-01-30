@@ -15,7 +15,8 @@ import { StatusTickerSection } from "@/components/marketing/StatusTicker";
 import { AppointmentsTable } from "@/components/marketing/AppointmentsTable";
 import { MobileAppointmentsList } from "@/components/marketing/MobileAppointmentsList";
 import { MobileStatusTickerSection } from "@/components/marketing/MobileStatusTicker";
-import { subDays, subWeeks, subMonths, format } from "date-fns";
+import { SummaryCard } from "@/components/marketing/SummaryCard";
+import { subDays, subWeeks, subMonths, startOfDay, startOfWeek, startOfMonth, format } from "date-fns";
 import { MARKETS } from "@/lib/constants";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -99,10 +100,23 @@ export default function Marketing() {
   // Ticker comparison data
   const [dayComparison, setDayComparison] = useState<StatusChange[]>([]);
   const [weekComparison, setWeekComparison] = useState<StatusChange[]>([]);
-  
-  // Collapsible filters state
-  const [filtersOpen, setFiltersOpen] = useState(!isMobile);
   const [monthComparison, setMonthComparison] = useState<StatusChange[]>([]);
+  
+  // Collapsible filters state - collapsed by default on all devices
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  
+  // Summary card breakdowns
+  interface PeriodBreakdown {
+    todayCount: number;
+    todayPrevCount: number;
+    weekCount: number;
+    weekPrevCount: number;
+    monthCount: number;
+    monthPrevCount: number;
+  }
+  const [totalBreakdown, setTotalBreakdown] = useState<PeriodBreakdown | null>(null);
+  const [soldBreakdown, setSoldBreakdown] = useState<PeriodBreakdown | null>(null);
+  const [satBreakdown, setSatBreakdown] = useState<PeriodBreakdown | null>(null);
 
   // Calculate Sat count (includes Sat + Credit Fail + DQ)
   const getSatCount = () => {
@@ -158,6 +172,42 @@ export default function Marketing() {
     return counts;
   };
 
+  // Fetch appointments with status breakdown for summary cards
+  const fetchAppointmentsByStatusForPeriod = async (
+    start: string, 
+    end: string,
+    market?: string
+  ): Promise<{ total: number; sold: number; sat: number }> => {
+    let query = supabase
+      .from('monday_appointments')
+      .select('status')
+      .gte('appointment_date', start)
+      .lte('appointment_date', end);
+    
+    if (market) {
+      query = query.ilike('location', `%${market}%`);
+    }
+    
+    const { data } = await query;
+    
+    let total = 0;
+    let sold = 0;
+    let sat = 0;
+    
+    (data || []).forEach(item => {
+      total++;
+      const status = item.status || '';
+      if (['Sold', 'Solar', 'Sale'].includes(status)) {
+        sold++;
+      }
+      if (['Sat', 'Credit Fail', 'DQ'].includes(status)) {
+        sat++;
+      }
+    });
+    
+    return { total, sold, sat };
+  };
+
   // Calculate percentage change between two periods
   const calculateComparison = (current: Record<string, number>, previous: Record<string, number>): StatusChange[] => {
     const allStatuses = new Set([...Object.keys(current), ...Object.keys(previous)]);
@@ -190,6 +240,14 @@ export default function Marketing() {
     const twoWeeksAgoStr = format(subWeeks(today, 2), 'yyyy-MM-dd');
     const monthAgoStr = format(subMonths(today, 1), 'yyyy-MM-dd');
     const twoMonthsAgoStr = format(subMonths(today, 2), 'yyyy-MM-dd');
+    
+    // For summary card breakdowns - compare same periods
+    const weekStartStr = format(startOfWeek(today, { weekStartsOn: 1 }), 'yyyy-MM-dd');
+    const lastWeekStartStr = format(startOfWeek(subWeeks(today, 1), { weekStartsOn: 1 }), 'yyyy-MM-dd');
+    const lastWeekEndStr = format(subDays(startOfWeek(today, { weekStartsOn: 1 }), 1), 'yyyy-MM-dd');
+    const monthStartStr = format(startOfMonth(today), 'yyyy-MM-dd');
+    const lastMonthStartStr = format(startOfMonth(subMonths(today, 1)), 'yyyy-MM-dd');
+    const lastMonthEndStr = format(subDays(startOfMonth(today), 1), 'yyyy-MM-dd');
 
     // Fetch current vs previous periods with current filters
     const market = selectedMarket !== 'all' ? selectedMarket : undefined;
@@ -206,6 +264,48 @@ export default function Marketing() {
     setDayComparison(calculateComparison(todayCounts, yesterdayCounts));
     setWeekComparison(calculateComparison(thisWeekCounts, lastWeekCounts));
     setMonthComparison(calculateComparison(thisMonthCounts, lastMonthCounts));
+    
+    // Fetch detailed breakdown data for summary cards
+    const [
+      todayApptsAll, yesterdayApptsAll,
+      weekApptsAll, lastWeekApptsAll,
+      monthApptsAll, lastMonthApptsAll
+    ] = await Promise.all([
+      fetchAppointmentsByStatusForPeriod(todayStr, todayStr, market),
+      fetchAppointmentsByStatusForPeriod(yesterdayStr, yesterdayStr, market),
+      fetchAppointmentsByStatusForPeriod(weekStartStr, todayStr, market),
+      fetchAppointmentsByStatusForPeriod(lastWeekStartStr, lastWeekEndStr, market),
+      fetchAppointmentsByStatusForPeriod(monthStartStr, todayStr, market),
+      fetchAppointmentsByStatusForPeriod(lastMonthStartStr, lastMonthEndStr, market),
+    ]);
+    
+    // Calculate breakdowns
+    setTotalBreakdown({
+      todayCount: todayApptsAll.total,
+      todayPrevCount: yesterdayApptsAll.total,
+      weekCount: weekApptsAll.total,
+      weekPrevCount: lastWeekApptsAll.total,
+      monthCount: monthApptsAll.total,
+      monthPrevCount: lastMonthApptsAll.total,
+    });
+    
+    setSoldBreakdown({
+      todayCount: todayApptsAll.sold,
+      todayPrevCount: yesterdayApptsAll.sold,
+      weekCount: weekApptsAll.sold,
+      weekPrevCount: lastWeekApptsAll.sold,
+      monthCount: monthApptsAll.sold,
+      monthPrevCount: lastMonthApptsAll.sold,
+    });
+    
+    setSatBreakdown({
+      todayCount: todayApptsAll.sat,
+      todayPrevCount: yesterdayApptsAll.sat,
+      weekCount: weekApptsAll.sat,
+      weekPrevCount: lastWeekApptsAll.sat,
+      monthCount: monthApptsAll.sat,
+      monthPrevCount: lastMonthApptsAll.sat,
+    });
   };
 
   const fetchReport = async () => {
@@ -322,51 +422,29 @@ export default function Marketing() {
         {/* Summary Cards - Moved above filters */}
         {!loading && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <Card>
-              <CardContent className="pt-6">
-                <div className="flex items-center gap-4">
-                  <div className="p-3 rounded-full bg-primary/10">
-                    <Calendar className="w-6 h-6 text-primary" />
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Total Appointments</p>
-                    <p className="text-2xl font-bold">{reportData?.total || 0}</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+            <SummaryCard
+              title="Total Appointments"
+              total={reportData?.total || 0}
+              icon={<Calendar className="w-6 h-6 text-primary" />}
+              iconBgClass="bg-primary/10"
+              breakdown={totalBreakdown || undefined}
+            />
             
-            <Card>
-              <CardContent className="pt-6">
-                <div className="flex items-center gap-4">
-                  <div className="p-3 rounded-full bg-valoa-mint/10">
-                    <TrendingUp className="w-6 h-6 text-valoa-mint" />
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Sold</p>
-                    <p className="text-2xl font-bold">
-                      {reportData?.by_status.find(s => s.status === "Sold")?.count || 0}
-                    </p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+            <SummaryCard
+              title="Sold"
+              total={reportData?.by_status.find(s => s.status === "Sold")?.count || 0}
+              icon={<TrendingUp className="w-6 h-6 text-valoa-mint" />}
+              iconBgClass="bg-valoa-mint/10"
+              breakdown={soldBreakdown || undefined}
+            />
             
-            <Card>
-              <CardContent className="pt-6">
-                <div className="flex items-center gap-4">
-                  <div className="p-3 rounded-full bg-valoa-teal/10">
-                    <Users className="w-6 h-6 text-valoa-teal" />
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Sat (incl. DQ, Credit Fail)</p>
-                    <p className="text-2xl font-bold">
-                      {getSatCount()}
-                    </p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+            <SummaryCard
+              title="Sat (incl. DQ, Credit Fail)"
+              total={getSatCount()}
+              icon={<Users className="w-6 h-6 text-valoa-teal" />}
+              iconBgClass="bg-valoa-teal/10"
+              breakdown={satBreakdown || undefined}
+            />
           </div>
         )}
 
