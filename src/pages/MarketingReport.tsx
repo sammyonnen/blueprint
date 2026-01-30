@@ -12,6 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from "recharts";
 import { StatusTickerSection } from "@/components/marketing/StatusTicker";
+import { AppointmentsTable } from "@/components/marketing/AppointmentsTable";
 import { subDays, subWeeks, subMonths, format } from "date-fns";
 import { MARKETS } from "@/lib/constants";
 
@@ -36,6 +37,20 @@ interface StatusChange {
   previousCount: number;
   percentChange: number;
 }
+
+interface AppointmentRecord {
+  id: string;
+  name: string | null;
+  customer_id: string | null;
+  location: string | null;
+  lead_source: string | null;
+  appointment_date: string | null;
+  appointment_time: string | null;
+  status: string | null;
+}
+
+// Statuses that are sub-categories of "Sat"
+const SAT_SUB_STATUSES = ['Credit Fail', 'DQ'];
 
 const STATUS_COLORS: Record<string, string> = {
   "Sold": "#22c55e",
@@ -63,6 +78,7 @@ export default function Marketing() {
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [reportData, setReportData] = useState<ReportData | null>(null);
+  const [appointments, setAppointments] = useState<AppointmentRecord[]>([]);
   
   // Filters - Updated to Start Date, End Date, Lead Source, Market
   const [startDate, setStartDate] = useState<string>("");
@@ -77,6 +93,17 @@ export default function Marketing() {
   const [dayComparison, setDayComparison] = useState<StatusChange[]>([]);
   const [weekComparison, setWeekComparison] = useState<StatusChange[]>([]);
   const [monthComparison, setMonthComparison] = useState<StatusChange[]>([]);
+
+  // Calculate Sat count (includes Sat + Credit Fail + DQ)
+  const getSatCount = () => {
+    if (!reportData) return 0;
+    return reportData.by_status.reduce((total, item) => {
+      if (item.status === 'Sat' || SAT_SUB_STATUSES.includes(item.status)) {
+        return total + item.count;
+      }
+      return total;
+    }, 0);
+  };
 
   // Fetch lead sources
   useEffect(() => {
@@ -174,10 +201,10 @@ export default function Marketing() {
   const fetchReport = async () => {
     setLoading(true);
     try {
-      // Build query for appointments with filters
+      // Build query for appointments with filters - include all columns for table
       let query = supabase
         .from('monday_appointments')
-        .select('id, status, appointment_date, assigned_rep, location');
+        .select('id, name, customer_id, status, appointment_date, appointment_time, assigned_rep, location, lead_source');
 
       if (startDate) {
         query = query.gte('appointment_date', startDate);
@@ -188,16 +215,26 @@ export default function Marketing() {
       if (selectedMarket && selectedMarket !== 'all') {
         query = query.ilike('location', `%${selectedMarket}%`);
       }
+      if (selectedLeadSource && selectedLeadSource !== 'all') {
+        // Find lead source name from ID
+        const leadSourceName = leadSources.find(ls => ls.id === selectedLeadSource)?.name;
+        if (leadSourceName) {
+          query = query.ilike('lead_source', `%${leadSourceName}%`);
+        }
+      }
 
-      const { data: appointments, error } = await query;
+      const { data: appointmentsData, error } = await query;
 
       if (error) {
         throw error;
       }
 
+      // Store appointments for table
+      setAppointments(appointmentsData || []);
+
       // Aggregate by status
       const statusCounts: Record<string, number> = {};
-      for (const apt of appointments || []) {
+      for (const apt of appointmentsData || []) {
         const status = apt.status || "Unknown";
         statusCounts[status] = (statusCounts[status] || 0) + 1;
       }
@@ -207,15 +244,14 @@ export default function Marketing() {
         .map(([status, count]) => ({ status, count }))
         .sort((a, b) => b.count - a.count);
 
-      // Get unique reps and locations for display
-      const uniqueReps = [...new Set((appointments || []).map(a => a.assigned_rep).filter(Boolean))];
-      const uniqueLocations = [...new Set((appointments || []).map(a => a.location).filter(Boolean))];
+      // Get unique locations for display
+      const uniqueLocations = [...new Set((appointmentsData || []).map(a => a.location).filter(Boolean))];
 
       setReportData({
-        total: appointments?.length || 0,
+        total: appointmentsData?.length || 0,
         by_status: byStatus,
         filter_options: {
-          reps: uniqueReps as string[],
+          reps: [],
           locations: uniqueLocations as string[],
           lead_sources: leadSources,
         },
@@ -404,9 +440,9 @@ export default function Marketing() {
                       <Users className="w-6 h-6 text-blue-500" />
                     </div>
                     <div>
-                      <p className="text-sm text-muted-foreground">Sat</p>
+                      <p className="text-sm text-muted-foreground">Sat (incl. DQ, Credit Fail)</p>
                       <p className="text-2xl font-bold">
-                        {reportData?.by_status.find(s => s.status === "Sat")?.count || 0}
+                        {getSatCount()}
                       </p>
                     </div>
                   </div>
@@ -525,6 +561,9 @@ export default function Marketing() {
                 </CardContent>
               </Card>
             </div>
+
+            {/* All Appointments Table */}
+            <AppointmentsTable appointments={appointments} />
           </>
         )}
       </div>

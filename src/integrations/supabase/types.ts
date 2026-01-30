@@ -488,6 +488,7 @@ export type Database = {
           customer_id: string | null
           id: string
           language: string | null
+          lead_source: string | null
           location: string | null
           monday_board_id: string
           monday_item_id: string
@@ -506,6 +507,7 @@ export type Database = {
           customer_id?: string | null
           id?: string
           language?: string | null
+          lead_source?: string | null
           location?: string | null
           monday_board_id: string
           monday_item_id: string
@@ -524,6 +526,7 @@ export type Database = {
           customer_id?: string | null
           id?: string
           language?: string | null
+          lead_source?: string | null
           location?: string | null
           monday_board_id?: string
           monday_item_id?: string

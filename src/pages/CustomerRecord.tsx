@@ -123,6 +123,17 @@ interface ProjectEvent {
   subcontractor_id: string | null;
 }
 
+interface MondayAppointment {
+  id: string;
+  name: string | null;
+  appointment_date: string | null;
+  appointment_time: string | null;
+  status: string | null;
+  assigned_rep: string | null;
+  location: string | null;
+  lead_source: string | null;
+}
+
 interface CallLog {
   id: string;
   call_type: string;
@@ -252,6 +263,7 @@ export default function CustomerRecord() {
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [events, setEvents] = useState<ProjectEvent[]>([]);
+  const [mondayAppointments, setMondayAppointments] = useState<MondayAppointment[]>([]);
   const [callLogs, setCallLogs] = useState<CallLog[]>([]);
   const [activities, setActivities] = useState<Activity[]>([]);
   const [allProfiles, setAllProfiles] = useState<Profile[]>([]);
@@ -340,6 +352,16 @@ export default function CustomerRecord() {
         if (logsError) throw logsError;
         setCallLogs(logsData || []);
       }
+
+      // Fetch monday appointments for this customer
+      const { data: appointmentsData, error: appointmentsError } = await supabase
+        .from('monday_appointments')
+        .select('id, name, appointment_date, appointment_time, status, assigned_rep, location, lead_source')
+        .eq('customer_id', id)
+        .order('appointment_date', { ascending: true });
+
+      if (appointmentsError) throw appointmentsError;
+      setMondayAppointments(appointmentsData || []);
 
       // Fetch all profiles for tagging
       const { data: profilesData, error: profilesError } = await supabase
@@ -888,19 +910,47 @@ export default function CustomerRecord() {
                       </CardContent>
                     </Card>
 
-                    {/* Scheduled Dates */}
+                    {/* Scheduled Dates & Appointments */}
                     <Card>
                       <CardHeader className="pb-3">
                         <CardTitle className="flex items-center gap-2 text-lg">
                           <Calendar className="w-5 h-5" />
-                          Scheduled Events
+                          Upcoming Events
                         </CardTitle>
                       </CardHeader>
-                      <CardContent>
-                        {events.length === 0 ? (
-                          <p className="text-muted-foreground text-sm">No scheduled events</p>
-                        ) : (
-                          <div className="space-y-3">
+                      <CardContent className="space-y-4">
+                        {/* Monday Appointments */}
+                        {mondayAppointments.length > 0 && (
+                          <div className="space-y-2">
+                            <p className="text-sm font-medium text-muted-foreground">Appointments</p>
+                            {mondayAppointments.map(appt => (
+                              <div key={appt.id} className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
+                                <div>
+                                  <p className="font-medium">Appointment</p>
+                                  <p className="text-sm text-muted-foreground">
+                                    {appt.appointment_date ? format(new Date(appt.appointment_date), 'MMM d, yyyy') : 'No date'}
+                                    {appt.appointment_time && ` at ${(() => {
+                                      const [hours, minutes] = appt.appointment_time.split(':');
+                                      const hour = parseInt(hours);
+                                      const ampm = hour >= 12 ? 'PM' : 'AM';
+                                      const hour12 = hour % 12 || 12;
+                                      return `${hour12}:${minutes} ${ampm}`;
+                                    })()}`}
+                                  </p>
+                                  {appt.assigned_rep && (
+                                    <p className="text-xs text-muted-foreground">Rep: {appt.assigned_rep}</p>
+                                  )}
+                                </div>
+                                <Badge variant="outline">{appt.status || 'Scheduled'}</Badge>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        
+                        {/* Project Events */}
+                        {events.length > 0 && (
+                          <div className="space-y-2">
+                            <p className="text-sm font-medium text-muted-foreground">Project Events</p>
                             {events.map(event => (
                               <div key={event.id} className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
                                 <div>
@@ -921,6 +971,10 @@ export default function CustomerRecord() {
                               </div>
                             ))}
                           </div>
+                        )}
+                        
+                        {events.length === 0 && mondayAppointments.length === 0 && (
+                          <p className="text-muted-foreground text-sm">No upcoming events</p>
                         )}
                       </CardContent>
                     </Card>
