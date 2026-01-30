@@ -18,6 +18,8 @@ interface Appointment {
   appointment_date: string | null;
   appointment_time: string | null;
   status: string | null;
+  call_center_notes?: string | null;
+  assigned_rep?: string | null;
 }
 
 interface AppointmentsTableProps {
@@ -123,7 +125,8 @@ export function AppointmentsTable({ appointments }: AppointmentsTableProps) {
       const term = searchTerm.toLowerCase();
       filtered = filtered.filter(a => 
         a.name?.toLowerCase().includes(term) ||
-        a.location?.toLowerCase().includes(term)
+        a.location?.toLowerCase().includes(term) ||
+        a.assigned_rep?.toLowerCase().includes(term)
       );
     }
 
@@ -210,11 +213,17 @@ export function AppointmentsTable({ appointments }: AppointmentsTableProps) {
     }
   };
 
+  const truncateText = (text: string | null | undefined, maxLength: number) => {
+    if (!text) return "-";
+    if (text.length <= maxLength) return text;
+    return text.substring(0, maxLength) + "...";
+  };
+
   return (
     <Card>
       <CardHeader>
         <CardTitle>All Appointments</CardTitle>
-        <CardDescription>Click on a customer to view their record</CardDescription>
+        <CardDescription>Click on a row to view customer record</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {/* Filters */}
@@ -222,7 +231,7 @@ export function AppointmentsTable({ appointments }: AppointmentsTableProps) {
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
-              placeholder="Search by name or location..."
+              placeholder="Search by name, location, or rep..."
               value={searchTerm}
               onChange={(e) => { setSearchTerm(e.target.value); setPage(1); }}
               className="pl-9"
@@ -242,7 +251,7 @@ export function AppointmentsTable({ appointments }: AppointmentsTableProps) {
         </div>
 
         {/* Table */}
-        <div className="rounded-md border">
+        <div className="rounded-md border overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
@@ -261,6 +270,8 @@ export function AppointmentsTable({ appointments }: AppointmentsTableProps) {
                   </Button>
                 </TableHead>
                 <TableHead>Time</TableHead>
+                <TableHead>Assigned Rep</TableHead>
+                <TableHead>Call Center Notes</TableHead>
                 <TableHead>
                   <Button variant="ghost" size="sm" className="h-8 px-2" onClick={() => handleSort('status')}>
                     Status
@@ -273,16 +284,21 @@ export function AppointmentsTable({ appointments }: AppointmentsTableProps) {
               {paginatedAppointments.map((appt) => (
                 <TableRow 
                   key={appt.id}
-                  className={appt.customer_id ? "cursor-pointer hover:bg-muted/50" : ""}
+                  className={appt.customer_id ? "cursor-pointer hover:bg-muted/50" : "opacity-70"}
                   onClick={() => handleRowClick(appt.customer_id)}
+                  title={appt.customer_id ? "Click to view customer record" : "No linked customer record"}
                 >
                   <TableCell className="font-medium">{appt.name || "-"}</TableCell>
-                  <TableCell className="max-w-[200px] truncate text-sm text-muted-foreground">
+                  <TableCell className="max-w-[180px] truncate text-sm text-muted-foreground">
                     {appt.location || "-"}
                   </TableCell>
                   <TableCell className="text-sm">{appt.lead_source || "-"}</TableCell>
-                  <TableCell className="text-sm">{formatDate(appt.appointment_date)}</TableCell>
-                  <TableCell className="text-sm">{formatTime(appt.appointment_time)}</TableCell>
+                  <TableCell className="text-sm whitespace-nowrap">{formatDate(appt.appointment_date)}</TableCell>
+                  <TableCell className="text-sm whitespace-nowrap">{formatTime(appt.appointment_time)}</TableCell>
+                  <TableCell className="text-sm">{appt.assigned_rep || "-"}</TableCell>
+                  <TableCell className="text-sm max-w-[200px]" title={appt.call_center_notes || ""}>
+                    {truncateText(appt.call_center_notes, 40)}
+                  </TableCell>
                   <TableCell>
                     <Badge
                       variant="secondary"
@@ -298,7 +314,7 @@ export function AppointmentsTable({ appointments }: AppointmentsTableProps) {
               ))}
               {paginatedAppointments.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                  <TableCell colSpan={8} className="text-center text-muted-foreground py-8">
                     No appointments found
                   </TableCell>
                 </TableRow>

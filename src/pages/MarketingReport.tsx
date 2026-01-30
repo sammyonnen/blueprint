@@ -47,6 +47,8 @@ interface AppointmentRecord {
   appointment_date: string | null;
   appointment_time: string | null;
   status: string | null;
+  call_center_notes: string | null;
+  assigned_rep: string | null;
 }
 
 // Statuses that are sub-categories of "Sat"
@@ -204,7 +206,7 @@ export default function Marketing() {
       // Build query for appointments with filters - include all columns for table
       let query = supabase
         .from('monday_appointments')
-        .select('id, name, customer_id, status, appointment_date, appointment_time, assigned_rep, location, lead_source');
+        .select('id, name, customer_id, status, appointment_date, appointment_time, assigned_rep, location, lead_source, call_center_notes');
 
       if (startDate) {
         query = query.gte('appointment_date', startDate);
@@ -466,24 +468,24 @@ export default function Marketing() {
               </Card>
             </div>
 
-            {/* Chart and Table */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Chart, Table, and Close Ratio */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               {/* Pie Chart - Centered with legend below */}
-              <Card>
-                <CardHeader className="pb-2">
+              <Card className="h-[360px] flex flex-col">
+                <CardHeader className="pb-2 flex-shrink-0">
                   <CardTitle className="text-base">Status Distribution</CardTitle>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="flex-1">
                   {chartData.length > 0 ? (
-                    <div className="h-[320px]">
+                    <div className="h-full">
                       <ResponsiveContainer width="100%" height="100%">
                         <PieChart>
                           <Pie
                             data={chartData}
                             cx="50%"
-                            cy="35%"
-                            innerRadius={50}
-                            outerRadius={80}
+                            cy="40%"
+                            innerRadius={45}
+                            outerRadius={70}
                             paddingAngle={2}
                             dataKey="value"
                           >
@@ -496,14 +498,14 @@ export default function Marketing() {
                             layout="horizontal"
                             align="center"
                             verticalAlign="bottom"
-                            wrapperStyle={{ fontSize: '11px', paddingTop: '15px' }}
+                            wrapperStyle={{ fontSize: '10px', paddingTop: '10px' }}
                             formatter={(value) => <span className="text-foreground">{value}</span>}
                           />
                         </PieChart>
                       </ResponsiveContainer>
                     </div>
                   ) : (
-                    <div className="flex items-center justify-center h-[180px] text-muted-foreground">
+                    <div className="flex items-center justify-center h-full text-muted-foreground">
                       No data available
                     </div>
                   )}
@@ -511,7 +513,7 @@ export default function Marketing() {
               </Card>
 
               {/* Status Table */}
-              <Card className="max-h-[300px] flex flex-col">
+              <Card className="h-[360px] flex flex-col">
                 <CardHeader className="pb-2 flex-shrink-0">
                   <CardTitle className="text-base">Status Breakdown</CardTitle>
                 </CardHeader>
@@ -557,6 +559,78 @@ export default function Marketing() {
                           </TableCell>
                         </TableRow>
                       )}
+                    </TableBody>
+                  </Table>
+                </CardContent>
+              </Card>
+
+              {/* Close Ratio by Lead Source */}
+              <Card className="h-[360px] flex flex-col">
+                <CardHeader className="pb-2 flex-shrink-0">
+                  <CardTitle className="text-base">Close Ratio by Lead Source</CardTitle>
+                  <CardDescription className="text-xs">Sold vs All Appointments</CardDescription>
+                </CardHeader>
+                <CardContent className="overflow-auto flex-1">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Lead Source</TableHead>
+                        <TableHead className="text-right">Sold</TableHead>
+                        <TableHead className="text-right">Total</TableHead>
+                        <TableHead className="text-right">Ratio</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {(() => {
+                        // Calculate close ratios by lead source
+                        const leadSourceStats: Record<string, { sold: number; total: number }> = {};
+                        appointments.forEach(appt => {
+                          const source = appt.lead_source || 'Unknown';
+                          if (!leadSourceStats[source]) {
+                            leadSourceStats[source] = { sold: 0, total: 0 };
+                          }
+                          leadSourceStats[source].total++;
+                          if (appt.status?.toLowerCase() === 'sold' || appt.status?.toLowerCase() === 'solar' || appt.status?.toLowerCase() === 'sale') {
+                            leadSourceStats[source].sold++;
+                          }
+                        });
+                        
+                        const sortedSources = Object.entries(leadSourceStats)
+                          .sort((a, b) => b[1].total - a[1].total);
+                        
+                        if (sortedSources.length === 0) {
+                          return (
+                            <TableRow>
+                              <TableCell colSpan={4} className="text-center text-muted-foreground py-4">
+                                No data
+                              </TableCell>
+                            </TableRow>
+                          );
+                        }
+                        
+                        return sortedSources.map(([source, stats]) => {
+                          const ratio = stats.total > 0 ? ((stats.sold / stats.total) * 100).toFixed(1) : '0.0';
+                          return (
+                            <TableRow key={source}>
+                              <TableCell className="py-2 font-medium text-sm">{source}</TableCell>
+                              <TableCell className="text-right py-2 text-green-600 font-medium">{stats.sold}</TableCell>
+                              <TableCell className="text-right py-2 text-muted-foreground">{stats.total}</TableCell>
+                              <TableCell className="text-right py-2">
+                                <Badge 
+                                  variant="secondary" 
+                                  className="text-xs"
+                                  style={{
+                                    backgroundColor: parseFloat(ratio) >= 20 ? '#22c55e20' : parseFloat(ratio) >= 10 ? '#f59e0b20' : '#6b728020',
+                                    color: parseFloat(ratio) >= 20 ? '#22c55e' : parseFloat(ratio) >= 10 ? '#f59e0b' : '#6b7280',
+                                  }}
+                                >
+                                  {ratio}%
+                                </Badge>
+                              </TableCell>
+                            </TableRow>
+                          );
+                        });
+                      })()}
                     </TableBody>
                   </Table>
                 </CardContent>
