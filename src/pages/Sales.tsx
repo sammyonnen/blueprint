@@ -7,32 +7,21 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
-  User, 
-  Calculator, 
   Send, 
   Sun,
   UserPlus,
-  Search,
-  Phone,
-  MapPin,
-  Eye,
   Calendar,
-  Clock,
   Trophy,
   TrendingUp,
   Target,
   Award,
   Medal,
   Crown,
-  Plus,
   ChevronLeft,
   ChevronRight
 } from "lucide-react";
-import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
@@ -104,32 +93,6 @@ interface Project {
   finance_type: string | null;
 }
 
-interface Appointment {
-  id: string;
-  customer_id: string;
-  sales_rep_id: string | null;
-  scheduled_at: string;
-  status: string | null;
-  type: string | null;
-  customer?: Customer;
-}
-
-interface MondayAppointment {
-  id: string;
-  monday_item_id: string;
-  name: string | null;
-  status: string | null;
-  appointment_date: string | null;
-  appointment_time: string | null;
-  assigned_rep: string | null;
-  location: string | null;
-  call_center_notes: string | null;
-  rep_notes: string | null;
-  language: string | null;
-  customer_id: string | null;
-  customer?: Customer;
-}
-
 interface RepStats {
   name: string;
   email: string | null;
@@ -139,22 +102,6 @@ interface RepStats {
   avgSystemSize: number;
   cancelRate: number;
 }
-
-const APPOINTMENT_STATUS_COLORS: Record<string, string> = {
-  'Scheduled': '#3b82f6',
-  'Solar': '#10b981',
-  'Sat': '#10b981',
-  'Canceled': '#ef4444',
-  'No Sale': '#f59e0b',
-  'Reschedule - CC': '#6366f1',
-  'Reschedule - SR': '#8b5cf6',
-  'Re-Scheduled': '#a78bfa',
-  'Sale': '#22c55e',
-  'Credit Fail': '#f97316',
-  'No Show': '#6b7280',
-  'DQ': '#dc2626',
-  'Virtual': '#0ea5e9'
-};
 
 export default function Sales() {
   const navigate = useNavigate();
@@ -188,8 +135,7 @@ export default function Sales() {
   });
   const [appointmentSubmitting, setAppointmentSubmitting] = useState(false);
   const [customers, setCustomers] = useState<Customer[]>([]);
-  const [appointments, setAppointments] = useState<Appointment[]>([]);
-  const [mondayAppointments, setMondayAppointments] = useState<MondayAppointment[]>([]);
+  // Leaderboard data
   // Leaderboard data
   const [salesReps, setSalesReps] = useState<SalesRep[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -248,19 +194,6 @@ export default function Sales() {
         .eq('is_lead', true)
         .order('last_name');
       setCustomers(customersData || []);
-
-      // Fetch appointments for selected month
-      const monthStart = startOfMonth(selectedDate).toISOString();
-      const monthEnd = endOfMonth(selectedDate).toISOString();
-      const { data: appointmentsData } = await supabase
-        .from('appointments')
-        .select('*, customer:customers(*)')
-        .gte('scheduled_at', monthStart)
-        .lte('scheduled_at', monthEnd);
-      setAppointments((appointmentsData || []).map(a => ({
-        ...a,
-        customer: Array.isArray(a.customer) ? a.customer[0] : a.customer
-      })));
     } catch (error) {
       console.error('Error fetching data:', error);
     } finally {
@@ -268,29 +201,6 @@ export default function Sales() {
     }
   };
 
-  // Refetch appointments when selected date changes
-  useEffect(() => {
-    const fetchAppointments = async () => {
-      const monthStart = startOfMonth(selectedDate);
-      const monthEnd = endOfMonth(selectedDate);
-      const startStr = format(monthStart, 'yyyy-MM-dd');
-      const endStr = format(monthEnd, 'yyyy-MM-dd');
-      
-      // Fetch monday appointments for the selected month
-      const { data: mondayData } = await supabase
-        .from('monday_appointments')
-        .select('*, customer:customers(*)')
-        .gte('appointment_date', startStr)
-        .lte('appointment_date', endStr)
-        .order('appointment_date', { ascending: false });
-      
-      setMondayAppointments((mondayData || []).map(a => ({
-        ...a,
-        customer: Array.isArray(a.customer) ? a.customer[0] : a.customer
-      })));
-    };
-    fetchAppointments();
-  }, [selectedDate]);
 
   // Get rep market from salesReps array based on email match
   const getRepMarket = (repEmail: string | null): string | null => {
@@ -376,67 +286,6 @@ export default function Sales() {
     }
   };
 
-  // Marketing metrics
-  const getLeadSourceMetrics = () => {
-    const metrics: Record<string, { 
-      name: string;
-      appointmentsSet: number; 
-      satCount: number;
-      statusBreakdown: Record<string, number>;
-    }> = {};
-
-    leadSources.forEach(source => {
-      metrics[source.id] = {
-        name: source.name,
-        appointmentsSet: 0,
-        satCount: 0,
-        statusBreakdown: {}
-      };
-    });
-
-    // Get customers by lead source, then count appointments
-    customers.forEach(customer => {
-      if (customer.lead_source_id && metrics[customer.lead_source_id]) {
-        const customerAppointments = appointments.filter(a => a.customer_id === customer.id);
-        metrics[customer.lead_source_id].appointmentsSet += customerAppointments.length;
-        
-        customerAppointments.forEach(apt => {
-          const status = apt.status || 'Scheduled';
-          metrics[customer.lead_source_id].statusBreakdown[status] = 
-            (metrics[customer.lead_source_id].statusBreakdown[status] || 0) + 1;
-          if (status === 'Sat' || status === 'Sale') {
-            metrics[customer.lead_source_id].satCount++;
-          }
-        });
-      }
-    });
-
-    return Object.entries(metrics).map(([id, data]) => ({
-      id,
-      ...data,
-      satRatio: data.appointmentsSet > 0 
-        ? Math.round((data.satCount / data.appointmentsSet) * 100) 
-        : 0
-    }));
-  };
-
-  const leadSourceMetrics = getLeadSourceMetrics();
-
-  // Appointment status pie chart data - use monday appointments
-  const getAppointmentStatusData = () => {
-    const statusCounts: Record<string, number> = {};
-    mondayAppointments.forEach(apt => {
-      const status = apt.status || 'Scheduled';
-      statusCounts[status] = (statusCounts[status] || 0) + 1;
-    });
-    return Object.entries(statusCounts).map(([name, value]) => ({
-      name,
-      value,
-      color: APPOINTMENT_STATUS_COLORS[name] || '#6b7280'
-    }));
-  };
-
-  const appointmentStatusData = getAppointmentStatusData();
 
   const handleLeadSubmit = async () => {
     setLeadErrors({});
@@ -593,15 +442,8 @@ export default function Sales() {
           </div>
         </div>
 
-        {/* Main Tabs: Dashboard vs Marketing */}
-        <Tabs defaultValue="dashboard" className="space-y-6">
-          <TabsList>
-            <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
-            <TabsTrigger value="marketing">Marketing</TabsTrigger>
-          </TabsList>
-
-          {/* Dashboard Tab */}
-          <TabsContent value="dashboard" className="space-y-6">
+        {/* Main Content */}
+        <div className="space-y-6">
             {/* Period Toggle and Navigation */}
             <div className="flex flex-wrap items-center gap-4">
               <div className="flex items-center gap-2">
@@ -753,138 +595,7 @@ export default function Sales() {
                 </Table>
               </CardContent>
             </Card>
-          </TabsContent>
-
-          {/* Marketing Tab */}
-          <TabsContent value="marketing" className="space-y-6">
-            {/* Period Navigation for Marketing */}
-            <div className="flex flex-wrap items-center gap-4">
-              <PeriodNavigation />
-            </div>
-
-            {/* Action Buttons */}
-            <div className="flex flex-wrap gap-3">
-              <Button onClick={() => setIsLeadOpen(true)} className="gradient-valoa text-primary-foreground">
-                <UserPlus className="w-4 h-4 mr-2" />
-                Manual Lead Entry
-              </Button>
-              <Button onClick={() => setIsAppointmentOpen(true)} variant="outline">
-                <Calendar className="w-4 h-4 mr-2" />
-                Manual Appointment Entry
-              </Button>
-            </div>
-
-            {/* Appointment Status Pie Chart */}
-            <div className="grid lg:grid-cols-2 gap-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Appointment Statuses - {format(selectedDate, 'MMMM yyyy')}</CardTitle>
-                  <CardDescription>Distribution of appointment outcomes</CardDescription>
-                </CardHeader>
-                <CardContent className="h-[300px]">
-                  {appointmentStatusData.length > 0 ? (
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={appointmentStatusData}
-                          cx="50%"
-                          cy="50%"
-                          outerRadius={100}
-                          dataKey="value"
-                          label={({ name, value }) => `${name}: ${value}`}
-                        >
-                          {appointmentStatusData.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={entry.color} />
-                          ))}
-                        </Pie>
-                        <Tooltip />
-                        <Legend />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  ) : (
-                    <div className="flex items-center justify-center h-full text-muted-foreground">
-                      No appointments for {format(selectedDate, 'MMMM yyyy')}
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-
-              {/* Summary Stats */}
-              <Card>
-                <CardHeader>
-                  <CardTitle>Monthly Overview - {format(selectedDate, 'MMMM yyyy')}</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="p-4 rounded-lg bg-muted/50">
-                      <p className="text-2xl font-bold">{mondayAppointments.length}</p>
-                      <p className="text-sm text-muted-foreground">Total Appointments</p>
-                    </div>
-                    <div className="p-4 rounded-lg bg-muted/50">
-                      <p className="text-2xl font-bold">
-                        {mondayAppointments.filter(a => a.status === 'Solar' || a.status === 'Sale').length}
-                      </p>
-                      <p className="text-sm text-muted-foreground">Solar / Sales</p>
-                    </div>
-                    <div className="p-4 rounded-lg bg-muted/50">
-                      <p className="text-2xl font-bold">
-                        {mondayAppointments.filter(a => a.status === 'No Show').length}
-                      </p>
-                      <p className="text-sm text-muted-foreground">No Shows</p>
-                    </div>
-                    <div className="p-4 rounded-lg bg-muted/50">
-                      <p className="text-2xl font-bold">
-                        {mondayAppointments.filter(a => a.status === 'DQ').length}
-                      </p>
-                      <p className="text-sm text-muted-foreground">DQ</p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-
-            {/* Lead Source Metrics */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Lead Source Performance</CardTitle>
-                <CardDescription>Metrics by marketing channel</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Lead Source</TableHead>
-                      <TableHead className="text-right">Appointments Set</TableHead>
-                      <TableHead className="text-right">Sat / Sales</TableHead>
-                      <TableHead className="text-right">Sat Ratio</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {leadSourceMetrics.map((source) => (
-                      <TableRow key={source.id}>
-                        <TableCell className="font-medium">{source.name}</TableCell>
-                        <TableCell className="text-right">{source.appointmentsSet}</TableCell>
-                        <TableCell className="text-right">{source.satCount}</TableCell>
-                        <TableCell className="text-right">
-                          <Badge variant={source.satRatio >= 50 ? "default" : "secondary"}>
-                            {source.satRatio}%
-                          </Badge>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                    {leadSourceMetrics.length === 0 && (
-                      <TableRow>
-                        <TableCell colSpan={4} className="text-center text-muted-foreground">
-                          No lead sources configured
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
-          </TabsContent>
-        </Tabs>
+        </div>
 
         {/* Lead Entry Dialog */}
         <Dialog open={isLeadOpen} onOpenChange={setIsLeadOpen}>

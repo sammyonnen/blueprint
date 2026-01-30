@@ -11,7 +11,7 @@ import {
   Settings,
   Sun,
   Menu,
-  X
+  BarChart3
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -25,6 +25,7 @@ const navigation = [
   { name: "Funding", path: "/funding", icon: DollarSign },
   { name: "CX", path: "/cx", icon: Headphones },
   { name: "Subcontractors", path: "/subcontractors", icon: Users },
+  { name: "Marketing", path: "/marketing-report", icon: BarChart3 },
   { name: "Admin", path: "/admin", icon: Settings },
 ];
 
