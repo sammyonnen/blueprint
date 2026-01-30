@@ -178,6 +178,21 @@ export default function CX() {
           customerMap.set(cust.id, cust);
         }
       });
+
+      // Also fetch customers from monday_appointments (leads)
+      const { data: leadCustomers, error: leadError } = await supabase
+        .from('customers')
+        .select('id, first_name, last_name, email, phone, address, city, state, is_lead, next_call_needed, next_call_notes, last_contacted_at, assigned_rep_id')
+        .eq('is_lead', true);
+
+      if (!leadError && leadCustomers) {
+        leadCustomers.forEach(cust => {
+          if (!customerMap.has(cust.id)) {
+            customerMap.set(cust.id, cust);
+          }
+        });
+      }
+
       setCustomers(Array.from(customerMap.values()).sort((a, b) => 
         (a.last_name || '').localeCompare(b.last_name || '')
       ));

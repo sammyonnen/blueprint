@@ -469,14 +469,13 @@ export default function Marketing() {
             {/* Chart and Table */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Pie Chart */}
-              <Card>
-                <CardHeader>
-                  <CardTitle>Status Distribution</CardTitle>
-                  <CardDescription>Appointments by status</CardDescription>
+              <Card className="max-h-[300px]">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base">Status Distribution</CardTitle>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="overflow-hidden">
                   {chartData.length > 0 ? (
-                    <ResponsiveContainer width="100%" height={300}>
+                    <ResponsiveContainer width="100%" height={180}>
                       <PieChart>
                         <Pie
                           data={chartData}
@@ -501,7 +500,7 @@ export default function Marketing() {
                       </PieChart>
                     </ResponsiveContainer>
                   ) : (
-                    <div className="flex items-center justify-center h-[300px] text-muted-foreground">
+                    <div className="flex items-center justify-center h-[180px] text-muted-foreground">
                       No data available
                     </div>
                   )}
@@ -509,39 +508,38 @@ export default function Marketing() {
               </Card>
 
               {/* Status Table */}
-              <Card>
-                <CardHeader>
-                  <CardTitle>Status Breakdown</CardTitle>
-                  <CardDescription>Detailed counts by status</CardDescription>
+              <Card className="max-h-[300px] flex flex-col">
+                <CardHeader className="pb-2 flex-shrink-0">
+                  <CardTitle className="text-base">Status Breakdown</CardTitle>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="overflow-auto flex-1">
                   <Table>
                     <TableHeader>
                       <TableRow>
                         <TableHead>Status</TableHead>
                         <TableHead className="text-right">Count</TableHead>
-                        <TableHead className="text-right">Percentage</TableHead>
+                        <TableHead className="text-right">%</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {reportData?.by_status.map((item) => (
                         <TableRow key={item.status}>
-                          <TableCell>
+                          <TableCell className="py-2">
                             <Badge 
                               variant="secondary"
+                              className="text-xs"
                               style={{ 
                                 backgroundColor: `${getStatusColor(item.status)}20`,
                                 color: getStatusColor(item.status),
-                                borderColor: getStatusColor(item.status),
                               }}
                             >
                               {item.status}
                             </Badge>
                           </TableCell>
-                          <TableCell className="text-right font-medium">
+                          <TableCell className="text-right font-medium py-2">
                             {item.count}
                           </TableCell>
-                          <TableCell className="text-right text-muted-foreground">
+                          <TableCell className="text-right text-muted-foreground py-2 text-sm">
                             {reportData.total > 0 
                               ? `${((item.count / reportData.total) * 100).toFixed(1)}%`
                               : "0%"
@@ -551,8 +549,8 @@ export default function Marketing() {
                       ))}
                       {(!reportData?.by_status || reportData.by_status.length === 0) && (
                         <TableRow>
-                          <TableCell colSpan={3} className="text-center text-muted-foreground py-8">
-                            No appointment data available
+                          <TableCell colSpan={3} className="text-center text-muted-foreground py-4">
+                            No data
                           </TableCell>
                         </TableRow>
                       )}
