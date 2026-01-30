@@ -7,20 +7,17 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Calendar, FileText, Loader2, Upload } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { useAuth } from "@/hooks/useAuth";
 
 export function MondayAppointmentsImport() {
   const { toast } = useToast();
-  const { user } = useAuth();
   const [csvContent, setCsvContent] = useState("");
   const [clearExisting, setClearExisting] = useState(false);
-  const [createEvents, setCreateEvents] = useState(true);
   const [importing, setImporting] = useState(false);
   const [result, setResult] = useState<{
     success: boolean;
     successCount: number;
     errorCount: number;
-    eventsCreated: number;
+    customersCreated: number;
     errors: string[];
   } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -56,36 +53,34 @@ export function MondayAppointmentsImport() {
     return result;
   };
 
-  // Parse time strings like "2pm", "9am", "5:30pm", "730 pm"
+  // Parse time strings like "2pm", "9am", "5:30pm", "730 pm", "12:00 PM"
   const parseTimeString = (timeStr: string): string | null => {
     if (!timeStr) return null;
     
-    const normalized = timeStr.toLowerCase().replace(/\s+/g, '');
+    const normalized = timeStr.toLowerCase().replace(/\s+/g, '').trim();
+    if (!normalized) return null;
     
-    // Match patterns like "2pm", "930am", "5:30pm", "730pm"
-    const match = normalized.match(/^(\d{1,2}):?(\d{2})?\s*(am|pm)?$/i);
+    // Match patterns like "2pm", "930am", "5:30pm", "730pm", "12:00pm"
+    const match = normalized.match(/^(\d{1,4}):?(\d{2})?\s*(am|pm)?$/i);
     if (!match) return null;
     
-    let hours = parseInt(match[1]);
-    const minutes = match[2] ? parseInt(match[2]) : 0;
+    let hoursRaw = parseInt(match[1]);
+    let minutes = match[2] ? parseInt(match[2]) : 0;
     const meridiem = match[3]?.toLowerCase();
     
-    // Handle cases like "730pm" where hours is 730
-    if (hours > 12 && hours < 100) {
-      // Likely something like "730" meaning 7:30
-      return null;
-    } else if (hours >= 100) {
-      // e.g., "730" -> 7:30
-      const h = Math.floor(hours / 100);
-      const m = hours % 100;
-      hours = h;
-      if (meridiem === 'pm' && hours < 12) hours += 12;
-      if (meridiem === 'am' && hours === 12) hours = 0;
-      return `${hours.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:00`;
+    // Handle cases like "730pm" where hoursRaw is 730
+    let hours = hoursRaw;
+    if (hoursRaw >= 100 && hoursRaw < 2400) {
+      hours = Math.floor(hoursRaw / 100);
+      minutes = hoursRaw % 100;
     }
     
+    // Apply AM/PM
     if (meridiem === 'pm' && hours < 12) hours += 12;
     if (meridiem === 'am' && hours === 12) hours = 0;
+    
+    // Validate
+    if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) return null;
     
     return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:00`;
   };
@@ -105,7 +100,11 @@ export function MondayAppointmentsImport() {
 
     try {
       const lines = csvContent.split('\n').filter(l => l.trim());
-      const headers = parseCSVLine(lines[0]).map(h => h.toLowerCase().replace(/\s+/g, '_'));
+      // Parse headers - normalize by converting to lowercase and replacing spaces with underscores
+      const rawHeaders = parseCSVLine(lines[0]);
+      const headers = rawHeaders.map(h => h.toLowerCase().replace(/\s+/g, '_').trim());
+      
+      console.log('Parsed headers:', headers);
       
       if (clearExisting) {
         await supabase.from('appointment_status_history').delete().neq('id', '00000000-0000-0000-0000-000000000000');
@@ -121,7 +120,7 @@ export function MondayAppointmentsImport() {
 
       let successCount = 0;
       let errorCount = 0;
-      let eventsCreated = 0;
+      let customersCreated = 0;
       const errors: string[] = [];
 
       for (let i = 1; i < lines.length; i++) {
@@ -131,10 +130,15 @@ export function MondayAppointmentsImport() {
           row[h] = values[idx] || '';
         });
 
+        // Skip empty rows
+        if (!row.name || row.name.trim() === '') {
+          continue;
+        }
+
         try {
-          // Generate a unique monday_item_id
-          const mondayItemId = row.monday_item_id || row.item_id || row.id || `import-${Date.now()}-${i}`;
-          const mondayBoardId = row.monday_board_id || row.board_id || 'imported';
+          // Generate a unique monday_item_id using the ID column from CSV or generate one
+          const mondayItemId = row.id || `import-${Date.now()}-${i}`;
+          const mondayBoardId = 'imported';
 
           // Build full address from separate columns
           const addressParts: string[] = [];
@@ -142,41 +146,67 @@ export function MondayAppointmentsImport() {
           if (row.city) addressParts.push(row.city);
           if (row.state) addressParts.push(row.state);
           if (row.zip) addressParts.push(row.zip);
-          const fullAddress = addressParts.length > 0 ? addressParts.join(', ') : 'TBD';
+          const fullAddress = addressParts.length > 0 ? addressParts.join(', ') : null;
 
-          // Create customer first
-          const customerName = row.name || row.customer_name || 'Unknown';
+          // Create customer - parse name into first/last
+          const customerName = row.name.trim();
           const nameParts = customerName.split(' ');
           const firstName = nameParts[0] || 'Unknown';
           const lastName = nameParts.slice(1).join(' ') || 'Customer';
 
-          const { data: customer, error: customerError } = await supabase
+          // Check if customer already exists by name (case-insensitive)
+          const { data: existingCustomer } = await supabase
             .from('customers')
-            .insert({
-              first_name: firstName,
-              last_name: lastName,
-              address: fullAddress,
-              city: row.city || null,
-              state: row.state || null,
-              zip: row.zip || null,
-              email: row.email || null,
-              phone: row.phone || null,
-              lead_source_id: leadSource?.id || null,
-              lead_status: row.status || 'Scheduled',
-              is_lead: true,
-            })
-            .select('id')
-            .single();
+            .select('id, address')
+            .ilike('first_name', firstName)
+            .ilike('last_name', lastName)
+            .maybeSingle();
 
-          if (customerError) {
-            console.error('Customer creation error:', customerError);
+          let customerId = existingCustomer?.id;
+
+          if (!customerId) {
+            // Create new customer
+            const { data: customer, error: customerError } = await supabase
+              .from('customers')
+              .insert({
+                first_name: firstName,
+                last_name: lastName,
+                address: fullAddress || 'TBD',
+                city: row.city || null,
+                state: row.state || null,
+                zip: row.zip || null,
+                email: row.email || null,
+                phone: row.phone || null,
+                lead_source_id: leadSource?.id || null,
+                lead_status: row.status || 'Scheduled',
+                is_lead: true,
+              })
+              .select('id')
+              .single();
+
+            if (customerError) {
+              console.error('Customer creation error:', customerError);
+              throw customerError;
+            }
+            customerId = customer?.id;
+            customersCreated++;
+          } else if (existingCustomer && (!existingCustomer.address || existingCustomer.address === 'TBD') && fullAddress) {
+            // Update customer address if it was missing
+            await supabase
+              .from('customers')
+              .update({
+                address: fullAddress,
+                city: row.city || undefined,
+                state: row.state || undefined,
+                zip: row.zip || undefined,
+              })
+              .eq('id', existingCustomer.id);
           }
 
-          // Parse date
-          let appointmentDate = null;
-          if (row.appointment_date || row.date) {
-            const dateStr = row.appointment_date || row.date;
-            // Try to parse various date formats
+          // Parse date - support formats like "2026-01-07" or "1/7/2026"
+          let appointmentDate: string | null = null;
+          const dateStr = row.appointment_date || row.date;
+          if (dateStr) {
             const parsed = new Date(dateStr);
             if (!isNaN(parsed.getTime())) {
               appointmentDate = parsed.toISOString().split('T')[0];
@@ -186,97 +216,38 @@ export function MondayAppointmentsImport() {
           // Parse time
           const appointmentTime = parseTimeString(row.appointment_time || row.time || '');
 
-          const { data: appointment, error } = await supabase.from('monday_appointments').upsert({
+          // Insert appointment - map columns correctly
+          const { error } = await supabase.from('monday_appointments').upsert({
             monday_item_id: mondayItemId,
             monday_board_id: mondayBoardId,
             name: customerName,
             status: row.status || null,
             appointment_date: appointmentDate,
             appointment_time: appointmentTime,
-            assigned_rep: row.assigned_rep || row.rep || null,
+            assigned_rep: row.assigned_rep || null,
             location: fullAddress,
             lead_source: 'IMPACC',
             call_center_notes: row.call_center_notes || null,
-            rep_notes: row.sales_rep_notes || row.rep_notes || null,
-            language: row.language || row.lg || null,
-            customer_id: customer?.id || null,
+            rep_notes: row.sales_rep_notes || null,
+            language: row.lg || row.language || null,
+            customer_id: customerId,
           }, {
             onConflict: 'monday_item_id',
-          }).select('id').single();
+          });
 
           if (error) throw error;
-
-          // Create project event if we have date/time and createEvents is enabled
-          if (createEvents && customer?.id && appointmentDate) {
-            // First create a project for this lead if none exists
-            const { data: existingProject } = await supabase
-              .from('projects')
-              .select('id')
-              .eq('customer_id', customer.id)
-              .maybeSingle();
-
-            let projectId = existingProject?.id;
-
-            if (!projectId) {
-              // Create a project for this lead
-              const { data: newProject } = await supabase
-                .from('projects')
-                .insert({
-                  customer_id: customer.id,
-                  address: row.address || null,
-                  city: row.city || null,
-                  state: row.state || null,
-                  zip: row.zip || null,
-                  deal_status: 'Active',
-                  install_status: 'PENDING WELCOME CALL',
-                })
-                .select('id')
-                .single();
-              
-              projectId = newProject?.id;
-            }
-
-            if (projectId) {
-              // Create event from appointment date/time
-              const startDate = new Date(appointmentDate);
-              if (appointmentTime) {
-                const [hours, minutes] = appointmentTime.split(':').map(Number);
-                startDate.setHours(hours, minutes, 0, 0);
-              } else {
-                startDate.setHours(9, 0, 0, 0); // Default to 9am
-              }
-
-              const endDate = new Date(startDate);
-              endDate.setHours(startDate.getHours() + 1); // 1 hour duration
-
-              const { error: eventError } = await supabase
-                .from('project_events')
-                .insert({
-                  project_id: projectId,
-                  event_type: 'sales_appointment',
-                  scheduled_start: startDate.toISOString(),
-                  scheduled_end: endDate.toISOString(),
-                  notes: `Sales appointment - Rep: ${row.assigned_rep || 'Unassigned'}`,
-                  created_by_id: user?.id || null,
-                });
-
-              if (!eventError) {
-                eventsCreated++;
-              }
-            }
-          }
 
           successCount++;
         } catch (err: any) {
           errorCount++;
-          errors.push(`Row ${i}: ${err.message}`);
+          errors.push(`Row ${i} (${row.name || 'Unknown'}): ${err.message}`);
         }
       }
 
-      setResult({ success: true, successCount, errorCount, eventsCreated, errors: errors.slice(0, 10) });
+      setResult({ success: true, successCount, errorCount, customersCreated, errors: errors.slice(0, 10) });
       toast({
         title: "Import Complete",
-        description: `${successCount} appointments imported, ${eventsCreated} events created${errorCount > 0 ? `, ${errorCount} errors` : ''}`
+        description: `${successCount} appointments imported, ${customersCreated} customers created${errorCount > 0 ? `, ${errorCount} errors` : ''}`
       });
     } catch (err) {
       console.error('Import error:', err);
@@ -298,7 +269,7 @@ export function MondayAppointmentsImport() {
           Monday Appointments Import
         </CardTitle>
         <CardDescription>
-          Import appointment records from CSV. Supports separate address columns (address, city, state, zip).
+          Import appointment records from CSV. Expected columns: Name, Status, Appointment Date, Appointment Time, Assigned Rep, Address, City, State, Zip, Phone, Email, Call Center Notes, Sales Rep Notes, LG (language)
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -326,7 +297,7 @@ export function MondayAppointmentsImport() {
           <Textarea
             value={csvContent}
             onChange={(e) => setCsvContent(e.target.value)}
-            placeholder="name,status,appointment_date,assigned_rep,address,city,state,zip,..."
+            placeholder="Name,Status,Appointment Date,Appointment Time,Assigned Rep,Address,City,State,Zip..."
             className="min-h-[150px] font-mono text-xs"
           />
         </div>
@@ -340,17 +311,6 @@ export function MondayAppointmentsImport() {
             />
             <Label htmlFor="clearExistingAppointments" className="text-sm text-muted-foreground">
               Clear existing appointment data before import
-            </Label>
-          </div>
-
-          <div className="flex items-center space-x-2">
-            <Checkbox
-              id="createEvents"
-              checked={createEvents}
-              onCheckedChange={(checked) => setCreateEvents(checked === true)}
-            />
-            <Label htmlFor="createEvents" className="text-sm text-muted-foreground">
-              Create calendar events from appointment dates
             </Label>
           </div>
         </div>
@@ -379,7 +339,7 @@ export function MondayAppointmentsImport() {
               {result.success ? 'Import completed' : 'Import failed'}
             </p>
             <p className="text-sm text-muted-foreground">
-              {result.successCount} records imported, {result.eventsCreated} events created, {result.errorCount} errors
+              {result.successCount} appointments imported, {result.customersCreated} customers created, {result.errorCount} errors
             </p>
             {result.errors.length > 0 && (
               <div className="mt-2 text-xs text-red-400">

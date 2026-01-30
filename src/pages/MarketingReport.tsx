@@ -468,39 +468,41 @@ export default function Marketing() {
 
             {/* Chart and Table */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {/* Pie Chart - Legend on right side */}
-              <Card className="max-h-[300px]">
+              {/* Pie Chart - Centered with legend below */}
+              <Card>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-base">Status Distribution</CardTitle>
                 </CardHeader>
-                <CardContent className="overflow-hidden">
+                <CardContent>
                   {chartData.length > 0 ? (
-                    <ResponsiveContainer width="100%" height={220}>
-                      <PieChart>
-                        <Pie
-                          data={chartData}
-                          cx="30%"
-                          cy="50%"
-                          innerRadius={50}
-                          outerRadius={80}
-                          paddingAngle={2}
-                          dataKey="value"
-                          label={false}
-                        >
-                          {chartData.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={entry.fill} />
-                          ))}
-                        </Pie>
-                        <Tooltip formatter={(value: number, name: string) => [`${value}`, name]} />
-                        <Legend 
-                          layout="vertical"
-                          align="right"
-                          verticalAlign="middle"
-                          wrapperStyle={{ fontSize: '11px', paddingLeft: '10px' }}
-                          formatter={(value: string) => <span className="text-xs">{value}</span>}
-                        />
-                      </PieChart>
-                    </ResponsiveContainer>
+                    <div className="h-[280px]">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie
+                            data={chartData}
+                            cx="50%"
+                            cy="40%"
+                            innerRadius={45}
+                            outerRadius={75}
+                            paddingAngle={2}
+                            dataKey="value"
+                            label={({ name, value }) => `${name}: ${value}`}
+                            labelLine={false}
+                          >
+                            {chartData.map((entry, index) => (
+                              <Cell key={`cell-${index}`} fill={entry.fill} />
+                            ))}
+                          </Pie>
+                          <Tooltip formatter={(value: number, name: string) => [`${value}`, name]} />
+                          <Legend 
+                            layout="horizontal"
+                            align="center"
+                            verticalAlign="bottom"
+                            wrapperStyle={{ fontSize: '10px', paddingTop: '10px' }}
+                          />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    </div>
                   ) : (
                     <div className="flex items-center justify-center h-[180px] text-muted-foreground">
                       No data available
