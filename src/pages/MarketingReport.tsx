@@ -11,6 +11,8 @@ import { Calendar, Filter, Loader2, TrendingUp, Users, MapPin, RefreshCw } from 
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from "recharts";
+import { StatusTickerSection } from "@/components/marketing/StatusTicker";
+import { subDays, subWeeks, subMonths, format } from "date-fns";
 
 interface StatusCount {
   status: string;
@@ -26,20 +28,35 @@ interface ReportData {
   };
 }
 
+interface StatusChange {
+  status: string;
+  currentCount: number;
+  previousCount: number;
+  percentChange: number;
+}
+
 const STATUS_COLORS: Record<string, string> = {
   "Sold": "#22c55e",
+  "Solar": "#22c55e",
+  "Sale": "#22c55e",
   "Sat": "#3b82f6",
   "No Show": "#ef4444",
   "Canceled": "#f59e0b",
   "Scheduled": "#8b5cf6",
+  "DQ": "#dc2626",
+  "No Sale": "#f97316",
+  "Credit Fail": "#f97316",
+  "Virtual": "#0ea5e9",
+  "Re-Scheduled": "#a78bfa",
+  "Reschedule - CC": "#6366f1",
   "Unknown": "#6b7280",
 };
 
 function getStatusColor(status: string): string {
-  return STATUS_COLORS[status] || `hsl(${Math.random() * 360}, 70%, 50%)`;
+  return STATUS_COLORS[status] || "#6b7280";
 }
 
-export default function MarketingReport() {
+export default function Marketing() {
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [reportData, setReportData] = useState<ReportData | null>(null);
@@ -49,6 +66,75 @@ export default function MarketingReport() {
   const [endDate, setEndDate] = useState<string>("");
   const [selectedRep, setSelectedRep] = useState<string>("all");
   const [selectedLocation, setSelectedLocation] = useState<string>("all");
+  
+  // Ticker comparison data
+  const [dayComparison, setDayComparison] = useState<StatusChange[]>([]);
+  const [weekComparison, setWeekComparison] = useState<StatusChange[]>([]);
+  const [monthComparison, setMonthComparison] = useState<StatusChange[]>([]);
+
+  // Helper to fetch status counts for a date range
+  const fetchStatusCounts = async (start: string, end: string): Promise<Record<string, number>> => {
+    const { data } = await supabase
+      .from('monday_appointments')
+      .select('status')
+      .gte('appointment_date', start)
+      .lte('appointment_date', end);
+    
+    const counts: Record<string, number> = {};
+    (data || []).forEach(item => {
+      const status = item.status || 'Unknown';
+      counts[status] = (counts[status] || 0) + 1;
+    });
+    return counts;
+  };
+
+  // Calculate percentage change between two periods
+  const calculateComparison = (current: Record<string, number>, previous: Record<string, number>): StatusChange[] => {
+    const allStatuses = new Set([...Object.keys(current), ...Object.keys(previous)]);
+    const changes: StatusChange[] = [];
+    
+    allStatuses.forEach(status => {
+      const currentCount = current[status] || 0;
+      const previousCount = previous[status] || 0;
+      
+      let percentChange = 0;
+      if (previousCount > 0) {
+        percentChange = ((currentCount - previousCount) / previousCount) * 100;
+      } else if (currentCount > 0) {
+        percentChange = 100; // New status that didn't exist before
+      }
+      
+      if (currentCount > 0 || previousCount > 0) {
+        changes.push({ status, currentCount, previousCount, percentChange });
+      }
+    });
+    
+    return changes.sort((a, b) => b.currentCount - a.currentCount);
+  };
+
+  const fetchTickerData = async () => {
+    const today = new Date();
+    const todayStr = format(today, 'yyyy-MM-dd');
+    const yesterdayStr = format(subDays(today, 1), 'yyyy-MM-dd');
+    const weekAgoStr = format(subWeeks(today, 1), 'yyyy-MM-dd');
+    const twoWeeksAgoStr = format(subWeeks(today, 2), 'yyyy-MM-dd');
+    const monthAgoStr = format(subMonths(today, 1), 'yyyy-MM-dd');
+    const twoMonthsAgoStr = format(subMonths(today, 2), 'yyyy-MM-dd');
+
+    // Fetch current vs previous periods
+    const [todayCounts, yesterdayCounts, thisWeekCounts, lastWeekCounts, thisMonthCounts, lastMonthCounts] = await Promise.all([
+      fetchStatusCounts(todayStr, todayStr),
+      fetchStatusCounts(yesterdayStr, yesterdayStr),
+      fetchStatusCounts(weekAgoStr, todayStr),
+      fetchStatusCounts(twoWeeksAgoStr, weekAgoStr),
+      fetchStatusCounts(monthAgoStr, todayStr),
+      fetchStatusCounts(twoMonthsAgoStr, monthAgoStr),
+    ]);
+
+    setDayComparison(calculateComparison(todayCounts, yesterdayCounts));
+    setWeekComparison(calculateComparison(thisWeekCounts, lastWeekCounts));
+    setMonthComparison(calculateComparison(thisMonthCounts, lastMonthCounts));
+  };
 
   const fetchReport = async () => {
     setLoading(true);
@@ -58,11 +144,6 @@ export default function MarketingReport() {
       if (endDate) params.append("end", endDate);
       if (selectedRep && selectedRep !== "all") params.append("rep", selectedRep);
       if (selectedLocation && selectedLocation !== "all") params.append("location", selectedLocation);
-
-      const { data, error } = await supabase.functions.invoke("appointment-reports", {
-        body: null,
-        method: "GET",
-      });
 
       // Since we can't pass query params easily through invoke, let's query directly
       const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/appointment-reports?${params.toString()}`;
@@ -79,6 +160,9 @@ export default function MarketingReport() {
 
       const result = await response.json();
       setReportData(result);
+      
+      // Also fetch ticker comparison data
+      await fetchTickerData();
     } catch (error) {
       console.error("Error fetching report:", error);
       toast({
@@ -120,7 +204,7 @@ export default function MarketingReport() {
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold">Marketing Report</h1>
+            <h1 className="text-2xl font-bold">Marketing</h1>
             <p className="text-muted-foreground">Appointment analytics from Monday.com</p>
           </div>
           <Button onClick={fetchReport} variant="outline" disabled={loading}>
@@ -128,6 +212,26 @@ export default function MarketingReport() {
             Refresh
           </Button>
         </div>
+
+        {/* Status Ticker Cards */}
+        {!loading && (dayComparison.length > 0 || weekComparison.length > 0 || monthComparison.length > 0) && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <TrendingUp className="w-5 h-5" />
+                Status Trends
+              </CardTitle>
+              <CardDescription>Performance comparison across time periods</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <StatusTickerSection
+                dayData={dayComparison}
+                weekData={weekComparison}
+                monthData={monthComparison}
+              />
+            </CardContent>
+          </Card>
+        )}
 
         {/* Filters */}
         <Card>
@@ -283,17 +387,21 @@ export default function MarketingReport() {
                           cx="50%"
                           cy="50%"
                           innerRadius={60}
-                          outerRadius={100}
+                          outerRadius={90}
                           paddingAngle={2}
                           dataKey="value"
-                          label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                          label={false}
                         >
                           {chartData.map((entry, index) => (
                             <Cell key={`cell-${index}`} fill={entry.fill} />
                           ))}
                         </Pie>
-                        <Tooltip />
-                        <Legend />
+                        <Tooltip formatter={(value: number, name: string) => [`${value}`, name]} />
+                        <Legend 
+                          layout="horizontal"
+                          wrapperStyle={{ fontSize: '12px' }}
+                          formatter={(value: string) => <span className="text-xs">{value}</span>}
+                        />
                       </PieChart>
                     </ResponsiveContainer>
                   ) : (
