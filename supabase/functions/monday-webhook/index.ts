@@ -7,13 +7,13 @@ const corsHeaders = {
 
 // Monday.com column ID mapping - configure these to match your board
 const COLUMN_MAPPING = {
-  STATUS_COLUMN_ID: Deno.env.get("MONDAY_STATUS_COLUMN_ID") || "status",
+  STATUS_COLUMN_ID: "color_mknstfrb", // Status column
   DATE_COLUMN_ID: Deno.env.get("MONDAY_DATE_COLUMN_ID") || "date",
   TIME_COLUMN_ID: Deno.env.get("MONDAY_TIME_COLUMN_ID") || "hour",
-  REP_COLUMN_ID: Deno.env.get("MONDAY_REP_COLUMN_ID") || "person",
+  REP_COLUMN_ID: "dropdown_mm00w2ba", // Assigned Rep dropdown
   LOCATION_COLUMN_ID: Deno.env.get("MONDAY_LOCATION_COLUMN_ID") || "location",
   CALL_CENTER_NOTES_ID: Deno.env.get("MONDAY_CALL_CENTER_NOTES_ID") || "call_center_notes",
-  REP_NOTES_ID: Deno.env.get("MONDAY_REP_NOTES_ID") || "rep_notes",
+  REP_NOTES_ID: "text_mknssp2e", // Sales Rep Notes
   LANGUAGE_ID: Deno.env.get("MONDAY_LANGUAGE_ID") || "language",
 };
 
@@ -72,6 +72,49 @@ function extractTimeValue(columnValues: Record<string, ColumnValue> | ColumnValu
   }
 }
 
+// Extract assigned rep from various payload formats
+function extractAssignedRep(event: Record<string, unknown>): string | null {
+  // Check if this is an update to the assigned rep column
+  if (event.columnId === COLUMN_MAPPING.REP_COLUMN_ID) {
+    const value = event.value as Record<string, unknown> | undefined;
+    // Handle dropdown format: value.chosenValues[0].name
+    if (value?.chosenValues && Array.isArray(value.chosenValues) && value.chosenValues.length > 0) {
+      const firstChoice = value.chosenValues[0] as Record<string, unknown>;
+      return (firstChoice?.name as string) || null;
+    }
+  }
+  return null;
+}
+
+// Extract rep notes from the event
+function extractRepNotes(event: Record<string, unknown>): string | null {
+  if (event.columnId === COLUMN_MAPPING.REP_NOTES_ID) {
+    const value = event.value as Record<string, unknown> | undefined;
+    return (value?.value as string) || null;
+  }
+  return null;
+}
+
+// Extract status from the event
+function extractStatus(event: Record<string, unknown>): string | null {
+  if (event.columnId === COLUMN_MAPPING.STATUS_COLUMN_ID) {
+    const value = event.value as Record<string, unknown> | undefined;
+    const label = value?.label as Record<string, unknown> | undefined;
+    return (label?.text as string) || null;
+  }
+  return null;
+}
+
+// Extract previous status for history tracking
+function extractPreviousStatus(event: Record<string, unknown>): string | null {
+  if (event.columnId === COLUMN_MAPPING.STATUS_COLUMN_ID) {
+    const previousValue = event.previousValue as Record<string, unknown> | undefined;
+    const label = previousValue?.label as Record<string, unknown> | undefined;
+    return (label?.text as string) || null;
+  }
+  return null;
+}
+
 Deno.serve(async (req) => {
   // Handle CORS preflight
   if (req.method === "OPTIONS") {
@@ -99,7 +142,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { boardId, pulseId: itemId, pulseName: itemName } = event;
+    const { boardId, pulseId: itemId, pulseName: itemName, columnId } = event;
     
     if (!boardId || !itemId) {
       return new Response(JSON.stringify({ error: "Missing boardId or itemId" }), {
@@ -108,58 +151,89 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Extract column values from webhook payload
-    // Monday can send column values in different formats depending on webhook config
-    const columnValues = event.columnValues || body.payload?.columnValues || {};
-    
-    // Build appointment data from webhook payload
-    // lead_source is stored directly for analytics/reporting - defaults to IMPACC
-    const appointmentData = {
-      monday_item_id: String(itemId),
-      monday_board_id: String(boardId),
-      name: itemName || event.itemName || null,
-      status: extractColumnText(columnValues, COLUMN_MAPPING.STATUS_COLUMN_ID) || event.value?.label?.text || null,
-      appointment_date: extractDateValue(columnValues, COLUMN_MAPPING.DATE_COLUMN_ID),
-      appointment_time: extractTimeValue(columnValues, COLUMN_MAPPING.TIME_COLUMN_ID),
-      assigned_rep: extractColumnText(columnValues, COLUMN_MAPPING.REP_COLUMN_ID),
-      location: extractColumnText(columnValues, COLUMN_MAPPING.LOCATION_COLUMN_ID),
-      call_center_notes: extractColumnText(columnValues, COLUMN_MAPPING.CALL_CENTER_NOTES_ID),
-      rep_notes: extractColumnText(columnValues, COLUMN_MAPPING.REP_NOTES_ID),
-      language: extractColumnText(columnValues, COLUMN_MAPPING.LANGUAGE_ID),
-      lead_source: "IMPACC", // All Monday appointments come from IMPACC
-      raw_monday: body,
-      updated_at: new Date().toISOString(),
-    };
-
-    // If this is a status change event, extract the new status
-    if (event.columnId === COLUMN_MAPPING.STATUS_COLUMN_ID && event.value?.label?.text) {
-      appointmentData.status = event.value.label.text;
-    }
-
-    console.log("Parsed appointment data:", JSON.stringify(appointmentData, null, 2));
-
     // Initialize Supabase client with service role
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    // Check if we need to create a customer
-    let customerId: string | null = null;
-    let previousStatus: string | null = null;
-    
-    // Try to find existing appointment to get customer_id and current status
+    // First, check if this appointment already exists
     const { data: existingAppointment } = await supabase
       .from("monday_appointments")
-      .select("id, customer_id, status")
+      .select("id, customer_id, status, assigned_rep, rep_notes, call_center_notes, location, appointment_date, appointment_time, lead_source, language, name")
       .eq("monday_item_id", String(itemId))
       .single();
 
-    if (existingAppointment?.customer_id) {
-      customerId = existingAppointment.customer_id;
-      previousStatus = existingAppointment.status;
-    } else if (appointmentData.name) {
-      // Create a new customer from the appointment - extract full address
-      const nameParts = appointmentData.name.split(" ");
+    // Extract specific field updates based on which column changed
+    const newStatus = extractStatus(event);
+    const previousStatus = extractPreviousStatus(event) || existingAppointment?.status;
+    const newAssignedRep = extractAssignedRep(event);
+    const newRepNotes = extractRepNotes(event);
+
+    console.log("Extracted updates:", { 
+      columnId,
+      newStatus, 
+      previousStatus, 
+      newAssignedRep, 
+      newRepNotes,
+      existingRecord: existingAppointment ? 'found' : 'not found'
+    });
+
+    // Build update object - merge with existing data
+    const updateData: Record<string, unknown> = {
+      monday_item_id: String(itemId),
+      monday_board_id: String(boardId),
+      raw_monday: body,
+      updated_at: new Date().toISOString(),
+    };
+
+    // Always set name from the pulse
+    if (itemName) {
+      updateData.name = itemName;
+    } else if (existingAppointment?.name) {
+      updateData.name = existingAppointment.name;
+    }
+
+    // Merge fields - only update if we have new data, otherwise keep existing
+    if (newStatus !== null) {
+      updateData.status = newStatus;
+    } else if (existingAppointment?.status) {
+      updateData.status = existingAppointment.status;
+    }
+
+    if (newAssignedRep !== null) {
+      updateData.assigned_rep = newAssignedRep;
+    } else if (existingAppointment?.assigned_rep) {
+      updateData.assigned_rep = existingAppointment.assigned_rep;
+    }
+
+    if (newRepNotes !== null) {
+      updateData.rep_notes = newRepNotes;
+    } else if (existingAppointment?.rep_notes) {
+      updateData.rep_notes = existingAppointment.rep_notes;
+    }
+
+    // Preserve existing values for fields not being updated
+    if (existingAppointment) {
+      updateData.customer_id = existingAppointment.customer_id;
+      updateData.location = existingAppointment.location;
+      updateData.appointment_date = existingAppointment.appointment_date;
+      updateData.appointment_time = existingAppointment.appointment_time;
+      updateData.call_center_notes = existingAppointment.call_center_notes;
+      updateData.lead_source = existingAppointment.lead_source || "IMPACC";
+      updateData.language = existingAppointment.language;
+    } else {
+      // New record - set defaults
+      updateData.lead_source = "IMPACC";
+    }
+
+    console.log("Final update data:", JSON.stringify(updateData, null, 2));
+
+    // Handle customer creation for new records
+    let customerId: string | null = existingAppointment?.customer_id || null;
+    
+    if (!customerId && updateData.name) {
+      // Create a new customer from the appointment
+      const nameParts = (updateData.name as string).split(" ");
       const firstName = nameParts[0] || "Unknown";
       const lastName = nameParts.slice(1).join(" ") || "Customer";
       
@@ -175,7 +249,7 @@ Deno.serve(async (req) => {
         .insert({
           first_name: firstName,
           last_name: lastName,
-          address: appointmentData.location || "TBD",
+          address: (updateData.location as string) || "TBD",
           lead_source_id: leadSource?.id || null,
           lead_status: "Scheduled",
           is_lead: true,
@@ -187,49 +261,46 @@ Deno.serve(async (req) => {
         console.error("Error creating customer:", customerError);
       } else {
         customerId = newCustomer?.id || null;
+        updateData.customer_id = customerId;
       }
     }
 
     // Upsert appointment (idempotent)
     const { data: upsertedAppointment, error: upsertError } = await supabase
       .from("monday_appointments")
-      .upsert(
-        {
-          ...appointmentData,
-          customer_id: customerId,
-        },
-        {
-          onConflict: "monday_item_id",
-        }
-      )
+      .upsert(updateData, { onConflict: "monday_item_id" })
       .select("id, status")
       .single();
 
     if (upsertError) {
       console.error("Error upserting appointment:", upsertError);
-      return new Response(JSON.stringify({ error: "Database error" }), {
+      return new Response(JSON.stringify({ error: "Database error", details: upsertError }), {
         status: 500,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
     // Track status change in history if status changed
-    if (upsertedAppointment && appointmentData.status && appointmentData.status !== previousStatus) {
+    if (upsertedAppointment && newStatus && newStatus !== previousStatus) {
+      console.log("Recording status change:", { from: previousStatus, to: newStatus });
       await supabase
         .from("appointment_status_history")
         .insert({
           monday_appointment_id: upsertedAppointment.id,
-          status: appointmentData.status,
-          previous_status: previousStatus,
+          status: newStatus,
+          previous_status: previousStatus || null,
         });
     }
 
     // Also create/update in the main appointments table if we have a customer and date
-    if (customerId && appointmentData.appointment_date) {
-      const scheduledAt = appointmentData.appointment_time 
-        ? `${appointmentData.appointment_date}T${appointmentData.appointment_time}`
-        : `${appointmentData.appointment_date}T09:00:00`;
+    const appointmentDate = updateData.appointment_date as string | null;
+    if (customerId && appointmentDate) {
+      const appointmentTime = updateData.appointment_time as string | null;
+      const scheduledAt = appointmentTime 
+        ? `${appointmentDate}T${appointmentTime}`
+        : `${appointmentDate}T09:00:00`;
 
+      const currentStatus = updateData.status as string | null;
       await supabase
         .from("appointments")
         .upsert(
@@ -237,8 +308,8 @@ Deno.serve(async (req) => {
             customer_id: customerId,
             scheduled_at: scheduledAt,
             type: "consultation",
-            status: appointmentData.status?.toLowerCase() === "sold" ? "completed" : "scheduled",
-            notes: `Monday Item: ${appointmentData.name}\n${appointmentData.call_center_notes || ""}`,
+            status: currentStatus?.toLowerCase() === "sold" ? "completed" : "scheduled",
+            notes: `Monday Item: ${updateData.name}\n${(updateData.call_center_notes as string) || ""}`,
           },
           {
             onConflict: "customer_id,scheduled_at",
