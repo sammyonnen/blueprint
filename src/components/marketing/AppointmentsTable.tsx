@@ -64,19 +64,27 @@ export function AppointmentsTable({ appointments }: AppointmentsTableProps) {
     return Array.from(statuses).sort();
   }, [appointments]);
 
-  // Deduplicate by customer_id - show most recent appointment per customer
+  // Deduplicate by customer - show most recent appointment per customer
+  // Filter out empty/null names and appointments without valid customer info
   const deduplicatedAppointments = useMemo(() => {
+    // First filter out invalid records (no name or empty name)
+    const validAppointments = appointments.filter(appt => 
+      appt.name && appt.name.trim() !== ''
+    );
+    
     const customerMap = new Map<string, Appointment>();
     
     // Sort by date descending first so we keep the most recent
-    const sorted = [...appointments].sort((a, b) => {
+    const sorted = [...validAppointments].sort((a, b) => {
       const dateA = a.appointment_date || '';
       const dateB = b.appointment_date || '';
       return dateB.localeCompare(dateA);
     });
     
     sorted.forEach(appt => {
-      const key = appt.customer_id || appt.id; // Use customer_id or fallback to id
+      // Use normalized name as key for deduplication (handles cases without customer_id)
+      const nameKey = appt.name?.toLowerCase().trim() || '';
+      const key = appt.customer_id || nameKey || appt.id;
       if (!customerMap.has(key)) {
         customerMap.set(key, appt);
       }
