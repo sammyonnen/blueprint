@@ -130,14 +130,20 @@ export function MondayAppointmentsImport() {
           row[h] = values[idx] || '';
         });
 
+        // CSV headers (normalized): customer_name, status, lg, assigned_rep, appointment_time, 
+        // appointment_date, phone, address, city, state, zip, email, call_center_notes, 
+        // sales_rep_notes, screen_shot, utility_bill, date_submitted, team, item_id
+        
+        const customerName = row.customer_name?.trim() || '';
+        
         // Skip empty rows
-        if (!row.name || row.name.trim() === '') {
+        if (!customerName) {
           continue;
         }
 
         try {
-          // Generate a unique monday_item_id using the ID column from CSV or generate one
-          const mondayItemId = row.id || `import-${Date.now()}-${i}`;
+          // Use Item ID from Monday.com as the unique identifier
+          const mondayItemId = row.item_id || `import-${Date.now()}-${i}`;
           const mondayBoardId = 'imported';
 
           // Build full address from separate columns
@@ -148,8 +154,7 @@ export function MondayAppointmentsImport() {
           if (row.zip) addressParts.push(row.zip);
           const fullAddress = addressParts.length > 0 ? addressParts.join(', ') : null;
 
-          // Create customer - parse name into first/last
-          const customerName = row.name.trim();
+          // Parse name into first/last
           const nameParts = customerName.split(' ');
           const firstName = nameParts[0] || 'Unknown';
           const lastName = nameParts.slice(1).join(' ') || 'Customer';
@@ -205,7 +210,7 @@ export function MondayAppointmentsImport() {
 
           // Parse date - support formats like "2026-01-07" or "1/7/2026"
           let appointmentDate: string | null = null;
-          const dateStr = row.appointment_date || row.date;
+          const dateStr = row.appointment_date;
           if (dateStr) {
             const parsed = new Date(dateStr);
             if (!isNaN(parsed.getTime())) {
@@ -214,9 +219,9 @@ export function MondayAppointmentsImport() {
           }
 
           // Parse time
-          const appointmentTime = parseTimeString(row.appointment_time || row.time || '');
+          const appointmentTime = parseTimeString(row.appointment_time || '');
 
-          // Insert appointment - map columns correctly
+          // Insert appointment - map columns correctly per CSV structure
           const { error } = await supabase.from('monday_appointments').upsert({
             monday_item_id: mondayItemId,
             monday_board_id: mondayBoardId,
@@ -229,7 +234,7 @@ export function MondayAppointmentsImport() {
             lead_source: 'IMPACC',
             call_center_notes: row.call_center_notes || null,
             rep_notes: row.sales_rep_notes || null,
-            language: row.lg || row.language || null,
+            language: row.lg || null,
             customer_id: customerId,
           }, {
             onConflict: 'monday_item_id',
@@ -240,7 +245,7 @@ export function MondayAppointmentsImport() {
           successCount++;
         } catch (err: any) {
           errorCount++;
-          errors.push(`Row ${i} (${row.name || 'Unknown'}): ${err.message}`);
+          errors.push(`Row ${i} (${customerName || 'Unknown'}): ${err.message}`);
         }
       }
 
