@@ -475,19 +475,17 @@ export default function Marketing() {
                 </CardHeader>
                 <CardContent>
                   {chartData.length > 0 ? (
-                    <div className="h-[280px]">
+                    <div className="h-[320px]">
                       <ResponsiveContainer width="100%" height="100%">
                         <PieChart>
                           <Pie
                             data={chartData}
                             cx="50%"
-                            cy="40%"
-                            innerRadius={45}
-                            outerRadius={75}
+                            cy="35%"
+                            innerRadius={50}
+                            outerRadius={80}
                             paddingAngle={2}
                             dataKey="value"
-                            label={({ name, value }) => `${name}: ${value}`}
-                            labelLine={false}
                           >
                             {chartData.map((entry, index) => (
                               <Cell key={`cell-${index}`} fill={entry.fill} />
@@ -498,7 +496,8 @@ export default function Marketing() {
                             layout="horizontal"
                             align="center"
                             verticalAlign="bottom"
-                            wrapperStyle={{ fontSize: '10px', paddingTop: '10px' }}
+                            wrapperStyle={{ fontSize: '11px', paddingTop: '15px' }}
+                            formatter={(value) => <span className="text-foreground">{value}</span>}
                           />
                         </PieChart>
                       </ResponsiveContainer>
