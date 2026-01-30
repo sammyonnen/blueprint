@@ -13,8 +13,8 @@ interface StatusTickerProps {
   period: 'day' | 'week' | 'month';
 }
 
-// Sold is positive (up is good), everything else is negative (down is good)
-const POSITIVE_STATUSES = ['Sold', 'Solar', 'Sale'];
+// These statuses are positive - up is good (green for increase)
+const POSITIVE_STATUSES = ['Sold', 'Solar', 'Sale', 'Scheduled', 'Re-Scheduled', 'Virtual'];
 
 export function StatusTicker({ data, period }: StatusTickerProps) {
   const periodLabel = period === 'day' ? 'vs yesterday' : period === 'week' ? 'vs last week' : 'vs last month';
