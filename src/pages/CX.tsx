@@ -33,6 +33,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { format, differenceInDays, parseISO } from "date-fns";
 import { Link } from "react-router-dom";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { MobileCustomerSearch } from "@/components/cx/MobileCustomerSearch";
 
 // Next Call Needed options
 const NEXT_CALL_OPTIONS = [
@@ -100,6 +102,7 @@ interface Profile {
 
 export default function CX() {
   const { user, profile } = useAuth();
+  const isMobile = useIsMobile();
   const [activeTab, setActiveTab] = useState("all-customers");
   
   // All Customers tab state
@@ -454,14 +457,14 @@ export default function CX() {
 
   return (
     <MainLayout>
-      <div className="p-8">
+      <div className="p-4 md:p-8">
         {/* Header */}
-        <div className="mb-8">
+        <div className="mb-6 md:mb-8">
           <div className="flex items-center gap-3 mb-2">
             <div className="w-10 h-10 rounded-lg bg-valoa-gold/20 flex items-center justify-center">
               <Phone className="w-5 h-5 text-valoa-gold" />
             </div>
-            <h1 className="text-3xl font-bold text-foreground">CX</h1>
+            <h1 className="text-2xl md:text-3xl font-bold text-foreground">CX</h1>
           </div>
           <p className="text-muted-foreground">
             Customer experience management and call logging
@@ -469,24 +472,62 @@ export default function CX() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full max-w-2xl grid-cols-4">
-            <TabsTrigger value="all-customers" className="flex items-center gap-2">
-              <Users className="w-4 h-4" />
-              All Customers
-            </TabsTrigger>
-            <TabsTrigger value="all-activity" className="flex items-center gap-2">
-              <History className="w-4 h-4" />
-              All Activity
-            </TabsTrigger>
-            <TabsTrigger value="outbound" className="flex items-center gap-2">
-              <PhoneOutgoing className="w-4 h-4" />
-              Log Outbound
-            </TabsTrigger>
-            <TabsTrigger value="incoming" className="flex items-center gap-2">
-              <PhoneIncoming className="w-4 h-4" />
-              Log Incoming
-            </TabsTrigger>
-          </TabsList>
+          {/* Mobile: Stacked card-style tabs, Desktop: Grid tabs */}
+          {isMobile ? (
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                variant={activeTab === "all-customers" ? "default" : "outline"}
+                onClick={() => setActiveTab("all-customers")}
+                className="flex items-center gap-2 h-auto py-3"
+              >
+                <Users className="w-4 h-4" />
+                <span className="text-xs">Customers</span>
+              </Button>
+              <Button
+                variant={activeTab === "all-activity" ? "default" : "outline"}
+                onClick={() => setActiveTab("all-activity")}
+                className="flex items-center gap-2 h-auto py-3"
+              >
+                <History className="w-4 h-4" />
+                <span className="text-xs">Activity</span>
+              </Button>
+              <Button
+                variant={activeTab === "outbound" ? "default" : "outline"}
+                onClick={() => setActiveTab("outbound")}
+                className="flex items-center gap-2 h-auto py-3"
+              >
+                <PhoneOutgoing className="w-4 h-4" />
+                <span className="text-xs">Outbound</span>
+              </Button>
+              <Button
+                variant={activeTab === "incoming" ? "default" : "outline"}
+                onClick={() => setActiveTab("incoming")}
+                className="flex items-center gap-2 h-auto py-3"
+              >
+                <PhoneIncoming className="w-4 h-4" />
+                <span className="text-xs">Incoming</span>
+              </Button>
+            </div>
+          ) : (
+            <TabsList className="grid w-full max-w-2xl grid-cols-4">
+              <TabsTrigger value="all-customers" className="flex items-center gap-2">
+                <Users className="w-4 h-4" />
+                All Customers
+              </TabsTrigger>
+              <TabsTrigger value="all-activity" className="flex items-center gap-2">
+                <History className="w-4 h-4" />
+                All Activity
+              </TabsTrigger>
+              <TabsTrigger value="outbound" className="flex items-center gap-2">
+                <PhoneOutgoing className="w-4 h-4" />
+                Log Outbound
+              </TabsTrigger>
+              <TabsTrigger value="incoming" className="flex items-center gap-2">
+                <PhoneIncoming className="w-4 h-4" />
+                Log Incoming
+              </TabsTrigger>
+            </TabsList>
+          )}
 
           {/* ALL CUSTOMERS TAB */}
           <TabsContent value="all-customers">
@@ -594,28 +635,35 @@ export default function CX() {
               </Card>
             </div>
 
-            {/* All Customers Table */}
+            {/* All Customers - Mobile shows search bar, Desktop shows table */}
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-lg">
                   <Users className="w-5 h-5" />
                   All Customers
                 </CardTitle>
-                <div className="flex items-center gap-4 mt-2">
-                  <div className="relative flex-1 max-w-md">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                    <Input
-                      placeholder="Search by name or address..."
-                      value={customerSearch}
-                      onChange={(e) => setCustomerSearch(e.target.value)}
-                      className="pl-10"
-                    />
+                {!isMobile && (
+                  <div className="flex items-center gap-4 mt-2">
+                    <div className="relative flex-1 max-w-md">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                      <Input
+                        placeholder="Search by name or address..."
+                        value={customerSearch}
+                        onChange={(e) => setCustomerSearch(e.target.value)}
+                        className="pl-10"
+                      />
+                    </div>
                   </div>
-                </div>
+                )}
               </CardHeader>
               <CardContent>
                 {loading ? (
                   <div className="text-center py-8 text-muted-foreground">Loading customers...</div>
+                ) : isMobile ? (
+                  <MobileCustomerSearch 
+                    customers={customers} 
+                    onSelectCustomer={handleSelectCustomer} 
+                  />
                 ) : (
                   <div className="overflow-x-auto">
                     <Table>

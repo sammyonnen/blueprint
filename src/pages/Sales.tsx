@@ -28,6 +28,8 @@ import { useToast } from "@/hooks/use-toast";
 import { useNavigate } from "react-router-dom";
 import { z } from "zod";
 import { format, startOfMonth, endOfMonth, startOfYear, subMonths, addMonths } from "date-fns";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { MobileRepDirectory } from "@/components/sales/MobileRepDirectory";
 
 // Lead entry validation schema
 const leadSchema = z.object({
@@ -105,6 +107,7 @@ interface RepStats {
 
 export default function Sales() {
   const navigate = useNavigate();
+  const isMobile = useIsMobile();
   const { user, profile: currentProfile } = useAuth();
   const { toast } = useToast();
 
@@ -567,32 +570,36 @@ export default function Sales() {
                 <CardDescription>All active sales representatives</CardDescription>
               </CardHeader>
               <CardContent>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Name</TableHead>
-                      <TableHead className="hidden md:table-cell">Email</TableHead>
-                      <TableHead className="hidden lg:table-cell">Phone</TableHead>
-                      <TableHead>Market</TableHead>
-                      <TableHead>Type</TableHead>
-                      <TableHead className="hidden md:table-cell">Organization</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {salesReps.map((rep) => (
-                      <TableRow key={rep.id}>
-                        <TableCell className="font-medium">{rep.name}</TableCell>
-                        <TableCell className="hidden md:table-cell">{rep.email}</TableCell>
-                        <TableCell className="hidden lg:table-cell">{rep.phone}</TableCell>
-                        <TableCell>{rep.market || '-'}</TableCell>
-                        <TableCell>
-                          <Badge variant="outline" className="capitalize">{rep.rep_type}</Badge>
-                        </TableCell>
-                        <TableCell className="hidden md:table-cell">{rep.sales_org?.name || '-'}</TableCell>
+                {isMobile ? (
+                  <MobileRepDirectory reps={salesReps} />
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Name</TableHead>
+                        <TableHead className="hidden md:table-cell">Email</TableHead>
+                        <TableHead className="hidden lg:table-cell">Phone</TableHead>
+                        <TableHead>Market</TableHead>
+                        <TableHead>Type</TableHead>
+                        <TableHead className="hidden md:table-cell">Organization</TableHead>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                    </TableHeader>
+                    <TableBody>
+                      {salesReps.map((rep) => (
+                        <TableRow key={rep.id}>
+                          <TableCell className="font-medium">{rep.name}</TableCell>
+                          <TableCell className="hidden md:table-cell">{rep.email}</TableCell>
+                          <TableCell className="hidden lg:table-cell">{rep.phone}</TableCell>
+                          <TableCell>{rep.market || '-'}</TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="capitalize">{rep.rep_type}</Badge>
+                          </TableCell>
+                          <TableCell className="hidden md:table-cell">{rep.sales_org?.name || '-'}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
               </CardContent>
             </Card>
         </div>
