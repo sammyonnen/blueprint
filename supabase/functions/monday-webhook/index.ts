@@ -290,6 +290,15 @@ Deno.serve(async (req) => {
           status: newStatus,
           previous_status: previousStatus || null,
         });
+      
+      // Sync status to customer's lead_status
+      if (customerId) {
+        console.log("Syncing status to customer lead_status:", { customerId, newStatus });
+        await supabase
+          .from("customers")
+          .update({ lead_status: newStatus })
+          .eq("id", customerId);
+      }
     }
 
     // Also create/update in the main appointments table if we have a customer and date
