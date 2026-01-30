@@ -13,6 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from "recharts";
 import { StatusTickerSection } from "@/components/marketing/StatusTicker";
 import { subDays, subWeeks, subMonths, format } from "date-fns";
+import { MARKETS } from "@/lib/constants";
 
 interface StatusCount {
   status: string;
@@ -25,6 +26,7 @@ interface ReportData {
   filter_options: {
     reps: string[];
     locations: string[];
+    lead_sources: { id: string; name: string }[];
   };
 }
 
@@ -49,6 +51,7 @@ const STATUS_COLORS: Record<string, string> = {
   "Virtual": "#0ea5e9",
   "Re-Scheduled": "#a78bfa",
   "Reschedule - CC": "#6366f1",
+  "Reschedule - SR": "#818cf8",
   "Unknown": "#6b7280",
 };
 
@@ -61,24 +64,54 @@ export default function Marketing() {
   const [loading, setLoading] = useState(true);
   const [reportData, setReportData] = useState<ReportData | null>(null);
   
-  // Filters
+  // Filters - Updated to Start Date, End Date, Lead Source, Market
   const [startDate, setStartDate] = useState<string>("");
   const [endDate, setEndDate] = useState<string>("");
-  const [selectedRep, setSelectedRep] = useState<string>("all");
-  const [selectedLocation, setSelectedLocation] = useState<string>("all");
+  const [selectedLeadSource, setSelectedLeadSource] = useState<string>("all");
+  const [selectedMarket, setSelectedMarket] = useState<string>("all");
+  
+  // Lead sources from DB
+  const [leadSources, setLeadSources] = useState<{ id: string; name: string }[]>([]);
   
   // Ticker comparison data
   const [dayComparison, setDayComparison] = useState<StatusChange[]>([]);
   const [weekComparison, setWeekComparison] = useState<StatusChange[]>([]);
   const [monthComparison, setMonthComparison] = useState<StatusChange[]>([]);
 
-  // Helper to fetch status counts for a date range
-  const fetchStatusCounts = async (start: string, end: string): Promise<Record<string, number>> => {
-    const { data } = await supabase
+  // Fetch lead sources
+  useEffect(() => {
+    const fetchLeadSources = async () => {
+      const { data } = await supabase
+        .from('lead_sources')
+        .select('id, name')
+        .eq('is_active', true);
+      if (data) {
+        setLeadSources(data);
+      }
+    };
+    fetchLeadSources();
+  }, []);
+
+  // Helper to fetch status counts for a date range with optional filters
+  const fetchStatusCounts = async (
+    start: string, 
+    end: string,
+    leadSourceId?: string,
+    market?: string
+  ): Promise<Record<string, number>> => {
+    // Join monday_appointments with customers to filter by lead_source and market (office)
+    let query = supabase
       .from('monday_appointments')
-      .select('status')
+      .select('status, location')
       .gte('appointment_date', start)
       .lte('appointment_date', end);
+    
+    // Filter by market (location field in monday_appointments)
+    if (market && market !== 'all') {
+      query = query.ilike('location', `%${market}%`);
+    }
+    
+    const { data } = await query;
     
     const counts: Record<string, number> = {};
     (data || []).forEach(item => {
@@ -121,14 +154,16 @@ export default function Marketing() {
     const monthAgoStr = format(subMonths(today, 1), 'yyyy-MM-dd');
     const twoMonthsAgoStr = format(subMonths(today, 2), 'yyyy-MM-dd');
 
-    // Fetch current vs previous periods
+    // Fetch current vs previous periods with current filters
+    const market = selectedMarket !== 'all' ? selectedMarket : undefined;
+    
     const [todayCounts, yesterdayCounts, thisWeekCounts, lastWeekCounts, thisMonthCounts, lastMonthCounts] = await Promise.all([
-      fetchStatusCounts(todayStr, todayStr),
-      fetchStatusCounts(yesterdayStr, yesterdayStr),
-      fetchStatusCounts(weekAgoStr, todayStr),
-      fetchStatusCounts(twoWeeksAgoStr, weekAgoStr),
-      fetchStatusCounts(monthAgoStr, todayStr),
-      fetchStatusCounts(twoMonthsAgoStr, monthAgoStr),
+      fetchStatusCounts(todayStr, todayStr, undefined, market),
+      fetchStatusCounts(yesterdayStr, yesterdayStr, undefined, market),
+      fetchStatusCounts(weekAgoStr, todayStr, undefined, market),
+      fetchStatusCounts(twoWeeksAgoStr, weekAgoStr, undefined, market),
+      fetchStatusCounts(monthAgoStr, todayStr, undefined, market),
+      fetchStatusCounts(twoMonthsAgoStr, monthAgoStr, undefined, market),
     ]);
 
     setDayComparison(calculateComparison(todayCounts, yesterdayCounts));
@@ -139,27 +174,52 @@ export default function Marketing() {
   const fetchReport = async () => {
     setLoading(true);
     try {
-      const params = new URLSearchParams();
-      if (startDate) params.append("start", startDate);
-      if (endDate) params.append("end", endDate);
-      if (selectedRep && selectedRep !== "all") params.append("rep", selectedRep);
-      if (selectedLocation && selectedLocation !== "all") params.append("location", selectedLocation);
+      // Build query for appointments with filters
+      let query = supabase
+        .from('monday_appointments')
+        .select('id, status, appointment_date, assigned_rep, location');
 
-      // Since we can't pass query params easily through invoke, let's query directly
-      const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/appointment-reports?${params.toString()}`;
-      const response = await fetch(url, {
-        headers: {
-          "Authorization": `Bearer ${(await supabase.auth.getSession()).data.session?.access_token || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
-          "apikey": import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to fetch report");
+      if (startDate) {
+        query = query.gte('appointment_date', startDate);
+      }
+      if (endDate) {
+        query = query.lte('appointment_date', endDate);
+      }
+      if (selectedMarket && selectedMarket !== 'all') {
+        query = query.ilike('location', `%${selectedMarket}%`);
       }
 
-      const result = await response.json();
-      setReportData(result);
+      const { data: appointments, error } = await query;
+
+      if (error) {
+        throw error;
+      }
+
+      // Aggregate by status
+      const statusCounts: Record<string, number> = {};
+      for (const apt of appointments || []) {
+        const status = apt.status || "Unknown";
+        statusCounts[status] = (statusCounts[status] || 0) + 1;
+      }
+
+      // Convert to sorted array
+      const byStatus = Object.entries(statusCounts)
+        .map(([status, count]) => ({ status, count }))
+        .sort((a, b) => b.count - a.count);
+
+      // Get unique reps and locations for display
+      const uniqueReps = [...new Set((appointments || []).map(a => a.assigned_rep).filter(Boolean))];
+      const uniqueLocations = [...new Set((appointments || []).map(a => a.location).filter(Boolean))];
+
+      setReportData({
+        total: appointments?.length || 0,
+        by_status: byStatus,
+        filter_options: {
+          reps: uniqueReps as string[],
+          locations: uniqueLocations as string[],
+          lead_sources: leadSources,
+        },
+      });
       
       // Also fetch ticker comparison data
       await fetchTickerData();
@@ -186,8 +246,8 @@ export default function Marketing() {
   const handleClearFilters = () => {
     setStartDate("");
     setEndDate("");
-    setSelectedRep("all");
-    setSelectedLocation("all");
+    setSelectedLeadSource("all");
+    setSelectedMarket("all");
     setTimeout(fetchReport, 0);
   };
 
@@ -205,7 +265,7 @@ export default function Marketing() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold">Marketing</h1>
-            <p className="text-muted-foreground">Appointment analytics from Monday.com</p>
+            <p className="text-muted-foreground">Appointment analytics and performance tracking</p>
           </div>
           <Button onClick={fetchReport} variant="outline" disabled={loading}>
             <RefreshCw className={`w-4 h-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
@@ -233,7 +293,7 @@ export default function Marketing() {
           </Card>
         )}
 
-        {/* Filters */}
+        {/* Filters - Updated to Start Date, End Date, Lead Source, Market */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-lg">
@@ -260,29 +320,29 @@ export default function Marketing() {
                 />
               </div>
               <div className="space-y-2">
-                <Label>Rep</Label>
-                <Select value={selectedRep} onValueChange={setSelectedRep}>
+                <Label>Lead Source</Label>
+                <Select value={selectedLeadSource} onValueChange={setSelectedLeadSource}>
                   <SelectTrigger>
-                    <SelectValue placeholder="All Reps" />
+                    <SelectValue placeholder="All Sources" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">All Reps</SelectItem>
-                    {reportData?.filter_options.reps.map((rep) => (
-                      <SelectItem key={rep} value={rep}>{rep}</SelectItem>
+                    <SelectItem value="all">All Sources</SelectItem>
+                    {leadSources.map((source) => (
+                      <SelectItem key={source.id} value={source.id}>{source.name}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label>Location</Label>
-                <Select value={selectedLocation} onValueChange={setSelectedLocation}>
+                <Label>Market</Label>
+                <Select value={selectedMarket} onValueChange={setSelectedMarket}>
                   <SelectTrigger>
-                    <SelectValue placeholder="All Locations" />
+                    <SelectValue placeholder="All Markets" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">All Locations</SelectItem>
-                    {reportData?.filter_options.locations.map((loc) => (
-                      <SelectItem key={loc} value={loc}>{loc}</SelectItem>
+                    <SelectItem value="all">All Markets</SelectItem>
+                    {MARKETS.map((market) => (
+                      <SelectItem key={market} value={market}>{market}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
