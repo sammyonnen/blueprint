@@ -8,13 +8,13 @@ const corsHeaders = {
 // Monday.com column ID mapping - configure these to match your board
 const COLUMN_MAPPING = {
   STATUS_COLUMN_ID: "color_mknstfrb", // Status column
-  DATE_COLUMN_ID: Deno.env.get("MONDAY_DATE_COLUMN_ID") || "date",
-  TIME_COLUMN_ID: Deno.env.get("MONDAY_TIME_COLUMN_ID") || "hour",
+  DATE_COLUMN_ID: "date_mknv2uc0", // Appointment Date column
+  TIME_COLUMN_ID: "text_mkt45ghf", // Appointment Time column (text)
   REP_COLUMN_ID: "dropdown_mm00w2ba", // Assigned Rep dropdown
-  LOCATION_COLUMN_ID: Deno.env.get("MONDAY_LOCATION_COLUMN_ID") || "location",
-  CALL_CENTER_NOTES_ID: Deno.env.get("MONDAY_CALL_CENTER_NOTES_ID") || "call_center_notes",
+  LOCATION_COLUMN_ID: "text_mknv8f72", // Location/Address column
+  CALL_CENTER_NOTES_ID: "text_mknv2uch", // Call Center Notes column
   REP_NOTES_ID: "text_mknssp2e", // Sales Rep Notes
-  LANGUAGE_ID: Deno.env.get("MONDAY_LANGUAGE_ID") || "language",
+  LANGUAGE_ID: "text_mknvkp3e", // Language column
 };
 
 interface ColumnValue {
@@ -23,96 +23,155 @@ interface ColumnValue {
   value?: string | null;
 }
 
-function extractColumnText(columnValues: Record<string, ColumnValue> | ColumnValue[], columnId: string): string | null {
-  if (Array.isArray(columnValues)) {
-    const col = columnValues.find(c => c.id === columnId);
-    return col?.text || null;
-  }
-  return columnValues[columnId]?.text || null;
-}
-
-function extractDateValue(columnValues: Record<string, ColumnValue> | ColumnValue[], columnId: string): string | null {
-  let value: string | null = null;
+// Extract text value from various column update formats
+function extractTextValue(event: Record<string, unknown>, columnId: string): string | null {
+  if (event.columnId !== columnId) return null;
   
-  if (Array.isArray(columnValues)) {
-    const col = columnValues.find(c => c.id === columnId);
-    value = col?.value || col?.text || null;
-  } else {
-    value = columnValues[columnId]?.value || columnValues[columnId]?.text || null;
-  }
-  
+  const value = event.value as Record<string, unknown> | undefined;
   if (!value) return null;
   
-  try {
-    const parsed = JSON.parse(value);
-    return parsed.date || null;
-  } catch {
-    // If it's not JSON, try to use the text value directly
-    return value;
+  // Handle text column format: { value: "text content" }
+  if (typeof value.value === 'string') {
+    return value.value;
   }
+  
+  // Handle date column format: { date: "2025-01-15" }
+  if (typeof value.date === 'string') {
+    return value.date;
+  }
+  
+  return null;
 }
 
-function extractTimeValue(columnValues: Record<string, ColumnValue> | ColumnValue[], columnId: string): string | null {
-  let value: string | null = null;
+// Extract date from date column
+function extractDateFromEvent(event: Record<string, unknown>): string | null {
+  if (event.columnId !== COLUMN_MAPPING.DATE_COLUMN_ID) return null;
   
-  if (Array.isArray(columnValues)) {
-    const col = columnValues.find(c => c.id === columnId);
-    value = col?.value || col?.text || null;
-  } else {
-    value = columnValues[columnId]?.value || columnValues[columnId]?.text || null;
-  }
-  
+  const value = event.value as Record<string, unknown> | undefined;
   if (!value) return null;
   
-  try {
-    const parsed = JSON.parse(value);
-    return parsed.time || parsed.hour || null;
-  } catch {
-    return value;
+  // Date column format: { date: "2025-01-15", ... }
+  if (typeof value.date === 'string') {
+    return value.date;
   }
+  
+  return null;
 }
 
-// Extract assigned rep from various payload formats
-function extractAssignedRep(event: Record<string, unknown>): string | null {
-  // Check if this is an update to the assigned rep column
-  if (event.columnId === COLUMN_MAPPING.REP_COLUMN_ID) {
-    const value = event.value as Record<string, unknown> | undefined;
-    // Handle dropdown format: value.chosenValues[0].name
-    if (value?.chosenValues && Array.isArray(value.chosenValues) && value.chosenValues.length > 0) {
-      const firstChoice = value.chosenValues[0] as Record<string, unknown>;
-      return (firstChoice?.name as string) || null;
+// Extract time from text column and normalize to HH:mm:ss format
+function extractTimeFromEvent(event: Record<string, unknown>): string | null {
+  if (event.columnId !== COLUMN_MAPPING.TIME_COLUMN_ID) return null;
+  
+  const value = event.value as Record<string, unknown> | undefined;
+  if (!value || typeof value.value !== 'string') return null;
+  
+  const timeStr = value.value;
+  return parseTimeString(timeStr);
+}
+
+// Parse various time formats into HH:mm:ss
+function parseTimeString(timeStr: string): string | null {
+  if (!timeStr) return null;
+  
+  const cleaned = timeStr.trim().toLowerCase();
+  
+  // Try to extract hour and minute
+  const match = cleaned.match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/i);
+  if (!match) {
+    // Try format like "730pm" or "730 pm"
+    const altMatch = cleaned.match(/^(\d{1,2})(\d{2})\s*(am|pm)?$/i);
+    if (altMatch) {
+      let hour = parseInt(altMatch[1], 10);
+      const minute = parseInt(altMatch[2], 10);
+      const period = altMatch[3];
+      
+      if (period === 'pm' && hour < 12) hour += 12;
+      if (period === 'am' && hour === 12) hour = 0;
+      
+      return `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}:00`;
     }
+    return null;
   }
-  return null;
+  
+  let hour = parseInt(match[1], 10);
+  const minute = match[2] ? parseInt(match[2], 10) : 0;
+  const period = match[3];
+  
+  if (period === 'pm' && hour < 12) hour += 12;
+  if (period === 'am' && hour === 12) hour = 0;
+  
+  return `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}:00`;
 }
 
-// Extract rep notes from the event
+// Extract location/address from text column
+function extractLocationFromEvent(event: Record<string, unknown>): string | null {
+  if (event.columnId !== COLUMN_MAPPING.LOCATION_COLUMN_ID) return null;
+  
+  const value = event.value as Record<string, unknown> | undefined;
+  if (!value || typeof value.value !== 'string') return null;
+  
+  return value.value;
+}
+
+// Extract call center notes from text column
+function extractCallCenterNotesFromEvent(event: Record<string, unknown>): string | null {
+  if (event.columnId !== COLUMN_MAPPING.CALL_CENTER_NOTES_ID) return null;
+  
+  const value = event.value as Record<string, unknown> | undefined;
+  if (!value || typeof value.value !== 'string') return null;
+  
+  return value.value;
+}
+
+// Extract language from text column
+function extractLanguageFromEvent(event: Record<string, unknown>): string | null {
+  if (event.columnId !== COLUMN_MAPPING.LANGUAGE_ID) return null;
+  
+  const value = event.value as Record<string, unknown> | undefined;
+  if (!value || typeof value.value !== 'string') return null;
+  
+  return value.value;
+}
+
+// Extract assigned rep from dropdown column
+function extractAssignedRep(event: Record<string, unknown>): string | null {
+  if (event.columnId !== COLUMN_MAPPING.REP_COLUMN_ID) return null;
+  
+  const value = event.value as Record<string, unknown> | undefined;
+  if (!value?.chosenValues || !Array.isArray(value.chosenValues) || value.chosenValues.length === 0) {
+    return null;
+  }
+  
+  const firstChoice = value.chosenValues[0] as Record<string, unknown>;
+  return (firstChoice?.name as string) || null;
+}
+
+// Extract rep notes from text column
 function extractRepNotes(event: Record<string, unknown>): string | null {
-  if (event.columnId === COLUMN_MAPPING.REP_NOTES_ID) {
-    const value = event.value as Record<string, unknown> | undefined;
-    return (value?.value as string) || null;
-  }
-  return null;
+  if (event.columnId !== COLUMN_MAPPING.REP_NOTES_ID) return null;
+  
+  const value = event.value as Record<string, unknown> | undefined;
+  if (!value || typeof value.value !== 'string') return null;
+  
+  return value.value;
 }
 
-// Extract status from the event
+// Extract status from status column
 function extractStatus(event: Record<string, unknown>): string | null {
-  if (event.columnId === COLUMN_MAPPING.STATUS_COLUMN_ID) {
-    const value = event.value as Record<string, unknown> | undefined;
-    const label = value?.label as Record<string, unknown> | undefined;
-    return (label?.text as string) || null;
-  }
-  return null;
+  if (event.columnId !== COLUMN_MAPPING.STATUS_COLUMN_ID) return null;
+  
+  const value = event.value as Record<string, unknown> | undefined;
+  const label = value?.label as Record<string, unknown> | undefined;
+  return (label?.text as string) || null;
 }
 
 // Extract previous status for history tracking
 function extractPreviousStatus(event: Record<string, unknown>): string | null {
-  if (event.columnId === COLUMN_MAPPING.STATUS_COLUMN_ID) {
-    const previousValue = event.previousValue as Record<string, unknown> | undefined;
-    const label = previousValue?.label as Record<string, unknown> | undefined;
-    return (label?.text as string) || null;
-  }
-  return null;
+  if (event.columnId !== COLUMN_MAPPING.STATUS_COLUMN_ID) return null;
+  
+  const previousValue = event.previousValue as Record<string, unknown> | undefined;
+  const label = previousValue?.label as Record<string, unknown> | undefined;
+  return (label?.text as string) || null;
 }
 
 Deno.serve(async (req) => {
@@ -142,7 +201,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { boardId, pulseId: itemId, pulseName: itemName, columnId } = event;
+    const { boardId, pulseId: itemId, pulseName: itemName, columnId, columnTitle } = event;
     
     if (!boardId || !itemId) {
       return new Response(JSON.stringify({ error: "Missing boardId or itemId" }), {
@@ -168,13 +227,24 @@ Deno.serve(async (req) => {
     const previousStatus = extractPreviousStatus(event) || existingAppointment?.status;
     const newAssignedRep = extractAssignedRep(event);
     const newRepNotes = extractRepNotes(event);
+    const newAppointmentDate = extractDateFromEvent(event);
+    const newAppointmentTime = extractTimeFromEvent(event);
+    const newLocation = extractLocationFromEvent(event);
+    const newCallCenterNotes = extractCallCenterNotesFromEvent(event);
+    const newLanguage = extractLanguageFromEvent(event);
 
     console.log("Extracted updates:", { 
       columnId,
+      columnTitle,
       newStatus, 
       previousStatus, 
       newAssignedRep, 
       newRepNotes,
+      newAppointmentDate,
+      newAppointmentTime,
+      newLocation,
+      newCallCenterNotes,
+      newLanguage,
       existingRecord: existingAppointment ? 'found' : 'not found'
     });
 
@@ -187,49 +257,24 @@ Deno.serve(async (req) => {
     };
 
     // Always set name from the pulse
-    if (itemName) {
-      updateData.name = itemName;
-    } else if (existingAppointment?.name) {
-      updateData.name = existingAppointment.name;
-    }
+    updateData.name = itemName || existingAppointment?.name || null;
 
     // Merge fields - only update if we have new data, otherwise keep existing
-    if (newStatus !== null) {
-      updateData.status = newStatus;
-    } else if (existingAppointment?.status) {
-      updateData.status = existingAppointment.status;
-    }
-
-    if (newAssignedRep !== null) {
-      updateData.assigned_rep = newAssignedRep;
-    } else if (existingAppointment?.assigned_rep) {
-      updateData.assigned_rep = existingAppointment.assigned_rep;
-    }
-
-    if (newRepNotes !== null) {
-      updateData.rep_notes = newRepNotes;
-    } else if (existingAppointment?.rep_notes) {
-      updateData.rep_notes = existingAppointment.rep_notes;
-    }
-
-    // Preserve existing values for fields not being updated
-    if (existingAppointment) {
-      updateData.customer_id = existingAppointment.customer_id;
-      updateData.location = existingAppointment.location;
-      updateData.appointment_date = existingAppointment.appointment_date;
-      updateData.appointment_time = existingAppointment.appointment_time;
-      updateData.call_center_notes = existingAppointment.call_center_notes;
-      updateData.lead_source = existingAppointment.lead_source || "IMPACC";
-      updateData.language = existingAppointment.language;
-    } else {
-      // New record - set defaults
-      updateData.lead_source = "IMPACC";
-    }
+    updateData.status = newStatus ?? existingAppointment?.status ?? null;
+    updateData.assigned_rep = newAssignedRep ?? existingAppointment?.assigned_rep ?? null;
+    updateData.rep_notes = newRepNotes ?? existingAppointment?.rep_notes ?? null;
+    updateData.appointment_date = newAppointmentDate ?? existingAppointment?.appointment_date ?? null;
+    updateData.appointment_time = newAppointmentTime ?? existingAppointment?.appointment_time ?? null;
+    updateData.location = newLocation ?? existingAppointment?.location ?? null;
+    updateData.call_center_notes = newCallCenterNotes ?? existingAppointment?.call_center_notes ?? null;
+    updateData.language = newLanguage ?? existingAppointment?.language ?? null;
+    updateData.lead_source = existingAppointment?.lead_source || "IMPACC";
+    updateData.customer_id = existingAppointment?.customer_id || null;
 
     console.log("Final update data:", JSON.stringify(updateData, null, 2));
 
-    // Handle customer creation for new records
-    let customerId: string | null = existingAppointment?.customer_id || null;
+    // Handle customer creation for new records or when we have location but no customer
+    let customerId: string | null = updateData.customer_id as string | null;
     
     if (!customerId && updateData.name) {
       // Create a new customer from the appointment
@@ -244,14 +289,15 @@ Deno.serve(async (req) => {
         .eq("name", "IMPACC")
         .single();
 
+      const customerAddress = (updateData.location as string) || "TBD";
       const { data: newCustomer, error: customerError } = await supabase
         .from("customers")
         .insert({
           first_name: firstName,
           last_name: lastName,
-          address: (updateData.location as string) || "TBD",
+          address: customerAddress,
           lead_source_id: leadSource?.id || null,
-          lead_status: "Scheduled",
+          lead_status: (updateData.status as string) || "Scheduled",
           is_lead: true,
         })
         .select("id")
