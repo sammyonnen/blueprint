@@ -54,7 +54,8 @@ export function MobileStatusTicker({ title, data }: MobileStatusTickerProps) {
                 ) : (
                   <TrendingDown className="w-3 h-3 shrink-0" />
                 )}
-                <span className="shrink-0">{absChange.toFixed(0)}%</span>
+                <span className="shrink-0">{item.currentCount}</span>
+                <span className="shrink-0 text-[10px] opacity-70">({absChange.toFixed(0)}%)</span>
               </div>
             );
           })}
@@ -75,8 +76,8 @@ export function MobileStatusTickerSection({ dayData, weekData, monthData }: Mobi
   return (
     <div className="space-y-4">
       <MobileStatusTicker title="vs Yesterday" data={dayData} />
-      <MobileStatusTicker title="vs Last Week" data={weekData} />
-      <MobileStatusTicker title="vs Last Month" data={monthData} />
+      <MobileStatusTicker title="vs Same Day Last Week" data={weekData} />
+      <MobileStatusTicker title="vs Same Day Last Month" data={monthData} />
     </div>
   );
 }

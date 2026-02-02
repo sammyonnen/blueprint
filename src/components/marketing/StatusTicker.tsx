@@ -16,8 +16,24 @@ interface StatusTickerProps {
 // These statuses are positive - up is good (green for increase)
 const POSITIVE_STATUSES = ['Sold', 'Solar', 'Sale', 'Scheduled', 'Re-Scheduled', 'Virtual'];
 
+// All known statuses in the system
+export const ALL_STATUSES = [
+  'Sold',
+  'Sat',
+  'Scheduled',
+  'Re-Scheduled',
+  'Reschedule - CC',
+  'Reschedule - SR',
+  'Virtual',
+  'No Show',
+  'Canceled',
+  'DQ',
+  'No Sale',
+  'Credit Fail',
+];
+
 export function StatusTicker({ data, period }: StatusTickerProps) {
-  const periodLabel = period === 'day' ? 'vs yesterday' : period === 'week' ? 'vs last week' : 'vs last month';
+  const periodLabel = period === 'day' ? 'vs yesterday' : period === 'week' ? 'vs same day last week' : 'vs same day last month';
 
   return (
     <div className="flex flex-wrap gap-2">
@@ -50,7 +66,8 @@ export function StatusTicker({ data, period }: StatusTickerProps) {
             ) : (
               <TrendingDown className="w-3 h-3 shrink-0" />
             )}
-            <span className="shrink-0">{absChange.toFixed(0)}%</span>
+            <span className="shrink-0">{item.currentCount}</span>
+            <span className="shrink-0 text-[10px] opacity-70">({absChange.toFixed(0)}%)</span>
           </div>
         );
       })}
@@ -72,11 +89,11 @@ export function StatusTickerSection({ dayData, weekData, monthData }: StatusTick
         <StatusTicker data={dayData} period="day" />
       </div>
       <div className="space-y-2">
-        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">vs Last Week</p>
+        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">vs Same Day Last Week</p>
         <StatusTicker data={weekData} period="week" />
       </div>
       <div className="space-y-2">
-        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">vs Last Month</p>
+        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">vs Same Day Last Month</p>
         <StatusTicker data={monthData} period="month" />
       </div>
     </div>
