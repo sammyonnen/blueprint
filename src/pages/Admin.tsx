@@ -77,6 +77,7 @@ const pageLabels: Record<string, string> = {
   funding: 'Funding',
   accounting: 'Accounting',
   subcontractors: 'Subcontractors',
+  marketing: 'Marketing',
   admin: 'Admin'
 };
 

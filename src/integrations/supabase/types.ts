@@ -183,33 +183,60 @@ export type Database = {
       }
       appointments: {
         Row: {
+          assigned_rep: string | null
+          call_center_notes: string | null
           created_at: string | null
           customer_id: string
           duration: number | null
           id: string
+          language: string | null
+          lead_source: string | null
+          location: string | null
+          monday_board_id: string | null
+          monday_item_id: string | null
           notes: string | null
+          raw_monday: Json | null
+          rep_notes: string | null
           sales_rep_id: string | null
           scheduled_at: string
           status: string | null
           type: string | null
         }
         Insert: {
+          assigned_rep?: string | null
+          call_center_notes?: string | null
           created_at?: string | null
           customer_id: string
           duration?: number | null
           id?: string
+          language?: string | null
+          lead_source?: string | null
+          location?: string | null
+          monday_board_id?: string | null
+          monday_item_id?: string | null
           notes?: string | null
+          raw_monday?: Json | null
+          rep_notes?: string | null
           sales_rep_id?: string | null
           scheduled_at: string
           status?: string | null
           type?: string | null
         }
         Update: {
+          assigned_rep?: string | null
+          call_center_notes?: string | null
           created_at?: string | null
           customer_id?: string
           duration?: number | null
           id?: string
+          language?: string | null
+          lead_source?: string | null
+          location?: string | null
+          monday_board_id?: string | null
+          monday_item_id?: string | null
           notes?: string | null
+          raw_monday?: Json | null
+          rep_notes?: string | null
           sales_rep_id?: string | null
           scheduled_at?: string
           status?: string | null

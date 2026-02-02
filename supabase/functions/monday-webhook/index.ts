@@ -217,14 +217,14 @@ Deno.serve(async (req) => {
 
     // First, check if this appointment already exists
     const { data: existingAppointment } = await supabase
-      .from("monday_appointments")
-      .select("id, customer_id, status, assigned_rep, rep_notes, call_center_notes, location, appointment_date, appointment_time, lead_source, language, name")
+      .from("appointments")
+      .select("id, customer_id, status, assigned_rep, rep_notes, call_center_notes, location, scheduled_at, lead_source, language, notes, monday_item_id")
       .eq("monday_item_id", String(itemId))
       .single();
 
     // Extract specific field updates based on which column changed
     const newStatus = extractStatus(event);
-    const previousStatus = extractPreviousStatus(event) || existingAppointment?.status;
+    const previousStatus = extractPreviousStatus(event);
     const newAssignedRep = extractAssignedRep(event);
     const newRepNotes = extractRepNotes(event);
     const newAppointmentDate = extractDateFromEvent(event);
@@ -248,37 +248,58 @@ Deno.serve(async (req) => {
       existingRecord: existingAppointment ? 'found' : 'not found'
     });
 
+    // Calculate scheduled_at from date and time
+    let scheduledAt: string;
+    if (newAppointmentDate) {
+      scheduledAt = newAppointmentTime 
+        ? `${newAppointmentDate}T${newAppointmentTime}`
+        : `${newAppointmentDate}T09:00:00`;
+    } else if (existingAppointment?.scheduled_at) {
+      // If we have a new time but no new date, update just the time
+      if (newAppointmentTime) {
+        const existingDate = existingAppointment.scheduled_at.split('T')[0];
+        scheduledAt = `${existingDate}T${newAppointmentTime}`;
+      } else {
+        scheduledAt = existingAppointment.scheduled_at;
+      }
+    } else {
+      scheduledAt = new Date().toISOString();
+    }
+
     // Build update object - merge with existing data
     const updateData: Record<string, unknown> = {
       monday_item_id: String(itemId),
       monday_board_id: String(boardId),
       raw_monday: body,
-      updated_at: new Date().toISOString(),
+      type: 'consultation',
+      scheduled_at: scheduledAt,
     };
 
-    // Always set name from the pulse
-    updateData.name = itemName || existingAppointment?.name || null;
+    // Build notes from item name
+    const itemNote = itemName ? `Monday Item: ${itemName}` : '';
+    updateData.notes = itemNote;
 
     // Merge fields - only update if we have new data, otherwise keep existing
-    updateData.status = newStatus ?? existingAppointment?.status ?? null;
     updateData.assigned_rep = newAssignedRep ?? existingAppointment?.assigned_rep ?? null;
     updateData.rep_notes = newRepNotes ?? existingAppointment?.rep_notes ?? null;
-    updateData.appointment_date = newAppointmentDate ?? existingAppointment?.appointment_date ?? null;
-    updateData.appointment_time = newAppointmentTime ?? existingAppointment?.appointment_time ?? null;
     updateData.location = newLocation ?? existingAppointment?.location ?? null;
     updateData.call_center_notes = newCallCenterNotes ?? existingAppointment?.call_center_notes ?? null;
     updateData.language = newLanguage ?? existingAppointment?.language ?? null;
     updateData.lead_source = existingAppointment?.lead_source || "IMPACC";
     updateData.customer_id = existingAppointment?.customer_id || null;
 
+    // Handle status - map to appointment status
+    const appointmentStatus = newStatus ?? (existingAppointment?.status || 'scheduled');
+    updateData.status = appointmentStatus.toLowerCase() === 'sold' ? 'completed' : 'scheduled';
+
     console.log("Final update data:", JSON.stringify(updateData, null, 2));
 
     // Handle customer creation for new records or when we have location but no customer
     let customerId: string | null = updateData.customer_id as string | null;
     
-    if (!customerId && updateData.name) {
+    if (!customerId && itemName) {
       // Create a new customer from the appointment
-      const nameParts = (updateData.name as string).split(" ");
+      const nameParts = itemName.split(" ");
       const firstName = nameParts[0] || "Unknown";
       const lastName = nameParts.slice(1).join(" ") || "Customer";
       
@@ -297,7 +318,7 @@ Deno.serve(async (req) => {
           last_name: lastName,
           address: customerAddress,
           lead_source_id: leadSource?.id || null,
-          lead_status: (updateData.status as string) || "Scheduled",
+          lead_status: newStatus || "Scheduled",
           is_lead: true,
         })
         .select("id")
@@ -311,9 +332,17 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Can't insert without customer_id due to NOT NULL constraint
+    if (!customerId) {
+      console.log("No customer_id available, skipping appointment creation");
+      return new Response(JSON.stringify({ success: false, message: "No customer linked" }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     // Upsert appointment (idempotent)
     const { data: upsertedAppointment, error: upsertError } = await supabase
-      .from("monday_appointments")
+      .from("appointments")
       .upsert(updateData, { onConflict: "monday_item_id" })
       .select("id, status")
       .single();
@@ -327,14 +356,15 @@ Deno.serve(async (req) => {
     }
 
     // Track status change in history if status changed
-    if (upsertedAppointment && newStatus && newStatus !== previousStatus) {
-      console.log("Recording status change:", { from: previousStatus, to: newStatus });
+    const existingLeadStatus = previousStatus || null;
+    if (upsertedAppointment && newStatus && newStatus !== existingLeadStatus) {
+      console.log("Recording status change:", { from: existingLeadStatus, to: newStatus });
       await supabase
         .from("appointment_status_history")
         .insert({
-          monday_appointment_id: upsertedAppointment.id,
+          appointment_id: upsertedAppointment.id,
           status: newStatus,
-          previous_status: previousStatus || null,
+          previous_status: existingLeadStatus || null,
         });
       
       // Sync status to customer's lead_status
@@ -345,32 +375,6 @@ Deno.serve(async (req) => {
           .update({ lead_status: newStatus })
           .eq("id", customerId);
       }
-    }
-
-    // Also create/update in the main appointments table if we have a customer and date
-    const appointmentDate = updateData.appointment_date as string | null;
-    if (customerId && appointmentDate) {
-      const appointmentTime = updateData.appointment_time as string | null;
-      const scheduledAt = appointmentTime 
-        ? `${appointmentDate}T${appointmentTime}`
-        : `${appointmentDate}T09:00:00`;
-
-      const currentStatus = updateData.status as string | null;
-      await supabase
-        .from("appointments")
-        .upsert(
-          {
-            customer_id: customerId,
-            scheduled_at: scheduledAt,
-            type: "consultation",
-            status: currentStatus?.toLowerCase() === "sold" ? "completed" : "scheduled",
-            notes: `Monday Item: ${updateData.name}\n${(updateData.call_center_notes as string) || ""}`,
-          },
-          {
-            onConflict: "customer_id,scheduled_at",
-            ignoreDuplicates: true,
-          }
-        );
     }
 
     console.log("Successfully processed Monday webhook for item:", itemId);

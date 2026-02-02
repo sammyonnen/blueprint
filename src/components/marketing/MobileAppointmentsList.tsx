@@ -1,13 +1,18 @@
 import { useNavigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { ChevronRight } from "lucide-react";
+import { format, parseISO } from "date-fns";
 
 interface Appointment {
   id: string;
-  name: string | null;
   customer_id: string | null;
+  scheduled_at: string;
   status: string | null;
-  appointment_date: string | null;
+  notes?: string | null;
+  customers?: {
+    first_name: string;
+    last_name: string;
+  } | null;
 }
 
 interface MobileAppointmentsListProps {
@@ -22,6 +27,8 @@ const STATUS_COLORS: Record<string, string> = {
   "No Show": "#ef4444",
   "Canceled": "#f59e0b",
   "Scheduled": "#8b5cf6",
+  "scheduled": "#8b5cf6",
+  "completed": "#22c55e",
   "DQ": "#dc2626",
   "No Sale": "#f97316",
   "Credit Fail": "#f97316",
@@ -32,11 +39,21 @@ function getStatusColor(status: string): string {
   return STATUS_COLORS[status] || "#6b7280";
 }
 
+function getCustomerName(appt: Appointment): string {
+  if (appt.customers) {
+    return `${appt.customers.first_name} ${appt.customers.last_name}`.trim();
+  }
+  if (appt.notes?.startsWith('Monday Item:')) {
+    return appt.notes.replace('Monday Item:', '').split('\n')[0].trim();
+  }
+  return 'Unknown';
+}
+
 export function MobileAppointmentsList({ appointments }: MobileAppointmentsListProps) {
   const navigate = useNavigate();
 
-  // Filter valid appointments with names and deduplicate
-  const validAppointments = appointments.filter(a => a.name && a.name.trim());
+  // Filter valid appointments with customers
+  const validAppointments = appointments.filter(a => a.customer_id);
 
   const handleClick = (customerId: string | null) => {
     if (customerId) {
@@ -55,7 +72,10 @@ export function MobileAppointmentsList({ appointments }: MobileAppointmentsListP
           }`}
         >
           <div className="flex-1 min-w-0">
-            <p className="font-medium text-sm truncate">{appt.name}</p>
+            <p className="font-medium text-sm truncate">{getCustomerName(appt)}</p>
+            <p className="text-xs text-muted-foreground">
+              {format(parseISO(appt.scheduled_at), "MMM d, yyyy")}
+            </p>
             <Badge
               variant="secondary"
               className="text-xs mt-1"

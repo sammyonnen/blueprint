@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Calendar, Filter, Loader2, TrendingUp, Users, RefreshCw, ChevronDown } from "lucide-react";
+import { Calendar, Filter, Loader2, TrendingUp, Users, RefreshCw, ChevronDown, Plus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from "recharts";
@@ -16,7 +16,8 @@ import { AppointmentsTable } from "@/components/marketing/AppointmentsTable";
 import { MobileAppointmentsList } from "@/components/marketing/MobileAppointmentsList";
 import { MobileStatusTickerSection } from "@/components/marketing/MobileStatusTicker";
 import { SummaryCard } from "@/components/marketing/SummaryCard";
-import { subDays, subWeeks, subMonths, startOfDay, startOfWeek, startOfMonth, format } from "date-fns";
+import { ScheduleAppointmentDialog } from "@/components/marketing/ScheduleAppointmentDialog";
+import { subDays, subWeeks, subMonths, startOfDay, startOfWeek, startOfMonth, format, parseISO } from "date-fns";
 import { MARKETS } from "@/lib/constants";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -45,15 +46,18 @@ interface StatusChange {
 
 interface AppointmentRecord {
   id: string;
-  name: string | null;
   customer_id: string | null;
+  scheduled_at: string;
   location: string | null;
   lead_source: string | null;
-  appointment_date: string | null;
-  appointment_time: string | null;
   status: string | null;
   call_center_notes: string | null;
   assigned_rep: string | null;
+  notes: string | null;
+  customers?: {
+    first_name: string;
+    last_name: string;
+  } | null;
 }
 
 // Statuses that are sub-categories of "Sat"
@@ -105,6 +109,8 @@ export default function Marketing() {
   // Collapsible filters state - collapsed by default on all devices
   const [filtersOpen, setFiltersOpen] = useState(false);
   
+  // Schedule appointment dialog
+  const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false);
   // Summary card breakdowns
   interface PeriodBreakdown {
     todayCount: number;
@@ -150,14 +156,14 @@ export default function Marketing() {
     leadSourceId?: string,
     market?: string
   ): Promise<Record<string, number>> => {
-    // Join monday_appointments with customers to filter by lead_source and market (office)
+    // Query from appointments table
     let query = supabase
-      .from('monday_appointments')
-      .select('status, location')
-      .gte('appointment_date', start)
-      .lte('appointment_date', end);
+      .from('appointments')
+      .select('status, location, scheduled_at')
+      .gte('scheduled_at', `${start}T00:00:00`)
+      .lte('scheduled_at', `${end}T23:59:59`);
     
-    // Filter by market (location field in monday_appointments)
+    // Filter by market (location field)
     if (market && market !== 'all') {
       query = query.ilike('location', `%${market}%`);
     }
@@ -179,10 +185,10 @@ export default function Marketing() {
     market?: string
   ): Promise<{ total: number; sold: number; sat: number }> => {
     let query = supabase
-      .from('monday_appointments')
+      .from('appointments')
       .select('status')
-      .gte('appointment_date', start)
-      .lte('appointment_date', end);
+      .gte('scheduled_at', `${start}T00:00:00`)
+      .lte('scheduled_at', `${end}T23:59:59`);
     
     if (market) {
       query = query.ilike('location', `%${market}%`);
@@ -312,16 +318,20 @@ export default function Marketing() {
   const fetchReport = async () => {
     setLoading(true);
     try {
-      // Build query for appointments with filters - include all columns for table
+      // Build query for appointments with filters - include customer data for names
       let query = supabase
-        .from('monday_appointments')
-        .select('id, name, customer_id, status, appointment_date, appointment_time, assigned_rep, location, lead_source, call_center_notes');
+        .from('appointments')
+        .select(`
+          id, customer_id, scheduled_at, status, notes,
+          assigned_rep, location, lead_source, call_center_notes,
+          customers(first_name, last_name)
+        `);
 
       if (startDate) {
-        query = query.gte('appointment_date', startDate);
+        query = query.gte('scheduled_at', `${startDate}T00:00:00`);
       }
       if (endDate) {
-        query = query.lte('appointment_date', endDate);
+        query = query.lte('scheduled_at', `${endDate}T23:59:59`);
       }
       if (selectedMarket && selectedMarket !== 'all') {
         query = query.ilike('location', `%${selectedMarket}%`);
@@ -414,10 +424,16 @@ export default function Marketing() {
             <h1 className="text-2xl font-bold">Marketing</h1>
             <p className="text-muted-foreground">Appointment analytics and performance tracking</p>
           </div>
-          <Button onClick={fetchReport} variant="outline" disabled={loading}>
-            <RefreshCw className={`w-4 h-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button onClick={() => setScheduleDialogOpen(true)} className="gradient-valoa text-primary-foreground">
+              <Plus className="w-4 h-4 mr-2" />
+              Schedule Appointment
+            </Button>
+            <Button onClick={fetchReport} variant="outline" disabled={loading}>
+              <RefreshCw className={`w-4 h-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
+              Refresh
+            </Button>
+          </div>
         </div>
 
         {/* Summary Cards - Moved above filters */}
@@ -745,6 +761,13 @@ export default function Marketing() {
             )}
           </>
         )}
+        
+        {/* Schedule Appointment Dialog */}
+        <ScheduleAppointmentDialog 
+          open={scheduleDialogOpen} 
+          onOpenChange={setScheduleDialogOpen}
+          onSuccess={fetchReport}
+        />
       </div>
     </MainLayout>
   );

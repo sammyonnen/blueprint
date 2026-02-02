@@ -123,16 +123,15 @@ interface ProjectEvent {
   subcontractor_id: string | null;
 }
 
-interface MondayAppointment {
+interface Appointment {
   id: string;
-  name: string | null;
-  appointment_date: string | null;
-  appointment_time: string | null;
+  scheduled_at: string;
   status: string | null;
   assigned_rep: string | null;
   location: string | null;
   lead_source: string | null;
-  status_history?: AppointmentStatusHistory[];
+  notes: string | null;
+  call_center_notes: string | null;
 }
 
 interface AppointmentStatusHistory {
@@ -271,7 +270,7 @@ export default function CustomerRecord() {
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [events, setEvents] = useState<ProjectEvent[]>([]);
-  const [mondayAppointments, setMondayAppointments] = useState<MondayAppointment[]>([]);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [callLogs, setCallLogs] = useState<CallLog[]>([]);
   const [activities, setActivities] = useState<Activity[]>([]);
   const [allProfiles, setAllProfiles] = useState<Profile[]>([]);
@@ -361,18 +360,15 @@ export default function CustomerRecord() {
         setCallLogs(logsData || []);
       }
 
-      // Fetch monday appointments for this customer with status history
+      // Fetch appointments for this customer
       const { data: appointmentsData, error: appointmentsError } = await supabase
-        .from('monday_appointments')
-        .select(`
-          id, name, appointment_date, appointment_time, status, assigned_rep, location, lead_source,
-          status_history:appointment_status_history(id, status, previous_status, changed_at)
-        `)
+        .from('appointments')
+        .select('id, scheduled_at, status, assigned_rep, location, lead_source, notes, call_center_notes')
         .eq('customer_id', id)
-        .order('appointment_date', { ascending: false });
+        .order('scheduled_at', { ascending: false });
 
       if (appointmentsError) throw appointmentsError;
-      setMondayAppointments(appointmentsData || []);
+      setAppointments(appointmentsData || []);
 
       // Fetch all profiles for tagging
       const { data: profilesData, error: profilesError } = await supabase
@@ -931,23 +927,16 @@ export default function CustomerRecord() {
                         <CardDescription>All current, previous, and upcoming appointments</CardDescription>
                       </CardHeader>
                       <CardContent className="space-y-4">
-                        {/* Monday Appointments with History */}
-                        {mondayAppointments.length > 0 && (
+                        {/* Appointments */}
+                        {appointments.length > 0 && (
                           <div className="space-y-3">
                             <p className="text-sm font-medium text-muted-foreground">Appointments</p>
-                            {mondayAppointments.map(appt => (
+                            {appointments.map(appt => (
                               <div key={appt.id} className="border rounded-lg p-3 bg-muted/30">
                                 <div className="flex items-center justify-between mb-2">
                                   <div>
                                     <p className="font-medium">
-                                      {appt.appointment_date ? format(new Date(appt.appointment_date), 'MMM d, yyyy') : 'No date'}
-                                      {appt.appointment_time && ` at ${(() => {
-                                        const [hours, minutes] = appt.appointment_time.split(':');
-                                        const hour = parseInt(hours);
-                                        const ampm = hour >= 12 ? 'PM' : 'AM';
-                                        const hour12 = hour % 12 || 12;
-                                        return `${hour12}:${minutes} ${ampm}`;
-                                      })()}`}
+                                      {format(new Date(appt.scheduled_at), 'MMM d, yyyy')} at {format(new Date(appt.scheduled_at), 'h:mm a')}
                                     </p>
                                     {appt.assigned_rep && (
                                       <p className="text-sm text-muted-foreground">Rep: {appt.assigned_rep}</p>
@@ -958,29 +947,6 @@ export default function CustomerRecord() {
                                   </div>
                                   <Badge variant="outline">{appt.status || 'Scheduled'}</Badge>
                                 </div>
-                                
-                                {/* Status History */}
-                                {appt.status_history && appt.status_history.length > 0 && (
-                                  <div className="mt-2 pt-2 border-t border-border/50">
-                                    <p className="text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1">
-                                      <History className="w-3 h-3" /> Status History
-                                    </p>
-                                    <div className="space-y-1">
-                                      {appt.status_history
-                                        .sort((a, b) => new Date(b.changed_at).getTime() - new Date(a.changed_at).getTime())
-                                        .map(history => (
-                                          <div key={history.id} className="text-xs text-muted-foreground flex items-center gap-2">
-                                            <span>{format(new Date(history.changed_at), 'MMM d, h:mm a')}</span>
-                                            <span>→</span>
-                                            <Badge variant="secondary" className="text-xs py-0">{history.status}</Badge>
-                                            {history.previous_status && (
-                                              <span className="text-muted-foreground/60">(from {history.previous_status})</span>
-                                            )}
-                                          </div>
-                                        ))}
-                                    </div>
-                                  </div>
-                                )}
                               </div>
                             ))}
                           </div>
@@ -1012,7 +978,7 @@ export default function CustomerRecord() {
                           </div>
                         )}
                         
-                        {events.length === 0 && mondayAppointments.length === 0 && (
+                        {events.length === 0 && appointments.length === 0 && (
                           <p className="text-muted-foreground text-sm">No events or appointments</p>
                         )}
                       </CardContent>

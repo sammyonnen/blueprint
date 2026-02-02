@@ -11,22 +11,25 @@ import { format, parseISO } from "date-fns";
 
 interface Appointment {
   id: string;
-  name: string | null;
   customer_id: string | null;
+  scheduled_at: string;
   location: string | null;
   lead_source: string | null;
-  appointment_date: string | null;
-  appointment_time: string | null;
   status: string | null;
   call_center_notes?: string | null;
   assigned_rep?: string | null;
+  notes?: string | null;
+  customers?: {
+    first_name: string;
+    last_name: string;
+  } | null;
 }
 
 interface AppointmentsTableProps {
   appointments: Appointment[];
 }
 
-type SortField = 'name' | 'appointment_date' | 'status' | 'location';
+type SortField = 'name' | 'scheduled_at' | 'status' | 'location';
 type SortDirection = 'asc' | 'desc';
 
 const STATUS_COLORS: Record<string, string> = {
@@ -37,6 +40,8 @@ const STATUS_COLORS: Record<string, string> = {
   "No Show": "#ef4444",
   "Canceled": "#f59e0b",
   "Scheduled": "#8b5cf6",
+  "scheduled": "#8b5cf6",
+  "completed": "#22c55e",
   "DQ": "#dc2626",
   "No Sale": "#f97316",
   "Credit Fail": "#f97316",
@@ -51,11 +56,22 @@ function getStatusColor(status: string): string {
   return STATUS_COLORS[status] || "#6b7280";
 }
 
+function getCustomerName(appt: Appointment): string {
+  if (appt.customers) {
+    return `${appt.customers.first_name} ${appt.customers.last_name}`.trim();
+  }
+  // Fallback to notes if it contains Monday Item name
+  if (appt.notes?.startsWith('Monday Item:')) {
+    return appt.notes.replace('Monday Item:', '').split('\n')[0].trim();
+  }
+  return 'Unknown';
+}
+
 export function AppointmentsTable({ appointments }: AppointmentsTableProps) {
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [sortField, setSortField] = useState<SortField>("appointment_date");
+  const [sortField, setSortField] = useState<SortField>("scheduled_at");
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [page, setPage] = useState(1);
   const pageSize = 20;
@@ -66,22 +82,16 @@ export function AppointmentsTable({ appointments }: AppointmentsTableProps) {
     return Array.from(statuses).sort();
   }, [appointments]);
 
-  // Deduplicate by customer name - show best record per customer
-  // Prioritizes: 1) Has customer_id, 2) Has full address, 3) Most recent date
+  // Deduplicate by customer - show best record per customer
   const deduplicatedAppointments = useMemo(() => {
-    // First filter out invalid records (no name or empty name)
-    const validAppointments = appointments.filter(appt => 
-      appt.name && appt.name.trim() !== ''
-    );
+    // Filter out appointments without customer
+    const validAppointments = appointments.filter(appt => appt.customer_id);
     
     // Helper to score an appointment for quality (higher is better)
     const getQualityScore = (appt: Appointment): number => {
       let score = 0;
-      // Has customer_id (can click into record)
       if (appt.customer_id) score += 100;
-      // Has full address (contains numbers, indicating street address vs just city)
       if (appt.location && /\d/.test(appt.location)) score += 50;
-      // Has location at all
       if (appt.location && appt.location.trim()) score += 10;
       return score;
     };
@@ -89,25 +99,21 @@ export function AppointmentsTable({ appointments }: AppointmentsTableProps) {
     const customerMap = new Map<string, Appointment>();
     
     validAppointments.forEach(appt => {
-      // Use normalized name as key for deduplication
-      const nameKey = appt.name?.toLowerCase().trim() || '';
+      const key = appt.customer_id!;
+      const existing = customerMap.get(key);
       
-      const existing = customerMap.get(nameKey);
       if (!existing) {
-        customerMap.set(nameKey, appt);
+        customerMap.set(key, appt);
       } else {
-        // Compare quality scores - keep the better record
         const existingScore = getQualityScore(existing);
         const newScore = getQualityScore(appt);
         
         if (newScore > existingScore) {
-          customerMap.set(nameKey, appt);
+          customerMap.set(key, appt);
         } else if (newScore === existingScore) {
           // Same quality, prefer more recent date
-          const existingDate = existing.appointment_date || '';
-          const newDate = appt.appointment_date || '';
-          if (newDate > existingDate) {
-            customerMap.set(nameKey, appt);
+          if (appt.scheduled_at > existing.scheduled_at) {
+            customerMap.set(key, appt);
           }
         }
       }
@@ -123,11 +129,12 @@ export function AppointmentsTable({ appointments }: AppointmentsTableProps) {
     // Search filter
     if (searchTerm) {
       const term = searchTerm.toLowerCase();
-      filtered = filtered.filter(a => 
-        a.name?.toLowerCase().includes(term) ||
-        a.location?.toLowerCase().includes(term) ||
-        a.assigned_rep?.toLowerCase().includes(term)
-      );
+      filtered = filtered.filter(a => {
+        const name = getCustomerName(a).toLowerCase();
+        return name.includes(term) ||
+          a.location?.toLowerCase().includes(term) ||
+          a.assigned_rep?.toLowerCase().includes(term);
+      });
     }
 
     // Status filter
@@ -142,12 +149,12 @@ export function AppointmentsTable({ appointments }: AppointmentsTableProps) {
 
       switch (sortField) {
         case 'name':
-          aVal = a.name;
-          bVal = b.name;
+          aVal = getCustomerName(a);
+          bVal = getCustomerName(b);
           break;
-        case 'appointment_date':
-          aVal = a.appointment_date;
-          bVal = b.appointment_date;
+        case 'scheduled_at':
+          aVal = a.scheduled_at;
+          bVal = b.scheduled_at;
           break;
         case 'status':
           aVal = a.status;
@@ -190,26 +197,15 @@ export function AppointmentsTable({ appointments }: AppointmentsTableProps) {
     }
   };
 
-  const formatDate = (dateStr: string | null) => {
-    if (!dateStr) return "-";
+  const formatDateTime = (dateStr: string) => {
     try {
-      return format(parseISO(dateStr), "MMM d, yyyy");
+      const date = parseISO(dateStr);
+      return {
+        date: format(date, "MMM d, yyyy"),
+        time: format(date, "h:mm a")
+      };
     } catch {
-      return dateStr;
-    }
-  };
-
-  const formatTime = (timeStr: string | null) => {
-    if (!timeStr) return "-";
-    try {
-      // Handle time format like "14:00:00"
-      const [hours, minutes] = timeStr.split(':');
-      const hour = parseInt(hours);
-      const ampm = hour >= 12 ? 'PM' : 'AM';
-      const hour12 = hour % 12 || 12;
-      return `${hour12}:${minutes} ${ampm}`;
-    } catch {
-      return timeStr;
+      return { date: "-", time: "-" };
     }
   };
 
@@ -264,7 +260,7 @@ export function AppointmentsTable({ appointments }: AppointmentsTableProps) {
                 <TableHead>Address</TableHead>
                 <TableHead>Lead Source</TableHead>
                 <TableHead>
-                  <Button variant="ghost" size="sm" className="h-8 px-2" onClick={() => handleSort('appointment_date')}>
+                  <Button variant="ghost" size="sm" className="h-8 px-2" onClick={() => handleSort('scheduled_at')}>
                     Date
                     <ArrowUpDown className="ml-1 w-3 h-3" />
                   </Button>
@@ -281,37 +277,40 @@ export function AppointmentsTable({ appointments }: AppointmentsTableProps) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {paginatedAppointments.map((appt) => (
-                <TableRow 
-                  key={appt.id}
-                  className={appt.customer_id ? "cursor-pointer hover:bg-muted/50" : "opacity-70"}
-                  onClick={() => handleRowClick(appt.customer_id)}
-                  title={appt.customer_id ? "Click to view customer record" : "No linked customer record"}
-                >
-                  <TableCell className="font-medium">{appt.name || "-"}</TableCell>
-                  <TableCell className="max-w-[180px] truncate text-sm text-muted-foreground">
-                    {appt.location || "-"}
-                  </TableCell>
-                  <TableCell className="text-sm">{appt.lead_source || "-"}</TableCell>
-                  <TableCell className="text-sm whitespace-nowrap">{formatDate(appt.appointment_date)}</TableCell>
-                  <TableCell className="text-sm whitespace-nowrap">{formatTime(appt.appointment_time)}</TableCell>
-                  <TableCell className="text-sm">{appt.assigned_rep || "-"}</TableCell>
-                  <TableCell className="text-sm max-w-[200px]" title={appt.call_center_notes || ""}>
-                    {truncateText(appt.call_center_notes, 40)}
-                  </TableCell>
-                  <TableCell>
-                    <Badge
-                      variant="secondary"
-                      style={{
-                        backgroundColor: `${getStatusColor(appt.status || 'Unknown')}20`,
-                        color: getStatusColor(appt.status || 'Unknown'),
-                      }}
-                    >
-                      {appt.status || "Unknown"}
-                    </Badge>
-                  </TableCell>
-                </TableRow>
-              ))}
+              {paginatedAppointments.map((appt) => {
+                const { date, time } = formatDateTime(appt.scheduled_at);
+                return (
+                  <TableRow 
+                    key={appt.id}
+                    className={appt.customer_id ? "cursor-pointer hover:bg-muted/50" : "opacity-70"}
+                    onClick={() => handleRowClick(appt.customer_id)}
+                    title={appt.customer_id ? "Click to view customer record" : "No linked customer record"}
+                  >
+                    <TableCell className="font-medium">{getCustomerName(appt)}</TableCell>
+                    <TableCell className="max-w-[180px] truncate text-sm text-muted-foreground">
+                      {appt.location || "-"}
+                    </TableCell>
+                    <TableCell className="text-sm">{appt.lead_source || "-"}</TableCell>
+                    <TableCell className="text-sm whitespace-nowrap">{date}</TableCell>
+                    <TableCell className="text-sm whitespace-nowrap">{time}</TableCell>
+                    <TableCell className="text-sm">{appt.assigned_rep || "-"}</TableCell>
+                    <TableCell className="text-sm max-w-[200px]" title={appt.call_center_notes || ""}>
+                      {truncateText(appt.call_center_notes, 40)}
+                    </TableCell>
+                    <TableCell>
+                      <Badge
+                        variant="secondary"
+                        style={{
+                          backgroundColor: `${getStatusColor(appt.status || 'Unknown')}20`,
+                          color: getStatusColor(appt.status || 'Unknown'),
+                        }}
+                      >
+                        {appt.status || "Unknown"}
+                      </Badge>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
               {paginatedAppointments.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={8} className="text-center text-muted-foreground py-8">
