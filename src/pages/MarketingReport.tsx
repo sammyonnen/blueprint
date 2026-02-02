@@ -17,7 +17,9 @@ import { MobileAppointmentsList } from "@/components/marketing/MobileAppointment
 import { MobileStatusTickerSection } from "@/components/marketing/MobileStatusTicker";
 import { SummaryCard } from "@/components/marketing/SummaryCard";
 import { ScheduleAppointmentDialog } from "@/components/marketing/ScheduleAppointmentDialog";
-import { subDays, subWeeks, subMonths, startOfDay, startOfWeek, startOfMonth, format, parseISO } from "date-fns";
+import { subDays, subWeeks, subMonths, startOfDay, startOfWeek, startOfMonth, format, parseISO, isSameDay, getDay } from "date-fns";
+import { Sun } from "lucide-react";
+import { ALL_STATUSES } from "@/components/marketing/StatusTicker";
 import { MARKETS } from "@/lib/constants";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -120,6 +122,16 @@ export default function Marketing() {
     monthCount: number;
     monthPrevCount: number;
   }
+  
+  // Today card breakdown uses same-day comparison
+  interface TodayCardBreakdown {
+    todayCount: number;
+    yesterdayCount: number;
+    sameDayLastWeekCount: number;
+    sameDayLastMonthCount: number;
+  }
+  
+  const [todayCardBreakdown, setTodayCardBreakdown] = useState<TodayCardBreakdown | null>(null);
   const [totalBreakdown, setTotalBreakdown] = useState<PeriodBreakdown | null>(null);
   const [soldBreakdown, setSoldBreakdown] = useState<PeriodBreakdown | null>(null);
   const [satBreakdown, setSatBreakdown] = useState<PeriodBreakdown | null>(null);
@@ -215,12 +227,12 @@ export default function Marketing() {
     return { total, sold, sat };
   };
 
-  // Calculate percentage change between two periods
+  // Calculate percentage change between two periods - include all known statuses
   const calculateComparison = (current: Record<string, number>, previous: Record<string, number>): StatusChange[] => {
-    const allStatuses = new Set([...Object.keys(current), ...Object.keys(previous)]);
     const changes: StatusChange[] = [];
     
-    allStatuses.forEach(status => {
+    // Use ALL_STATUSES to ensure every status appears, even with 0 count
+    ALL_STATUSES.forEach(status => {
       const currentCount = current[status] || 0;
       const previousCount = previous[status] || 0;
       
@@ -229,6 +241,22 @@ export default function Marketing() {
         percentChange = ((currentCount - previousCount) / previousCount) * 100;
       } else if (currentCount > 0) {
         percentChange = 100; // New status that didn't exist before
+      }
+      
+      changes.push({ status, currentCount, previousCount, percentChange });
+    });
+    
+    // Also include any statuses in the data that aren't in ALL_STATUSES
+    const unknownStatuses = new Set([...Object.keys(current), ...Object.keys(previous)].filter(s => !ALL_STATUSES.includes(s)));
+    unknownStatuses.forEach(status => {
+      const currentCount = current[status] || 0;
+      const previousCount = previous[status] || 0;
+      
+      let percentChange = 0;
+      if (previousCount > 0) {
+        percentChange = ((currentCount - previousCount) / previousCount) * 100;
+      } else if (currentCount > 0) {
+        percentChange = 100;
       }
       
       if (currentCount > 0 || previousCount > 0) {
@@ -243,12 +271,12 @@ export default function Marketing() {
     const today = new Date();
     const todayStr = format(today, 'yyyy-MM-dd');
     const yesterdayStr = format(subDays(today, 1), 'yyyy-MM-dd');
-    const weekAgoStr = format(subWeeks(today, 1), 'yyyy-MM-dd');
-    const twoWeeksAgoStr = format(subWeeks(today, 2), 'yyyy-MM-dd');
-    const monthAgoStr = format(subMonths(today, 1), 'yyyy-MM-dd');
-    const twoMonthsAgoStr = format(subMonths(today, 2), 'yyyy-MM-dd');
     
-    // For summary card breakdowns - compare same periods
+    // Same day last week and last month for status trends (same-day comparison)
+    const sameDayLastWeekStr = format(subWeeks(today, 1), 'yyyy-MM-dd');
+    const sameDayLastMonthStr = format(subMonths(today, 1), 'yyyy-MM-dd');
+    
+    // For Total/Sold/Sat cards - period totals comparison
     const weekStartStr = format(startOfWeek(today, { weekStartsOn: 1 }), 'yyyy-MM-dd');
     const lastWeekStartStr = format(startOfWeek(subWeeks(today, 1), { weekStartsOn: 1 }), 'yyyy-MM-dd');
     const lastWeekEndStr = format(subDays(startOfWeek(today, { weekStartsOn: 1 }), 1), 'yyyy-MM-dd');
@@ -259,24 +287,25 @@ export default function Marketing() {
     // Fetch current vs previous periods with current filters
     const market = selectedMarket !== 'all' ? selectedMarket : undefined;
     
-    const [todayCounts, yesterdayCounts, thisWeekCounts, lastWeekCounts, thisMonthCounts, lastMonthCounts] = await Promise.all([
+    // For Status Trends: compare today vs yesterday, today vs same day last week, today vs same day last month
+    const [todayCounts, yesterdayCounts, sameDayLastWeekCounts, sameDayLastMonthCounts] = await Promise.all([
       fetchStatusCounts(todayStr, todayStr, undefined, market),
       fetchStatusCounts(yesterdayStr, yesterdayStr, undefined, market),
-      fetchStatusCounts(weekAgoStr, todayStr, undefined, market),
-      fetchStatusCounts(twoWeeksAgoStr, weekAgoStr, undefined, market),
-      fetchStatusCounts(monthAgoStr, todayStr, undefined, market),
-      fetchStatusCounts(twoMonthsAgoStr, monthAgoStr, undefined, market),
+      fetchStatusCounts(sameDayLastWeekStr, sameDayLastWeekStr, undefined, market),
+      fetchStatusCounts(sameDayLastMonthStr, sameDayLastMonthStr, undefined, market),
     ]);
 
+    // Status Trends now use same-day comparisons
     setDayComparison(calculateComparison(todayCounts, yesterdayCounts));
-    setWeekComparison(calculateComparison(thisWeekCounts, lastWeekCounts));
-    setMonthComparison(calculateComparison(thisMonthCounts, lastMonthCounts));
+    setWeekComparison(calculateComparison(todayCounts, sameDayLastWeekCounts));
+    setMonthComparison(calculateComparison(todayCounts, sameDayLastMonthCounts));
     
     // Fetch detailed breakdown data for summary cards
     const [
       todayApptsAll, yesterdayApptsAll,
       weekApptsAll, lastWeekApptsAll,
-      monthApptsAll, lastMonthApptsAll
+      monthApptsAll, lastMonthApptsAll,
+      sameDayLastWeekAppts, sameDayLastMonthAppts
     ] = await Promise.all([
       fetchAppointmentsByStatusForPeriod(todayStr, todayStr, market),
       fetchAppointmentsByStatusForPeriod(yesterdayStr, yesterdayStr, market),
@@ -284,9 +313,19 @@ export default function Marketing() {
       fetchAppointmentsByStatusForPeriod(lastWeekStartStr, lastWeekEndStr, market),
       fetchAppointmentsByStatusForPeriod(monthStartStr, todayStr, market),
       fetchAppointmentsByStatusForPeriod(lastMonthStartStr, lastMonthEndStr, market),
+      fetchAppointmentsByStatusForPeriod(sameDayLastWeekStr, sameDayLastWeekStr, market),
+      fetchAppointmentsByStatusForPeriod(sameDayLastMonthStr, sameDayLastMonthStr, market),
     ]);
     
-    // Calculate breakdowns
+    // Today Card breakdown - same-day comparisons
+    setTodayCardBreakdown({
+      todayCount: todayApptsAll.total,
+      yesterdayCount: yesterdayApptsAll.total,
+      sameDayLastWeekCount: sameDayLastWeekAppts.total,
+      sameDayLastMonthCount: sameDayLastMonthAppts.total,
+    });
+    
+    // Total/Sold/Sat cards - period totals comparison  
     setTotalBreakdown({
       todayCount: todayApptsAll.total,
       todayPrevCount: yesterdayApptsAll.total,
@@ -436,9 +475,18 @@ export default function Marketing() {
           </div>
         </div>
 
-        {/* Summary Cards - Moved above filters */}
+        {/* Summary Cards - Today, Total Appointments, Sat, Sold */}
         {!loading && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <SummaryCard
+              title="Today"
+              total={todayCardBreakdown?.todayCount || 0}
+              icon={<Sun className="w-6 h-6 text-amber-500" />}
+              iconBgClass="bg-amber-500/10"
+              todayBreakdown={todayCardBreakdown || undefined}
+              isTodayCard={true}
+            />
+            
             <SummaryCard
               title="Total Appointments"
               total={reportData?.total || 0}
@@ -448,19 +496,19 @@ export default function Marketing() {
             />
             
             <SummaryCard
-              title="Sold"
-              total={reportData?.by_status.find(s => s.status === "Sold")?.count || 0}
-              icon={<TrendingUp className="w-6 h-6 text-valoa-mint" />}
-              iconBgClass="bg-valoa-mint/10"
-              breakdown={soldBreakdown || undefined}
-            />
-            
-            <SummaryCard
               title="Sat (incl. DQ, Credit Fail)"
               total={getSatCount()}
               icon={<Users className="w-6 h-6 text-valoa-teal" />}
               iconBgClass="bg-valoa-teal/10"
               breakdown={satBreakdown || undefined}
+            />
+            
+            <SummaryCard
+              title="Sold"
+              total={reportData?.by_status.find(s => s.status === "Sold")?.count || 0}
+              icon={<TrendingUp className="w-6 h-6 text-valoa-mint" />}
+              iconBgClass="bg-valoa-mint/10"
+              breakdown={soldBreakdown || undefined}
             />
           </div>
         )}

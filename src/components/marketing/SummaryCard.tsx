@@ -11,12 +11,22 @@ interface PeriodBreakdown {
   monthPrevCount: number;
 }
 
+// Today card uses same-day comparisons (this Friday vs last Friday)
+interface TodayCardBreakdown {
+  todayCount: number;
+  yesterdayCount: number;
+  sameDayLastWeekCount: number;
+  sameDayLastMonthCount: number;
+}
+
 interface SummaryCardProps {
   title: string;
   total: number;
   icon: React.ReactNode;
   iconBgClass: string;
   breakdown?: PeriodBreakdown;
+  todayBreakdown?: TodayCardBreakdown;
+  isTodayCard?: boolean;
 }
 
 function calculatePercentChange(current: number, previous: number): number {
@@ -51,7 +61,15 @@ function TrendIndicator({ current, previous }: { current: number; previous: numb
   );
 }
 
-export function SummaryCard({ title, total, icon, iconBgClass, breakdown }: SummaryCardProps) {
+export function SummaryCard({ 
+  title, 
+  total, 
+  icon, 
+  iconBgClass, 
+  breakdown, 
+  todayBreakdown,
+  isTodayCard 
+}: SummaryCardProps) {
   return (
     <Card>
       <CardContent className="pt-6">
@@ -63,7 +81,35 @@ export function SummaryCard({ title, total, icon, iconBgClass, breakdown }: Summ
             <p className="text-sm text-muted-foreground">{title}</p>
             <p className="text-2xl font-bold">{total}</p>
             
-            {breakdown && (
+            {/* Today Card - uses same-day logic */}
+            {isTodayCard && todayBreakdown && (
+              <div className="mt-3 space-y-1.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">Today</span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium">{todayBreakdown.todayCount}</span>
+                    <TrendIndicator current={todayBreakdown.todayCount} previous={todayBreakdown.yesterdayCount} />
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">This Week</span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium">{todayBreakdown.todayCount}</span>
+                    <TrendIndicator current={todayBreakdown.todayCount} previous={todayBreakdown.sameDayLastWeekCount} />
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">This Month</span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium">{todayBreakdown.todayCount}</span>
+                    <TrendIndicator current={todayBreakdown.todayCount} previous={todayBreakdown.sameDayLastMonthCount} />
+                  </div>
+                </div>
+              </div>
+            )}
+            
+            {/* Standard cards - period totals comparison */}
+            {!isTodayCard && breakdown && (
               <div className="mt-3 space-y-1.5 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-muted-foreground">Today</span>
