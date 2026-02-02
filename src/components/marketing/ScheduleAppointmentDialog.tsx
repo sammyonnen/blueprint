@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
+import { CustomerSearchCombobox } from "./CustomerSearchCombobox";
 
 interface Customer {
   id: string;
@@ -214,18 +215,12 @@ export function ScheduleAppointmentDialog({
             {!isNewCustomer ? (
               <div className="space-y-2">
                 <Label>Select Customer *</Label>
-                <Select value={selectedCustomerId} onValueChange={setSelectedCustomerId}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Choose a customer..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {customers.map(customer => (
-                      <SelectItem key={customer.id} value={customer.id}>
-                        {customer.first_name} {customer.last_name} - {customer.address}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <CustomerSearchCombobox
+                  customers={customers}
+                  value={selectedCustomerId}
+                  onValueChange={setSelectedCustomerId}
+                  placeholder="Search by name or address..."
+                />
               </div>
             ) : (
               <div className="space-y-3 p-3 border rounded-lg bg-muted/30">
