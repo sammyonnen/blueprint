@@ -200,14 +200,23 @@ export function AppointmentsTable({ appointments }: AppointmentsTableProps) {
   const formatDateTime = (dateStr: string) => {
     try {
       const date = parseISO(dateStr);
-      // Check if time is midnight (00:00:00) which indicates no actual time was set
+      // Check if time is midnight UTC (00:00:00) which indicates no actual time was set
       const hours = date.getUTCHours();
       const minutes = date.getUTCMinutes();
       const hasTime = hours !== 0 || minutes !== 0;
       
+      // Format time directly from UTC values to avoid timezone conversion
+      let formattedTime = "";
+      if (hasTime) {
+        const hour12 = hours % 12 || 12;
+        const ampm = hours >= 12 ? 'PM' : 'AM';
+        const minuteStr = minutes.toString().padStart(2, '0');
+        formattedTime = `${hour12}:${minuteStr} ${ampm}`;
+      }
+      
       return {
         date: format(date, "MMM d, yyyy"),
-        time: hasTime ? format(date, "h:mm a") : ""
+        time: formattedTime
       };
     } catch {
       return { date: "-", time: "" };

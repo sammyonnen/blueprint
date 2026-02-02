@@ -299,6 +299,17 @@ export default function CustomerRecord() {
   const [deleteProjectOpen, setDeleteProjectOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
+  // Appointment edit/delete dialogs
+  const [editAppointmentDialogOpen, setEditAppointmentDialogOpen] = useState(false);
+  const [deleteAppointmentDialogOpen, setDeleteAppointmentDialogOpen] = useState(false);
+  const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
+  const [editAppointmentDate, setEditAppointmentDate] = useState("");
+  const [editAppointmentTime, setEditAppointmentTime] = useState("");
+  const [editAppointmentStatus, setEditAppointmentStatus] = useState("");
+  const [editAppointmentRep, setEditAppointmentRep] = useState("");
+  const [editAppointmentLocation, setEditAppointmentLocation] = useState("");
+  const [editAppointmentNotes, setEditAppointmentNotes] = useState("");
+
   useEffect(() => {
     if (id) fetchData();
   }, [id]);
@@ -587,6 +598,90 @@ export default function CustomerRecord() {
       setDeleteProjectOpen(false);
     }
   };
+
+  // Appointment edit/delete handlers
+  const openEditAppointmentDialog = (appt: Appointment) => {
+    setSelectedAppointment(appt);
+    const date = new Date(appt.scheduled_at);
+    setEditAppointmentDate(format(date, 'yyyy-MM-dd'));
+    const hours = date.getUTCHours();
+    const minutes = date.getUTCMinutes();
+    const hasTime = hours !== 0 || minutes !== 0;
+    setEditAppointmentTime(hasTime ? `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}` : '');
+    setEditAppointmentStatus(appt.status || 'Scheduled');
+    setEditAppointmentRep(appt.assigned_rep || '');
+    setEditAppointmentLocation(appt.location || '');
+    setEditAppointmentNotes(appt.call_center_notes || '');
+    setEditAppointmentDialogOpen(true);
+  };
+
+  const openDeleteAppointmentDialog = (appointmentId: string) => {
+    const appt = appointments.find(a => a.id === appointmentId);
+    if (appt) {
+      setSelectedAppointment(appt);
+      setDeleteAppointmentDialogOpen(true);
+    }
+  };
+
+  const handleUpdateAppointment = async () => {
+    if (!selectedAppointment) return;
+    setSubmitting(true);
+    try {
+      // Combine date and time
+      let scheduledAt = `${editAppointmentDate}T00:00:00Z`;
+      if (editAppointmentTime) {
+        scheduledAt = `${editAppointmentDate}T${editAppointmentTime}:00Z`;
+      }
+
+      const { error } = await supabase
+        .from('appointments')
+        .update({
+          scheduled_at: scheduledAt,
+          status: editAppointmentStatus,
+          assigned_rep: editAppointmentRep || null,
+          location: editAppointmentLocation || null,
+          call_center_notes: editAppointmentNotes || null,
+        })
+        .eq('id', selectedAppointment.id);
+
+      if (error) throw error;
+
+      toast({ title: "Appointment updated successfully" });
+      setEditAppointmentDialogOpen(false);
+      setSelectedAppointment(null);
+      fetchData();
+    } catch (error) {
+      console.error('Error updating appointment:', error);
+      toast({ title: "Error updating appointment", variant: "destructive" });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeleteAppointment = async () => {
+    if (!selectedAppointment) return;
+    setDeleting(true);
+    try {
+      const { error } = await supabase
+        .from('appointments')
+        .delete()
+        .eq('id', selectedAppointment.id);
+
+      if (error) throw error;
+
+      toast({ title: "Appointment deleted successfully" });
+      setDeleteAppointmentDialogOpen(false);
+      setSelectedAppointment(null);
+      fetchData();
+    } catch (error) {
+      console.error('Error deleting appointment:', error);
+      toast({ title: "Error deleting appointment", variant: "destructive" });
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const APPOINTMENT_STATUSES = ['Scheduled', 'Sat', 'Sold', 'Canceled', 'No Show', 'DQ', 'Credit Fail', 'No Sale', 'Re-Scheduled', 'Reschedule - CC', 'Reschedule - SR', 'Virtual'];
 
   const getSubcontractorName = (subId: string | null) => {
     if (!subId) return null;
@@ -1203,7 +1298,11 @@ export default function CustomerRecord() {
                                   const hours = date.getUTCHours();
                                   const minutes = date.getUTCMinutes();
                                   const hasTime = hours !== 0 || minutes !== 0;
-                                  return hasTime ? ` at ${format(date, 'h:mm a')}` : '';
+                                  if (!hasTime) return '';
+                                  const hour12 = hours % 12 || 12;
+                                  const ampm = hours >= 12 ? 'PM' : 'AM';
+                                  const minuteStr = minutes.toString().padStart(2, '0');
+                                  return ` at ${hour12}:${minuteStr} ${ampm}`;
                                 })()}
                               </p>
                               {appt.assigned_rep && (
@@ -1219,7 +1318,24 @@ export default function CustomerRecord() {
                                 <p className="text-sm mt-2 italic">{appt.call_center_notes}</p>
                               )}
                             </div>
-                            <Badge variant="outline">{appt.status || 'Scheduled'}</Badge>
+                            <div className="flex items-center gap-2">
+                              <Badge variant="outline">{appt.status || 'Scheduled'}</Badge>
+                              <Button 
+                                variant="ghost" 
+                                size="icon"
+                                onClick={() => openEditAppointmentDialog(appt)}
+                              >
+                                <Edit className="w-4 h-4" />
+                              </Button>
+                              <Button 
+                                variant="ghost" 
+                                size="icon"
+                                className="text-destructive hover:text-destructive"
+                                onClick={() => openDeleteAppointmentDialog(appt.id)}
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -1497,6 +1613,92 @@ export default function CustomerRecord() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Edit Appointment Dialog */}
+      <Dialog open={editAppointmentDialogOpen} onOpenChange={setEditAppointmentDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit Appointment</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label>Date</Label>
+                <Input 
+                  type="date" 
+                  value={editAppointmentDate} 
+                  onChange={(e) => setEditAppointmentDate(e.target.value)} 
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Time</Label>
+                <Input 
+                  type="time" 
+                  value={editAppointmentTime} 
+                  onChange={(e) => setEditAppointmentTime(e.target.value)} 
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Status</Label>
+              <Select value={editAppointmentStatus} onValueChange={setEditAppointmentStatus}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {APPOINTMENT_STATUSES.map(status => (
+                    <SelectItem key={status} value={status}>{status}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Assigned Rep</Label>
+              <Input 
+                value={editAppointmentRep} 
+                onChange={(e) => setEditAppointmentRep(e.target.value)} 
+                placeholder="Rep name"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Location</Label>
+              <Input 
+                value={editAppointmentLocation} 
+                onChange={(e) => setEditAppointmentLocation(e.target.value)} 
+                placeholder="Address"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Call Center Notes</Label>
+              <Textarea 
+                value={editAppointmentNotes} 
+                onChange={(e) => setEditAppointmentNotes(e.target.value)} 
+                placeholder="Notes..."
+                rows={3}
+              />
+            </div>
+            <div className="flex justify-end gap-3">
+              <Button variant="outline" onClick={() => setEditAppointmentDialogOpen(false)}>Cancel</Button>
+              <Button 
+                className="gradient-valoa text-primary-foreground" 
+                onClick={handleUpdateAppointment}
+                disabled={submitting}
+              >
+                {submitting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+                Save Changes
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Appointment Confirmation */}
+      <DeleteConfirmDialog
+        open={deleteAppointmentDialogOpen}
+        onOpenChange={setDeleteAppointmentDialogOpen}
+        onConfirm={handleDeleteAppointment}
+        title="Delete Appointment"
+        description="Are you sure you want to delete this appointment? This action cannot be undone."
+        loading={deleting}
+      />
 
       {/* Delete Confirmation Dialogs */}
       <DeleteConfirmDialog
