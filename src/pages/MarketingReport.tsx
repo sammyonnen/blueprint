@@ -197,7 +197,8 @@ export default function Marketing() {
     (data || []).forEach(item => {
       total++;
       const status = item.status || '';
-      if (['Sold', 'Solar', 'Sale'].includes(status)) {
+      // Only "Sold" status counts as sold - not Solar or Sale
+      if (status === 'Sold') {
         sold++;
       }
       if (['Sat', 'Credit Fail', 'DQ'].includes(status)) {
@@ -680,7 +681,8 @@ export default function Marketing() {
                             leadSourceStats[source] = { sold: 0, total: 0 };
                           }
                           leadSourceStats[source].total++;
-                          if (appt.status?.toLowerCase() === 'sold' || appt.status?.toLowerCase() === 'solar' || appt.status?.toLowerCase() === 'sale') {
+                          // Only "Sold" status counts as sold - not Solar or Sale
+                          if (appt.status === 'Sold') {
                             leadSourceStats[source].sold++;
                           }
                         });
