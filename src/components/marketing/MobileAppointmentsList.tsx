@@ -75,6 +75,13 @@ export function MobileAppointmentsList({ appointments }: MobileAppointmentsListP
             <p className="font-medium text-sm truncate">{getCustomerName(appt)}</p>
             <p className="text-xs text-muted-foreground">
               {format(parseISO(appt.scheduled_at), "MMM d, yyyy")}
+              {(() => {
+                const date = parseISO(appt.scheduled_at);
+                const hours = date.getUTCHours();
+                const minutes = date.getUTCMinutes();
+                const hasTime = hours !== 0 || minutes !== 0;
+                return hasTime ? ` at ${format(date, "h:mm a")}` : "";
+              })()}
             </p>
             <Badge
               variant="secondary"

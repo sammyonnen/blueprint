@@ -200,12 +200,17 @@ export function AppointmentsTable({ appointments }: AppointmentsTableProps) {
   const formatDateTime = (dateStr: string) => {
     try {
       const date = parseISO(dateStr);
+      // Check if time is midnight (00:00:00) which indicates no actual time was set
+      const hours = date.getUTCHours();
+      const minutes = date.getUTCMinutes();
+      const hasTime = hours !== 0 || minutes !== 0;
+      
       return {
         date: format(date, "MMM d, yyyy"),
-        time: format(date, "h:mm a")
+        time: hasTime ? format(date, "h:mm a") : ""
       };
     } catch {
-      return { date: "-", time: "-" };
+      return { date: "-", time: "" };
     }
   };
 
@@ -292,7 +297,7 @@ export function AppointmentsTable({ appointments }: AppointmentsTableProps) {
                     </TableCell>
                     <TableCell className="text-sm">{appt.lead_source || "-"}</TableCell>
                     <TableCell className="text-sm whitespace-nowrap">{date}</TableCell>
-                    <TableCell className="text-sm whitespace-nowrap">{time}</TableCell>
+                    <TableCell className="text-sm whitespace-nowrap">{time || "-"}</TableCell>
                     <TableCell className="text-sm">{appt.assigned_rep || "-"}</TableCell>
                     <TableCell className="text-sm max-w-[200px]" title={appt.call_center_notes || ""}>
                       {truncateText(appt.call_center_notes, 40)}

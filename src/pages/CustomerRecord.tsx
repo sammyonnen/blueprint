@@ -1181,16 +1181,66 @@ export default function CustomerRecord() {
 
               {/* Events Tab */}
               <TabsContent value="events">
+                {/* Appointments Section */}
+                {appointments.length > 0 && (
+                  <Card className="mb-4">
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <Calendar className="w-5 h-5" />
+                        Appointments
+                      </CardTitle>
+                      <CardDescription>Sales appointments and consultations</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-3">
+                        {appointments.map(appt => (
+                          <div key={appt.id} className="flex items-start justify-between p-4 rounded-lg border bg-muted/30">
+                            <div className="space-y-1">
+                              <p className="font-medium">
+                                {format(new Date(appt.scheduled_at), 'MMM d, yyyy')}
+                                {(() => {
+                                  const date = new Date(appt.scheduled_at);
+                                  const hours = date.getUTCHours();
+                                  const minutes = date.getUTCMinutes();
+                                  const hasTime = hours !== 0 || minutes !== 0;
+                                  return hasTime ? ` at ${format(date, 'h:mm a')}` : '';
+                                })()}
+                              </p>
+                              {appt.assigned_rep && (
+                                <p className="text-sm text-muted-foreground">Rep: {appt.assigned_rep}</p>
+                              )}
+                              {appt.location && (
+                                <p className="text-sm text-muted-foreground">{appt.location}</p>
+                              )}
+                              {appt.lead_source && (
+                                <p className="text-xs text-muted-foreground">Source: {appt.lead_source}</p>
+                              )}
+                              {appt.call_center_notes && (
+                                <p className="text-sm mt-2 italic">{appt.call_center_notes}</p>
+                              )}
+                            </div>
+                            <Badge variant="outline">{appt.status || 'Scheduled'}</Badge>
+                          </div>
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Project Events Section */}
                 <Card>
                   <CardHeader>
-                    <CardTitle>Scheduled Events</CardTitle>
+                    <CardTitle className="flex items-center gap-2">
+                      <Wrench className="w-5 h-5" />
+                      Project Events
+                    </CardTitle>
                     <CardDescription>Site surveys, installs, and inspections</CardDescription>
                   </CardHeader>
                   <CardContent>
                     {events.length === 0 ? (
                       <div className="text-center py-8">
                         <Calendar className="w-12 h-12 mx-auto text-muted-foreground mb-2" />
-                        <p className="text-muted-foreground">No events scheduled</p>
+                        <p className="text-muted-foreground">No project events scheduled</p>
                       </div>
                     ) : (
                       <div className="space-y-3">
@@ -1218,6 +1268,14 @@ export default function CustomerRecord() {
                     )}
                   </CardContent>
                 </Card>
+
+                {/* Empty state if no appointments and no events */}
+                {appointments.length === 0 && events.length === 0 && (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <Calendar className="w-12 h-12 mx-auto mb-2 opacity-50" />
+                    <p>No appointments or events scheduled</p>
+                  </div>
+                )}
               </TabsContent>
 
               {/* Calls Tab */}
