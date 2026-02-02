@@ -80,7 +80,11 @@ export function MobileAppointmentsList({ appointments }: MobileAppointmentsListP
                 const hours = date.getUTCHours();
                 const minutes = date.getUTCMinutes();
                 const hasTime = hours !== 0 || minutes !== 0;
-                return hasTime ? ` at ${format(date, "h:mm a")}` : "";
+                if (!hasTime) return "";
+                const hour12 = hours % 12 || 12;
+                const ampm = hours >= 12 ? 'PM' : 'AM';
+                const minuteStr = minutes.toString().padStart(2, '0');
+                return ` at ${hour12}:${minuteStr} ${ampm}`;
               })()}
             </p>
             <Badge
