@@ -116,49 +116,49 @@ export function ConcentricStatusRings({
       </div>
 
       {/* Legend - Larger and more prominent */}
-      <div className="flex flex-col gap-4 flex-1 w-full lg:w-auto">
+      <div className="flex flex-col gap-4 flex-1 w-full lg:w-auto min-w-0">
         {/* Permitting (inner) */}
         <button 
           onClick={onUpdatePermitting}
-          className="flex items-center gap-4 p-3 rounded-xl hover:bg-muted/50 transition-colors text-left border border-transparent hover:border-border"
+          className="flex items-center gap-3 p-3 rounded-xl hover:bg-muted/50 transition-colors text-left border border-transparent hover:border-border"
         >
           <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: COLORS.permitting }} />
-          <div className="flex-1 min-w-0">
+          <div className="flex-1 min-w-0 overflow-hidden">
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-medium text-muted-foreground">Permitting</span>
-              <span className="text-lg font-bold">{permittingProgress}%</span>
+              <span className="text-lg font-bold flex-shrink-0">{permittingProgress}%</span>
             </div>
-            <p className="text-base font-medium truncate mt-0.5">{permittingStatus}</p>
+            <p className="text-sm font-medium mt-0.5 break-words leading-tight">{permittingStatus}</p>
           </div>
         </button>
 
         {/* Install (middle) */}
         <button 
           onClick={onUpdateInstall}
-          className="flex items-center gap-4 p-3 rounded-xl hover:bg-muted/50 transition-colors text-left border border-transparent hover:border-border"
+          className="flex items-center gap-3 p-3 rounded-xl hover:bg-muted/50 transition-colors text-left border border-transparent hover:border-border"
         >
           <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: COLORS.install }} />
-          <div className="flex-1 min-w-0">
+          <div className="flex-1 min-w-0 overflow-hidden">
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-medium text-muted-foreground">Install</span>
-              <span className="text-lg font-bold">{installProgress}%</span>
+              <span className="text-lg font-bold flex-shrink-0">{installProgress}%</span>
             </div>
-            <p className="text-base font-medium truncate mt-0.5">{installStatus}</p>
+            <p className="text-sm font-medium mt-0.5 break-words leading-tight">{installStatus}</p>
           </div>
         </button>
 
         {/* Funding (outer) */}
         <button 
           onClick={onUpdateFunding}
-          className="flex items-center gap-4 p-3 rounded-xl hover:bg-muted/50 transition-colors text-left border border-transparent hover:border-border"
+          className="flex items-center gap-3 p-3 rounded-xl hover:bg-muted/50 transition-colors text-left border border-transparent hover:border-border"
         >
           <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: COLORS.funding }} />
-          <div className="flex-1 min-w-0">
+          <div className="flex-1 min-w-0 overflow-hidden">
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-medium text-muted-foreground">Funding</span>
-              <span className="text-lg font-bold">{fundingProgress}%</span>
+              <span className="text-lg font-bold flex-shrink-0">{fundingProgress}%</span>
             </div>
-            <p className="text-base font-medium truncate mt-0.5">{fundingStatus}</p>
+            <p className="text-sm font-medium mt-0.5 break-words leading-tight">{fundingStatus}</p>
           </div>
         </button>
       </div>
