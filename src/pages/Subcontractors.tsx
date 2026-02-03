@@ -34,10 +34,15 @@ import {
   ThumbsDown,
   DollarSign,
   Save,
-  X
+  X,
+  Battery,
+  Zap,
+  Truck,
+  Package
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import type { Json } from "@/integrations/supabase/types";
 
 const OFFICES = ['KC', 'STL', 'Wichita'];
 const MARKETS = ['Kansas City', 'St. Louis', 'Wichita', 'Illinois', 'All Markets'];
@@ -51,51 +56,22 @@ interface Subcontractor {
   phone: string | null;
   service_area: string | null;
   is_active: boolean | null;
+  subcontractor_type: string | null;
+  adder_rates: Json | null;
 }
 
-// Partner interface (Third-Party Partners assign projects TO us)
-interface Partner {
-  id: string;
-  company_name: string;
-  contact_name: string | null;
-  email: string | null;
-  phone: string | null;
-  market: string | null;
-}
-
-// Adder rates for subcontractors
+// Adder rates structure from the PDF
 interface AdderRates {
-  ppw_ppp: string;
-  batteries: string;
-  electrical_upgrades: string;
-  site_adders: string;
-  other: string;
+  main_rates?: {
+    ppw?: number;
+    ppp?: number;
+  };
+  batteries?: Record<string, number | null>;
+  electrical_upgrades?: Record<string, number>;
+  site_adders?: Record<string, number>;
+  travel?: Record<string, number>;
+  other?: Record<string, number>;
 }
-
-// Seed data
-const SEED_SUBCONTRACTOR: Omit<Subcontractor, 'id'> & { adder_rates: AdderRates } = {
-  company_name: 'Solar Star Power',
-  contact_name: 'Liuba Hernandez',
-  email: 'ssprojeccts@solarstarp.com',
-  phone: '(786) 715-8688',
-  service_area: 'Illinois / STL',
-  is_active: true,
-  adder_rates: {
-    ppw_ppp: '',
-    batteries: '',
-    electrical_upgrades: '',
-    site_adders: '',
-    other: ''
-  }
-};
-
-const SEED_PARTNER: Omit<Partner, 'id'> = {
-  company_name: 'GOODPWR',
-  contact_name: 'Trey Brantley',
-  email: null,
-  phone: '(706) 768-4490',
-  market: 'KC and Illinois / STL'
-};
 
 export default function Subcontractors() {
   const { toast } = useToast();
@@ -104,10 +80,10 @@ export default function Subcontractors() {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [inviteSubmitting, setInviteSubmitting] = useState(false);
   
-  // Subcontractors stored locally (with adder rates)
-  const [subcontractors, setSubcontractors] = useState<(Subcontractor & { adder_rates?: AdderRates })[]>([]);
-  // Partners stored locally
-  const [partners, setPartners] = useState<Partner[]>([]);
+  // Subcontractors from database
+  const [subcontractors, setSubcontractors] = useState<Subcontractor[]>([]);
+  // Partners from database
+  const [partners, setPartners] = useState<Subcontractor[]>([]);
   const [loading, setLoading] = useState(true);
   
   // Edit mode
@@ -133,24 +109,28 @@ export default function Subcontractors() {
   });
 
   useEffect(() => {
-    initializeData();
+    fetchData();
   }, []);
 
-  const initializeData = async () => {
+  const fetchData = async () => {
     setLoading(true);
     try {
-      // Initialize with seed data (replacing existing data as requested)
-      setSubcontractors([
-        { 
-          id: 'sub-1', 
-          ...SEED_SUBCONTRACTOR 
-        }
-      ]);
-      setPartners([
-        { id: 'partner-1', ...SEED_PARTNER }
-      ]);
+      // Fetch all records from subcontractors table
+      const { data, error } = await supabase
+        .from('subcontractors')
+        .select('*')
+        .order('company_name');
+
+      if (error) throw error;
+
+      // Separate subcontractors and partners based on subcontractor_type
+      const subs = (data || []).filter(s => s.subcontractor_type === 'subcontractor' || !s.subcontractor_type);
+      const parts = (data || []).filter(s => s.subcontractor_type === 'partner');
+
+      setSubcontractors(subs);
+      setPartners(parts);
     } catch (error) {
-      console.error('Error initializing data:', error);
+      console.error('Error fetching data:', error);
       toast({ title: "Error loading data", variant: "destructive" });
     } finally {
       setLoading(false);
@@ -171,10 +151,10 @@ export default function Subcontractors() {
   const filteredPartners = partners.filter(p => {
     const matchesSearch = p.company_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       (p.contact_name?.toLowerCase().includes(searchTerm.toLowerCase()) ?? false) ||
-      (p.market?.toLowerCase().includes(searchTerm.toLowerCase()) ?? false);
+      (p.service_area?.toLowerCase().includes(searchTerm.toLowerCase()) ?? false);
     
     const matchesMarket = marketFilter === 'All Markets' || 
-      p.market?.toLowerCase().includes(marketFilter.toLowerCase());
+      p.service_area?.toLowerCase().includes(marketFilter.toLowerCase());
     
     return matchesSearch && matchesMarket;
   });
@@ -224,25 +204,37 @@ export default function Subcontractors() {
     }
   };
 
-  const handleAddPartner = () => {
+  const handleAddPartner = async () => {
     if (!partnerForm.company_name) {
       toast({ title: "Company name is required", variant: "destructive" });
       return;
     }
 
-    const newPartner: Partner = {
-      id: `partner-${Date.now()}`,
-      company_name: partnerForm.company_name,
-      contact_name: partnerForm.contact_name || null,
-      email: partnerForm.email || null,
-      phone: partnerForm.phone || null,
-      market: partnerForm.market || null
-    };
+    try {
+      const { data, error } = await supabase
+        .from('subcontractors')
+        .insert({
+          company_name: partnerForm.company_name,
+          contact_name: partnerForm.contact_name || null,
+          email: partnerForm.email || null,
+          phone: partnerForm.phone || null,
+          service_area: partnerForm.market || null,
+          subcontractor_type: 'partner',
+          is_active: true
+        })
+        .select()
+        .single();
 
-    setPartners(prev => [...prev, newPartner]);
-    setPartnerForm({ company_name: '', contact_name: '', email: '', phone: '', market: '' });
-    setIsAddPartnerOpen(false);
-    toast({ title: "Partner added successfully" });
+      if (error) throw error;
+
+      setPartners(prev => [...prev, data]);
+      setPartnerForm({ company_name: '', contact_name: '', email: '', phone: '', market: '' });
+      setIsAddPartnerOpen(false);
+      toast({ title: "Partner added successfully" });
+    } catch (error) {
+      console.error('Error adding partner:', error);
+      toast({ title: "Error adding partner", variant: "destructive" });
+    }
   };
 
   const startEditing = (id: string, data: any, type: 'sub' | 'partner') => {
@@ -255,38 +247,180 @@ export default function Subcontractors() {
     setEditForm({});
   };
 
-  const saveEditing = () => {
-    if (editForm.type === 'sub') {
-      setSubcontractors(prev => prev.map(s => 
-        s.id === editingId 
-          ? { 
-              ...s, 
-              company_name: editForm.company_name,
-              contact_name: editForm.contact_name,
-              email: editForm.email,
-              phone: editForm.phone,
-              service_area: editForm.service_area,
-              adder_rates: editForm.adder_rates
-            }
-          : s
-      ));
-    } else {
-      setPartners(prev => prev.map(p => 
-        p.id === editingId 
-          ? { 
-              ...p, 
-              company_name: editForm.company_name,
-              contact_name: editForm.contact_name,
-              email: editForm.email,
-              phone: editForm.phone,
-              market: editForm.market
-            }
-          : p
-      ));
+  const saveEditing = async () => {
+    try {
+      const { error } = await supabase
+        .from('subcontractors')
+        .update({
+          company_name: editForm.company_name,
+          contact_name: editForm.contact_name,
+          email: editForm.email,
+          phone: editForm.phone,
+          service_area: editForm.service_area
+        })
+        .eq('id', editingId);
+
+      if (error) throw error;
+
+      // Update local state
+      if (editForm.type === 'sub') {
+        setSubcontractors(prev => prev.map(s => 
+          s.id === editingId 
+            ? { ...s, ...editForm }
+            : s
+        ));
+      } else {
+        setPartners(prev => prev.map(p => 
+          p.id === editingId 
+            ? { ...p, ...editForm }
+            : p
+        ));
+      }
+      
+      setEditingId(null);
+      setEditForm({});
+      toast({ title: "Changes saved" });
+    } catch (error) {
+      console.error('Error saving:', error);
+      toast({ title: "Error saving changes", variant: "destructive" });
     }
-    setEditingId(null);
-    setEditForm({});
-    toast({ title: "Changes saved" });
+  };
+
+  // Helper to format adder rate keys to readable labels
+  const formatRateLabel = (key: string): string => {
+    return key
+      .replace(/_/g, ' ')
+      .replace(/ppw/gi, '($/W)')
+      .replace(/per ft/gi, '($/ft)')
+      .replace(/(\d+)a\b/gi, '$1A')
+      .split(' ')
+      .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(' ');
+  };
+
+  // Render adder rates section for a subcontractor
+  const renderAdderRates = (rates: Json | null) => {
+    if (!rates || typeof rates !== 'object') return null;
+    
+    const adderRates = rates as AdderRates;
+    
+    return (
+      <div className="space-y-4">
+        {/* Main Rates */}
+        {adderRates.main_rates && (
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 text-sm font-medium text-valoa-orange">
+              <DollarSign className="w-4 h-4" />
+              Main Rates
+            </div>
+            <div className="grid grid-cols-2 gap-2 pl-6 text-sm">
+              {adderRates.main_rates.ppw !== undefined && (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Price Per Watt:</span>
+                  <span className="font-medium">${adderRates.main_rates.ppw}</span>
+                </div>
+              )}
+              {adderRates.main_rates.ppp !== undefined && (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Price Per Panel:</span>
+                  <span className="font-medium">${adderRates.main_rates.ppp}</span>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Batteries */}
+        {adderRates.batteries && Object.keys(adderRates.batteries).length > 0 && (
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 text-sm font-medium text-valoa-teal">
+              <Battery className="w-4 h-4" />
+              Batteries
+            </div>
+            <div className="space-y-1 pl-6 text-sm">
+              {Object.entries(adderRates.batteries).map(([key, value]) => (
+                <div key={key} className="flex justify-between">
+                  <span className="text-muted-foreground">{formatRateLabel(key)}:</span>
+                  <span className="font-medium">{value !== null ? `$${value}` : 'N/A'}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Electrical Upgrades */}
+        {adderRates.electrical_upgrades && Object.keys(adderRates.electrical_upgrades).length > 0 && (
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 text-sm font-medium text-valoa-gold">
+              <Zap className="w-4 h-4" />
+              Electrical Upgrades
+            </div>
+            <div className="space-y-1 pl-6 text-sm">
+              {Object.entries(adderRates.electrical_upgrades).map(([key, value]) => (
+                <div key={key} className="flex justify-between">
+                  <span className="text-muted-foreground">{formatRateLabel(key)}:</span>
+                  <span className="font-medium">${value}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Site Adders */}
+        {adderRates.site_adders && Object.keys(adderRates.site_adders).length > 0 && (
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 text-sm font-medium text-valoa-mint">
+              <Wrench className="w-4 h-4" />
+              Site Adders
+            </div>
+            <div className="space-y-1 pl-6 text-sm">
+              {Object.entries(adderRates.site_adders).map(([key, value]) => (
+                <div key={key} className="flex justify-between">
+                  <span className="text-muted-foreground">{formatRateLabel(key)}:</span>
+                  <span className="font-medium">${value}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Travel */}
+        {adderRates.travel && Object.keys(adderRates.travel).length > 0 && (
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 text-sm font-medium text-blue-400">
+              <Truck className="w-4 h-4" />
+              Travel Rates
+            </div>
+            <div className="space-y-1 pl-6 text-sm">
+              {Object.entries(adderRates.travel).map(([key, value]) => (
+                <div key={key} className="flex justify-between">
+                  <span className="text-muted-foreground">{formatRateLabel(key)}:</span>
+                  <span className="font-medium">${value}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Other */}
+        {adderRates.other && Object.keys(adderRates.other).length > 0 && (
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 text-sm font-medium text-purple-400">
+              <Package className="w-4 h-4" />
+              Other Adders
+            </div>
+            <div className="space-y-1 pl-6 text-sm">
+              {Object.entries(adderRates.other).map(([key, value]) => (
+                <div key={key} className="flex justify-between">
+                  <span className="text-muted-foreground">{formatRateLabel(key)}:</span>
+                  <span className="font-medium">${value}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    );
   };
 
   if (loading) {
@@ -423,7 +557,7 @@ export default function Subcontractors() {
 
           {/* Subcontractors Tab */}
           <TabsContent value="subcontractors">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               {filteredSubcontractors.map((sub) => (
                 <Card key={sub.id} className="hover:border-valoa-teal/50 transition-colors">
                   <CardHeader className="pb-3">
@@ -532,28 +666,11 @@ export default function Subcontractors() {
                               </div>
                             </AccordionTrigger>
                             <AccordionContent>
-                              <div className="space-y-2 text-sm pl-6">
-                                <div className="flex justify-between">
-                                  <span className="text-muted-foreground">PPW/PPP:</span>
-                                  <span>{sub.adder_rates?.ppw_ppp || 'Not set'}</span>
-                                </div>
-                                <div className="flex justify-between">
-                                  <span className="text-muted-foreground">Batteries:</span>
-                                  <span>{sub.adder_rates?.batteries || 'Not set'}</span>
-                                </div>
-                                <div className="flex justify-between">
-                                  <span className="text-muted-foreground">Electrical Upgrades:</span>
-                                  <span>{sub.adder_rates?.electrical_upgrades || 'Not set'}</span>
-                                </div>
-                                <div className="flex justify-between">
-                                  <span className="text-muted-foreground">Site Adders:</span>
-                                  <span>{sub.adder_rates?.site_adders || 'Not set'}</span>
-                                </div>
-                                <div className="flex justify-between">
-                                  <span className="text-muted-foreground">Other:</span>
-                                  <span>{sub.adder_rates?.other || 'Not set'}</span>
-                                </div>
-                              </div>
+                              {sub.adder_rates && Object.keys(sub.adder_rates).length > 0 ? (
+                                renderAdderRates(sub.adder_rates)
+                              ) : (
+                                <p className="text-sm text-muted-foreground pl-6">No rates configured</p>
+                              )}
                             </AccordionContent>
                           </AccordionItem>
                         </Accordion>
@@ -703,8 +820,8 @@ export default function Subcontractors() {
                         <div className="space-y-1">
                           <Label className="text-xs">Market</Label>
                           <Input 
-                            value={editForm.market || ''}
-                            onChange={(e) => setEditForm((prev: typeof editForm) => ({ ...prev, market: e.target.value }))}
+                            value={editForm.service_area || ''}
+                            onChange={(e) => setEditForm((prev: typeof editForm) => ({ ...prev, service_area: e.target.value }))}
                             className="h-8"
                           />
                         </div>
@@ -729,7 +846,7 @@ export default function Subcontractors() {
                         )}
                         <div className="flex items-center gap-2 text-sm">
                           <MapPin className="w-4 h-4 text-muted-foreground" />
-                          <span>{partner.market || 'No market specified'}</span>
+                          <span>{partner.service_area || 'No market specified'}</span>
                         </div>
                       </>
                     )}
