@@ -22,6 +22,7 @@ import UserProfile from "./pages/UserProfile";
 import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
 import Marketing from "./pages/MarketingReport";
+import AccountingDetail from "./pages/AccountingDetail";
 
 const queryClient = new QueryClient();
 
@@ -47,6 +48,7 @@ const App = () => (
               <Route path="/subcontractors" element={<ProtectedRoute><Subcontractors /></ProtectedRoute>} />
               <Route path="/admin" element={<ProtectedRoute requiredRoles={['admin']}><Admin /></ProtectedRoute>} />
               <Route path="/accounting" element={<ProtectedRoute requiredRoles={['accounting', 'admin']}><Accounting /></ProtectedRoute>} />
+              <Route path="/accounting/:id" element={<ProtectedRoute requiredRoles={['accounting', 'admin']}><AccountingDetail /></ProtectedRoute>} />
               <Route path="/marketing-report" element={<ProtectedRoute><Marketing /></ProtectedRoute>} />
               <Route path="/projects/:id" element={<ProtectedRoute><ProjectDetail /></ProtectedRoute>} />
               <Route path="/customers/:id" element={<ProtectedRoute><CustomerRecord /></ProtectedRoute>} />
