@@ -51,6 +51,7 @@ interface Project {
   gross_ppw: number | null;
   net_cost: number | null;
   net_ppw: number | null;
+  cost_ppw_base: number | null;
   adders: Json | null;
   adders_total: number | null;
   type: string | null;
@@ -495,7 +496,8 @@ export default function AccountingDetail() {
   //   - "Due" when install_status has passed "Pending PTO"
   //   - "Paid" when marked manually as paid
   const calculateCommissionStatus = () => {
-    const netPpw = project?.net_ppw || 0;
+    // Use cost_ppw_base for commission calculations (the dealer cost)
+    const netPpw = project?.cost_ppw_base || project?.net_ppw || 0;
     const redline = getEffectiveRedline();
     const systemSize = project?.system_size || 0;
     
@@ -708,82 +710,6 @@ export default function AccountingDetail() {
               </CardContent>
             </Card>
 
-            {/* Financial Details - Replacing Contract Value */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <DollarSign className="w-5 h-5 text-valoa-gold" />
-                  Financial Details
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-4">
-                  <div className="p-3 rounded-lg border bg-card">
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-xs text-muted-foreground">System Size</span>
-                      <Button variant="ghost" size="sm" className="h-5 w-5 p-0" onClick={() => openEditDialog('system_size', project.system_size)}>
-                        <Edit className="w-3 h-3" />
-                      </Button>
-                    </div>
-                    <p className="text-lg font-bold">{project.system_size?.toFixed(2) || '0'} <span className="text-sm font-normal text-muted-foreground">kW</span></p>
-                  </div>
-                  <div className="p-3 rounded-lg border bg-card">
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-xs text-muted-foreground">Gross Cost</span>
-                      <Button variant="ghost" size="sm" className="h-5 w-5 p-0" onClick={() => openEditDialog('gross_cost', project.gross_cost)}>
-                        <Edit className="w-3 h-3" />
-                      </Button>
-                    </div>
-                    <p className="text-lg font-bold">${project.gross_cost?.toLocaleString() || '0'}</p>
-                  </div>
-                  <div className="p-3 rounded-lg border bg-card">
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-xs text-muted-foreground">Gross $/W</span>
-                      <Button variant="ghost" size="sm" className="h-5 w-5 p-0" onClick={() => openEditDialog('gross_ppw', project.gross_ppw)}>
-                        <Edit className="w-3 h-3" />
-                      </Button>
-                    </div>
-                    <p className="text-lg font-bold">${project.gross_ppw?.toFixed(2) || '0.00'}</p>
-                  </div>
-                  <div className="p-3 rounded-lg border bg-card">
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-xs text-muted-foreground">Net Cost</span>
-                      <Button variant="ghost" size="sm" className="h-5 w-5 p-0" onClick={() => openEditDialog('net_cost', project.net_cost)}>
-                        <Edit className="w-3 h-3" />
-                      </Button>
-                    </div>
-                    <p className="text-lg font-bold">${project.net_cost?.toLocaleString() || '0'}</p>
-                  </div>
-                  <div className="p-3 rounded-lg border bg-card">
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-xs text-muted-foreground">Net $/W</span>
-                      <Button variant="ghost" size="sm" className="h-5 w-5 p-0" onClick={() => openEditDialog('net_ppw', project.net_ppw)}>
-                        <Edit className="w-3 h-3" />
-                      </Button>
-                    </div>
-                    <p className="text-lg font-bold">${project.net_ppw?.toFixed(2) || '0.00'}</p>
-                  </div>
-                </div>
-
-{/* Adders Section */}
-                {adders.length > 0 && (
-                  <>
-                    <Separator className="my-4" />
-                    <div>
-                      <h4 className="text-sm font-medium text-muted-foreground mb-2">Adders</h4>
-                      <div className="space-y-1">
-                        {adders.map((adderName, idx) => (
-                          <div key={idx} className="flex items-center py-1 px-2 rounded bg-muted/50">
-                            <span className="text-sm">{idx + 1}. {adderName}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </>
-                )}
-              </CardContent>
-            </Card>
-
             {/* Commission Milestones */}
             <Card>
               <CardHeader>
@@ -800,7 +726,7 @@ export default function AccountingDetail() {
                   <div className="grid grid-cols-3 gap-4">
                     <div>
                       <span className="text-muted-foreground">Net $/W:</span>
-                      <span className="ml-2 font-medium">${project.net_ppw?.toFixed(2) || '0.00'}</span>
+                      <span className="ml-2 font-medium">${(project.cost_ppw_base || project.net_ppw)?.toFixed(2) || '0.00'}</span>
                     </div>
                     <div>
                       <span className="text-muted-foreground">Redline:</span>
@@ -813,7 +739,7 @@ export default function AccountingDetail() {
                   </div>
                 </div>
 
-<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {/* M1 - 80% at Install */}
                   <div className="p-4 rounded-lg border bg-card">
                     <div className="flex items-center justify-between mb-2">
@@ -939,6 +865,82 @@ export default function AccountingDetail() {
                     <p>No subcontractor assigned</p>
                     <p className="text-xs">Click "Assign" to assign a subcontractor</p>
                   </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Financial Details - Moved to bottom */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <DollarSign className="w-5 h-5 text-valoa-gold" />
+                  Financial Details
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-4">
+                  <div className="p-3 rounded-lg border bg-card">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs text-muted-foreground">System Size</span>
+                      <Button variant="ghost" size="sm" className="h-5 w-5 p-0" onClick={() => openEditDialog('system_size', project.system_size)}>
+                        <Edit className="w-3 h-3" />
+                      </Button>
+                    </div>
+                    <p className="text-lg font-bold">{project.system_size?.toFixed(2) || '0'} <span className="text-sm font-normal text-muted-foreground">kW</span></p>
+                  </div>
+                  <div className="p-3 rounded-lg border bg-card">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs text-muted-foreground">Gross Cost</span>
+                      <Button variant="ghost" size="sm" className="h-5 w-5 p-0" onClick={() => openEditDialog('gross_cost', project.gross_cost)}>
+                        <Edit className="w-3 h-3" />
+                      </Button>
+                    </div>
+                    <p className="text-lg font-bold">${project.gross_cost?.toLocaleString() || '0'}</p>
+                  </div>
+                  <div className="p-3 rounded-lg border bg-card">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs text-muted-foreground">Gross $/W</span>
+                      <Button variant="ghost" size="sm" className="h-5 w-5 p-0" onClick={() => openEditDialog('gross_ppw', project.gross_ppw)}>
+                        <Edit className="w-3 h-3" />
+                      </Button>
+                    </div>
+                    <p className="text-lg font-bold">${project.gross_ppw?.toFixed(2) || '0.00'}</p>
+                  </div>
+                  <div className="p-3 rounded-lg border bg-card">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs text-muted-foreground">Net Cost</span>
+                      <Button variant="ghost" size="sm" className="h-5 w-5 p-0" onClick={() => openEditDialog('net_cost', project.net_cost)}>
+                        <Edit className="w-3 h-3" />
+                      </Button>
+                    </div>
+                    <p className="text-lg font-bold">${project.net_cost?.toLocaleString() || '0'}</p>
+                  </div>
+                  <div className="p-3 rounded-lg border bg-card">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs text-muted-foreground">Net $/W</span>
+                      <Button variant="ghost" size="sm" className="h-5 w-5 p-0" onClick={() => openEditDialog('net_ppw', project.net_ppw)}>
+                        <Edit className="w-3 h-3" />
+                      </Button>
+                    </div>
+                    <p className="text-lg font-bold">${project.net_ppw?.toFixed(2) || '0.00'}</p>
+                  </div>
+                </div>
+
+                {/* Adders Section */}
+                {adders.length > 0 && (
+                  <>
+                    <Separator className="my-4" />
+                    <div>
+                      <h4 className="text-sm font-medium text-muted-foreground mb-2">Adders</h4>
+                      <div className="space-y-1">
+                        {adders.map((adderName, idx) => (
+                          <div key={idx} className="flex items-center py-1 px-2 rounded bg-muted/50">
+                            <span className="text-sm">{idx + 1}. {adderName}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </>
                 )}
               </CardContent>
             </Card>

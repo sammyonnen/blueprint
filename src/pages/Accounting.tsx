@@ -13,8 +13,11 @@ import {
   FileText,
   ChevronRight,
   Filter,
-  X
+  X,
+  DollarSign,
+  Wrench
 } from "lucide-react";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -36,12 +39,16 @@ interface ProjectWithCustomer {
   id: string;
   finance_type: string | null;
   funding_milestone: string | null;
+  install_status: string | null;
   lender: string | null;
   type: string | null;
   state: string | null;
   system_size: number | null;
   contract_value: number | null;
+  cost_ppw_base: number | null;
   sold_date: string | null;
+  sales_rep_name: string | null;
+  assigned_subcontractor_id: string | null;
   customer: {
     id: string;
     first_name: string;
@@ -49,6 +56,35 @@ interface ProjectWithCustomer {
     address: string;
   } | null;
 }
+
+interface SalesRep {
+  id: string;
+  name: string;
+  redline: number | null;
+  sales_org_id: string | null;
+}
+
+interface SalesOrg {
+  id: string;
+  name: string;
+  redline: number | null;
+}
+
+interface Subcontractor {
+  id: string;
+  company_name: string;
+}
+
+// Install statuses for M1 check
+const INSTALL_STATUSES = [
+  'PENDING WELCOME CALL', 'READY FOR SITE SURVEY', 'SITE SURVEY SCHEDULED', 'REVIEW SITE SURVEY',
+  'READY FOR DESIGN', 'SUBMITTED TO DESIGN', 'PENDING PERMIT', 'ASSIGN & SCHEDULE INSTALL',
+  'ORDER MATERIALS', 'INSTALL SCHEDULED', 'INSTALL IN PROGRESS', 'READY FOR INSPECTION',
+  'AHJ INSPECTION SCHEDULED', 'PENDING CONTRACT APPROVAL', 'AHJ INSPECTION FAILED',
+  'AHJ RE-INSP. SCHEDULED', 'PENDING UTILITY SUBMISSION', 'UTILITY INSP. REQUESTED',
+  'UTILITY INSPECTION FAILED', 'UTILITY RE-INSP. SCHEDULED', 'PENDING PTO',
+  'PENDING FUNDING (M3)', 'COMPLETE'
+];
 
 export default function Accounting() {
   const navigate = useNavigate();
@@ -69,6 +105,12 @@ export default function Accounting() {
   const [lenders, setLenders] = useState<string[]>([]);
   const [milestones, setMilestones] = useState<string[]>([]);
   const [states, setStates] = useState<string[]>([]);
+  
+  // Sales rep and subcontractor data for summary cards
+  const [salesReps, setSalesReps] = useState<SalesRep[]>([]);
+  const [salesOrgs, setSalesOrgs] = useState<SalesOrg[]>([]);
+  const [subcontractors, setSubcontractors] = useState<Subcontractor[]>([]);
+  const [payments, setPayments] = useState<{ project_id: string; milestone: string; payment_status: string }[]>([]);
 
   useEffect(() => {
     fetchData();
@@ -77,18 +119,23 @@ export default function Accounting() {
   const fetchData = async () => {
     setLoading(true);
     try {
-const { data: projectsData, error: projectsError } = await supabase
+      // Fetch projects with customer and additional fields for commission calculation
+      const { data: projectsData, error: projectsError } = await supabase
         .from('projects')
         .select(`
           id,
           finance_type,
           funding_milestone,
+          install_status,
           lender,
           type,
           state,
           system_size,
           contract_value,
+          cost_ppw_base,
           sold_date,
+          sales_rep_name,
+          assigned_subcontractor_id,
           customer:customers(id, first_name, last_name, address)
         `)
         .eq('deal_status', 'Active')
@@ -96,17 +143,34 @@ const { data: projectsData, error: projectsError } = await supabase
 
       if (projectsError) throw projectsError;
 
-// Transform and filter projects with valid customers
+      // Fetch sales reps and orgs for redline lookup
+      const [repsResult, orgsResult, subsResult, paymentsResult] = await Promise.all([
+        supabase.from('sales_reps').select('id, name, redline, sales_org_id'),
+        supabase.from('sales_orgs').select('id, name, redline'),
+        supabase.from('subcontractors').select('id, company_name'),
+        supabase.from('project_payments').select('project_id, milestone, payment_status')
+      ]);
+
+      setSalesReps(repsResult.data || []);
+      setSalesOrgs(orgsResult.data || []);
+      setSubcontractors(subsResult.data || []);
+      setPayments(paymentsResult.data || []);
+
+      // Transform and filter projects with valid customers
       const transformed = (projectsData || []).map(p => ({
         id: p.id,
         finance_type: p.finance_type,
         funding_milestone: p.funding_milestone,
+        install_status: p.install_status,
         lender: p.lender,
         type: p.type,
         state: p.state,
         system_size: p.system_size,
         contract_value: p.contract_value,
+        cost_ppw_base: p.cost_ppw_base,
         sold_date: p.sold_date,
+        sales_rep_name: p.sales_rep_name,
+        assigned_subcontractor_id: p.assigned_subcontractor_id,
         customer: Array.isArray(p.customer) ? p.customer[0] : p.customer
       })).filter(p => p.customer);
 
@@ -132,6 +196,76 @@ const { data: projectsData, error: projectsError } = await supabase
     }
   };
 
+  // Calculate commissions due (M1 owed)
+  const getCommissionsDue = () => {
+    const dueItems: { customerName: string; repName: string; amount: number; projectId: string }[] = [];
+    const installScheduledIndex = INSTALL_STATUSES.indexOf('INSTALL SCHEDULED');
+    
+    projects.forEach(p => {
+      // Check if M1 is not paid and install is past scheduled
+      const m1Paid = payments.find(pay => pay.project_id === p.id && pay.milestone === 'Commission M1' && pay.payment_status === 'paid');
+      if (m1Paid) return;
+      
+      const currentInstallIndex = INSTALL_STATUSES.indexOf(p.install_status || '');
+      if (currentInstallIndex >= installScheduledIndex && currentInstallIndex !== -1) {
+        // Get redline for this rep
+        const rep = salesReps.find(r => r.name?.toLowerCase() === p.sales_rep_name?.toLowerCase());
+        let redline = rep?.redline || 0;
+        if (!redline && rep?.sales_org_id) {
+          const org = salesOrgs.find(o => o.id === rep.sales_org_id);
+          redline = org?.redline || 0;
+        }
+        
+        const netPpw = p.cost_ppw_base || 0;
+        const systemSize = p.system_size || 0;
+        const totalCommission = (netPpw - redline) * systemSize * 1000;
+        const m1Amount = totalCommission * 0.8;
+        
+        if (m1Amount > 0) {
+          dueItems.push({
+            customerName: `${p.customer?.first_name} ${p.customer?.last_name}`,
+            repName: p.sales_rep_name || 'Unknown',
+            amount: m1Amount,
+            projectId: p.id
+          });
+        }
+      }
+    });
+    
+    return dueItems;
+  };
+
+  // Calculate subcontractor payments due (projects with subs assigned and PTO granted)
+  const getSubPaymentsDue = () => {
+    const dueItems: { customerName: string; subName: string; amount: number; projectId: string }[] = [];
+    
+    projects.forEach(p => {
+      if (!p.assigned_subcontractor_id) return;
+      
+      // Check if permitting status indicates PTO is done
+      const isPTOComplete = p.funding_milestone?.includes('PTO') || 
+                           p.funding_milestone?.includes('Complete') ||
+                           p.funding_milestone?.includes('M3');
+      
+      if (isPTOComplete) {
+        const sub = subcontractors.find(s => s.id === p.assigned_subcontractor_id);
+        if (sub) {
+          dueItems.push({
+            customerName: `${p.customer?.first_name} ${p.customer?.last_name}`,
+            subName: sub.company_name,
+            amount: 0, // Amount TBD from adders/invoices
+            projectId: p.id
+          });
+        }
+      }
+    });
+    
+    return dueItems;
+  };
+
+  const commissionsDue = getCommissionsDue();
+  const subPaymentsDue = getSubPaymentsDue();
+
   const filteredProjects = projects.filter(p => {
     // Search filter
     const searchMatch = 
@@ -156,6 +290,7 @@ const { data: projectsData, error: projectsError } = await supabase
   };
 
   const hasActiveFilters = lenderFilter !== "all" || milestoneFilter !== "all" || stateFilter !== "all" || typeFilter !== "all" || searchTerm !== "";
+
 
   const handleRowClick = (projectId: string, customerId: string) => {
     navigate(`/accounting/${projectId}`);
@@ -189,6 +324,91 @@ const { data: projectsData, error: projectsError } = await supabase
             </p>
           </CardContent>
         </Card>
+
+        {/* Summary Cards - Commission Due & Sub Payments Due */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Commission Due Card */}
+          <Card>
+            <CardHeader className="pb-2">
+              <div className="flex items-center gap-2">
+                <DollarSign className="w-5 h-5 text-valoa-gold" />
+                <CardTitle className="text-base">Commission Due</CardTitle>
+              </div>
+              <CardDescription>M1 commissions owed (past install scheduled)</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {commissionsDue.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No commissions currently due</p>
+              ) : (
+                <ScrollArea className="h-[150px]">
+                  <div className="space-y-2">
+                    {commissionsDue.slice(0, 10).map((item, idx) => (
+                      <div 
+                        key={idx} 
+                        className="flex items-center justify-between p-2 rounded-lg bg-muted/50 cursor-pointer hover:bg-muted/70 transition-colors"
+                        onClick={() => navigate(`/accounting/${item.projectId}`)}
+                      >
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium truncate">{item.customerName}</p>
+                          <p className="text-xs text-muted-foreground truncate">{item.repName}</p>
+                        </div>
+                        <span className="text-sm font-bold text-valoa-gold ml-2">
+                          ${item.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                    ))}
+                    {commissionsDue.length > 10 && (
+                      <p className="text-xs text-muted-foreground text-center">
+                        +{commissionsDue.length - 10} more
+                      </p>
+                    )}
+                  </div>
+                </ScrollArea>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Sub Payments Due Card */}
+          <Card>
+            <CardHeader className="pb-2">
+              <div className="flex items-center gap-2">
+                <Wrench className="w-5 h-5 text-valoa-teal" />
+                <CardTitle className="text-base">Sub Payments Due</CardTitle>
+              </div>
+              <CardDescription>Subcontractor payments due at PTO</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {subPaymentsDue.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No subcontractor payments currently due</p>
+              ) : (
+                <ScrollArea className="h-[150px]">
+                  <div className="space-y-2">
+                    {subPaymentsDue.slice(0, 10).map((item, idx) => (
+                      <div 
+                        key={idx} 
+                        className="flex items-center justify-between p-2 rounded-lg bg-muted/50 cursor-pointer hover:bg-muted/70 transition-colors"
+                        onClick={() => navigate(`/accounting/${item.projectId}`)}
+                      >
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium truncate">{item.customerName}</p>
+                          <p className="text-xs text-muted-foreground truncate">{item.subName}</p>
+                        </div>
+                        <span className="text-sm font-medium text-valoa-teal ml-2">
+                          Due at PTO
+                        </span>
+                      </div>
+                    ))}
+                    {subPaymentsDue.length > 10 && (
+                      <p className="text-xs text-muted-foreground text-center">
+                        +{subPaymentsDue.length - 10} more
+                      </p>
+                    )}
+                  </div>
+                </ScrollArea>
+              )}
+            </CardContent>
+          </Card>
+        </div>
 
         {/* Filters */}
         <Card>
