@@ -28,13 +28,16 @@ import {
   Wrench,
   Receipt,
   Edit,
-  Plus
+  Plus,
+  Trash2,
+  HelpCircle
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { ConcentricStatusRings } from "@/components/customer/ConcentricStatusRings";
+import { calculateSubcontractorPayment, formatRateType, type SubcontractorRates, type MatchedAdder } from "@/lib/subContractorRates";
 import type { Json } from "@/integrations/supabase/types";
 
 interface Project {
@@ -46,6 +49,7 @@ interface Project {
   finance_type: string | null;
   lender: string | null;
   system_size: number | null;
+  panel_count: number | null;
   contract_value: number | null;
   gross_cost: number | null;
   gross_ppw: number | null;
@@ -82,6 +86,7 @@ interface Subcontractor {
   contact_name: string | null;
   phone: string | null;
   email: string | null;
+  adder_rates: Json | null;
 }
 
 interface SalesRep {
@@ -217,6 +222,12 @@ export default function AccountingDetail() {
   // Subcontractor assignment dialog
   const [subDialogOpen, setSubDialogOpen] = useState(false);
   const [selectedSubId, setSelectedSubId] = useState<string>("");
+  
+  // Adder management state
+  const [subPaymentOverrides, setSubPaymentOverrides] = useState<Record<string, number>>({});
+  const [addAdderDialogOpen, setAddAdderDialogOpen] = useState(false);
+  const [newAdderName, setNewAdderName] = useState("");
+  const [newAdderAmount, setNewAdderAmount] = useState("");
 
   useEffect(() => {
     if (projectId) fetchData();
@@ -581,8 +592,39 @@ export default function AccountingDetail() {
   };
 
   const commissions = project ? calculateCommissionStatus() : null;
-  const subPayment = getSubPaymentStatus();
   const adders = parseAdders();
+  
+  // Calculate subcontractor payment using rates
+  const getCalculatedSubPayment = () => {
+    if (!subcontractor || !subcontractor.adder_rates) {
+      return null;
+    }
+    
+    const rates = subcontractor.adder_rates as unknown as SubcontractorRates;
+    const panelCount = project?.panel_count || 0;
+    const systemSize = project?.system_size || 0;
+    
+    const calculated = calculateSubcontractorPayment(adders, rates, panelCount, systemSize);
+    
+    // Apply any manual overrides
+    const adjustedAdders = calculated.matchedAdders.map(adder => ({
+      ...adder,
+      amount: subPaymentOverrides[adder.adderName] !== undefined 
+        ? subPaymentOverrides[adder.adderName] 
+        : adder.amount
+    }));
+    
+    const adjustedTotal = calculated.mainRate + adjustedAdders.reduce((sum, a) => sum + a.amount, 0);
+    
+    return {
+      mainRate: calculated.mainRate,
+      matchedAdders: adjustedAdders,
+      total: adjustedTotal
+    };
+  };
+  
+  const calculatedSubPayment = getCalculatedSubPayment();
+  const subPayment = getSubPaymentStatus();
 
   // Progress calculations
   const fundingMilestones = FUNDING_MILESTONES[(project?.finance_type || 'lightreach') as keyof typeof FUNDING_MILESTONES] || FUNDING_MILESTONES.lightreach;
@@ -719,14 +761,14 @@ export default function AccountingDetail() {
                   Commission Milestones
                 </CardTitle>
                 <CardDescription>
-                  Formula: (Net $/W − Redline) × System Size × 1000
+                  Formula: (Dealer Cost $/W − Redline) × System Size × 1000
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="p-3 mb-4 rounded-lg bg-muted/50 text-sm">
                   <div className="grid grid-cols-3 gap-4">
                     <div>
-                      <span className="text-muted-foreground">Net $/W:</span>
+                      <span className="text-muted-foreground">Dealer Cost $/W:</span>
                       <span className="ml-2 font-medium">${(project.cost_ppw_base || project.net_ppw)?.toFixed(2) || '0.00'}</span>
                     </div>
                     <div>
@@ -835,6 +877,7 @@ export default function AccountingDetail() {
               <CardContent>
                 {subcontractor ? (
                   <div className="space-y-4">
+                    {/* Subcontractor Info Row */}
                     <div className="flex items-center justify-between p-4 rounded-lg border bg-card">
                       <div>
                         <p className="font-medium">{subcontractor.company_name}</p>
@@ -853,12 +896,122 @@ export default function AccountingDetail() {
                         >
                           {subPayment.status}
                         </Badge>
-                        <p className="text-lg font-bold mt-1">${subPayment.amount.toLocaleString()}</p>
                       </div>
                     </div>
-                    <p className="text-xs text-muted-foreground italic">
-                      Adder rates will be available when event invoices are uploaded.
-                    </p>
+                    
+                    {/* Payment Breakdown */}
+                    {calculatedSubPayment ? (
+                      <div className="space-y-3">
+                        {/* Main Rate */}
+                        <div className="flex items-center justify-between py-2 border-b">
+                          <div>
+                            <span className="font-medium">Base Rate</span>
+                            <span className="text-xs text-muted-foreground ml-2">
+                              ({project.panel_count || 0} panels × $150/panel)
+                            </span>
+                          </div>
+                          <span className="font-medium">${calculatedSubPayment.mainRate.toLocaleString()}</span>
+                        </div>
+                        
+                        {/* Matched Adders */}
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm font-medium text-muted-foreground">Adders</span>
+                            <Button 
+                              variant="ghost" 
+                              size="sm" 
+                              className="h-6 px-2"
+                              onClick={() => setAddAdderDialogOpen(true)}
+                            >
+                              <Plus className="w-3 h-3 mr-1" />
+                              Add
+                            </Button>
+                          </div>
+                          
+                          {calculatedSubPayment.matchedAdders.map((adder, idx) => (
+                            <div 
+                              key={idx} 
+                              className={`flex items-center justify-between py-1.5 px-2 rounded text-sm ${
+                                adder.rateCategory === 'Non-billable' 
+                                  ? 'bg-muted/30 text-muted-foreground' 
+                                  : adder.rateCategory === 'Unmatched'
+                                  ? 'bg-amber-500/10 border border-amber-500/30'
+                                  : 'bg-muted/50'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2">
+                                <span>{adder.adderName}</span>
+                                {adder.matchedRate && (
+                                  <span className="text-xs text-muted-foreground">
+                                    → {adder.matchedRate} ({formatRateType(adder.rateType)})
+                                  </span>
+                                )}
+                                {adder.rateCategory === 'Non-billable' && (
+                                  <Badge variant="outline" className="text-xs py-0">Non-billable</Badge>
+                                )}
+                                {adder.rateCategory === 'Unmatched' && (
+                                  <Badge variant="outline" className="text-xs py-0 border-amber-500 text-amber-500">
+                                    <HelpCircle className="w-3 h-3 mr-1" />
+                                    Review
+                                  </Badge>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <span className={adder.amount === 0 ? 'text-muted-foreground' : 'font-medium'}>
+                                  ${adder.amount.toLocaleString()}
+                                </span>
+                                {adder.rateCategory !== 'Non-billable' && (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-6 w-6 p-0"
+                                    onClick={() => {
+                                      const newAmount = prompt(`Enter amount for ${adder.adderName}:`, adder.amount.toString());
+                                      if (newAmount !== null) {
+                                        setSubPaymentOverrides(prev => ({
+                                          ...prev,
+                                          [adder.adderName]: parseFloat(newAmount) || 0
+                                        }));
+                                      }
+                                    }}
+                                  >
+                                    <Edit className="w-3 h-3" />
+                                  </Button>
+                                )}
+                                {subPaymentOverrides[adder.adderName] !== undefined && (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-6 w-6 p-0 text-destructive"
+                                    onClick={() => {
+                                      setSubPaymentOverrides(prev => {
+                                        const copy = { ...prev };
+                                        delete copy[adder.adderName];
+                                        return copy;
+                                      });
+                                    }}
+                                  >
+                                    <Trash2 className="w-3 h-3" />
+                                  </Button>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                        
+                        {/* Total */}
+                        <div className="flex items-center justify-between pt-3 border-t">
+                          <span className="font-semibold">Total Owed</span>
+                          <span className="text-xl font-bold text-valoa-teal">
+                            ${calculatedSubPayment.total.toLocaleString()}
+                          </span>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-sm text-muted-foreground italic">
+                        No rate data available for {subcontractor.company_name}. Add adder rates in the Subcontractors page.
+                      </p>
+                    )}
                   </div>
                 ) : (
                   <div className="text-center py-6 text-muted-foreground">
@@ -1145,6 +1298,54 @@ export default function AccountingDetail() {
             <Button onClick={handleAssignSubcontractor} disabled={submitting}>
               {submitting && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
               Save
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Add Custom Adder Dialog */}
+      <Dialog open={addAdderDialogOpen} onOpenChange={setAddAdderDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add Custom Adder</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label>Adder Name</Label>
+              <Input
+                value={newAdderName}
+                onChange={(e) => setNewAdderName(e.target.value)}
+                placeholder="e.g., Additional battery"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Amount ($)</Label>
+              <Input
+                type="number"
+                value={newAdderAmount}
+                onChange={(e) => setNewAdderAmount(e.target.value)}
+                placeholder="0.00"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => {
+              setAddAdderDialogOpen(false);
+              setNewAdderName("");
+              setNewAdderAmount("");
+            }}>Cancel</Button>
+            <Button onClick={() => {
+              if (newAdderName && newAdderAmount) {
+                setSubPaymentOverrides(prev => ({
+                  ...prev,
+                  [newAdderName]: parseFloat(newAdderAmount) || 0
+                }));
+                setAddAdderDialogOpen(false);
+                setNewAdderName("");
+                setNewAdderAmount("");
+              }
+            }}>
+              Add Adder
             </Button>
           </DialogFooter>
         </DialogContent>
