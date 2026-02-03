@@ -7,6 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { 
   ArrowLeft,
   User,
@@ -22,13 +26,16 @@ import {
   Send,
   Loader2,
   Wrench,
-  Receipt
+  Receipt,
+  Edit,
+  Plus
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { ConcentricStatusRings } from "@/components/customer/ConcentricStatusRings";
+import type { Json } from "@/integrations/supabase/types";
 
 interface Project {
   id: string;
@@ -40,6 +47,12 @@ interface Project {
   lender: string | null;
   system_size: number | null;
   contract_value: number | null;
+  gross_cost: number | null;
+  gross_ppw: number | null;
+  net_cost: number | null;
+  net_ppw: number | null;
+  adders: Json | null;
+  adders_total: number | null;
   type: string | null;
   address: string | null;
   city: string | null;
@@ -79,6 +92,12 @@ interface SalesRep {
   sales_org_id: string | null;
 }
 
+interface SalesOrg {
+  id: string;
+  name: string;
+  redline: number | null;
+}
+
 interface Activity {
   id: string;
   activity_type: string;
@@ -97,6 +116,13 @@ interface ProjectPayment {
   payment_status: string | null;
   paid_date: string | null;
   payment_notes: string | null;
+}
+
+interface Adder {
+  name?: string;
+  title?: string;
+  amount?: number;
+  price?: number;
 }
 
 // Status progress calculation
@@ -122,6 +148,14 @@ const FUNDING_MILESTONES: Record<string, string[]> = {
   enfin: ['Submit Contract', 'Ready for M1', 'M1 Submitted', 'Ready for M2', 'M2 Submitted', 'Ready for M3', 'M3 Submitted', 'M3 Complete'],
   cash: ['60% Due (Sale)', 'Pending Install', '30% Due (Ready for Install)', 'Pending PTO', '10% Due (PTO)', 'Complete']
 };
+
+const PROJECT_TYPES = [
+  { value: 'valoa', label: 'Valoa' },
+  { value: 'subcontract', label: 'Partner' },
+  { value: 'service', label: 'Service' }
+];
+
+const FINANCE_TYPES = ['lightreach', 'enfin', 'cash'];
 
 const getStatusProgress = (currentStatus: string | null, statusList: string[]): number => {
   if (!currentStatus) return 0;
@@ -165,12 +199,23 @@ export default function AccountingDetail() {
   const [project, setProject] = useState<Project | null>(null);
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [subcontractor, setSubcontractor] = useState<Subcontractor | null>(null);
+  const [subcontractors, setSubcontractors] = useState<Subcontractor[]>([]);
   const [salesRep, setSalesRep] = useState<SalesRep | null>(null);
+  const [salesOrg, setSalesOrg] = useState<SalesOrg | null>(null);
   const [activities, setActivities] = useState<Activity[]>([]);
   const [payments, setPayments] = useState<ProjectPayment[]>([]);
   const [loading, setLoading] = useState(true);
   const [newNote, setNewNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  // Edit dialogs
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [editField, setEditField] = useState<string>("");
+  const [editValue, setEditValue] = useState<string>("");
+  
+  // Subcontractor assignment dialog
+  const [subDialogOpen, setSubDialogOpen] = useState(false);
+  const [selectedSubId, setSelectedSubId] = useState<string>("");
 
   useEffect(() => {
     if (projectId) fetchData();
@@ -203,41 +248,65 @@ export default function AccountingDetail() {
       if (customerError) throw customerError;
       setCustomer(customerData);
 
-      // Fetch subcontractor if assigned
+      // Fetch all subcontractors
+      const { data: subsData } = await supabase
+        .from('subcontractors')
+        .select('*')
+        .eq('is_active', true)
+        .order('company_name');
+      
+      setSubcontractors(subsData || []);
+
+      // Fetch assigned subcontractor if exists
       if (projectData.assigned_subcontractor_id) {
-        const { data: subData, error: subError } = await supabase
+        const { data: subData } = await supabase
           .from('subcontractors')
           .select('*')
           .eq('id', projectData.assigned_subcontractor_id)
           .maybeSingle();
 
-        if (!subError && subData) {
+        if (subData) {
           setSubcontractor(subData);
         }
+      } else {
+        setSubcontractor(null);
       }
 
       // Try to match sales rep from sales_reps table
+      let repData: SalesRep | null = null;
       if (projectData.sales_rep_name) {
-        const { data: repData, error: repError } = await supabase
+        const { data: rep } = await supabase
           .from('sales_reps')
           .select('*')
           .ilike('name', projectData.sales_rep_name)
           .maybeSingle();
 
-        if (!repError && repData) {
-          setSalesRep(repData);
+        if (rep) {
+          repData = rep;
+          setSalesRep(rep);
+          
+          // Fetch sales org for redline if rep has no personal redline
+          if (rep.sales_org_id) {
+            const { data: orgData } = await supabase
+              .from('sales_orgs')
+              .select('*')
+              .eq('id', rep.sales_org_id)
+              .maybeSingle();
+            
+            if (orgData) {
+              setSalesOrg(orgData);
+            }
+          }
         }
       }
 
       // Fetch activities
-      const { data: activitiesData, error: activitiesError } = await supabase
+      const { data: activitiesData } = await supabase
         .from('activities')
         .select('*')
         .eq('customer_id', projectData.customer_id)
         .order('created_at', { ascending: false })
         .limit(50);
-
-      if (activitiesError) throw activitiesError;
       
       // Get profile names
       const { data: profiles } = await supabase
@@ -253,12 +322,11 @@ export default function AccountingDetail() {
       setActivities(transformedActivities);
 
       // Fetch payments
-      const { data: paymentsData, error: paymentsError } = await supabase
+      const { data: paymentsData } = await supabase
         .from('project_payments')
         .select('*')
         .eq('project_id', projectId);
 
-      if (paymentsError) throw paymentsError;
       setPayments(paymentsData || []);
 
     } catch (error) {
@@ -297,11 +365,86 @@ export default function AccountingDetail() {
     }
   };
 
-  // Calculate commission milestones
+  const openEditDialog = (field: string, currentValue: string | number | null) => {
+    setEditField(field);
+    setEditValue(currentValue?.toString() || "");
+    setEditDialogOpen(true);
+  };
+
+  const handleUpdateField = async () => {
+    if (!project) return;
+    setSubmitting(true);
+    
+    try {
+      let updateData: Record<string, unknown> = {};
+      
+      // Parse numeric fields appropriately
+      if (['system_size', 'gross_cost', 'gross_ppw', 'net_cost', 'net_ppw'].includes(editField)) {
+        updateData[editField] = editValue ? parseFloat(editValue) : null;
+      } else {
+        updateData[editField] = editValue || null;
+      }
+
+      const { error } = await supabase
+        .from('projects')
+        .update(updateData)
+        .eq('id', project.id);
+
+      if (error) throw error;
+
+      toast({ title: "Updated successfully" });
+      setEditDialogOpen(false);
+      fetchData();
+    } catch (error) {
+      console.error('Error updating:', error);
+      toast({ title: "Error updating", variant: "destructive" });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleAssignSubcontractor = async () => {
+    if (!project) return;
+    setSubmitting(true);
+    
+    try {
+      const { error } = await supabase
+        .from('projects')
+        .update({ assigned_subcontractor_id: selectedSubId || null })
+        .eq('id', project.id);
+
+      if (error) throw error;
+
+      toast({ title: "Subcontractor assigned" });
+      setSubDialogOpen(false);
+      fetchData();
+    } catch (error) {
+      console.error('Error assigning subcontractor:', error);
+      toast({ title: "Error assigning subcontractor", variant: "destructive" });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Get effective redline (rep's redline or org's redline)
+  const getEffectiveRedline = (): number => {
+    if (salesRep?.redline) return salesRep.redline;
+    if (salesOrg?.redline) return salesOrg.redline;
+    return 0;
+  };
+
+  // Calculate commission using the formula:
+  // M1 (80%): ((net_ppw - redline) * system_size) * 0.8
+  // M2 (20%): ((net_ppw - redline) * system_size) * 0.2
   const calculateCommissionStatus = () => {
-    const totalCommission = salesRep?.redline || 0;
-    const m1Amount = totalCommission * 0.8; // 80% at install
-    const m2Amount = totalCommission * 0.2; // 20% at PTO
+    const netPpw = project?.net_ppw || 0;
+    const redline = getEffectiveRedline();
+    const systemSize = project?.system_size || 0;
+    
+    // Total commission calculation: (net_ppw - redline) * system_size * 1000 (convert kW to W)
+    const totalCommission = (netPpw - redline) * systemSize * 1000;
+    const m1Amount = totalCommission * 0.8;
+    const m2Amount = totalCommission * 0.2;
 
     // Check install status for M1
     const installComplete = project?.install_status === 'COMPLETE' || 
@@ -323,7 +466,7 @@ export default function AccountingDetail() {
     const m2Status = m2Payment?.payment_status === 'paid' ? 'Paid' :
                      ptoComplete ? 'Owed' : 'Pending PTO';
 
-    return { m1Amount, m2Amount, m1Status, m2Status };
+    return { m1Amount, m2Amount, m1Status, m2Status, totalCommission };
   };
 
   // Calculate subcontractor payment status
@@ -338,14 +481,62 @@ export default function AccountingDetail() {
     return { status: 'Pending PTO', amount: totalOwed };
   };
 
-  const commissions = project && salesRep ? calculateCommissionStatus() : null;
+  // Parse adders from JSON
+  const parseAdders = (): Adder[] => {
+    if (!project?.adders) return [];
+    try {
+      if (Array.isArray(project.adders)) {
+        return project.adders as Adder[];
+      }
+      return [];
+    } catch {
+      return [];
+    }
+  };
+
+  const commissions = project ? calculateCommissionStatus() : null;
   const subPayment = getSubPaymentStatus();
+  const adders = parseAdders();
 
   // Progress calculations
   const fundingMilestones = FUNDING_MILESTONES[(project?.finance_type || 'lightreach') as keyof typeof FUNDING_MILESTONES] || FUNDING_MILESTONES.lightreach;
   const installProgress = getStatusProgress(project?.install_status, INSTALL_STATUSES);
   const permittingProgress = getStatusProgress(project?.permitting_status, PERMITTING_STATUSES);
   const fundingProgress = getStatusProgress(project?.funding_milestone, fundingMilestones);
+
+  const getEditFieldLabel = () => {
+    const labels: Record<string, string> = {
+      install_status: 'Install Status',
+      permitting_status: 'Permitting Status',
+      funding_milestone: 'Funding Milestone',
+      finance_type: 'Finance Type',
+      type: 'Project Type',
+      system_size: 'System Size (kW)',
+      gross_cost: 'Gross Cost ($)',
+      gross_ppw: 'Gross $/W',
+      net_cost: 'Net Cost ($)',
+      net_ppw: 'Net $/W',
+      lender: 'Lender'
+    };
+    return labels[editField] || editField;
+  };
+
+  const getEditFieldOptions = (): string[] | null => {
+    switch (editField) {
+      case 'install_status':
+        return INSTALL_STATUSES;
+      case 'permitting_status':
+        return PERMITTING_STATUSES;
+      case 'funding_milestone':
+        return fundingMilestones;
+      case 'finance_type':
+        return FINANCE_TYPES;
+      case 'type':
+        return PROJECT_TYPES.map(t => t.value);
+      default:
+        return null;
+    }
+  };
 
   if (loading) {
     return (
@@ -367,6 +558,8 @@ export default function AccountingDetail() {
     );
   }
 
+  const effectiveRedline = getEffectiveRedline();
+
   return (
     <MainLayout title={`${customer.first_name} ${customer.last_name}`}>
       <div className="space-y-6">
@@ -384,8 +577,11 @@ export default function AccountingDetail() {
                 variant="outline" 
                 className={project.type === 'valoa' ? 'bg-valoa-teal/20 text-valoa-teal border-valoa-teal/30' : 'bg-valoa-gold/20 text-valoa-gold border-valoa-gold/30'}
               >
-                {project.type === 'valoa' ? 'Valoa' : 'Partner'}
+                {project.type === 'valoa' ? 'Valoa' : project.type === 'subcontract' ? 'Partner' : project.type || 'Unknown'}
               </Badge>
+              <Button variant="ghost" size="sm" onClick={() => openEditDialog('type', project.type)}>
+                <Edit className="w-3 h-3" />
+              </Button>
             </div>
             <p className="text-muted-foreground flex items-center gap-1">
               <MapPin className="w-3 h-3" />
@@ -402,7 +598,20 @@ export default function AccountingDetail() {
             {/* Status Rings */}
             <Card>
               <CardHeader>
-                <CardTitle>Project Progress</CardTitle>
+                <div className="flex items-center justify-between">
+                  <CardTitle>Project Progress</CardTitle>
+                  <div className="flex gap-2">
+                    <Button variant="outline" size="sm" onClick={() => openEditDialog('install_status', project.install_status)}>
+                      <Edit className="w-3 h-3 mr-1" />Install
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => openEditDialog('permitting_status', project.permitting_status)}>
+                      <Edit className="w-3 h-3 mr-1" />Permitting
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => openEditDialog('funding_milestone', project.funding_milestone)}>
+                      <Edit className="w-3 h-3 mr-1" />Funding
+                    </Button>
+                  </div>
+                </div>
               </CardHeader>
               <CardContent>
                 <ConcentricStatusRings
@@ -416,6 +625,87 @@ export default function AccountingDetail() {
               </CardContent>
             </Card>
 
+            {/* Financial Details - Replacing Contract Value */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <DollarSign className="w-5 h-5 text-valoa-gold" />
+                  Financial Details
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-4">
+                  <div className="p-3 rounded-lg border bg-card">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs text-muted-foreground">System Size</span>
+                      <Button variant="ghost" size="sm" className="h-5 w-5 p-0" onClick={() => openEditDialog('system_size', project.system_size)}>
+                        <Edit className="w-3 h-3" />
+                      </Button>
+                    </div>
+                    <p className="text-lg font-bold">{project.system_size?.toFixed(2) || '0'} <span className="text-sm font-normal text-muted-foreground">kW</span></p>
+                  </div>
+                  <div className="p-3 rounded-lg border bg-card">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs text-muted-foreground">Gross Cost</span>
+                      <Button variant="ghost" size="sm" className="h-5 w-5 p-0" onClick={() => openEditDialog('gross_cost', project.gross_cost)}>
+                        <Edit className="w-3 h-3" />
+                      </Button>
+                    </div>
+                    <p className="text-lg font-bold">${project.gross_cost?.toLocaleString() || '0'}</p>
+                  </div>
+                  <div className="p-3 rounded-lg border bg-card">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs text-muted-foreground">Gross $/W</span>
+                      <Button variant="ghost" size="sm" className="h-5 w-5 p-0" onClick={() => openEditDialog('gross_ppw', project.gross_ppw)}>
+                        <Edit className="w-3 h-3" />
+                      </Button>
+                    </div>
+                    <p className="text-lg font-bold">${project.gross_ppw?.toFixed(2) || '0.00'}</p>
+                  </div>
+                  <div className="p-3 rounded-lg border bg-card">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs text-muted-foreground">Net Cost</span>
+                      <Button variant="ghost" size="sm" className="h-5 w-5 p-0" onClick={() => openEditDialog('net_cost', project.net_cost)}>
+                        <Edit className="w-3 h-3" />
+                      </Button>
+                    </div>
+                    <p className="text-lg font-bold">${project.net_cost?.toLocaleString() || '0'}</p>
+                  </div>
+                  <div className="p-3 rounded-lg border bg-card">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs text-muted-foreground">Net $/W</span>
+                      <Button variant="ghost" size="sm" className="h-5 w-5 p-0" onClick={() => openEditDialog('net_ppw', project.net_ppw)}>
+                        <Edit className="w-3 h-3" />
+                      </Button>
+                    </div>
+                    <p className="text-lg font-bold">${project.net_ppw?.toFixed(2) || '0.00'}</p>
+                  </div>
+                </div>
+
+                {/* Adders Section */}
+                {adders.length > 0 && (
+                  <>
+                    <Separator className="my-4" />
+                    <div>
+                      <h4 className="text-sm font-medium text-muted-foreground mb-2">Adders</h4>
+                      <div className="space-y-2">
+                        {adders.map((adder, idx) => (
+                          <div key={idx} className="flex items-center justify-between py-1 px-2 rounded bg-muted/50">
+                            <span className="text-sm">{adder.name || adder.title || `Adder ${idx + 1}`}</span>
+                            <span className="text-sm font-medium">${(adder.amount || adder.price || 0).toLocaleString()}</span>
+                          </div>
+                        ))}
+                        <div className="flex items-center justify-between pt-2 border-t">
+                          <span className="text-sm font-medium">Total Adders</span>
+                          <span className="font-bold">${project.adders_total?.toLocaleString() || '0'}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+
             {/* Commission Milestones */}
             <Card>
               <CardHeader>
@@ -424,15 +714,32 @@ export default function AccountingDetail() {
                   Commission Milestones
                 </CardTitle>
                 <CardDescription>
-                  Based on sales rep redline of ${salesRep?.redline?.toLocaleString() || '0'}
+                  Formula: (Net $/W − Redline) × System Size × 1000
                 </CardDescription>
               </CardHeader>
               <CardContent>
+                <div className="p-3 mb-4 rounded-lg bg-muted/50 text-sm">
+                  <div className="grid grid-cols-3 gap-4">
+                    <div>
+                      <span className="text-muted-foreground">Net $/W:</span>
+                      <span className="ml-2 font-medium">${project.net_ppw?.toFixed(2) || '0.00'}</span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Redline:</span>
+                      <span className="ml-2 font-medium">${effectiveRedline.toFixed(2)}</span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">System Size:</span>
+                      <span className="ml-2 font-medium">{project.system_size?.toFixed(2) || '0'} kW</span>
+                    </div>
+                  </div>
+                </div>
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {/* M1 - 80% at Install */}
                   <div className="p-4 rounded-lg border bg-card">
                     <div className="flex items-center justify-between mb-2">
-                      <span className="text-sm font-medium text-muted-foreground">Milestone 1 (80%)</span>
+                      <span className="text-sm font-medium text-muted-foreground">M1 (80%) - Install</span>
                       <Badge 
                         variant="outline" 
                         className={
@@ -446,14 +753,14 @@ export default function AccountingDetail() {
                         {commissions?.m1Status || 'N/A'}
                       </Badge>
                     </div>
-                    <p className="text-2xl font-bold">${commissions?.m1Amount?.toLocaleString() || '0'}</p>
+                    <p className="text-2xl font-bold">${commissions?.m1Amount?.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) || '0.00'}</p>
                     <p className="text-xs text-muted-foreground mt-1">Due at Install Complete</p>
                   </div>
 
                   {/* M2 - 20% at PTO */}
                   <div className="p-4 rounded-lg border bg-card">
                     <div className="flex items-center justify-between mb-2">
-                      <span className="text-sm font-medium text-muted-foreground">Milestone 2 (20%)</span>
+                      <span className="text-sm font-medium text-muted-foreground">M2 (20%) - PTO</span>
                       <Badge 
                         variant="outline" 
                         className={
@@ -467,7 +774,7 @@ export default function AccountingDetail() {
                         {commissions?.m2Status || 'N/A'}
                       </Badge>
                     </div>
-                    <p className="text-2xl font-bold">${commissions?.m2Amount?.toLocaleString() || '0'}</p>
+                    <p className="text-2xl font-bold">${commissions?.m2Amount?.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) || '0.00'}</p>
                     <p className="text-xs text-muted-foreground mt-1">Due at PTO (Permission to Operate)</p>
                   </div>
                 </div>
@@ -477,13 +784,24 @@ export default function AccountingDetail() {
             {/* Subcontractor Payments */}
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Wrench className="w-5 h-5 text-valoa-teal" />
-                  Subcontractor Payments
-                </CardTitle>
-                <CardDescription>
-                  All sub payments due at PTO approved
-                </CardDescription>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle className="flex items-center gap-2">
+                      <Wrench className="w-5 h-5 text-valoa-teal" />
+                      Subcontractor
+                    </CardTitle>
+                    <CardDescription>
+                      All sub payments due at PTO approved
+                    </CardDescription>
+                  </div>
+                  <Button variant="outline" size="sm" onClick={() => {
+                    setSelectedSubId(project.assigned_subcontractor_id || "");
+                    setSubDialogOpen(true);
+                  }}>
+                    {subcontractor ? <Edit className="w-3 h-3 mr-1" /> : <Plus className="w-3 h-3 mr-1" />}
+                    {subcontractor ? 'Change' : 'Assign'}
+                  </Button>
+                </div>
               </CardHeader>
               <CardContent>
                 {subcontractor ? (
@@ -517,7 +835,7 @@ export default function AccountingDetail() {
                   <div className="text-center py-6 text-muted-foreground">
                     <Wrench className="w-8 h-8 mx-auto mb-2 opacity-50" />
                     <p>No subcontractor assigned</p>
-                    <p className="text-xs">Subcontractor is assigned when an event is scheduled</p>
+                    <p className="text-xs">Click "Assign" to assign a subcontractor</p>
                   </div>
                 )}
               </CardContent>
@@ -560,34 +878,36 @@ export default function AccountingDetail() {
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-muted-foreground">Redline</span>
                   <span className="font-medium text-valoa-gold">
-                    ${salesRep?.redline?.toLocaleString() || project.contract_value?.toLocaleString() || '0'}
+                    ${effectiveRedline.toFixed(2)} /W
                   </span>
                 </div>
+                {salesRep?.redline ? (
+                  <p className="text-xs text-muted-foreground">Rep's personal redline</p>
+                ) : salesOrg?.redline ? (
+                  <p className="text-xs text-muted-foreground">Inherited from {salesOrg.name}</p>
+                ) : (
+                  <p className="text-xs text-muted-foreground italic">No redline configured</p>
+                )}
               </CardContent>
             </Card>
 
             {/* Lender Info */}
             <Card>
               <CardHeader className="pb-3">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <Receipt className="w-4 h-4" />
-                  Lender
-                </CardTitle>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Receipt className="w-4 h-4" />
+                    Lender
+                  </CardTitle>
+                  <Button variant="ghost" size="sm" onClick={() => openEditDialog('finance_type', project.finance_type)}>
+                    <Edit className="w-3 h-3" />
+                  </Button>
+                </div>
               </CardHeader>
               <CardContent>
-                <Badge variant="outline" className="text-base py-1 px-3">
+                <Badge variant="outline" className="text-base py-1 px-3 capitalize">
                   {project.lender || project.finance_type || 'Unknown'}
                 </Badge>
-                <div className="mt-3 pt-3 border-t">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-muted-foreground">Contract Value</span>
-                    <span className="font-medium">${project.contract_value?.toLocaleString() || '0'}</span>
-                  </div>
-                  <div className="flex items-center justify-between mt-2">
-                    <span className="text-sm text-muted-foreground">System Size</span>
-                    <span className="font-medium">{project.system_size || 0} kW</span>
-                  </div>
-                </div>
               </CardContent>
             </Card>
 
@@ -651,6 +971,76 @@ export default function AccountingDetail() {
           </div>
         </div>
       </div>
+
+      {/* Edit Field Dialog */}
+      <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit {getEditFieldLabel()}</DialogTitle>
+          </DialogHeader>
+          <div className="py-4">
+            {getEditFieldOptions() ? (
+              <Select value={editValue} onValueChange={setEditValue}>
+                <SelectTrigger>
+                  <SelectValue placeholder={`Select ${getEditFieldLabel()}`} />
+                </SelectTrigger>
+                <SelectContent>
+                  {getEditFieldOptions()!.map(opt => (
+                    <SelectItem key={opt} value={opt}>
+                      {editField === 'type' ? PROJECT_TYPES.find(t => t.value === opt)?.label || opt : opt}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <Input
+                type={['system_size', 'gross_cost', 'gross_ppw', 'net_cost', 'net_ppw'].includes(editField) ? 'number' : 'text'}
+                value={editValue}
+                onChange={(e) => setEditValue(e.target.value)}
+                placeholder={`Enter ${getEditFieldLabel()}`}
+                step={['gross_ppw', 'net_ppw'].includes(editField) ? '0.01' : undefined}
+              />
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditDialogOpen(false)}>Cancel</Button>
+            <Button onClick={handleUpdateField} disabled={submitting}>
+              {submitting && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
+              Save
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Assign Subcontractor Dialog */}
+      <Dialog open={subDialogOpen} onOpenChange={setSubDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Assign Subcontractor</DialogTitle>
+          </DialogHeader>
+          <div className="py-4">
+            <Label className="mb-2 block">Select Subcontractor</Label>
+            <Select value={selectedSubId} onValueChange={setSelectedSubId}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select a subcontractor" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="">None</SelectItem>
+                {subcontractors.map(sub => (
+                  <SelectItem key={sub.id} value={sub.id}>{sub.company_name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSubDialogOpen(false)}>Cancel</Button>
+            <Button onClick={handleAssignSubcontractor} disabled={submitting}>
+              {submitting && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
+              Save
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </MainLayout>
   );
 }
