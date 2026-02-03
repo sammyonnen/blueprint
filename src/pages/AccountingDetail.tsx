@@ -37,7 +37,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { ConcentricStatusRings } from "@/components/customer/ConcentricStatusRings";
-import { calculateSubcontractorPayment, formatRateType, type SubcontractorRates, type MatchedAdder } from "@/lib/subContractorRates";
+import { calculateSubcontractorPayment, formatRateType, getAdderExtraInputType, type SubcontractorRates, type MatchedAdder } from "@/lib/subContractorRates";
 import type { Json } from "@/integrations/supabase/types";
 
 interface Project {
@@ -129,6 +129,11 @@ interface Adder {
   title?: string;
   amount?: number;
   price?: number;
+}
+
+// State for additional adder inputs (like feet for trenching, miles for travel)
+interface AdderExtraInput {
+  [adderName: string]: number;
 }
 
 // Status progress calculation
@@ -225,9 +230,17 @@ export default function AccountingDetail() {
   
   // Adder management state
   const [subPaymentOverrides, setSubPaymentOverrides] = useState<Record<string, number>>({});
+  const [adderExtraInputs, setAdderExtraInputs] = useState<AdderExtraInput>({});
   const [addAdderDialogOpen, setAddAdderDialogOpen] = useState(false);
   const [newAdderName, setNewAdderName] = useState("");
   const [newAdderAmount, setNewAdderAmount] = useState("");
+  
+  // Edit adder dialog state
+  const [editAdderDialogOpen, setEditAdderDialogOpen] = useState(false);
+  const [editingAdder, setEditingAdder] = useState<{ name: string; amount: number; rateType: string } | null>(null);
+  const [editAdderMode, setEditAdderMode] = useState<'dropdown' | 'manual'>('manual');
+  const [editAdderDropdownValue, setEditAdderDropdownValue] = useState("");
+  const [editAdderManualValue, setEditAdderManualValue] = useState("");
 
   useEffect(() => {
     if (projectId) fetchData();
@@ -508,8 +521,8 @@ export default function AccountingDetail() {
   //   - "Due" when install_status has passed "Pending PTO"
   //   - "Paid" when marked manually as paid
   const calculateCommissionStatus = () => {
-    // Use cost_ppw_base for commission calculations (the dealer cost)
-    const netPpw = project?.cost_ppw_base || project?.net_ppw || 0;
+    // Use net_ppw for commission calculations (the net price per watt)
+    const netPpw = project?.net_ppw || 0;
     const redline = getEffectiveRedline();
     const systemSize = project?.system_size || 0;
     
@@ -604,14 +617,16 @@ export default function AccountingDetail() {
     const panelCount = project?.panel_count || 0;
     const systemSize = project?.system_size || 0;
     
-    const calculated = calculateSubcontractorPayment(adders, rates, panelCount, systemSize);
+    // Pass extra inputs to calculation
+    const calculated = calculateSubcontractorPayment(adders, rates, panelCount, systemSize, adderExtraInputs);
     
     // Apply any manual overrides
     const adjustedAdders = calculated.matchedAdders.map(adder => ({
       ...adder,
       amount: subPaymentOverrides[adder.adderName] !== undefined 
         ? subPaymentOverrides[adder.adderName] 
-        : adder.amount
+        : adder.amount,
+      extraInputType: getAdderExtraInputType(adder.adderName)
     }));
     
     const adjustedTotal = calculated.mainRate + adjustedAdders.reduce((sum, a) => sum + a.amount, 0);
@@ -622,6 +637,87 @@ export default function AccountingDetail() {
       total: adjustedTotal
     };
   };
+  
+  // Get available rate options from subcontractor for dropdown
+  const getSubcontractorRateOptions = (): { category: string; key: string; label: string; rate: number }[] => {
+    if (!subcontractor?.adder_rates) return [];
+    const rates = subcontractor.adder_rates as unknown as SubcontractorRates;
+    const options: { category: string; key: string; label: string; rate: number }[] = [];
+    
+    // Batteries
+    if (rates.batteries) {
+      Object.entries(rates.batteries).forEach(([key, value]) => {
+        if (value !== null && value !== undefined) {
+          options.push({ 
+            category: 'Batteries', 
+            key, 
+            label: key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()), 
+            rate: value 
+          });
+        }
+      });
+    }
+    
+    // Electrical upgrades
+    if (rates.electrical_upgrades) {
+      Object.entries(rates.electrical_upgrades).forEach(([key, value]) => {
+        if (value !== null && value !== undefined) {
+          options.push({ 
+            category: 'Electrical', 
+            key, 
+            label: key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()), 
+            rate: value 
+          });
+        }
+      });
+    }
+    
+    // Site adders
+    if (rates.site_adders) {
+      Object.entries(rates.site_adders).forEach(([key, value]) => {
+        if (value !== null && value !== undefined) {
+          options.push({ 
+            category: 'Site', 
+            key, 
+            label: key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()), 
+            rate: value 
+          });
+        }
+      });
+    }
+    
+    // Travel
+    if (rates.travel) {
+      Object.entries(rates.travel).forEach(([key, value]) => {
+        if (value !== null && value !== undefined) {
+          options.push({ 
+            category: 'Travel', 
+            key, 
+            label: key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()), 
+            rate: value 
+          });
+        }
+      });
+    }
+    
+    // Other
+    if (rates.other) {
+      Object.entries(rates.other).forEach(([key, value]) => {
+        if (value !== null && value !== undefined) {
+          options.push({ 
+            category: 'Other', 
+            key, 
+            label: key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()), 
+            rate: value 
+          });
+        }
+      });
+    }
+    
+    return options;
+  };
+  
+  const rateOptions = getSubcontractorRateOptions();
   
   const calculatedSubPayment = getCalculatedSubPayment();
   const subPayment = getSubPaymentStatus();
@@ -760,16 +856,16 @@ export default function AccountingDetail() {
                   <DollarSign className="w-5 h-5 text-valoa-gold" />
                   Commission Milestones
                 </CardTitle>
-                <CardDescription>
-                  Formula: (Dealer Cost $/W − Redline) × System Size × 1000
+              <CardDescription>
+                  Formula: (Net $/W − Redline) × System Size × 1000
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="p-3 mb-4 rounded-lg bg-muted/50 text-sm">
                   <div className="grid grid-cols-3 gap-4">
                     <div>
-                      <span className="text-muted-foreground">Dealer Cost $/W:</span>
-                      <span className="ml-2 font-medium">${(project.cost_ppw_base || project.net_ppw)?.toFixed(2) || '0.00'}</span>
+                      <span className="text-muted-foreground">Net $/W:</span>
+                      <span className="ml-2 font-medium">${project.net_ppw?.toFixed(2) || '0.00'}</span>
                     </div>
                     <div>
                       <span className="text-muted-foreground">Redline:</span>
@@ -928,75 +1024,105 @@ export default function AccountingDetail() {
                             </Button>
                           </div>
                           
-                          {calculatedSubPayment.matchedAdders.map((adder, idx) => (
-                            <div 
-                              key={idx} 
-                              className={`flex items-center justify-between py-1.5 px-2 rounded text-sm ${
-                                adder.rateCategory === 'Non-billable' 
-                                  ? 'bg-muted/30 text-muted-foreground' 
-                                  : adder.rateCategory === 'Unmatched'
-                                  ? 'bg-amber-500/10 border border-amber-500/30'
-                                  : 'bg-muted/50'
-                              }`}
-                            >
-                              <div className="flex items-center gap-2">
-                                <span>{adder.adderName}</span>
-                                {adder.matchedRate && (
-                                  <span className="text-xs text-muted-foreground">
-                                    → {adder.matchedRate} ({formatRateType(adder.rateType)})
-                                  </span>
-                                )}
-                                {adder.rateCategory === 'Non-billable' && (
-                                  <Badge variant="outline" className="text-xs py-0">Non-billable</Badge>
-                                )}
-                                {adder.rateCategory === 'Unmatched' && (
-                                  <Badge variant="outline" className="text-xs py-0 border-amber-500 text-amber-500">
-                                    <HelpCircle className="w-3 h-3 mr-1" />
-                                    Review
-                                  </Badge>
-                                )}
+                          {calculatedSubPayment.matchedAdders.map((adder, idx) => {
+                            const extraInputType = (adder as { extraInputType?: { type: string | null; label: string } }).extraInputType;
+                            const needsExtraInput = extraInputType?.type !== null;
+                            
+                            return (
+                              <div 
+                                key={idx} 
+                                className={`py-1.5 px-2 rounded text-sm ${
+                                  adder.rateCategory === 'Non-billable' 
+                                    ? 'bg-muted/30 text-muted-foreground' 
+                                    : adder.rateCategory === 'Unmatched'
+                                    ? 'bg-amber-500/10 border border-amber-500/30'
+                                    : 'bg-muted/50'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between">
+                                  <div className="flex items-center gap-2 flex-1 min-w-0">
+                                    <span className="truncate">{adder.adderName}</span>
+                                    {adder.matchedRate && (
+                                      <span className="text-xs text-muted-foreground whitespace-nowrap">
+                                        → {adder.matchedRate} ({formatRateType(adder.rateType)})
+                                      </span>
+                                    )}
+                                    {adder.rateCategory === 'Non-billable' && (
+                                      <Badge variant="outline" className="text-xs py-0">Non-billable</Badge>
+                                    )}
+                                    {adder.rateCategory === 'Unmatched' && (
+                                      <Badge variant="outline" className="text-xs py-0 border-amber-500/50 text-amber-500">
+                                        <HelpCircle className="w-3 h-3 mr-1" />
+                                        Review
+                                      </Badge>
+                                    )}
+                                  </div>
+                                  
+                                  {/* Extra input for adders that need it (feet, miles, etc.) */}
+                                  {needsExtraInput && adder.rateCategory !== 'Non-billable' && (
+                                    <div className="flex items-center gap-1 mx-2">
+                                      <Input
+                                        type="number"
+                                        className="w-16 h-6 text-xs px-1"
+                                        placeholder={extraInputType?.label || ''}
+                                        value={adderExtraInputs[adder.adderName] || ''}
+                                        onChange={(e) => {
+                                          const value = parseFloat(e.target.value) || 0;
+                                          setAdderExtraInputs(prev => ({
+                                            ...prev,
+                                            [adder.adderName]: value
+                                          }));
+                                        }}
+                                      />
+                                      <span className="text-xs text-muted-foreground">{extraInputType?.label}</span>
+                                    </div>
+                                  )}
+                                  
+                                  <div className="flex items-center gap-2">
+                                    <span className={adder.amount === 0 ? 'text-muted-foreground' : 'font-medium'}>
+                                      ${adder.amount.toLocaleString()}
+                                    </span>
+                                    {adder.rateCategory !== 'Non-billable' && (
+                                      <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-6 w-6 p-0"
+                                        onClick={() => {
+                                          setEditingAdder({
+                                            name: adder.adderName,
+                                            amount: adder.amount,
+                                            rateType: adder.rateType
+                                          });
+                                          setEditAdderMode('manual');
+                                          setEditAdderManualValue(adder.amount.toString());
+                                          setEditAdderDropdownValue('');
+                                          setEditAdderDialogOpen(true);
+                                        }}
+                                      >
+                                        <Edit className="w-3 h-3" />
+                                      </Button>
+                                    )}
+                                    {subPaymentOverrides[adder.adderName] !== undefined && (
+                                      <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-6 w-6 p-0 text-destructive"
+                                        onClick={() => {
+                                          setSubPaymentOverrides(prev => {
+                                            const copy = { ...prev };
+                                            delete copy[adder.adderName];
+                                            return copy;
+                                          });
+                                        }}
+                                      >
+                                        <Trash2 className="w-3 h-3" />
+                                      </Button>
+                                    )}
+                                  </div>
+                                </div>
                               </div>
-                              <div className="flex items-center gap-2">
-                                <span className={adder.amount === 0 ? 'text-muted-foreground' : 'font-medium'}>
-                                  ${adder.amount.toLocaleString()}
-                                </span>
-                                {adder.rateCategory !== 'Non-billable' && (
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    className="h-6 w-6 p-0"
-                                    onClick={() => {
-                                      const newAmount = prompt(`Enter amount for ${adder.adderName}:`, adder.amount.toString());
-                                      if (newAmount !== null) {
-                                        setSubPaymentOverrides(prev => ({
-                                          ...prev,
-                                          [adder.adderName]: parseFloat(newAmount) || 0
-                                        }));
-                                      }
-                                    }}
-                                  >
-                                    <Edit className="w-3 h-3" />
-                                  </Button>
-                                )}
-                                {subPaymentOverrides[adder.adderName] !== undefined && (
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    className="h-6 w-6 p-0 text-destructive"
-                                    onClick={() => {
-                                      setSubPaymentOverrides(prev => {
-                                        const copy = { ...prev };
-                                        delete copy[adder.adderName];
-                                        return copy;
-                                      });
-                                    }}
-                                  >
-                                    <Trash2 className="w-3 h-3" />
-                                  </Button>
-                                )}
-                              </div>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                         
                         {/* Total */}
@@ -1346,6 +1472,96 @@ export default function AccountingDetail() {
               }
             }}>
               Add Adder
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Adder Dialog - with dropdown or manual input options */}
+      <Dialog open={editAdderDialogOpen} onOpenChange={(open) => {
+        setEditAdderDialogOpen(open);
+        if (!open) {
+          setEditingAdder(null);
+          setEditAdderMode('manual');
+          setEditAdderDropdownValue('');
+          setEditAdderManualValue('');
+        }
+      }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Adder: {editingAdder?.name}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            {/* Mode Toggle */}
+            <div className="flex gap-2">
+              <Button 
+                variant={editAdderMode === 'dropdown' ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => setEditAdderMode('dropdown')}
+                className="flex-1"
+              >
+                Select from Rates
+              </Button>
+              <Button 
+                variant={editAdderMode === 'manual' ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => setEditAdderMode('manual')}
+                className="flex-1"
+              >
+                Enter Manually
+              </Button>
+            </div>
+            
+            {editAdderMode === 'dropdown' ? (
+              <div className="space-y-2">
+                <Label>Select Rate from Subcontractor</Label>
+                <Select value={editAdderDropdownValue} onValueChange={setEditAdderDropdownValue}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Choose a rate..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {rateOptions.map((opt, idx) => (
+                      <SelectItem key={idx} value={opt.rate.toString()}>
+                        {opt.category}: {opt.label} - ${opt.rate.toLocaleString()}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {editAdderDropdownValue && (
+                  <p className="text-sm text-muted-foreground">
+                    Selected: ${parseFloat(editAdderDropdownValue).toLocaleString()}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <Label>Amount ($)</Label>
+                <Input
+                  type="number"
+                  value={editAdderManualValue}
+                  onChange={(e) => setEditAdderManualValue(e.target.value)}
+                  placeholder="Enter amount..."
+                />
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditAdderDialogOpen(false)}>Cancel</Button>
+            <Button onClick={() => {
+              if (editingAdder) {
+                const amount = editAdderMode === 'dropdown' 
+                  ? parseFloat(editAdderDropdownValue) || 0
+                  : parseFloat(editAdderManualValue) || 0;
+                  
+                setSubPaymentOverrides(prev => ({
+                  ...prev,
+                  [editingAdder.name]: amount
+                }));
+                setEditAdderDialogOpen(false);
+                setEditingAdder(null);
+              }
+            }}>
+              Save
             </Button>
           </DialogFooter>
         </DialogContent>

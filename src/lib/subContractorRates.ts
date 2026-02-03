@@ -122,11 +122,42 @@ function findMatchingRate(
   return null;
 }
 
+// Get extra input requirements for adders
+export function getAdderExtraInputType(adderName: string): { type: 'feet' | 'miles' | 'quantity' | null; label: string } {
+  const normalized = normalizeAdderName(adderName);
+  
+  // Trenching requires feet
+  if (normalized.includes('trench')) {
+    return { type: 'feet', label: 'Feet' };
+  }
+  
+  // Travel requires miles to determine tier
+  if (normalized.includes('travel')) {
+    return { type: 'miles', label: 'Miles' };
+  }
+  
+  // Additional batteries may need quantity
+  if (normalized.includes('additional battery') || normalized.includes('extra battery')) {
+    return { type: 'quantity', label: 'Qty' };
+  }
+  
+  return { type: null, label: '' };
+}
+
+// Get travel tier based on miles
+export function getTravelTier(miles: number): 'tier_1_75_124_miles' | 'tier_2_125_199_miles' | 'tier_3_200_plus_miles' | null {
+  if (miles >= 200) return 'tier_3_200_plus_miles';
+  if (miles >= 125) return 'tier_2_125_199_miles';
+  if (miles >= 75) return 'tier_1_75_124_miles';
+  return null;
+}
+
 export function calculateSubcontractorPayment(
   projectAdders: string[],
   subcontractorRates: SubcontractorRates,
   panelCount: number,
-  systemSizeKw: number
+  systemSizeKw: number,
+  extraInputs?: Record<string, number>
 ): { mainRate: number; matchedAdders: MatchedAdder[]; total: number } {
   const systemSizeWatts = systemSizeKw * 1000;
   
@@ -159,6 +190,7 @@ export function calculateSubcontractorPayment(
     }
     
     const match = findMatchingRate(adderName, subcontractorRates);
+    const extraInput = extraInputs?.[adderName];
     
     if (match) {
       let amount = 0;
@@ -174,8 +206,9 @@ export function calculateSubcontractorPayment(
           amount = match.rate * systemSizeWatts;
           break;
         case 'per_ft':
-          // For per-foot rates, we default to a reasonable estimate (50ft) if not specified
-          amount = match.rate * 50;
+          // Use extra input for feet if provided, otherwise default to 50
+          const feet = extraInput || 50;
+          amount = match.rate * feet;
           break;
       }
       

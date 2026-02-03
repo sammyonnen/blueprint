@@ -46,6 +46,7 @@ interface ProjectWithCustomer {
   system_size: number | null;
   contract_value: number | null;
   cost_ppw_base: number | null;
+  net_ppw: number | null;
   sold_date: string | null;
   sales_rep_name: string | null;
   assigned_subcontractor_id: string | null;
@@ -133,6 +134,7 @@ export default function Accounting() {
           system_size,
           contract_value,
           cost_ppw_base,
+          net_ppw,
           sold_date,
           sales_rep_name,
           assigned_subcontractor_id,
@@ -168,6 +170,7 @@ export default function Accounting() {
         system_size: p.system_size,
         contract_value: p.contract_value,
         cost_ppw_base: p.cost_ppw_base,
+        net_ppw: p.net_ppw,
         sold_date: p.sold_date,
         sales_rep_name: p.sales_rep_name,
         assigned_subcontractor_id: p.assigned_subcontractor_id,
@@ -196,9 +199,9 @@ export default function Accounting() {
     }
   };
 
-  // Calculate commissions due (M1 owed)
+  // Calculate commissions due (M1 owed) - only projects with status "Owed"
   const getCommissionsDue = () => {
-    const dueItems: { customerName: string; repName: string; amount: number; projectId: string }[] = [];
+    const dueItems: { customerName: string; repName: string; amount: number; projectId: string; status: string }[] = [];
     const installScheduledIndex = INSTALL_STATUSES.indexOf('INSTALL SCHEDULED');
     
     projects.forEach(p => {
@@ -207,6 +210,7 @@ export default function Accounting() {
       if (m1Paid) return;
       
       const currentInstallIndex = INSTALL_STATUSES.indexOf(p.install_status || '');
+      // Only include if status is "Owed" (past install scheduled)
       if (currentInstallIndex >= installScheduledIndex && currentInstallIndex !== -1) {
         // Get redline for this rep
         const rep = salesReps.find(r => r.name?.toLowerCase() === p.sales_rep_name?.toLowerCase());
@@ -216,7 +220,8 @@ export default function Accounting() {
           redline = org?.redline || 0;
         }
         
-        const netPpw = p.cost_ppw_base || 0;
+        // Use net_ppw for commission calculations
+        const netPpw = (p as { net_ppw?: number }).net_ppw || 0;
         const systemSize = p.system_size || 0;
         const totalCommission = (netPpw - redline) * systemSize * 1000;
         const m1Amount = totalCommission * 0.8;
@@ -226,7 +231,8 @@ export default function Accounting() {
             customerName: `${p.customer?.first_name} ${p.customer?.last_name}`,
             repName: p.sales_rep_name || 'Unknown',
             amount: m1Amount,
-            projectId: p.id
+            projectId: p.id,
+            status: 'Owed'
           });
         }
       }
