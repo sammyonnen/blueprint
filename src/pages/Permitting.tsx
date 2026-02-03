@@ -422,17 +422,34 @@ export default function Permitting() {
           <TabsContent value="pipeline" className="space-y-4">
             <Card>
               <CardHeader>
-                <CardTitle>Permitting Pipeline</CardTitle>
-                <CardDescription>
-                  Projects organized by permitting milestone
-                </CardDescription>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <CardTitle>Permitting Pipeline</CardTitle>
+                    <CardDescription>
+                      Projects organized by permitting milestone
+                    </CardDescription>
+                  </div>
+                  <div className="relative max-w-sm">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Search by customer name..."
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      className="pl-9"
+                    />
+                  </div>
+                </div>
               </CardHeader>
               <CardContent className="space-y-6">
                 {PERMITTING_STATUS_SEQUENCE.map(status => (
                   <PermittingTableSection 
                     key={status} 
                     status={status} 
-                    projectList={projects}
+                    projectList={projects.filter(p => {
+                      if (!search) return true;
+                      const name = `${p.customer?.first_name} ${p.customer?.last_name}`.toLowerCase();
+                      return name.includes(search.toLowerCase());
+                    })}
                   />
                 ))}
                 {projects.length === 0 && (
