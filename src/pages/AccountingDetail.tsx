@@ -249,11 +249,12 @@ export default function AccountingDetail() {
       if (customerError) throw customerError;
       setCustomer(customerData);
 
-      // Fetch all subcontractors
+      // Fetch only actual subcontractors (not partners) for assignment dropdown
       const { data: subsData } = await supabase
         .from('subcontractors')
         .select('*')
         .eq('is_active', true)
+        .or('subcontractor_type.eq.subcontractor,subcontractor_type.is.null')
         .order('company_name');
       
       setSubcontractors(subsData || []);

@@ -1148,6 +1148,7 @@ export type Database = {
       }
       subcontractors: {
         Row: {
+          adder_rates: Json | null
           company_name: string
           contact_name: string | null
           created_at: string | null
@@ -1156,8 +1157,10 @@ export type Database = {
           is_active: boolean | null
           phone: string | null
           service_area: string | null
+          subcontractor_type: string | null
         }
         Insert: {
+          adder_rates?: Json | null
           company_name: string
           contact_name?: string | null
           created_at?: string | null
@@ -1166,8 +1169,10 @@ export type Database = {
           is_active?: boolean | null
           phone?: string | null
           service_area?: string | null
+          subcontractor_type?: string | null
         }
         Update: {
+          adder_rates?: Json | null
           company_name?: string
           contact_name?: string | null
           created_at?: string | null
@@ -1176,6 +1181,7 @@ export type Database = {
           is_active?: boolean | null
           phone?: string | null
           service_area?: string | null
+          subcontractor_type?: string | null
         }
         Relationships: []
       }
