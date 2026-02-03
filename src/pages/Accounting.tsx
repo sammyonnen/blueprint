@@ -41,6 +41,7 @@ interface ProjectWithCustomer {
   state: string | null;
   system_size: number | null;
   contract_value: number | null;
+  sold_date: string | null;
   customer: {
     id: string;
     first_name: string;
@@ -76,7 +77,7 @@ export default function Accounting() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const { data: projectsData, error: projectsError } = await supabase
+const { data: projectsData, error: projectsError } = await supabase
         .from('projects')
         .select(`
           id,
@@ -87,13 +88,15 @@ export default function Accounting() {
           state,
           system_size,
           contract_value,
+          sold_date,
           customer:customers(id, first_name, last_name, address)
         `)
-        .eq('deal_status', 'Active');
+        .eq('deal_status', 'Active')
+        .order('sold_date', { ascending: false, nullsFirst: false });
 
       if (projectsError) throw projectsError;
 
-      // Transform and filter projects with valid customers
+// Transform and filter projects with valid customers
       const transformed = (projectsData || []).map(p => ({
         id: p.id,
         finance_type: p.finance_type,
@@ -103,6 +106,7 @@ export default function Accounting() {
         state: p.state,
         system_size: p.system_size,
         contract_value: p.contract_value,
+        sold_date: p.sold_date,
         customer: Array.isArray(p.customer) ? p.customer[0] : p.customer
       })).filter(p => p.customer);
 

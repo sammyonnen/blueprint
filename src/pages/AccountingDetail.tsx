@@ -422,6 +422,54 @@ export default function AccountingDetail() {
       console.error('Error assigning subcontractor:', error);
       toast({ title: "Error assigning subcontractor", variant: "destructive" });
     } finally {
+    setSubmitting(false);
+    }
+  };
+
+  // Mark commission milestone as paid
+  const handleMarkCommissionPaid = async (milestone: 'M1' | 'M2', amount: number) => {
+    if (!project) return;
+    setSubmitting(true);
+    
+    try {
+      const milestoneRecord = `Commission ${milestone}`;
+      
+      // Check if payment record exists
+      const existingPayment = payments.find(p => p.milestone === milestoneRecord);
+      
+      if (existingPayment) {
+        // Update existing record
+        const { error } = await supabase
+          .from('project_payments')
+          .update({ 
+            payment_status: 'paid', 
+            paid_date: new Date().toISOString().split('T')[0],
+            commission_owed: amount
+          })
+          .eq('id', existingPayment.id);
+
+        if (error) throw error;
+      } else {
+        // Create new payment record
+        const { error } = await supabase
+          .from('project_payments')
+          .insert({
+            project_id: project.id,
+            milestone: milestoneRecord,
+            payment_status: 'paid',
+            paid_date: new Date().toISOString().split('T')[0],
+            commission_owed: amount
+          });
+
+        if (error) throw error;
+      }
+
+      toast({ title: `${milestone} marked as paid` });
+      fetchData();
+    } catch (error) {
+      console.error('Error marking commission paid:', error);
+      toast({ title: "Error updating payment", variant: "destructive" });
+    } finally {
       setSubmitting(false);
     }
   };
@@ -433,9 +481,19 @@ export default function AccountingDetail() {
     return 0;
   };
 
-  // Calculate commission using the formula:
-  // M1 (80%): ((net_ppw - redline) * system_size) * 0.8
-  // M2 (20%): ((net_ppw - redline) * system_size) * 0.2
+// Calculate commission using the formula:
+  // M1 (80%): ((net_ppw - redline) * system_size * 1000) * 0.8
+  // M2 (20%): ((net_ppw - redline) * system_size * 1000) * 0.2
+  // 
+  // M1 Status Logic:
+  //   - "Pending Install" when install_status is before "Ready for Inspection"
+  //   - "Owed" when install_status has passed "Install Scheduled"
+  //   - "Paid" when marked manually as paid
+  //
+  // M2 Status Logic:
+  //   - "Pending PTO" when install_status is before "Pending Funding"
+  //   - "Due" when install_status has passed "Pending PTO"
+  //   - "Paid" when marked manually as paid
   const calculateCommissionStatus = () => {
     const netPpw = project?.net_ppw || 0;
     const redline = getEffectiveRedline();
@@ -446,27 +504,44 @@ export default function AccountingDetail() {
     const m1Amount = totalCommission * 0.8;
     const m2Amount = totalCommission * 0.2;
 
-    // Check install status for M1
-    const installComplete = project?.install_status === 'COMPLETE' || 
-                           project?.install_status?.includes('PTO') ||
-                           project?.install_status?.includes('PENDING PTO');
-    
-    // Check PTO for M2
-    const ptoComplete = project?.permitting_status === 'PTO Granted' ||
-                        project?.funding_milestone?.includes('Complete') ||
-                        project?.funding_milestone?.includes('M3');
-
     // Find existing payment records
     const m1Payment = payments.find(p => p.milestone === 'Commission M1');
     const m2Payment = payments.find(p => p.milestone === 'Commission M2');
 
-    const m1Status = m1Payment?.payment_status === 'paid' ? 'Paid' :
-                     installComplete ? 'Owed' : 'Pending Install';
+    // Get current install status index for comparisons
+    const currentInstallIndex = INSTALL_STATUSES.indexOf(project?.install_status || '');
     
-    const m2Status = m2Payment?.payment_status === 'paid' ? 'Paid' :
-                     ptoComplete ? 'Owed' : 'Pending PTO';
+    // M1 thresholds based on install status
+    // "Ready for Inspection" index = 11, "Install Scheduled" index = 9
+    const readyForInspectionIndex = INSTALL_STATUSES.indexOf('READY FOR INSPECTION');
+    const installScheduledIndex = INSTALL_STATUSES.indexOf('INSTALL SCHEDULED');
+    
+    // M2 thresholds 
+    // "Pending Funding (M3)" index = 21, "Pending PTO" index = 20
+    const pendingFundingIndex = INSTALL_STATUSES.indexOf('PENDING FUNDING (M3)');
+    const pendingPTOIndex = INSTALL_STATUSES.indexOf('PENDING PTO');
 
-    return { m1Amount, m2Amount, m1Status, m2Status, totalCommission };
+    // M1 status determination
+    let m1Status: string;
+    if (m1Payment?.payment_status === 'paid') {
+      m1Status = 'Paid';
+    } else if (currentInstallIndex >= installScheduledIndex && currentInstallIndex !== -1) {
+      m1Status = 'Owed';
+    } else {
+      m1Status = 'Pending Install';
+    }
+    
+    // M2 status determination
+    let m2Status: string;
+    if (m2Payment?.payment_status === 'paid') {
+      m2Status = 'Paid';
+    } else if (currentInstallIndex >= pendingPTOIndex && currentInstallIndex !== -1) {
+      m2Status = 'Due';
+    } else {
+      m2Status = 'Pending PTO';
+    }
+
+    return { m1Amount, m2Amount, m1Status, m2Status, totalCommission, m1Payment, m2Payment };
   };
 
   // Calculate subcontractor payment status
@@ -481,12 +556,20 @@ export default function AccountingDetail() {
     return { status: 'Pending PTO', amount: totalOwed };
   };
 
-  // Parse adders from JSON
-  const parseAdders = (): Adder[] => {
+// Parse adders from JSON - handles both array of objects and array of strings
+  const parseAdders = (): string[] => {
     if (!project?.adders) return [];
     try {
       if (Array.isArray(project.adders)) {
-        return project.adders as Adder[];
+        // If it's an array of strings, return as-is
+        // If it's an array of objects with name/title, extract those
+        return project.adders.map((adder: unknown) => {
+          if (typeof adder === 'string') return adder;
+          if (typeof adder === 'object' && adder !== null) {
+            return (adder as Adder).name || (adder as Adder).title || 'Unknown Adder';
+          }
+          return 'Unknown Adder';
+        });
       }
       return [];
     } catch {
@@ -682,23 +765,18 @@ export default function AccountingDetail() {
                   </div>
                 </div>
 
-                {/* Adders Section */}
+{/* Adders Section */}
                 {adders.length > 0 && (
                   <>
                     <Separator className="my-4" />
                     <div>
                       <h4 className="text-sm font-medium text-muted-foreground mb-2">Adders</h4>
-                      <div className="space-y-2">
-                        {adders.map((adder, idx) => (
-                          <div key={idx} className="flex items-center justify-between py-1 px-2 rounded bg-muted/50">
-                            <span className="text-sm">{adder.name || adder.title || `Adder ${idx + 1}`}</span>
-                            <span className="text-sm font-medium">${(adder.amount || adder.price || 0).toLocaleString()}</span>
+                      <div className="space-y-1">
+                        {adders.map((adderName, idx) => (
+                          <div key={idx} className="flex items-center py-1 px-2 rounded bg-muted/50">
+                            <span className="text-sm">{idx + 1}. {adderName}</span>
                           </div>
                         ))}
-                        <div className="flex items-center justify-between pt-2 border-t">
-                          <span className="text-sm font-medium">Total Adders</span>
-                          <span className="font-bold">${project.adders_total?.toLocaleString() || '0'}</span>
-                        </div>
                       </div>
                     </div>
                   </>
@@ -735,7 +813,7 @@ export default function AccountingDetail() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {/* M1 - 80% at Install */}
                   <div className="p-4 rounded-lg border bg-card">
                     <div className="flex items-center justify-between mb-2">
@@ -754,7 +832,19 @@ export default function AccountingDetail() {
                       </Badge>
                     </div>
                     <p className="text-2xl font-bold">${commissions?.m1Amount?.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) || '0.00'}</p>
-                    <p className="text-xs text-muted-foreground mt-1">Due at Install Complete</p>
+                    <p className="text-xs text-muted-foreground mt-1">Due when past Install Scheduled</p>
+                    {commissions?.m1Status !== 'Paid' && (
+                      <Button 
+                        size="sm" 
+                        variant="outline" 
+                        className="w-full mt-3"
+                        onClick={() => handleMarkCommissionPaid('M1', commissions?.m1Amount || 0)}
+                        disabled={submitting}
+                      >
+                        <CheckCircle2 className="w-3 h-3 mr-1" />
+                        Mark as Paid
+                      </Button>
+                    )}
                   </div>
 
                   {/* M2 - 20% at PTO */}
@@ -765,17 +855,29 @@ export default function AccountingDetail() {
                         variant="outline" 
                         className={
                           commissions?.m2Status === 'Paid' ? statusColors.paid :
-                          commissions?.m2Status === 'Owed' ? statusColors.owed : statusColors.pending
+                          commissions?.m2Status === 'Due' ? statusColors.owed : statusColors.pending
                         }
                       >
                         {commissions?.m2Status === 'Paid' && <CheckCircle2 className="w-3 h-3 mr-1" />}
-                        {commissions?.m2Status === 'Owed' && <AlertCircle className="w-3 h-3 mr-1" />}
+                        {commissions?.m2Status === 'Due' && <AlertCircle className="w-3 h-3 mr-1" />}
                         {commissions?.m2Status === 'Pending PTO' && <Clock className="w-3 h-3 mr-1" />}
                         {commissions?.m2Status || 'N/A'}
                       </Badge>
                     </div>
                     <p className="text-2xl font-bold">${commissions?.m2Amount?.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) || '0.00'}</p>
-                    <p className="text-xs text-muted-foreground mt-1">Due at PTO (Permission to Operate)</p>
+                    <p className="text-xs text-muted-foreground mt-1">Due when past Pending PTO</p>
+                    {commissions?.m2Status !== 'Paid' && (
+                      <Button 
+                        size="sm" 
+                        variant="outline" 
+                        className="w-full mt-3"
+                        onClick={() => handleMarkCommissionPaid('M2', commissions?.m2Amount || 0)}
+                        disabled={submitting}
+                      >
+                        <CheckCircle2 className="w-3 h-3 mr-1" />
+                        Mark as Paid
+                      </Button>
+                    )}
                   </div>
                 </div>
               </CardContent>
