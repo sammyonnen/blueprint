@@ -508,12 +508,10 @@ export default function CustomerRecord() {
     if (!selectedProjectId || !newProjectType) return;
 
     try {
-      const updateData: Record<string, unknown> = { type: newProjectType };
-      if (newProjectType === 'subcontract' && newSubcontractorId) {
-        updateData.assigned_subcontractor_id = newSubcontractorId;
-      } else if (newProjectType !== 'subcontract') {
-        updateData.assigned_subcontractor_id = null;
-      }
+      const updateData: Record<string, unknown> = { 
+        type: newProjectType,
+        assigned_subcontractor_id: newSubcontractorId || null
+      };
 
       const { error } = await supabase
         .from('projects')
@@ -970,12 +968,10 @@ export default function CustomerRecord() {
                           <p className="text-sm text-muted-foreground">System Size</p>
                           <p className="font-medium">{selectedProject.system_size} kW</p>
                         </div>
-                        {selectedProject.type === 'subcontract' && (
-                          <div className="sm:col-span-3">
-                            <p className="text-sm text-muted-foreground">Assigned Subcontractor</p>
-                            <p className="font-medium">{getSubcontractorName(selectedProject.assigned_subcontractor_id) || 'Not assigned'}</p>
-                          </div>
-                        )}
+                        <div className="sm:col-span-3">
+                          <p className="text-sm text-muted-foreground">Assigned Subcontractor</p>
+                          <p className="font-medium">{getSubcontractorName(selectedProject.assigned_subcontractor_id) || 'Not assigned'}</p>
+                        </div>
                       </CardContent>
                     </Card>
 
@@ -1593,19 +1589,18 @@ export default function CustomerRecord() {
                 </SelectContent>
               </Select>
             </div>
-            {newProjectType === 'subcontract' && (
-              <div className="space-y-2">
-                <Label>Assign Subcontractor</Label>
-                <Select value={newSubcontractorId} onValueChange={setNewSubcontractorId}>
-                  <SelectTrigger><SelectValue placeholder="Select subcontractor..." /></SelectTrigger>
-                  <SelectContent>
-                    {subcontractors.map(sub => (
-                      <SelectItem key={sub.id} value={sub.id}>{sub.company_name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
+            <div className="space-y-2">
+              <Label>Assign Subcontractor</Label>
+              <Select value={newSubcontractorId} onValueChange={setNewSubcontractorId}>
+                <SelectTrigger><SelectValue placeholder="Select subcontractor (optional)" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">None</SelectItem>
+                  {subcontractors.map(sub => (
+                    <SelectItem key={sub.id} value={sub.id}>{sub.company_name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
             <div className="flex justify-end gap-3">
               <Button variant="outline" onClick={() => setProjectTypeDialogOpen(false)}>Cancel</Button>
               <Button className="gradient-valoa text-primary-foreground" onClick={handleUpdateProjectType}>Save</Button>
