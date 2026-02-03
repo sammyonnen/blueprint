@@ -1124,12 +1124,15 @@ export default function AccountingDetail() {
           </DialogHeader>
           <div className="py-4">
             <Label className="mb-2 block">Select Subcontractor</Label>
-            <Select value={selectedSubId} onValueChange={setSelectedSubId}>
+            <Select 
+              value={selectedSubId || "__none__"} 
+              onValueChange={(val) => setSelectedSubId(val === "__none__" ? "" : val)}
+            >
               <SelectTrigger>
                 <SelectValue placeholder="Select a subcontractor" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">None</SelectItem>
+                <SelectItem value="__none__">None</SelectItem>
                 {subcontractors.map(sub => (
                   <SelectItem key={sub.id} value={sub.id}>{sub.company_name}</SelectItem>
                 ))}
