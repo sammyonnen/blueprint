@@ -13,25 +13,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { ProjectProgress } from "@/components/projects/ProjectProgress";
 import { AddInstallDialog } from "@/components/installs/AddInstallDialog";
+import { ScheduleEventDialog } from "@/components/installs/ScheduleEventDialog";
 import { CollapsibleSection } from "@/components/shared/CollapsibleSection";
 import { 
   Search, 
@@ -44,8 +28,8 @@ import { format, differenceInDays } from "date-fns";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/useAuth";
 import { ACTIVE_PROJECT_CUTOFF_DATE } from "@/lib/projectFilters";
+import type { Json } from "@/integrations/supabase/types";
 
 const EVENT_TYPES = [
   "Site Survey",
@@ -117,29 +101,19 @@ interface Subcontractor {
   id: string;
   company_name: string;
   is_active: boolean | null;
+  adder_rates: Json | null;
 }
 
 export default function Installs() {
-  const { user } = useAuth();
   const [search, setSearch] = useState("");
   const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false);
   const [addInstallOpen, setAddInstallOpen] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
   
   // Data
   const [projects, setProjects] = useState<Project[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [subcontractors, setSubcontractors] = useState<Subcontractor[]>([]);
-
-  // Schedule Event form state
-  const [selectedCustomerId, setSelectedCustomerId] = useState("");
-  const [eventType, setEventType] = useState("");
-  const [startDateTime, setStartDateTime] = useState("");
-  const [endDateTime, setEndDateTime] = useState("");
-  const [inspectionRequired, setInspectionRequired] = useState("");
-  const [selectedSubcontractorId, setSelectedSubcontractorId] = useState("");
-  const [notes, setNotes] = useState("");
 
   useEffect(() => {
     fetchData();
@@ -186,10 +160,10 @@ export default function Installs() {
       if (customersError) throw customersError;
       setCustomers(customersData || []);
 
-      // Fetch subcontractors
+      // Fetch subcontractors with adder_rates
       const { data: subsData, error: subsError } = await supabase
         .from('subcontractors')
-        .select('id, company_name, is_active')
+        .select('id, company_name, is_active, adder_rates')
         .eq('is_active', true);
 
       if (subsError) throw subsError;
@@ -205,83 +179,6 @@ export default function Installs() {
     if (daysStored !== null) return daysStored;
     if (!lastChange) return 0;
     return differenceInDays(new Date(), new Date(lastChange));
-  };
-
-  const handleScheduleEvent = async (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    if (!selectedCustomerId || !eventType || !startDateTime || !endDateTime) {
-      toast.error("Please fill in all required fields");
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      const customer = customers.find(c => c.id === selectedCustomerId);
-      const project = projects.find(p => p.customer_id === selectedCustomerId);
-      
-      if (!customer) {
-        toast.error("Customer not found");
-        return;
-      }
-
-      // Create the event in the database
-      if (project) {
-        const { error: eventError } = await supabase
-          .from('project_events')
-          .insert({
-            project_id: project.id,
-            event_type: eventType.toLowerCase().replace(' ', '_'),
-            scheduled_start: new Date(startDateTime).toISOString(),
-            scheduled_end: new Date(endDateTime).toISOString(),
-            inspection_required: inspectionRequired === 'yes',
-            subcontractor_id: selectedSubcontractorId || null,
-            notes: notes || null,
-            created_by_id: user?.id
-          });
-
-        if (eventError) throw eventError;
-      }
-
-      // Send to Zapier webhook
-      const webhookUrl = 'https://hooks.zapier.com/hooks/catch/20977365/uqzvg1p/';
-      const subcontractor = subcontractors.find(s => s.id === selectedSubcontractorId);
-      
-      await fetch(webhookUrl, {
-        method: 'POST',
-        body: JSON.stringify({
-          customer_name: `${customer.first_name} ${customer.last_name}`,
-          customer_address: `${customer.address}${customer.city ? `, ${customer.city}` : ''}${customer.state ? `, ${customer.state}` : ''} ${customer.zip || ''}`,
-          customer_phone: customer.phone,
-          event_type: eventType,
-          start_date: startDateTime,
-          end_date: endDateTime,
-          inspection_required: inspectionRequired === 'yes',
-          subcontractor: subcontractor?.company_name || 'Valoa Crew',
-          notes: notes
-        }),
-        mode: 'no-cors'
-      });
-
-      toast.success("Event scheduled successfully!");
-      setScheduleDialogOpen(false);
-      resetForm();
-      fetchData();
-    } catch (error: any) {
-      toast.error('Error scheduling event: ' + error.message);
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const resetForm = () => {
-    setSelectedCustomerId("");
-    setEventType("");
-    setStartDateTime("");
-    setEndDateTime("");
-    setInspectionRequired("");
-    setSelectedSubcontractorId("");
-    setNotes("");
   };
 
   // Filter projects by search
@@ -312,7 +209,7 @@ export default function Installs() {
     return days > 7;
   });
 
-  const selectedCustomer = customers.find(c => c.id === selectedCustomerId);
+  
 
   // Status-based table section
   const StatusTableSection = ({ 
@@ -419,127 +316,18 @@ export default function Installs() {
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-3">
-            <Dialog open={scheduleDialogOpen} onOpenChange={setScheduleDialogOpen}>
-              <DialogTrigger asChild>
-                <Button variant="outline">
-                  <Calendar className="w-4 h-4 mr-2" />
-                  Schedule Event
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="max-w-md">
-                <DialogHeader>
-                  <DialogTitle>Schedule Event</DialogTitle>
-                  <DialogDescription>
-                    Schedule a site survey, install, or other event
-                  </DialogDescription>
-                </DialogHeader>
-                <form onSubmit={handleScheduleEvent} className="space-y-4">
-                  <div className="space-y-2">
-                    <Label>Customer *</Label>
-                    <Select value={selectedCustomerId} onValueChange={setSelectedCustomerId}>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select customer..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {customers.map(c => (
-                          <SelectItem key={c.id} value={c.id}>
-                            {c.first_name} {c.last_name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  
-                  {selectedCustomer && (
-                    <div className="text-sm text-muted-foreground bg-muted p-3 rounded-lg">
-                      <p>{selectedCustomer.address}</p>
-                      <p>{selectedCustomer.city}, {selectedCustomer.state} {selectedCustomer.zip}</p>
-                    </div>
-                  )}
-
-                  <div className="space-y-2">
-                    <Label>Event Type *</Label>
-                    <Select value={eventType} onValueChange={setEventType}>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select event type..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {EVENT_TYPES.map(type => (
-                          <SelectItem key={type} value={type}>{type}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-2">
-                      <Label>Start *</Label>
-                      <Input
-                        type="datetime-local"
-                        value={startDateTime}
-                        onChange={(e) => setStartDateTime(e.target.value)}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>End *</Label>
-                      <Input
-                        type="datetime-local"
-                        value={endDateTime}
-                        onChange={(e) => setEndDateTime(e.target.value)}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label>Inspection Required?</Label>
-                    <Select value={inspectionRequired} onValueChange={setInspectionRequired}>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="yes">Yes</SelectItem>
-                        <SelectItem value="no">No</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label>Assign Subcontractor</Label>
-                    <Select value={selectedSubcontractorId} onValueChange={setSelectedSubcontractorId}>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Valoa Crew (default)" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="">Valoa Crew</SelectItem>
-                        {subcontractors.map(sub => (
-                          <SelectItem key={sub.id} value={sub.id}>{sub.company_name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label>Notes</Label>
-                    <Textarea
-                      value={notes}
-                      onChange={(e) => setNotes(e.target.value)}
-                      placeholder="Any additional notes..."
-                      rows={3}
-                    />
-                  </div>
-
-                  <div className="flex justify-end gap-3 pt-4">
-                    <Button type="button" variant="outline" onClick={() => setScheduleDialogOpen(false)}>
-                      Cancel
-                    </Button>
-                    <Button type="submit" className="gradient-valoa text-primary-foreground" disabled={submitting}>
-                      {submitting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                      Schedule
-                    </Button>
-                  </div>
-                </form>
-              </DialogContent>
-            </Dialog>
+            <Button variant="outline" onClick={() => setScheduleDialogOpen(true)}>
+              <Calendar className="w-4 h-4 mr-2" />
+              Schedule Event
+            </Button>
+            
+            <ScheduleEventDialog 
+              open={scheduleDialogOpen} 
+              onOpenChange={setScheduleDialogOpen} 
+              onSuccess={fetchData}
+              customers={customers}
+              subcontractors={subcontractors}
+            />
 
             <AddInstallDialog open={addInstallOpen} onOpenChange={setAddInstallOpen} onSuccess={fetchData} customers={customers} />
             <Button className="gradient-valoa text-primary-foreground" onClick={() => setAddInstallOpen(true)}>
