@@ -11,13 +11,17 @@ import {
   Sun,
   Calculator,
   LogOut,
-  BarChart3
+  BarChart3,
+  Calendar,
+  FolderOpen,
+  FileCheck
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 
-const navigation = [
+// Internal navigation for regular staff
+const internalNavigation = [
   { name: "Dashboard", path: "/", icon: LayoutDashboard, roles: null },
   { name: "Sales", path: "/sales", icon: TrendingUp, roles: null },
   { name: "Installs", path: "/installs", icon: Wrench, roles: null },
@@ -30,13 +34,29 @@ const navigation = [
   { name: "Admin", path: "/admin", icon: Settings, roles: ['admin'] as const },
 ];
 
-export function Sidebar() {
-  const { hasAnyRole, isAdmin, signOut, profile } = useAuth();
+// Subcontractor portal navigation
+const subcontractorNavigation = [
+  { name: "Dashboard", path: "/portal/subcontractor", icon: LayoutDashboard },
+  { name: "Projects", path: "/portal/subcontractor?tab=projects", icon: FolderOpen },
+  { name: "Calendar", path: "/portal/subcontractor?tab=calendar", icon: Calendar },
+  { name: "Proposals", path: "/portal/subcontractor?tab=proposals", icon: FileCheck },
+];
 
-  const visibleNav = navigation.filter(item => {
-    if (!item.roles) return true;
-    return isAdmin() || hasAnyRole(item.roles as any);
-  });
+export function Sidebar() {
+  const { hasRole, hasAnyRole, isAdmin, signOut, profile } = useAuth();
+
+  // Check if user is a subcontractor (and not also an admin)
+  const isSubcontractor = hasRole('subcontractor') && !isAdmin();
+
+  // Use appropriate navigation based on user type
+  const navigation = isSubcontractor ? subcontractorNavigation : internalNavigation;
+
+  const visibleNav = isSubcontractor 
+    ? subcontractorNavigation 
+    : internalNavigation.filter(item => {
+        if (!item.roles) return true;
+        return isAdmin() || hasAnyRole(item.roles as any);
+      });
 
   return (
     <aside className="hidden lg:flex fixed left-0 top-0 h-screen w-64 bg-sidebar border-r border-sidebar-border flex-col">
@@ -47,7 +67,9 @@ export function Sidebar() {
             <Sun className="w-6 h-6 text-primary-foreground" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-foreground tracking-tight">Blueprint</h1>
+            <h1 className="text-xl font-bold text-foreground tracking-tight">
+              {isSubcontractor ? "Contractor Portal" : "Blueprint"}
+            </h1>
             <p className="text-xs text-muted-foreground">by Valoa</p>
           </div>
         </div>
@@ -90,7 +112,9 @@ export function Sidebar() {
           Sign Out
         </Button>
         <div className="px-4 py-3 rounded-lg bg-sidebar-accent">
-          <p className="text-xs text-muted-foreground">Solar energy, simplified.</p>
+          <p className="text-xs text-muted-foreground">
+            {isSubcontractor ? "Your partner portal" : "Solar energy, simplified."}
+          </p>
         </div>
       </div>
     </aside>

@@ -1,13 +1,15 @@
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { useAuth, AppRole } from "@/hooks/useAuth";
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
   requiredRoles?: AppRole[];
+  allowSubcontractor?: boolean;
 }
 
-export function ProtectedRoute({ children, requiredRoles }: ProtectedRouteProps) {
-  const { user, loading, hasAnyRole, isAdmin } = useAuth();
+export function ProtectedRoute({ children, requiredRoles, allowSubcontractor = false }: ProtectedRouteProps) {
+  const { user, loading, hasRole, hasAnyRole, isAdmin } = useAuth();
+  const location = useLocation();
 
   if (loading) {
     return (
@@ -19,6 +21,16 @@ export function ProtectedRoute({ children, requiredRoles }: ProtectedRouteProps)
 
   if (!user) {
     return <Navigate to="/auth" replace />;
+  }
+
+  // Subcontractors should be redirected to their portal for internal pages
+  const isSubcontractor = hasRole('subcontractor');
+  const isOnPortalRoute = location.pathname.startsWith('/portal/subcontractor');
+  
+  // If user is a subcontractor (and ONLY a subcontractor, not also an admin)
+  // and this route doesn't allow subcontractors, redirect to portal
+  if (isSubcontractor && !isAdmin() && !allowSubcontractor && !isOnPortalRoute) {
+    return <Navigate to="/portal/subcontractor" replace />;
   }
 
   // If specific roles are required, check access
