@@ -161,34 +161,36 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
   }
 
   return (
-    <div className="p-4 md:p-6 space-y-4">
+    <div className="p-3 md:p-6 space-y-4 max-w-full overflow-hidden">
       <h2 className="text-xl md:text-2xl font-bold text-foreground">Projects</h2>
 
       {/* Search */}
-      <div className="relative">
+      <div className="relative w-full">
         <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
         <Input
-          placeholder="Search by name, address, or city..."
+          placeholder="Search..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          className="pl-10"
+          className="pl-10 w-full"
         />
       </div>
 
-      {/* Event Type Tabs */}
-      <Tabs value={activeEventType} onValueChange={setActiveEventType} className="w-full">
-        <TabsList className="w-full overflow-x-auto flex-nowrap justify-start h-auto p-1 bg-muted/50">
-          {EVENT_TYPES.map((type) => (
-            <TabsTrigger 
-              key={type} 
-              value={type}
-              className="flex-shrink-0 data-[state=active]:bg-valoa-orange data-[state=active]:text-white"
-            >
-              {type}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
+      {/* Event Type Tabs - Mobile Scrollable */}
+      <div className="w-full -mx-3 px-3 overflow-x-auto scrollbar-hide">
+        <Tabs value={activeEventType} onValueChange={setActiveEventType} className="w-max min-w-full">
+          <TabsList className="inline-flex h-9 gap-1 bg-muted/50 p-1">
+            {EVENT_TYPES.map((type) => (
+              <TabsTrigger 
+                key={type} 
+                value={type}
+                className="whitespace-nowrap px-3 text-xs md:text-sm data-[state=active]:bg-valoa-orange data-[state=active]:text-white"
+              >
+                {type}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+      </div>
 
       {/* Project List */}
       <div className="space-y-3">
@@ -202,72 +204,65 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
           filteredProjects.map((project) => (
             <Card 
               key={project.id}
-              className="cursor-pointer hover:border-valoa-orange/50 transition-colors"
+              className="cursor-pointer hover:border-valoa-orange/50 transition-colors overflow-hidden"
               onClick={() => setSelectedProjectId(project.id)}
             >
-              <CardContent className="p-4">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex-1 min-w-0 space-y-2">
+              <CardContent className="p-3 md:p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex-1 min-w-0 space-y-1.5">
                     {/* Customer Name */}
-                    <p className="font-semibold text-foreground">
+                    <p className="font-semibold text-foreground text-sm md:text-base truncate">
                       {project.customers.first_name} {project.customers.last_name}
                     </p>
 
                     {/* Address */}
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <div className="flex items-center gap-1.5 text-xs md:text-sm text-muted-foreground">
                       <MapPin className="w-3 h-3 flex-shrink-0" />
                       <span className="truncate">
-                        {project.address}, {project.city}, {project.state}
+                        {project.address}, {project.city}
                       </span>
                     </div>
 
-                    {/* Equipment Row */}
-                    <div className="flex flex-wrap items-center gap-2 text-xs">
-                      {project.panel_name && project.panel_count && (
-                        <Badge variant="outline" className="gap-1">
-                          <Zap className="w-3 h-3" />
-                          {project.panel_count}x {project.panel_name}
+                    {/* Equipment Row - Simplified for mobile */}
+                    <div className="flex flex-wrap items-center gap-1 text-xs">
+                      {project.system_size && (
+                        <Badge variant="outline" className="gap-1 text-xs px-1.5 py-0">
+                          <Zap className="w-2.5 h-2.5" />
+                          {project.system_size}kW
                         </Badge>
                       )}
-                      {project.inverter_name && (
-                        <Badge variant="outline" className="gap-1">
-                          <Package className="w-3 h-3" />
-                          {project.inverter_count || 1}x {project.inverter_name}
+                      {project.panel_count && (
+                        <Badge variant="outline" className="text-xs px-1.5 py-0">
+                          {project.panel_count} panels
                         </Badge>
                       )}
                       {getBatteryInfo(project.adders) && (
-                        <Badge variant="outline" className="gap-1 border-valoa-teal text-valoa-teal">
-                          <Battery className="w-3 h-3" />
-                          {getBatteryInfo(project.adders)}
+                        <Badge variant="outline" className="gap-1 border-valoa-teal text-valoa-teal text-xs px-1.5 py-0">
+                          <Battery className="w-2.5 h-2.5" />
+                          Battery
                         </Badge>
                       )}
                     </div>
 
-                    {/* Billable Adders */}
-                    {getBillableAdders(project.adders).length > 0 && (
-                      <div className="flex flex-wrap gap-1">
-                        {getBillableAdders(project.adders).map((adder, idx) => (
-                          <Badge key={idx} variant="secondary" className="text-xs">
-                            {adder}
-                          </Badge>
-                        ))}
-                      </div>
-                    )}
-
                     {/* Event Types */}
-                    <div className="flex flex-wrap gap-1 pt-1">
-                      {project.events.map((event) => (
+                    <div className="flex flex-wrap gap-1">
+                      {project.events.slice(0, 3).map((event) => (
                         <Badge 
                           key={event.id} 
-                          className={`${EVENT_TYPE_COLORS[event.event_type] || 'bg-muted'} text-xs`}
+                          className={`${EVENT_TYPE_COLORS[event.event_type] || 'bg-muted'} text-xs px-1.5 py-0`}
                         >
                           {event.event_type}
                         </Badge>
                       ))}
+                      {project.events.length > 3 && (
+                        <Badge variant="secondary" className="text-xs px-1.5 py-0">
+                          +{project.events.length - 3}
+                        </Badge>
+                      )}
                     </div>
                   </div>
 
-                  <ChevronRight className="w-5 h-5 text-muted-foreground flex-shrink-0 mt-1" />
+                  <ChevronRight className="w-4 h-4 text-muted-foreground flex-shrink-0 mt-1" />
                 </div>
               </CardContent>
             </Card>

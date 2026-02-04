@@ -1,0 +1,712 @@
+import { useState, useEffect } from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Loader2, Search, Plus, Trash2, DollarSign } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { useAuth } from "@/hooks/useAuth";
+import { 
+  calculateSubcontractorPayment, 
+  SubcontractorRates 
+} from "@/lib/subContractorRates";
+import type { Json } from "@/integrations/supabase/types";
+
+interface Customer {
+  id: string;
+  first_name: string;
+  last_name: string;
+  address: string;
+  city: string | null;
+  state: string | null;
+  zip: string | null;
+  phone: string | null;
+  email: string | null;
+}
+
+interface Project {
+  id: string;
+  customer_id: string;
+  system_size: number | null;
+  panel_count: number | null;
+  panel_name: string | null;
+  inverter_name: string | null;
+  inverter_count: number | null;
+  adders: Json | null;
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  zip: string | null;
+}
+
+interface Subcontractor {
+  id: string;
+  company_name: string;
+  is_active: boolean | null;
+  adder_rates: Json | null;
+}
+
+interface ScheduleEventDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSuccess: () => void;
+  customers: Customer[];
+  subcontractors: Subcontractor[];
+}
+
+interface LineItem {
+  name: string;
+  amount: number;
+  rateType: string;
+}
+
+const EVENT_TYPES = [
+  "Service",
+  "Site Survey",
+  "Install",
+  "Inspection",
+  "Correction"
+];
+
+export function ScheduleEventDialog({ 
+  open, 
+  onOpenChange, 
+  onSuccess, 
+  customers,
+  subcontractors 
+}: ScheduleEventDialogProps) {
+  const { user } = useAuth();
+  const [submitting, setSubmitting] = useState(false);
+  const [customerSearch, setCustomerSearch] = useState("");
+  
+  // Form state
+  const [selectedCustomerId, setSelectedCustomerId] = useState("");
+  const [startDateTime, setStartDateTime] = useState("");
+  const [endDateTime, setEndDateTime] = useState("");
+  const [eventType, setEventType] = useState("");
+  const [isInternal, setIsInternal] = useState(true);
+  const [selectedSubcontractorId, setSelectedSubcontractorId] = useState("");
+  const [notes, setNotes] = useState("");
+  
+  // Project and proposal data
+  const [project, setProject] = useState<Project | null>(null);
+  const [loadingProject, setLoadingProject] = useState(false);
+  
+  // Adders management
+  const [selectedAdders, setSelectedAdders] = useState<string[]>([]);
+  const [customAdders, setCustomAdders] = useState<{ name: string; amount: number }[]>([]);
+  const [newAdderName, setNewAdderName] = useState("");
+  const [newAdderAmount, setNewAdderAmount] = useState("");
+  
+  // Calculated payment
+  const [lineItems, setLineItems] = useState<LineItem[]>([]);
+  const [totalAmount, setTotalAmount] = useState(0);
+
+  const filteredCustomers = customers.filter(c => {
+    if (!customerSearch) return true;
+    const searchLower = customerSearch.toLowerCase();
+    return (
+      c.first_name.toLowerCase().includes(searchLower) ||
+      c.last_name.toLowerCase().includes(searchLower) ||
+      c.address.toLowerCase().includes(searchLower) ||
+      c.city?.toLowerCase().includes(searchLower)
+    );
+  });
+
+  const selectedCustomer = customers.find(c => c.id === selectedCustomerId);
+  const selectedSubcontractor = subcontractors.find(s => s.id === selectedSubcontractorId);
+
+  // Fetch project when customer is selected
+  useEffect(() => {
+    if (selectedCustomerId) {
+      fetchProject();
+    } else {
+      setProject(null);
+      setSelectedAdders([]);
+    }
+  }, [selectedCustomerId]);
+
+  // Recalculate payment when relevant fields change
+  useEffect(() => {
+    if (!isInternal && selectedSubcontractor && project) {
+      calculatePayment();
+    } else {
+      setLineItems([]);
+      setTotalAmount(0);
+    }
+  }, [isInternal, selectedSubcontractorId, selectedAdders, customAdders, project]);
+
+  const fetchProject = async () => {
+    setLoadingProject(true);
+    try {
+      const { data, error } = await supabase
+        .from('projects')
+        .select(`
+          id,
+          customer_id,
+          system_size,
+          panel_count,
+          panel_name,
+          inverter_name,
+          inverter_count,
+          adders,
+          address,
+          city,
+          state,
+          zip
+        `)
+        .eq('customer_id', selectedCustomerId)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (error) throw error;
+      
+      if (data) {
+        setProject(data);
+        // Pre-populate adders from project
+        if (data.adders && Array.isArray(data.adders)) {
+          const adderNames = (data.adders as any[]).map(a => a.name);
+          setSelectedAdders(adderNames);
+        }
+      } else {
+        setProject(null);
+      }
+    } catch (error) {
+      console.error('Error fetching project:', error);
+    } finally {
+      setLoadingProject(false);
+    }
+  };
+
+  const calculatePayment = () => {
+    if (!selectedSubcontractor || !project) {
+      setLineItems([]);
+      setTotalAmount(0);
+      return;
+    }
+
+    const rates = selectedSubcontractor.adder_rates as SubcontractorRates | null;
+    if (!rates) {
+      // No rates configured for subcontractor
+      setLineItems([]);
+      setTotalAmount(0);
+      return;
+    }
+
+    const panelCount = project.panel_count || 0;
+    const systemSize = project.system_size || 0;
+
+    const result = calculateSubcontractorPayment(
+      selectedAdders,
+      rates,
+      panelCount,
+      systemSize
+    );
+
+    const items: LineItem[] = [];
+    
+    // Add main rate
+    if (result.mainRate > 0) {
+      items.push({
+        name: 'Base Install Rate',
+        amount: result.mainRate,
+        rateType: `${panelCount} panels`
+      });
+    }
+
+    // Add matched adders
+    for (const adder of result.matchedAdders) {
+      if (adder.amount > 0) {
+        items.push({
+          name: adder.adderName,
+          amount: adder.amount,
+          rateType: adder.matchedRate || 'matched'
+        });
+      }
+    }
+
+    // Add custom adders
+    for (const custom of customAdders) {
+      items.push({
+        name: custom.name,
+        amount: custom.amount,
+        rateType: 'custom'
+      });
+    }
+
+    const customTotal = customAdders.reduce((sum, a) => sum + a.amount, 0);
+    setLineItems(items);
+    setTotalAmount(result.total + customTotal);
+  };
+
+  const handleAddCustomAdder = () => {
+    if (!newAdderName || !newAdderAmount) return;
+    setCustomAdders(prev => [...prev, { 
+      name: newAdderName, 
+      amount: parseFloat(newAdderAmount) 
+    }]);
+    setNewAdderName("");
+    setNewAdderAmount("");
+  };
+
+  const handleRemoveCustomAdder = (index: number) => {
+    setCustomAdders(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const toggleAdder = (adderName: string) => {
+    setSelectedAdders(prev => 
+      prev.includes(adderName)
+        ? prev.filter(a => a !== adderName)
+        : [...prev, adderName]
+    );
+  };
+
+  const resetForm = () => {
+    setSelectedCustomerId("");
+    setStartDateTime("");
+    setEndDateTime("");
+    setEventType("");
+    setIsInternal(true);
+    setSelectedSubcontractorId("");
+    setNotes("");
+    setProject(null);
+    setSelectedAdders([]);
+    setCustomAdders([]);
+    setNewAdderName("");
+    setNewAdderAmount("");
+    setLineItems([]);
+    setTotalAmount(0);
+    setCustomerSearch("");
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!selectedCustomerId || !eventType || !startDateTime || !endDateTime) {
+      toast.error("Please fill in all required fields");
+      return;
+    }
+
+    if (!isInternal && !selectedSubcontractorId) {
+      toast.error("Please select a subcontractor for external events");
+      return;
+    }
+
+    if (!project) {
+      toast.error("No project found for this customer");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      // Create the event in the database
+      const { data: eventData, error: eventError } = await supabase
+        .from('project_events')
+        .insert({
+          project_id: project.id,
+          event_type: eventType,
+          scheduled_start: new Date(startDateTime).toISOString(),
+          scheduled_end: new Date(endDateTime).toISOString(),
+          assigned_subcontractor_company_id: isInternal ? null : selectedSubcontractorId,
+          notes: notes || null,
+          created_by_id: user?.id
+        })
+        .select('id')
+        .single();
+
+      if (eventError) throw eventError;
+
+      // If external subcontractor, create a proposal
+      if (!isInternal && selectedSubcontractorId && totalAmount > 0) {
+        const { error: proposalError } = await supabase
+          .from('pay_proposals')
+          .insert({
+            project_id: project.id,
+            assigned_subcontractor_company_id: selectedSubcontractorId,
+            proposed_amount: totalAmount,
+            effective_event_id: eventData.id,
+            line_items: lineItems.map(item => ({
+              name: item.name,
+              amount: item.amount,
+              rateType: item.rateType
+            })),
+            status: 'Proposed',
+            created_by: user?.id
+          });
+
+        if (proposalError) throw proposalError;
+      }
+
+      // Send to Zapier webhook
+      const webhookUrl = 'https://hooks.zapier.com/hooks/catch/20977365/uqzvg1p/';
+      
+      await fetch(webhookUrl, {
+        method: 'POST',
+        body: JSON.stringify({
+          customer_name: `${selectedCustomer?.first_name} ${selectedCustomer?.last_name}`,
+          customer_address: `${project.address || selectedCustomer?.address}, ${project.city || selectedCustomer?.city}, ${project.state || selectedCustomer?.state} ${project.zip || selectedCustomer?.zip}`,
+          customer_phone: selectedCustomer?.phone,
+          event_type: eventType,
+          start_date: startDateTime,
+          end_date: endDateTime,
+          subcontractor: isInternal ? 'Valoa Crew (Internal)' : selectedSubcontractor?.company_name,
+          notes: notes,
+          proposal_amount: isInternal ? null : totalAmount
+        }),
+        mode: 'no-cors'
+      });
+
+      toast.success("Event scheduled" + (!isInternal ? " and proposal created!" : "!"));
+      resetForm();
+      onOpenChange(false);
+      onSuccess();
+    } catch (error: any) {
+      console.error('Error scheduling event:', error);
+      toast.error('Error scheduling event: ' + error.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Get project adders for display
+  const projectAdders = project?.adders && Array.isArray(project.adders) 
+    ? (project.adders as any[]).map(a => ({ name: a.name, price: a.price || 0 }))
+    : [];
+
+  // Get subcontractor available adders
+  const subcontractorAdderOptions = selectedSubcontractor?.adder_rates 
+    ? Object.entries(selectedSubcontractor.adder_rates as Record<string, any>)
+        .flatMap(([category, rates]) => {
+          if (typeof rates === 'object' && rates !== null) {
+            return Object.entries(rates as Record<string, number | null>)
+              .filter(([_, value]) => value !== null)
+              .map(([key, value]) => ({
+                name: key.replace(/_/g, ' '),
+                category,
+                rate: value as number
+              }));
+          }
+          return [];
+        })
+    : [];
+
+  return (
+    <Dialog open={open} onOpenChange={(open) => { if (!open) resetForm(); onOpenChange(open); }}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-hidden flex flex-col">
+        <DialogHeader>
+          <DialogTitle>Schedule Event</DialogTitle>
+          <DialogDescription>
+            Schedule a site survey, install, or other event. External events generate proposals.
+          </DialogDescription>
+        </DialogHeader>
+
+        <ScrollArea className="flex-1 pr-4">
+          <form onSubmit={handleSubmit} className="space-y-6 pb-4">
+            {/* Customer Selection */}
+            <div className="space-y-2">
+              <Label>Customer *</Label>
+              <div className="relative mb-2">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search customers..."
+                  value={customerSearch}
+                  onChange={(e) => setCustomerSearch(e.target.value)}
+                  className="pl-9"
+                />
+              </div>
+              <Select value={selectedCustomerId} onValueChange={setSelectedCustomerId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select customer..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {filteredCustomers.slice(0, 50).map(c => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.first_name} {c.last_name} - {c.address}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Customer/Project Info */}
+            {selectedCustomer && (
+              <div className="p-3 rounded-lg bg-muted text-sm space-y-2">
+                <p className="font-medium">{selectedCustomer.first_name} {selectedCustomer.last_name}</p>
+                <p className="text-muted-foreground">
+                  {project?.address || selectedCustomer.address}, {project?.city || selectedCustomer.city}, {project?.state || selectedCustomer.state} {project?.zip || selectedCustomer.zip}
+                </p>
+                {loadingProject ? (
+                  <p className="text-muted-foreground">Loading project...</p>
+                ) : project ? (
+                  <div className="pt-2 border-t border-border">
+                    <p className="font-medium">Project Details:</p>
+                    <p className="text-muted-foreground">
+                      System: {project.system_size || 0} kW • {project.panel_count || 0} panels
+                    </p>
+                    {project.panel_name && (
+                      <p className="text-muted-foreground">Panels: {project.panel_name}</p>
+                    )}
+                    {project.inverter_name && (
+                      <p className="text-muted-foreground">Inverter: {project.inverter_name}</p>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-valoa-orange">No project found for this customer</p>
+                )}
+              </div>
+            )}
+
+            {/* Event Type & Dates */}
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label>Event Type *</Label>
+                <Select value={eventType} onValueChange={setEventType}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select event type..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {EVENT_TYPES.map(type => (
+                      <SelectItem key={type} value={type}>{type}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <Label>Start Date/Time *</Label>
+                  <Input
+                    type="datetime-local"
+                    value={startDateTime}
+                    onChange={(e) => setStartDateTime(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>End Date/Time *</Label>
+                  <Input
+                    type="datetime-local"
+                    value={endDateTime}
+                    onChange={(e) => setEndDateTime(e.target.value)}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Internal vs External */}
+            <div className="space-y-3">
+              <Label>Assignment Type *</Label>
+              <div className="flex gap-4">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="radio"
+                    checked={isInternal}
+                    onChange={() => {
+                      setIsInternal(true);
+                      setSelectedSubcontractorId("");
+                    }}
+                    className="accent-primary"
+                  />
+                  <span>Internal (Valoa Crew)</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="radio"
+                    checked={!isInternal}
+                    onChange={() => setIsInternal(false)}
+                    className="accent-primary"
+                  />
+                  <span>External (Subcontractor)</span>
+                </label>
+              </div>
+
+              {!isInternal && (
+                <div className="space-y-2">
+                  <Label>Select Subcontractor *</Label>
+                  <Select value={selectedSubcontractorId} onValueChange={setSelectedSubcontractorId}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select subcontractor..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {subcontractors.map(sub => (
+                        <SelectItem key={sub.id} value={sub.id}>
+                          {sub.company_name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+            </div>
+
+            {/* Adders Section - Only for External */}
+            {!isInternal && selectedSubcontractorId && project && (
+              <div className="space-y-4 border rounded-lg p-4">
+                <Label className="text-base font-semibold">Adders & Pricing</Label>
+                
+                {/* Project Adders */}
+                {projectAdders.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-sm text-muted-foreground">Project Adders:</p>
+                    <div className="flex flex-wrap gap-2">
+                      {projectAdders.map((adder, idx) => (
+                        <label key={idx} className="flex items-center gap-2">
+                          <Checkbox
+                            checked={selectedAdders.includes(adder.name)}
+                            onCheckedChange={() => toggleAdder(adder.name)}
+                          />
+                          <span className="text-sm">
+                            {adder.name}
+                            {adder.price > 0 && (
+                              <span className="text-muted-foreground"> (${adder.price})</span>
+                            )}
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Additional Adders from Subcontractor Rates */}
+                {subcontractorAdderOptions.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-sm text-muted-foreground">Add from subcontractor rates:</p>
+                    <Select onValueChange={(name) => {
+                      if (!selectedAdders.includes(name)) {
+                        setSelectedAdders(prev => [...prev, name]);
+                      }
+                    }}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Add an adder..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {subcontractorAdderOptions
+                          .filter(opt => !selectedAdders.some(a => a.toLowerCase().includes(opt.name)))
+                          .map((opt, idx) => (
+                            <SelectItem key={idx} value={opt.name}>
+                              {opt.name} - ${opt.rate} ({opt.category})
+                            </SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+
+                {/* Custom Adders */}
+                <div className="space-y-2">
+                  <p className="text-sm text-muted-foreground">Custom adders:</p>
+                  {customAdders.map((adder, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <Badge variant="secondary" className="flex-1">
+                        {adder.name}: ${adder.amount.toFixed(2)}
+                      </Badge>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6"
+                        onClick={() => handleRemoveCustomAdder(idx)}
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </Button>
+                    </div>
+                  ))}
+                  <div className="flex gap-2">
+                    <Input
+                      placeholder="Adder name"
+                      value={newAdderName}
+                      onChange={(e) => setNewAdderName(e.target.value)}
+                      className="flex-1"
+                    />
+                    <Input
+                      type="number"
+                      placeholder="Amount"
+                      value={newAdderAmount}
+                      onChange={(e) => setNewAdderAmount(e.target.value)}
+                      className="w-24"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={handleAddCustomAdder}
+                      disabled={!newAdderName || !newAdderAmount}
+                    >
+                      <Plus className="w-4 h-4" />
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Payment Summary */}
+                {lineItems.length > 0 && (
+                  <div className="space-y-2 pt-4 border-t">
+                    <p className="text-sm font-medium flex items-center gap-2">
+                      <DollarSign className="w-4 h-4" />
+                      Expected Payout:
+                    </p>
+                    <div className="space-y-1 text-sm">
+                      {lineItems.map((item, idx) => (
+                        <div key={idx} className="flex justify-between">
+                          <span className="text-muted-foreground">{item.name}</span>
+                          <span>${item.amount.toFixed(2)}</span>
+                        </div>
+                      ))}
+                      <div className="flex justify-between font-bold pt-2 border-t">
+                        <span>Total</span>
+                        <span className="text-valoa-teal">${totalAmount.toFixed(2)}</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Notes */}
+            <div className="space-y-2">
+              <Label>Notes</Label>
+              <Textarea
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Any additional notes..."
+                rows={3}
+              />
+            </div>
+
+            {/* Actions */}
+            <div className="flex justify-end gap-3 pt-4">
+              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                Cancel
+              </Button>
+              <Button 
+                type="submit" 
+                className="gradient-valoa text-primary-foreground" 
+                disabled={submitting || !project}
+              >
+                {submitting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                {!isInternal && totalAmount > 0 ? 'Schedule & Create Proposal' : 'Schedule Event'}
+              </Button>
+            </div>
+          </form>
+        </ScrollArea>
+      </DialogContent>
+    </Dialog>
+  );
+}
