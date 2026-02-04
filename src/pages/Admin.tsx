@@ -90,6 +90,7 @@ interface UserWithRoles {
   is_active: boolean;
   created_at: string;
   roles: AppRole[];
+  subcontractor_company_id: string | null;
 }
 
 interface AccessRequest {
@@ -115,6 +116,12 @@ interface RolePermission {
   can_access: boolean;
 }
 
+interface SubcontractorCompany {
+  id: string;
+  company_name: string;
+  is_active: boolean;
+}
+
 export default function Admin() {
   const { toast } = useToast();
   const { user } = useAuth();
@@ -123,12 +130,14 @@ export default function Admin() {
   const [accessRequests, setAccessRequests] = useState<AccessRequest[]>([]);
   const [leadSources, setLeadSources] = useState<LeadSource[]>([]);
   const [rolePermissions, setRolePermissions] = useState<RolePermission[]>([]);
+  const [subcontractorCompanies, setSubcontractorCompanies] = useState<SubcontractorCompany[]>([]);
   const [loading, setLoading] = useState(true);
   
   // Edit user roles dialog
   const [editRolesOpen, setEditRolesOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<UserWithRoles | null>(null);
   const [selectedRoles, setSelectedRoles] = useState<AppRole[]>([]);
+  const [selectedSubcontractorCompanyId, setSelectedSubcontractorCompanyId] = useState<string | null>(null);
   
   // Add lead source dialog
   const [addLeadSourceOpen, setAddLeadSourceOpen] = useState(false);
@@ -139,6 +148,7 @@ export default function Admin() {
   const [selectedRequest, setSelectedRequest] = useState<AccessRequest | null>(null);
   const [approveRoles, setApproveRoles] = useState<AppRole[]>(['sales_rep']);
   const [tempPassword, setTempPassword] = useState("");
+  const [approveSubcontractorCompanyId, setApproveSubcontractorCompanyId] = useState<string | null>(null);
 
   // Add user manually dialog
   const [addUserOpen, setAddUserOpen] = useState(false);
@@ -148,6 +158,7 @@ export default function Admin() {
   const [newUserOffice, setNewUserOffice] = useState("");
   const [newUserPassword, setNewUserPassword] = useState("");
   const [newUserRoles, setNewUserRoles] = useState<AppRole[]>(['sales_rep']);
+  const [newUserSubcontractorCompanyId, setNewUserSubcontractorCompanyId] = useState<string | null>(null);
   const [creatingUser, setCreatingUser] = useState(false);
 
   useEffect(() => {
@@ -180,6 +191,7 @@ export default function Admin() {
         last_name: profile.last_name,
         is_active: profile.is_active ?? true,
         created_at: profile.created_at || new Date().toISOString(),
+        subcontractor_company_id: profile.subcontractor_company_id,
         roles: (rolesData || [])
           .filter(r => r.user_id === profile.id)
           .map(r => r.role)
@@ -216,6 +228,16 @@ export default function Admin() {
       if (!permissionsError && permissionsData) {
         setRolePermissions(permissionsData);
       }
+
+      // Fetch subcontractor companies
+      const { data: subcontractorsData, error: subcontractorsError } = await supabase
+        .from('subcontractors')
+        .select('id, company_name, is_active')
+        .order('company_name');
+
+      if (!subcontractorsError && subcontractorsData) {
+        setSubcontractorCompanies(subcontractorsData);
+      }
     } catch (error) {
       console.error('Error fetching data:', error);
       toast({ title: "Error loading data", variant: "destructive" });
@@ -232,6 +254,7 @@ export default function Admin() {
   const openEditRoles = (user: UserWithRoles) => {
     setSelectedUser(user);
     setSelectedRoles([...user.roles]);
+    setSelectedSubcontractorCompanyId(user.subcontractor_company_id);
     setEditRolesOpen(true);
   };
 
@@ -267,9 +290,29 @@ export default function Admin() {
         if (insertError) throw insertError;
       }
 
-      toast({ title: "Roles updated successfully" });
+      // Update subcontractor company link if user has subcontractor role
+      if (selectedRoles.includes('subcontractor')) {
+        const { error: profileError } = await supabase
+          .from('profiles')
+          .update({ subcontractor_company_id: selectedSubcontractorCompanyId })
+          .eq('id', selectedUser.id);
+
+        if (profileError) {
+          console.error('Error updating subcontractor company:', profileError);
+          toast({ title: "Error linking to company", variant: "destructive" });
+        }
+      } else {
+        // Clear the link if not a subcontractor
+        await supabase
+          .from('profiles')
+          .update({ subcontractor_company_id: null })
+          .eq('id', selectedUser.id);
+      }
+
+      toast({ title: "User updated successfully" });
       setEditRolesOpen(false);
       setSelectedUser(null);
+      setSelectedSubcontractorCompanyId(null);
       fetchData();
     } catch (error) {
       console.error('Error updating roles:', error);
@@ -741,60 +784,79 @@ export default function Admin() {
                         <TableHead>User</TableHead>
                         <TableHead className="hidden md:table-cell">Email</TableHead>
                         <TableHead>Roles</TableHead>
+                        <TableHead className="hidden lg:table-cell">Company</TableHead>
                         <TableHead>Status</TableHead>
-                        <TableHead className="hidden lg:table-cell">Created</TableHead>
+                        <TableHead className="hidden xl:table-cell">Created</TableHead>
                         <TableHead className="text-right">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {filteredUsers.map((user) => (
-                        <TableRow key={user.id}>
-                          <TableCell>
-                            <div>
-                              <p className="font-semibold text-foreground">
-                                {user.first_name} {user.last_name}
-                              </p>
-                              <p className="text-xs text-muted-foreground md:hidden">{user.email}</p>
-                            </div>
-                          </TableCell>
-                          <TableCell className="hidden md:table-cell">{user.email}</TableCell>
-                          <TableCell>
-                            <div className="flex flex-wrap gap-1">
-                              {user.roles.length === 0 ? (
-                                <Badge variant="outline" className="text-muted-foreground">No roles</Badge>
+                      {filteredUsers.map((user) => {
+                        const linkedCompany = user.subcontractor_company_id 
+                          ? subcontractorCompanies.find(c => c.id === user.subcontractor_company_id)
+                          : null;
+                        return (
+                          <TableRow key={user.id}>
+                            <TableCell>
+                              <div>
+                                <p className="font-semibold text-foreground">
+                                  {user.first_name} {user.last_name}
+                                </p>
+                                <p className="text-xs text-muted-foreground md:hidden">{user.email}</p>
+                              </div>
+                            </TableCell>
+                            <TableCell className="hidden md:table-cell">{user.email}</TableCell>
+                            <TableCell>
+                              <div className="flex flex-wrap gap-1">
+                                {user.roles.length === 0 ? (
+                                  <Badge variant="outline" className="text-muted-foreground">No roles</Badge>
+                                ) : (
+                                  <>
+                                    {user.roles.slice(0, 2).map((role) => (
+                                      <Badge key={role} variant="outline" className={roleColors[role]}>
+                                        {roleLabels[role]}
+                                      </Badge>
+                                    ))}
+                                    {user.roles.length > 2 && (
+                                      <Badge variant="outline">+{user.roles.length - 2}</Badge>
+                                    )}
+                                  </>
+                                )}
+                              </div>
+                            </TableCell>
+                            <TableCell className="hidden lg:table-cell">
+                              {linkedCompany ? (
+                                <Badge variant="outline" className="bg-valoa-teal/10 text-valoa-teal border-valoa-teal/30">
+                                  {linkedCompany.company_name}
+                                </Badge>
+                              ) : user.roles.includes('subcontractor') ? (
+                                <Badge variant="outline" className="bg-destructive/10 text-destructive border-destructive/30">
+                                  Not Linked
+                                </Badge>
                               ) : (
-                                <>
-                                  {user.roles.slice(0, 2).map((role) => (
-                                    <Badge key={role} variant="outline" className={roleColors[role]}>
-                                      {roleLabels[role]}
-                                    </Badge>
-                                  ))}
-                                  {user.roles.length > 2 && (
-                                    <Badge variant="outline">+{user.roles.length - 2}</Badge>
-                                  )}
-                                </>
+                                <span className="text-muted-foreground text-xs">—</span>
                               )}
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant={user.is_active ? "default" : "secondary"} className={user.is_active ? "bg-green-600/20 text-green-400 border-green-600/30" : ""}>
-                              {user.is_active ? "Active" : "Inactive"}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="hidden lg:table-cell text-muted-foreground">
-                            {format(new Date(user.created_at), 'MMM d, yyyy')}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <Button variant="outline" size="sm" onClick={() => openEditRoles(user)}>
-                              <Edit className="w-4 h-4 mr-1" />
-                              Edit Roles
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      ))}
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant={user.is_active ? "default" : "secondary"} className={user.is_active ? "bg-green-600/20 text-green-400 border-green-600/30" : ""}>
+                                {user.is_active ? "Active" : "Inactive"}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="hidden xl:table-cell text-muted-foreground">
+                              {format(new Date(user.created_at), 'MMM d, yyyy')}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <Button variant="outline" size="sm" onClick={() => openEditRoles(user)}>
+                                <Edit className="w-4 h-4 mr-1" />
+                                Edit
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
                       {filteredUsers.length === 0 && (
                         <TableRow>
-                          <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                          <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
                             No users found
                           </TableCell>
                         </TableRow>
@@ -1070,36 +1132,62 @@ export default function Admin() {
       <Dialog open={editRolesOpen} onOpenChange={setEditRolesOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Edit User Roles</DialogTitle>
+            <DialogTitle>Edit User</DialogTitle>
             <DialogDescription>
               {selectedUser?.first_name} {selectedUser?.last_name} ({selectedUser?.email})
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-3">
-              {(Object.keys(roleLabels) as AppRole[]).map((role) => (
-                <label 
-                  key={role} 
-                  className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
-                    selectedRoles.includes(role) 
-                      ? 'border-valoa-teal bg-valoa-teal/10' 
-                      : 'border-border hover:bg-secondary/50'
-                  }`}
-                >
-                  <Checkbox 
-                    checked={selectedRoles.includes(role)}
-                    onCheckedChange={() => handleRoleToggle(role)}
-                  />
-                  <span className="text-sm font-medium">{roleLabels[role]}</span>
-                </label>
-              ))}
+            <div>
+              <Label className="mb-2 block">Roles</Label>
+              <div className="grid grid-cols-2 gap-3">
+                {(Object.keys(roleLabels) as AppRole[]).map((role) => (
+                  <label 
+                    key={role} 
+                    className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
+                      selectedRoles.includes(role) 
+                        ? 'border-valoa-teal bg-valoa-teal/10' 
+                        : 'border-border hover:bg-secondary/50'
+                    }`}
+                  >
+                    <Checkbox 
+                      checked={selectedRoles.includes(role)}
+                      onCheckedChange={() => handleRoleToggle(role)}
+                    />
+                    <span className="text-sm font-medium">{roleLabels[role]}</span>
+                  </label>
+                ))}
+              </div>
             </div>
+            
+            {/* Subcontractor company selector - only show when subcontractor role is selected */}
+            {selectedRoles.includes('subcontractor') && (
+              <div className="space-y-2 p-4 rounded-lg border border-valoa-teal/30 bg-valoa-teal/5">
+                <Label>Subcontractor Company</Label>
+                <select
+                  value={selectedSubcontractorCompanyId || ''}
+                  onChange={(e) => setSelectedSubcontractorCompanyId(e.target.value || null)}
+                  className="w-full h-10 px-3 rounded-md border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                >
+                  <option value="">Select a company...</option>
+                  {subcontractorCompanies.map((company) => (
+                    <option key={company.id} value={company.id}>
+                      {company.company_name} {!company.is_active && '(Inactive)'}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-muted-foreground">
+                  Link this user to a subcontractor company to grant portal access.
+                </p>
+              </div>
+            )}
+            
             <div className="flex justify-end gap-3 pt-4">
               <Button variant="outline" onClick={() => setEditRolesOpen(false)}>
                 Cancel
               </Button>
               <Button className="gradient-valoa text-primary-foreground" onClick={handleSaveRoles}>
-                Save Roles
+                Save Changes
               </Button>
             </div>
           </div>
