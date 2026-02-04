@@ -288,9 +288,8 @@ Deno.serve(async (req) => {
     updateData.lead_source = existingAppointment?.lead_source || "IMPACC";
     updateData.customer_id = existingAppointment?.customer_id || null;
 
-    // Handle status - map to appointment status
-    const appointmentStatus = newStatus ?? (existingAppointment?.status || 'scheduled');
-    updateData.status = appointmentStatus.toLowerCase() === 'sold' ? 'completed' : 'scheduled';
+    // Handle status - preserve the actual Monday status for reporting
+    updateData.status = newStatus ?? existingAppointment?.status ?? 'Scheduled';
 
     console.log("Final update data:", JSON.stringify(updateData, null, 2));
 

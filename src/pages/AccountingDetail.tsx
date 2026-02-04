@@ -354,6 +354,22 @@ export default function AccountingDetail() {
         .eq('project_id', projectId);
 
       setPayments(paymentsData || []);
+      
+      // Load saved subcontractor payment overrides from the SubPayment record
+      const subPaymentRecord = paymentsData?.find(p => p.milestone === 'Subcontractor Payment');
+      if (subPaymentRecord?.payment_notes) {
+        try {
+          const savedOverrides = JSON.parse(subPaymentRecord.payment_notes);
+          if (savedOverrides.overrides) {
+            setSubPaymentOverrides(savedOverrides.overrides);
+          }
+          if (savedOverrides.extraInputs) {
+            setAdderExtraInputs(savedOverrides.extraInputs);
+          }
+        } catch {
+          // Invalid JSON, ignore
+        }
+      }
 
     } catch (error) {
       console.error('Error fetching data:', error);
@@ -495,6 +511,55 @@ export default function AccountingDetail() {
     } catch (error) {
       console.error('Error marking commission paid:', error);
       toast({ title: "Error updating payment", variant: "destructive" });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Save subcontractor payment overrides to database
+  const handleSaveSubPaymentOverrides = async () => {
+    if (!project) return;
+    setSubmitting(true);
+    
+    try {
+      const milestoneRecord = 'Subcontractor Payment';
+      const savedData = JSON.stringify({
+        overrides: subPaymentOverrides,
+        extraInputs: adderExtraInputs
+      });
+      
+      // Check if payment record exists
+      const existingPayment = payments.find(p => p.milestone === milestoneRecord);
+      
+      if (existingPayment) {
+        // Update existing record
+        const { error } = await supabase
+          .from('project_payments')
+          .update({ 
+            payment_notes: savedData
+          })
+          .eq('id', existingPayment.id);
+
+        if (error) throw error;
+      } else {
+        // Create new payment record
+        const { error } = await supabase
+          .from('project_payments')
+          .insert({
+            project_id: project.id,
+            milestone: milestoneRecord,
+            payment_status: 'pending',
+            payment_notes: savedData
+          });
+
+        if (error) throw error;
+      }
+
+      toast({ title: "Subcontractor payment saved" });
+      fetchData();
+    } catch (error) {
+      console.error('Error saving subcontractor payment:', error);
+      toast({ title: "Error saving payment", variant: "destructive" });
     } finally {
       setSubmitting(false);
     }
@@ -856,28 +921,11 @@ export default function AccountingDetail() {
                   <DollarSign className="w-5 h-5 text-valoa-gold" />
                   Commission Milestones
                 </CardTitle>
-              <CardDescription>
+                <CardDescription>
                   Formula: (Net $/W − Redline) × System Size × 1000
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="p-3 mb-4 rounded-lg bg-muted/50 text-sm">
-                  <div className="grid grid-cols-3 gap-4">
-                    <div>
-                      <span className="text-muted-foreground">Net $/W:</span>
-                      <span className="ml-2 font-medium">${project.net_ppw?.toFixed(2) || '0.00'}</span>
-                    </div>
-                    <div>
-                      <span className="text-muted-foreground">Redline:</span>
-                      <span className="ml-2 font-medium">${effectiveRedline.toFixed(2)}</span>
-                    </div>
-                    <div>
-                      <span className="text-muted-foreground">System Size:</span>
-                      <span className="ml-2 font-medium">{project.system_size?.toFixed(2) || '0'} kW</span>
-                    </div>
-                  </div>
-                </div>
-
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {/* M1 - 80% at Install */}
                   <div className="p-4 rounded-lg border bg-card">
@@ -1125,12 +1173,22 @@ export default function AccountingDetail() {
                           })}
                         </div>
                         
-                        {/* Total */}
+                        {/* Total and Save */}
                         <div className="flex items-center justify-between pt-3 border-t">
-                          <span className="font-semibold">Total Owed</span>
-                          <span className="text-xl font-bold text-valoa-teal">
-                            ${calculatedSubPayment.total.toLocaleString()}
-                          </span>
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold">Total Owed</span>
+                            <span className="text-xl font-bold text-valoa-teal">
+                              ${calculatedSubPayment.total.toLocaleString()}
+                            </span>
+                          </div>
+                          <Button 
+                            onClick={handleSaveSubPaymentOverrides}
+                            disabled={submitting}
+                            size="sm"
+                          >
+                            {submitting && <Loader2 className="w-3 h-3 mr-1 animate-spin" />}
+                            Save Changes
+                          </Button>
                         </div>
                       </div>
                     ) : (
