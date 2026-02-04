@@ -91,11 +91,13 @@ const NON_BILLABLE_ADDERS = [
   'amp smart - inverter',
 ];
 
-function normalizeAdderName(name: string): string {
+function normalizeAdderName(name: string | null | undefined): string {
+  if (!name) return '';
   return name.toLowerCase().trim();
 }
 
-function isNonBillable(adderName: string): boolean {
+function isNonBillable(adderName: string | null | undefined): boolean {
+  if (!adderName) return true; // Treat undefined/null as non-billable
   const normalized = normalizeAdderName(adderName);
   return NON_BILLABLE_ADDERS.some(nb => normalized.includes(normalizeAdderName(nb)));
 }
