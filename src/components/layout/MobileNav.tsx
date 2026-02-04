@@ -11,13 +11,19 @@ import {
   Settings,
   Sun,
   Menu,
-  BarChart3
+  BarChart3,
+  Calendar,
+  FolderOpen,
+  FileCheck,
+  LogOut
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/hooks/useAuth";
 
-const navigation = [
+// Internal navigation for regular staff
+const internalNavigation = [
   { name: "Dashboard", path: "/", icon: LayoutDashboard },
   { name: "Sales", path: "/sales", icon: TrendingUp },
   { name: "Installs", path: "/installs", icon: Wrench },
@@ -29,8 +35,21 @@ const navigation = [
   { name: "Admin", path: "/admin", icon: Settings },
 ];
 
+// Subcontractor portal navigation
+const subcontractorNavigation = [
+  { name: "Dashboard", path: "/portal/subcontractor", icon: LayoutDashboard },
+  { name: "Projects", path: "/portal/subcontractor?tab=projects", icon: FolderOpen },
+  { name: "Calendar", path: "/portal/subcontractor?tab=calendar", icon: Calendar },
+  { name: "Proposals", path: "/portal/subcontractor?tab=proposals", icon: FileCheck },
+];
+
 export function MobileNav() {
   const [open, setOpen] = useState(false);
+  const { hasRole, isAdmin, signOut, profile } = useAuth();
+
+  // Check if user is a subcontractor (and not also an admin)
+  const isSubcontractor = hasRole('subcontractor') && !isAdmin();
+  const navigation = isSubcontractor ? subcontractorNavigation : internalNavigation;
 
   return (
     <div className="lg:hidden">
@@ -41,7 +60,9 @@ export function MobileNav() {
             <Sun className="w-5 h-5 text-primary-foreground" />
           </div>
           <div>
-            <h1 className="text-lg font-bold text-foreground">Blueprint</h1>
+            <h1 className="text-lg font-bold text-foreground">
+              {isSubcontractor ? "Contractor Portal" : "Blueprint"}
+            </h1>
           </div>
         </div>
 
@@ -58,7 +79,9 @@ export function MobileNav() {
                   <Sun className="w-6 h-6 text-primary-foreground" />
                 </div>
                 <div>
-                  <h1 className="text-xl font-bold text-foreground">Blueprint</h1>
+                  <h1 className="text-xl font-bold text-foreground">
+                    {isSubcontractor ? "Contractor Portal" : "Blueprint"}
+                  </h1>
                   <p className="text-xs text-muted-foreground">by Valoa</p>
                 </div>
               </div>
@@ -79,9 +102,30 @@ export function MobileNav() {
               ))}
             </nav>
 
-            <div className="absolute bottom-4 left-4 right-4">
+            <div className="absolute bottom-4 left-4 right-4 space-y-3">
+              {profile && (
+                <div className="px-4 py-2">
+                  <p className="text-sm font-medium text-foreground">
+                    {profile.first_name} {profile.last_name}
+                  </p>
+                  <p className="text-xs text-muted-foreground">{profile.email}</p>
+                </div>
+              )}
+              <Button 
+                variant="ghost" 
+                className="w-full justify-start text-muted-foreground hover:text-foreground"
+                onClick={() => {
+                  signOut();
+                  setOpen(false);
+                }}
+              >
+                <LogOut className="w-4 h-4 mr-2" />
+                Sign Out
+              </Button>
               <div className="px-4 py-3 rounded-lg bg-sidebar-accent">
-                <p className="text-xs text-muted-foreground">Solar energy, simplified.</p>
+                <p className="text-xs text-muted-foreground">
+                  {isSubcontractor ? "Your partner portal" : "Solar energy, simplified."}
+                </p>
               </div>
             </div>
           </SheetContent>
