@@ -599,7 +599,7 @@ export function ScheduleEventDialog({
                       </SelectTrigger>
                       <SelectContent>
                         {subcontractorAdderOptions
-                          .filter(opt => !selectedAdders.some(a => a.toLowerCase().includes(opt.name)))
+                          .filter(opt => !selectedAdders.some(a => a && opt.name && a.toLowerCase().includes(opt.name.toLowerCase())))
                           .map((opt, idx) => (
                             <SelectItem key={idx} value={opt.name}>
                               {opt.name} - ${opt.rate} ({opt.category})
