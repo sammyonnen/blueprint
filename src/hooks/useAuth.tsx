@@ -21,6 +21,7 @@ interface Profile {
   last_name: string | null;
   office: string | null;
   is_active: boolean;
+  subcontractor_company_id: string | null;
 }
 
 interface AuthContextType {

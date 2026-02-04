@@ -605,6 +605,70 @@ export type Database = {
           },
         ]
       }
+      pay_proposals: {
+        Row: {
+          assigned_subcontractor_company_id: string
+          created_at: string
+          created_by: string | null
+          effective_event_id: string | null
+          id: string
+          line_items: Json | null
+          project_id: string
+          proposed_amount: number
+          rejection_notes: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          assigned_subcontractor_company_id: string
+          created_at?: string
+          created_by?: string | null
+          effective_event_id?: string | null
+          id?: string
+          line_items?: Json | null
+          project_id: string
+          proposed_amount: number
+          rejection_notes?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          assigned_subcontractor_company_id?: string
+          created_at?: string
+          created_by?: string | null
+          effective_event_id?: string | null
+          id?: string
+          line_items?: Json | null
+          project_id?: string
+          proposed_amount?: number
+          rejection_notes?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pay_proposals_assigned_subcontractor_company_id_fkey"
+            columns: ["assigned_subcontractor_company_id"]
+            isOneToOne: false
+            referencedRelation: "subcontractors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pay_proposals_effective_event_id_fkey"
+            columns: ["effective_event_id"]
+            isOneToOne: false
+            referencedRelation: "project_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pay_proposals_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string | null
@@ -614,6 +678,7 @@ export type Database = {
           is_active: boolean | null
           last_name: string | null
           office: string | null
+          subcontractor_company_id: string | null
           updated_at: string | null
         }
         Insert: {
@@ -624,6 +689,7 @@ export type Database = {
           is_active?: boolean | null
           last_name?: string | null
           office?: string | null
+          subcontractor_company_id?: string | null
           updated_at?: string | null
         }
         Update: {
@@ -634,48 +700,79 @@ export type Database = {
           is_active?: boolean | null
           last_name?: string | null
           office?: string | null
+          subcontractor_company_id?: string | null
           updated_at?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "profiles_subcontractor_company_id_fkey"
+            columns: ["subcontractor_company_id"]
+            isOneToOne: false
+            referencedRelation: "subcontractors"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       project_events: {
         Row: {
+          assigned_subcontractor_company_id: string | null
           created_at: string | null
           created_by_id: string | null
           event_type: string
           id: string
           inspection_required: boolean | null
+          inspection_result: string | null
           notes: string | null
+          photos_uploaded_at: string | null
           project_id: string
           scheduled_end: string
           scheduled_start: string
+          status: string | null
+          status_updated_at: string | null
           subcontractor_id: string | null
         }
         Insert: {
+          assigned_subcontractor_company_id?: string | null
           created_at?: string | null
           created_by_id?: string | null
           event_type: string
           id?: string
           inspection_required?: boolean | null
+          inspection_result?: string | null
           notes?: string | null
+          photos_uploaded_at?: string | null
           project_id: string
           scheduled_end: string
           scheduled_start: string
+          status?: string | null
+          status_updated_at?: string | null
           subcontractor_id?: string | null
         }
         Update: {
+          assigned_subcontractor_company_id?: string | null
           created_at?: string | null
           created_by_id?: string | null
           event_type?: string
           id?: string
           inspection_required?: boolean | null
+          inspection_result?: string | null
           notes?: string | null
+          photos_uploaded_at?: string | null
           project_id?: string
           scheduled_end?: string
           scheduled_start?: string
+          status?: string | null
+          status_updated_at?: string | null
           subcontractor_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "project_events_assigned_subcontractor_company_id_fkey"
+            columns: ["assigned_subcontractor_company_id"]
+            isOneToOne: false
+            referencedRelation: "subcontractors"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "project_events_project_id_fkey"
             columns: ["project_id"]
@@ -688,6 +785,47 @@ export type Database = {
             columns: ["subcontractor_id"]
             isOneToOne: false
             referencedRelation: "subcontractors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      project_messages: {
+        Row: {
+          author_id: string | null
+          author_type: string
+          content: string
+          created_at: string
+          id: string
+          is_visible_to_subcontractor: boolean
+          project_id: string
+          updated_at: string
+        }
+        Insert: {
+          author_id?: string | null
+          author_type?: string
+          content: string
+          created_at?: string
+          id?: string
+          is_visible_to_subcontractor?: boolean
+          project_id: string
+          updated_at?: string
+        }
+        Update: {
+          author_id?: string | null
+          author_type?: string
+          content?: string
+          created_at?: string
+          id?: string
+          is_visible_to_subcontractor?: boolean
+          project_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_messages_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
             referencedColumns: ["id"]
           },
         ]
@@ -1156,6 +1294,7 @@ export type Database = {
           id: string
           is_active: boolean | null
           phone: string | null
+          primary_email: string | null
           service_area: string | null
           subcontractor_type: string | null
         }
@@ -1168,6 +1307,7 @@ export type Database = {
           id?: string
           is_active?: boolean | null
           phone?: string | null
+          primary_email?: string | null
           service_area?: string | null
           subcontractor_type?: string | null
         }
@@ -1180,6 +1320,7 @@ export type Database = {
           id?: string
           is_active?: boolean | null
           phone?: string | null
+          primary_email?: string | null
           service_area?: string | null
           subcontractor_type?: string | null
         }
@@ -1212,6 +1353,7 @@ export type Database = {
     }
     Functions: {
       get_user_office: { Args: never; Returns: string }
+      get_user_subcontractor_company_id: { Args: never; Returns: string }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -1222,6 +1364,7 @@ export type Database = {
       is_accounting_or_admin: { Args: never; Returns: boolean }
       is_admin: { Args: never; Returns: boolean }
       is_sales_or_admin: { Args: never; Returns: boolean }
+      is_subcontractor: { Args: never; Returns: boolean }
     }
     Enums: {
       app_role:
