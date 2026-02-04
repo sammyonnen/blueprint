@@ -18,6 +18,7 @@ import ProjectDetail from "./pages/ProjectDetail";
 import CustomerRecord from "./pages/CustomerRecord";
 import CustomerPortal from "./pages/CustomerPortal";
 import SalesRepPortal from "./pages/SalesRepPortal";
+import SubcontractorPortal from "./pages/SubcontractorPortal";
 import UserProfile from "./pages/UserProfile";
 import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
@@ -57,6 +58,7 @@ const App = () => (
               {/* Portal Routes */}
               <Route path="/customer-portal" element={<CustomerPortal />} />
               <Route path="/sales-portal" element={<SalesRepPortal />} />
+              <Route path="/portal/subcontractor" element={<SubcontractorPortal />} />
               
               <Route path="*" element={<NotFound />} />
             </Routes>

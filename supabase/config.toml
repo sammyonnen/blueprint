@@ -2,3 +2,9 @@ project_id = "ujxofjtfqsdpdbgqmfcq"
 
 [functions.import-csv]
 verify_jwt = false
+
+[functions.subcontractor-file-upload]
+verify_jwt = false
+
+[functions.subcontractor-notify]
+verify_jwt = false
