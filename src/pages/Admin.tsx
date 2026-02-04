@@ -78,7 +78,8 @@ const pageLabels: Record<string, string> = {
   accounting: 'Accounting',
   subcontractors: 'Subcontractors',
   marketing: 'Marketing',
-  admin: 'Admin'
+  admin: 'Admin',
+  subcontractor_portal: 'Subcontractor Portal'
 };
 
 interface UserWithRoles {
