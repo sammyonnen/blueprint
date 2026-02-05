@@ -218,8 +218,18 @@ export function ScheduleEventDialog({
     const panelCount = project.panel_count || 0;
     const systemSize = project.system_size || 0;
 
+    // Get billable project adders (from the contract)
+    const billableProjectAdders = project.adders && Array.isArray(project.adders) 
+      ? (project.adders as any[])
+          .map(a => typeof a === 'string' ? a : (a.name || a.title || ''))
+          .filter(name => name && !isAdderNonBillable(name))
+      : [];
+
+    // Combine billable project adders with any additionally selected adders
+    const allAdders = [...new Set([...billableProjectAdders, ...selectedAdders])];
+
     const result = calculateSubcontractorPayment(
-      selectedAdders,
+      allAdders,
       rates,
       panelCount,
       systemSize
@@ -236,7 +246,7 @@ export function ScheduleEventDialog({
       });
     }
 
-    // Add matched adders
+    // Add matched adders (only those with amounts > 0)
     for (const adder of result.matchedAdders) {
       if (adder.amount > 0) {
         items.push({

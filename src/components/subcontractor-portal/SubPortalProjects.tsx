@@ -3,14 +3,20 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Checkbox } from "@/components/ui/checkbox";
+import { 
+  Collapsible, 
+  CollapsibleContent, 
+  CollapsibleTrigger 
+} from "@/components/ui/collapsible";
 import { 
   Search, 
   ChevronRight,
+  ChevronDown,
   MapPin,
   Zap,
   Battery,
-  Package
+  Filter
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SubPortalProjectDetail } from "./SubPortalProjectDetail";
@@ -38,7 +44,7 @@ interface Project {
   events: any[];
 }
 
-const EVENT_TYPES = ['All', 'Install', 'Site Survey', 'Service', 'Correction', 'Inspection'];
+const EVENT_TYPES = ['Install', 'Site Survey', 'Service', 'Correction', 'Inspection'];
 const EVENT_TYPE_COLORS: Record<string, string> = {
   'Install': 'bg-valoa-teal text-white',
   'Site Survey': 'bg-valoa-gold text-black',
@@ -51,7 +57,8 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
   const [loading, setLoading] = useState(true);
   const [projects, setProjects] = useState<Project[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
-  const [activeEventType, setActiveEventType] = useState("All");
+  const [selectedEventTypes, setSelectedEventTypes] = useState<string[]>([]);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -108,11 +115,19 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
       project.address?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       project.city?.toLowerCase().includes(searchTerm.toLowerCase());
 
-    const matchesEventType = activeEventType === 'All' || 
-      project.events.some(e => e.event_type === activeEventType);
+    const matchesEventType = selectedEventTypes.length === 0 || 
+      project.events.some(e => selectedEventTypes.includes(e.event_type));
 
     return matchesSearch && matchesEventType;
   });
+
+  const toggleEventType = (type: string) => {
+    setSelectedEventTypes(prev => 
+      prev.includes(type) 
+        ? prev.filter(t => t !== type)
+        : [...prev, type]
+    );
+  };
 
   // Extract batteries from adders
   const getBatteryInfo = (adders: Json | null): string | null => {
@@ -175,22 +190,51 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
         />
       </div>
 
-      {/* Event Type Tabs - Mobile Scrollable */}
-      <div className="w-full overflow-x-auto scrollbar-hide -mx-3 px-3">
-        <Tabs value={activeEventType} onValueChange={setActiveEventType} className="min-w-0">
-          <TabsList className="inline-flex h-9 gap-1 bg-muted/50 p-1 w-auto">
-            {EVENT_TYPES.map((type) => (
-              <TabsTrigger 
-                key={type} 
-                value={type}
-                className="whitespace-nowrap px-2 md:px-3 text-xs data-[state=active]:bg-valoa-orange data-[state=active]:text-white flex-shrink-0"
-              >
-                {type}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-      </div>
+      {/* Collapsible Filters */}
+      <Collapsible open={filtersOpen} onOpenChange={setFiltersOpen}>
+        <CollapsibleTrigger asChild>
+          <Button variant="outline" size="sm" className="w-full justify-between">
+            <div className="flex items-center gap-2">
+              <Filter className="w-4 h-4" />
+              <span>Filters</span>
+              {selectedEventTypes.length > 0 && (
+                <Badge variant="secondary" className="text-xs">
+                  {selectedEventTypes.length}
+                </Badge>
+              )}
+            </div>
+            <ChevronDown className={`w-4 h-4 transition-transform ${filtersOpen ? 'rotate-180' : ''}`} />
+          </Button>
+        </CollapsibleTrigger>
+        <CollapsibleContent className="pt-3">
+          <Card>
+            <CardContent className="p-3">
+              <p className="text-xs font-medium text-muted-foreground mb-2">Event Types</p>
+              <div className="flex flex-wrap gap-2">
+                {EVENT_TYPES.map((type) => (
+                  <label key={type} className="flex items-center gap-1.5 cursor-pointer">
+                    <Checkbox 
+                      checked={selectedEventTypes.includes(type)}
+                      onCheckedChange={() => toggleEventType(type)}
+                    />
+                    <span className="text-xs">{type}</span>
+                  </label>
+                ))}
+              </div>
+              {selectedEventTypes.length > 0 && (
+                <Button 
+                  variant="ghost" 
+                  size="sm" 
+                  className="mt-2 h-7 text-xs"
+                  onClick={() => setSelectedEventTypes([])}
+                >
+                  Clear filters
+                </Button>
+              )}
+            </CardContent>
+          </Card>
+        </CollapsibleContent>
+      </Collapsible>
 
       {/* Project List */}
       <div className="space-y-3">
