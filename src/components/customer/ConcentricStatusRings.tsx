@@ -10,6 +10,7 @@ interface ConcentricStatusRingsProps {
   onUpdateInstall?: () => void;
   onUpdatePermitting?: () => void;
   onUpdateFunding?: () => void;
+  compact?: boolean;
 }
 
 // Valoa brand colors
@@ -30,7 +31,8 @@ export function ConcentricStatusRings({
   fundingStatus,
   onUpdateInstall,
   onUpdatePermitting,
-  onUpdateFunding
+  onUpdateFunding,
+  compact = false
 }: ConcentricStatusRingsProps) {
   // Create data for each ring
   const permittingData = [
@@ -48,10 +50,16 @@ export function ConcentricStatusRings({
     { value: 100 - fundingProgress, color: MUTED }
   ];
 
+  const chartSize = compact ? "w-40 h-40 lg:w-48 lg:h-48" : "w-64 h-64 lg:w-72 lg:h-72";
+  const padding = compact ? "p-3" : "p-6";
+  const gap = compact ? "gap-3" : "gap-6";
+  const legendGap = compact ? "gap-2" : "gap-4";
+  const legendPadding = compact ? "p-2" : "p-3";
+
   return (
-    <div className="flex flex-col lg:flex-row items-center gap-6 p-6">
-      {/* Concentric Rings Chart - Made larger as focal point */}
-      <div className="relative w-64 h-64 lg:w-72 lg:h-72 flex-shrink-0">
+    <div className={`flex flex-col lg:flex-row items-center ${gap} ${padding}`}>
+      {/* Concentric Rings Chart */}
+      <div className={`relative ${chartSize} flex-shrink-0`}>
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             {/* Inner ring - Permitting */}
@@ -104,61 +112,61 @@ export function ConcentricStatusRings({
           </PieChart>
         </ResponsiveContainer>
         
-        {/* Center label - smaller text with gap from inner rings */}
+        {/* Center label */}
         <div className="absolute inset-0 flex items-center justify-center">
           <div className="text-center">
-            <span className="text-lg font-bold">
+            <span className={compact ? "text-sm font-bold" : "text-lg font-bold"}>
               {Math.round((permittingProgress + installProgress + fundingProgress) / 3)}%
             </span>
-            <p className="text-[10px] text-muted-foreground">Overall</p>
+            <p className={compact ? "text-[8px] text-muted-foreground" : "text-[10px] text-muted-foreground"}>Overall</p>
           </div>
         </div>
       </div>
 
-      {/* Legend - Larger and more prominent */}
-      <div className="flex flex-col gap-4 flex-1 w-full lg:w-auto min-w-0">
+      {/* Legend */}
+      <div className={`flex flex-col ${legendGap} flex-1 w-full lg:w-auto min-w-0`}>
         {/* Permitting (inner) */}
         <button 
           onClick={onUpdatePermitting}
-          className="flex items-center gap-3 p-3 rounded-xl hover:bg-muted/50 transition-colors text-left border border-transparent hover:border-border"
+          className={`flex items-center gap-2 ${legendPadding} rounded-lg hover:bg-muted/50 transition-colors text-left border border-transparent hover:border-border`}
         >
-          <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: COLORS.permitting }} />
+          <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: COLORS.permitting }} />
           <div className="flex-1 min-w-0 overflow-hidden">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-medium text-muted-foreground">Permitting</span>
-              <span className="text-lg font-bold flex-shrink-0">{permittingProgress}%</span>
+              <span className={`${compact ? "text-xs" : "text-sm"} font-medium text-muted-foreground`}>Permitting</span>
+              <span className={`${compact ? "text-sm" : "text-lg"} font-bold flex-shrink-0`}>{permittingProgress}%</span>
             </div>
-            <p className="text-sm font-medium mt-0.5 break-words leading-tight">{permittingStatus}</p>
+            <p className={`${compact ? "text-xs" : "text-sm"} font-medium mt-0.5 break-words leading-tight truncate`}>{permittingStatus}</p>
           </div>
         </button>
 
         {/* Install (middle) */}
         <button 
           onClick={onUpdateInstall}
-          className="flex items-center gap-3 p-3 rounded-xl hover:bg-muted/50 transition-colors text-left border border-transparent hover:border-border"
+          className={`flex items-center gap-2 ${legendPadding} rounded-lg hover:bg-muted/50 transition-colors text-left border border-transparent hover:border-border`}
         >
-          <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: COLORS.install }} />
+          <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: COLORS.install }} />
           <div className="flex-1 min-w-0 overflow-hidden">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-medium text-muted-foreground">Install</span>
-              <span className="text-lg font-bold flex-shrink-0">{installProgress}%</span>
+              <span className={`${compact ? "text-xs" : "text-sm"} font-medium text-muted-foreground`}>Install</span>
+              <span className={`${compact ? "text-sm" : "text-lg"} font-bold flex-shrink-0`}>{installProgress}%</span>
             </div>
-            <p className="text-sm font-medium mt-0.5 break-words leading-tight">{installStatus}</p>
+            <p className={`${compact ? "text-xs" : "text-sm"} font-medium mt-0.5 break-words leading-tight truncate`}>{installStatus}</p>
           </div>
         </button>
 
         {/* Funding (outer) */}
         <button 
           onClick={onUpdateFunding}
-          className="flex items-center gap-3 p-3 rounded-xl hover:bg-muted/50 transition-colors text-left border border-transparent hover:border-border"
+          className={`flex items-center gap-2 ${legendPadding} rounded-lg hover:bg-muted/50 transition-colors text-left border border-transparent hover:border-border`}
         >
-          <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: COLORS.funding }} />
+          <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: COLORS.funding }} />
           <div className="flex-1 min-w-0 overflow-hidden">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-medium text-muted-foreground">Funding</span>
-              <span className="text-lg font-bold flex-shrink-0">{fundingProgress}%</span>
+              <span className={`${compact ? "text-xs" : "text-sm"} font-medium text-muted-foreground`}>Funding</span>
+              <span className={`${compact ? "text-sm" : "text-lg"} font-bold flex-shrink-0`}>{fundingProgress}%</span>
             </div>
-            <p className="text-sm font-medium mt-0.5 break-words leading-tight">{fundingStatus}</p>
+            <p className={`${compact ? "text-xs" : "text-sm"} font-medium mt-0.5 break-words leading-tight truncate`}>{fundingStatus}</p>
           </div>
         </button>
       </div>
