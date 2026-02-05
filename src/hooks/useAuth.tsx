@@ -12,7 +12,8 @@ export type AppRole =
   | 'field_ops' 
   | 'funding' 
   | 'subcontractor'
-  | 'accounting';
+  | 'accounting'
+  | 'customer';
 
 interface Profile {
   id: string;

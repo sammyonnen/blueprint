@@ -1,306 +1,235 @@
-import { useState } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useState, useEffect, useCallback } from "react";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
+import { CustomerPortalLayout } from "@/components/customer-portal/CustomerPortalLayout";
+import { CustomerMilestoneRing } from "@/components/customer-portal/CustomerMilestoneRing";
+import { CustomerScheduledEvents } from "@/components/customer-portal/CustomerScheduledEvents";
+import { CustomerProjectDetails } from "@/components/customer-portal/CustomerProjectDetails";
+import { CustomerServiceRequests } from "@/components/customer-portal/CustomerServiceRequests";
+import { CustomerContactInfo } from "@/components/customer-portal/CustomerContactInfo";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Progress } from "@/components/ui/progress";
-import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { 
-  Sun, 
-  MapPin, 
-  Zap, 
-  Calendar, 
-  Phone, 
-  Mail, 
-  MessageSquare,
-  CheckCircle2,
-  Clock,
-  Home
-} from "lucide-react";
-import { mockProjects, getCustomerById } from "@/data/mockData";
-import { getInstallProgress, INSTALL_STATUS_SEQUENCE } from "@/lib/statusUtils";
-import { format } from "date-fns";
+import { Sun, Mail, Lock } from "lucide-react";
 import { toast } from "sonner";
 
-// Simulating a logged-in customer with multiple projects
-const currentCustomerId = 'c1';
-const customerProjects = mockProjects.filter(p => p.customerId === currentCustomerId);
-
 export default function CustomerPortal() {
-  const [selectedProjectId, setSelectedProjectId] = useState(customerProjects[0]?.id || '');
-  const [contactMessage, setContactMessage] = useState('');
-  
-  const currentCustomer = getCustomerById(currentCustomerId);
-  const selectedProject = mockProjects.find(p => p.id === selectedProjectId);
-  
-  if (!currentCustomer) {
+  const { user, session, loading, signOut } = useAuth();
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [activeTab, setActiveTab] = useState("status");
+  const [customer, setCustomer] = useState<any>(null);
+  const [projects, setProjects] = useState<any[]>([]);
+  const [selectedProjectId, setSelectedProjectId] = useState<string>("");
+  const [events, setEvents] = useState<any[]>([]);
+  const [serviceRequests, setServiceRequests] = useState<any[]>([]);
+  const [dataLoading, setDataLoading] = useState(true);
+
+  const selectedProject = projects.find(p => p.id === selectedProjectId);
+
+  const fetchData = useCallback(async () => {
+    if (!user) return;
+    setDataLoading(true);
+    try {
+      // Fetch customer record linked to this auth user
+      const { data: custData } = await supabase
+        .from('customers')
+        .select('*')
+        .eq('auth_user_id', user.id)
+        .maybeSingle();
+
+      if (!custData) { setDataLoading(false); return; }
+      setCustomer(custData);
+
+      // Fetch projects
+      const { data: projData } = await supabase
+        .from('projects')
+        .select('*')
+        .eq('customer_id', custData.id)
+        .order('created_at', { ascending: false });
+
+      if (projData && projData.length > 0) {
+        setProjects(projData);
+        if (!selectedProjectId) setSelectedProjectId(projData[0].id);
+
+        // Fetch events for all projects
+        const projectIds = projData.map(p => p.id);
+        const { data: eventsData } = await supabase
+          .from('project_events')
+          .select('id, event_type, scheduled_start, scheduled_end, status, notes')
+          .in('project_id', projectIds);
+        setEvents(eventsData || []);
+
+        // Fetch service requests
+        const { data: srData } = await supabase
+          .from('service_requests')
+          .select('*')
+          .eq('customer_id', custData.id)
+          .order('created_at', { ascending: false });
+        setServiceRequests(srData || []);
+      }
+    } catch (err) {
+      console.error('Error fetching portal data:', err);
+    } finally {
+      setDataLoading(false);
+    }
+  }, [user, selectedProjectId]);
+
+  useEffect(() => { fetchData(); }, [fetchData]);
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoggingIn(true);
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email: loginEmail, password: loginPassword });
+      if (error) throw error;
+    } catch (error: any) {
+      toast.error(error.message || "Sign in failed");
+    } finally {
+      setIsLoggingIn(false);
+    }
+  };
+
+  // Loading state
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="animate-pulse text-muted-foreground">Loading...</div>
+      </div>
+    );
+  }
+
+  // Not logged in - show customer login
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <div className="w-full max-w-md space-y-6">
+          <div className="text-center space-y-2">
+            <div className="flex items-center justify-center gap-3">
+              <div className="w-12 h-12 rounded-lg gradient-valoa flex items-center justify-center">
+                <Sun className="w-7 h-7 text-primary-foreground" />
+              </div>
+              <div>
+                <h1 className="text-2xl font-bold text-foreground">Valoa</h1>
+                <p className="text-xs text-muted-foreground">Customer Portal</p>
+              </div>
+            </div>
+          </div>
+          <Card>
+            <CardHeader>
+              <CardTitle>Sign In</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleLogin} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="email">Email</Label>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                    <Input id="email" type="email" placeholder="your@email.com" className="pl-10" value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="password">Password</Label>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                    <Input id="password" type="password" placeholder="••••••••" className="pl-10" value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} />
+                  </div>
+                </div>
+                <Button type="submit" className="w-full gradient-valoa text-primary-foreground" disabled={isLoggingIn}>
+                  {isLoggingIn ? "Signing in..." : "Sign In"}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+          <p className="text-center text-xs text-muted-foreground">© {new Date().getFullYear()} Valoa Solar</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Logged in but no customer record
+  if (!dataLoading && !customer) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center p-4">
         <Card className="max-w-md w-full">
-          <CardContent className="p-8 text-center">
-            <p className="text-muted-foreground">Customer not found</p>
+          <CardContent className="p-8 text-center space-y-4">
+            <p className="text-muted-foreground">No customer account found for this login.</p>
+            <Button variant="outline" onClick={signOut}>Sign Out</Button>
           </CardContent>
         </Card>
       </div>
     );
   }
 
-  const progress = selectedProject ? getInstallProgress(selectedProject.installStatus) : 0;
-  const currentStatusIndex = selectedProject 
-    ? INSTALL_STATUS_SEQUENCE.indexOf(selectedProject.installStatus)
-    : 0;
+  if (dataLoading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="animate-pulse text-muted-foreground">Loading your portal...</div>
+      </div>
+    );
+  }
 
-  const handleContactSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    toast.success("Message sent! We'll get back to you soon.");
-    setContactMessage('');
-  };
-
-  // Simplified status stages for customer view
-  const customerStages = [
-    { label: 'Contract Signed', icon: CheckCircle2, completed: currentStatusIndex >= 0 },
-    { label: 'Site Survey', icon: Home, completed: currentStatusIndex >= 2 },
-    { label: 'Permitting', icon: Clock, completed: currentStatusIndex >= 6 },
-    { label: 'Installation', icon: Zap, completed: currentStatusIndex >= 10 },
-    { label: 'Inspection', icon: CheckCircle2, completed: currentStatusIndex >= 12 },
-    { label: 'System Active', icon: Sun, completed: currentStatusIndex >= 20 },
-  ];
+  const customerName = `${customer.first_name} ${customer.last_name}`;
+  const projectEvents = events.filter(e => e.project_id === selectedProjectId || projects.some(p => p.id === selectedProjectId));
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="border-b border-border bg-card">
-        <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg gradient-valoa flex items-center justify-center">
-              <Sun className="w-6 h-6 text-primary-foreground" />
-            </div>
-            <div>
-              <h1 className="font-bold text-foreground text-lg">Valoa</h1>
-              <p className="text-xs text-muted-foreground">Customer Portal</p>
-            </div>
-          </div>
-          <div className="text-right">
-            <p className="font-semibold text-foreground">{currentCustomer.firstName} {currentCustomer.lastName}</p>
-            <p className="text-xs text-muted-foreground">{currentCustomer.email}</p>
-          </div>
+    <CustomerPortalLayout activeTab={activeTab} setActiveTab={setActiveTab} customerName={customerName} onSignOut={signOut}>
+      {/* Project selector for multiple projects */}
+      {projects.length > 1 && (
+        <div className="p-4 border-b border-border bg-card">
+          <Label className="text-xs text-muted-foreground mb-1 block">Select Property</Label>
+          <Select value={selectedProjectId} onValueChange={setSelectedProjectId}>
+            <SelectTrigger className="max-w-md">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {projects.map(p => (
+                <SelectItem key={p.id} value={p.id}>
+                  {p.address || customer.address}, {p.city || customer.city}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
-      </header>
+      )}
 
-      <main className="max-w-5xl mx-auto px-4 py-8">
-        {/* Project Selector (if multiple projects) */}
-        {customerProjects.length > 1 && (
-          <div className="mb-6">
-            <Label htmlFor="projectSelect" className="mb-2 block">Select Property</Label>
-            <Select value={selectedProjectId} onValueChange={setSelectedProjectId}>
-              <SelectTrigger className="max-w-md">
-                <SelectValue placeholder="Select a project" />
-              </SelectTrigger>
-              <SelectContent>
-                {customerProjects.map((project) => {
-                  const customer = getCustomerById(project.customerId);
-                  return (
-                    <SelectItem key={project.id} value={project.id}>
-                      {customer?.address}, {customer?.city}
-                    </SelectItem>
-                  );
-                })}
-              </SelectContent>
-            </Select>
-          </div>
-        )}
+      {selectedProject && activeTab === "status" && (
+        <CustomerMilestoneRing
+          installStatus={selectedProject.install_status}
+          permittingStatus={selectedProject.permitting_status}
+          lastStatusChange={selectedProject.last_status_change}
+          scheduledSurveyDate={selectedProject.scheduled_survey_date}
+          scheduledInstallDate={selectedProject.scheduled_install_date}
+          customerEstimatedCompletion={selectedProject.customer_estimated_completion}
+          customerName={customer.first_name}
+        />
+      )}
 
-        {selectedProject && (
-          <>
-            {/* Welcome Section */}
-            <div className="mb-8">
-              <h2 className="text-2xl md:text-3xl font-bold text-foreground mb-2">
-                Welcome, {currentCustomer.firstName}!
-              </h2>
-              <div className="flex items-center gap-2 text-muted-foreground">
-                <MapPin className="w-4 h-4" />
-                <span>{currentCustomer.address}, {currentCustomer.city}, {currentCustomer.state} {currentCustomer.zip}</span>
-              </div>
-            </div>
+      {activeTab === "events" && (
+        <CustomerScheduledEvents events={projectEvents} projectId={selectedProjectId} customerId={customer.id} />
+      )}
 
-            {/* Progress Card */}
-            <Card className="mb-8 border-primary/30">
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <CardTitle className="text-xl">Your Solar Journey</CardTitle>
-                    <CardDescription>Track the progress of your solar installation</CardDescription>
-                  </div>
-                  <Badge className="bg-valoa-gold/20 text-valoa-gold border-valoa-gold/30 text-lg px-4 py-1">
-                    {Math.round(progress)}% Complete
-                  </Badge>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <Progress value={progress} className="h-4 mb-6" />
-                
-                {/* Visual Stage Tracker */}
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-                  {customerStages.map((stage, index) => (
-                    <div 
-                      key={stage.label}
-                      className={`text-center p-4 rounded-lg border transition-all ${
-                        stage.completed 
-                          ? 'bg-green-600/10 border-green-600/30' 
-                          : 'bg-muted/30 border-border'
-                      }`}
-                    >
-                      <div className={`w-12 h-12 rounded-full mx-auto mb-2 flex items-center justify-center ${
-                        stage.completed 
-                          ? 'bg-green-600/20' 
-                          : 'bg-muted'
-                      }`}>
-                        <stage.icon className={`w-6 h-6 ${
-                          stage.completed ? 'text-green-400' : 'text-muted-foreground'
-                        }`} />
-                      </div>
-                      <p className={`text-sm font-medium ${
-                        stage.completed ? 'text-foreground' : 'text-muted-foreground'
-                      }`}>
-                        {stage.label}
-                      </p>
-                    </div>
-                  ))}
-                </div>
+      {selectedProject && activeTab === "details" && (
+        <CustomerProjectDetails
+          panelName={selectedProject.panel_name}
+          panelCount={selectedProject.panel_count}
+          inverterName={selectedProject.inverter_name}
+          inverterCount={selectedProject.inverter_count}
+          systemSize={selectedProject.system_size}
+          designDocumentUrl={selectedProject.design_document_url}
+        />
+      )}
 
-                {/* Current Status Message */}
-                <div className="mt-6 p-4 rounded-lg bg-primary/10 border border-primary/30">
-                  <p className="font-semibold text-primary mb-1">Current Status</p>
-                  <p className="text-foreground">{selectedProject.installStatus}</p>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    We're currently working on getting your solar system ready. Thank you for your patience!
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
+      {activeTab === "service" && (
+        <CustomerServiceRequests serviceRequests={serviceRequests} customerId={customer.id} projectId={selectedProjectId} onRefresh={fetchData} />
+      )}
 
-            {/* Info Cards Grid */}
-            <div className="grid md:grid-cols-2 gap-6 mb-8">
-              {/* System Details */}
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Zap className="w-5 h-5 text-valoa-gold" />
-                    Your System
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="flex justify-between items-center p-3 rounded-lg bg-secondary/50">
-                    <span className="text-muted-foreground">System Size</span>
-                    <span className="font-bold text-foreground">{selectedProject.systemSize} kW</span>
-                  </div>
-                  <div className="flex justify-between items-center p-3 rounded-lg bg-secondary/50">
-                    <span className="text-muted-foreground">Finance Type</span>
-                    <span className="font-bold text-foreground capitalize">{selectedProject.financeType}</span>
-                  </div>
-                  <div className="flex justify-between items-center p-3 rounded-lg bg-secondary/50">
-                    <span className="text-muted-foreground">Estimated Savings</span>
-                    <span className="font-bold text-green-400">$150/month*</span>
-                  </div>
-                  <p className="text-xs text-muted-foreground">*Estimate based on system size and average utility rates</p>
-                </CardContent>
-              </Card>
-
-              {/* Upcoming Dates */}
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Calendar className="w-5 h-5 text-primary" />
-                    Upcoming Dates
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  {selectedProject.scheduledSurveyDate && (
-                    <div className="flex items-center gap-3 p-3 rounded-lg bg-secondary/50">
-                      <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center">
-                        <Home className="w-5 h-5 text-primary" />
-                      </div>
-                      <div>
-                        <p className="font-semibold text-foreground">Site Survey</p>
-                        <p className="text-sm text-muted-foreground">
-                          {format(selectedProject.scheduledSurveyDate, 'EEEE, MMMM d, yyyy')}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                  {selectedProject.scheduledInstallDate && (
-                    <div className="flex items-center gap-3 p-3 rounded-lg bg-secondary/50">
-                      <div className="w-10 h-10 rounded-lg bg-valoa-gold/20 flex items-center justify-center">
-                        <Zap className="w-5 h-5 text-valoa-gold" />
-                      </div>
-                      <div>
-                        <p className="font-semibold text-foreground">Installation</p>
-                        <p className="text-sm text-muted-foreground">
-                          {format(selectedProject.scheduledInstallDate, 'EEEE, MMMM d, yyyy')}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                  {!selectedProject.scheduledSurveyDate && !selectedProject.scheduledInstallDate && (
-                    <p className="text-muted-foreground text-center py-4">
-                      No upcoming dates scheduled yet
-                    </p>
-                  )}
-                </CardContent>
-              </Card>
-            </div>
-
-            {/* Contact Form */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <MessageSquare className="w-5 h-5 text-primary" />
-                  Contact Us
-                </CardTitle>
-                <CardDescription>Have a question? Send us a message and we'll get back to you shortly.</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <form onSubmit={handleContactSubmit} className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="message">Your Message</Label>
-                    <Textarea
-                      id="message"
-                      placeholder="How can we help you?"
-                      value={contactMessage}
-                      onChange={(e) => setContactMessage(e.target.value)}
-                      rows={4}
-                    />
-                  </div>
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                    <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                      <a href="tel:1-800-VALOA" className="flex items-center gap-1 hover:text-primary transition-colors">
-                        <Phone className="w-4 h-4" />
-                        1-800-VALOA
-                      </a>
-                      <a href="mailto:support@valoa.com" className="flex items-center gap-1 hover:text-primary transition-colors">
-                        <Mail className="w-4 h-4" />
-                        support@valoa.com
-                      </a>
-                    </div>
-                    <Button type="submit" className="gradient-valoa text-primary-foreground" disabled={!contactMessage.trim()}>
-                      Send Message
-                    </Button>
-                  </div>
-                </form>
-              </CardContent>
-            </Card>
-          </>
-        )}
-      </main>
-
-      {/* Footer */}
-      <footer className="border-t border-border mt-12 py-8">
-        <div className="max-w-5xl mx-auto px-4 text-center text-sm text-muted-foreground">
-          <p>© {new Date().getFullYear()} Valoa Solar. All rights reserved.</p>
-        </div>
-      </footer>
-    </div>
+      {activeTab === "contact" && (
+        <CustomerContactInfo lender={selectedProject?.lender} />
+      )}
+    </CustomerPortalLayout>
   );
 }
