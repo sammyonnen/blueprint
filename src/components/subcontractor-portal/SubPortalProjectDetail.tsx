@@ -251,9 +251,16 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
 
   const getBillableAdders = (adders: Json | null): any[] => {
     if (!adders || !Array.isArray(adders)) return [];
-    return (adders as any[]).filter((a) => 
-      !a?.name?.toLowerCase()?.includes('monitoring')
-    );
+    return (adders as any[]).filter((a) => {
+      const name = typeof a === 'string' ? a : a?.name;
+      if (!name) return false;
+      const lowerName = name.toLowerCase();
+      return !lowerName.includes('monitoring') && 
+             !lowerName.includes('survey') &&
+             !lowerName.includes('concierge') &&
+             !lowerName.includes('amp home') &&
+             !lowerName.includes('amp smart');
+    }).map(a => typeof a === 'string' ? { name: a } : a);
   };
 
   if (loading) {

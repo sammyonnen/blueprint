@@ -183,9 +183,11 @@ export function ScheduleEventDialog({
       
       if (data) {
         setProject(data);
-        // Pre-populate adders from project
+        // Pre-populate adders from project - filter to billable only
         if (data.adders && Array.isArray(data.adders)) {
-          const adderNames = (data.adders as any[]).map(a => a.name);
+          const adderNames = (data.adders as any[])
+            .map(a => typeof a === 'string' ? a : (a.name || a.title || ''))
+            .filter(name => name && !isAdderNonBillable(name));
           setSelectedAdders(adderNames);
         }
       } else {
