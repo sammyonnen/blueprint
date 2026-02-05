@@ -1071,7 +1071,7 @@ export default function AccountingDetail() {
                           {subcontractor.phone || subcontractor.email || 'No contact info'}
                         </p>
                       </div>
-                      <div className="text-right">
+                      <div className="flex items-center gap-2">
                         <Badge 
                           variant="outline"
                           className={
@@ -1081,6 +1081,18 @@ export default function AccountingDetail() {
                         >
                           {subPayment.status}
                         </Badge>
+                        <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          className="h-7 px-2"
+                          onClick={() => {
+                            setSelectedSubId(project.assigned_subcontractor_id || "");
+                            setSubDialogOpen(true);
+                          }}
+                        >
+                          <Edit className="w-3 h-3 mr-1" />
+                          Change
+                        </Button>
                       </div>
                     </div>
                     

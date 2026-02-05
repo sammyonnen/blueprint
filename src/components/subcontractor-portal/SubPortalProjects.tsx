@@ -161,7 +161,7 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
   }
 
   return (
-    <div className="p-3 md:p-6 space-y-4 w-full overflow-x-hidden">
+    <div className="p-3 md:p-6 space-y-4 w-full max-w-full overflow-x-hidden box-border">
       <h2 className="text-xl md:text-2xl font-bold text-foreground">Projects</h2>
 
       {/* Search */}
