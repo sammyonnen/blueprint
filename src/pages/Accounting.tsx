@@ -336,9 +336,16 @@ export default function Accounting() {
           {/* Commission Due Card */}
           <Card>
             <CardHeader className="pb-2">
-              <div className="flex items-center gap-2">
-                <DollarSign className="w-5 h-5 text-valoa-gold" />
-                <CardTitle className="text-base">Commission Due</CardTitle>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <DollarSign className="w-5 h-5 text-valoa-gold" />
+                  <CardTitle className="text-base">Commission Due</CardTitle>
+                </div>
+                {commissionsDue.length > 0 && (
+                  <span className="text-lg font-bold text-valoa-gold">
+                    ${commissionsDue.reduce((sum, item) => sum + item.amount, 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
+                )}
               </div>
               <CardDescription>M1 commissions owed (past install scheduled)</CardDescription>
             </CardHeader>
@@ -377,9 +384,16 @@ export default function Accounting() {
           {/* Sub Payments Due Card */}
           <Card>
             <CardHeader className="pb-2">
-              <div className="flex items-center gap-2">
-                <Wrench className="w-5 h-5 text-valoa-teal" />
-                <CardTitle className="text-base">Sub Payments Due</CardTitle>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Wrench className="w-5 h-5 text-valoa-teal" />
+                  <CardTitle className="text-base">Sub Payments Due</CardTitle>
+                </div>
+                {subPaymentsDue.length > 0 && (
+                  <Badge variant="secondary" className="text-valoa-teal">
+                    {subPaymentsDue.length} pending
+                  </Badge>
+                )}
               </div>
               <CardDescription>Subcontractor payments due at PTO</CardDescription>
             </CardHeader>

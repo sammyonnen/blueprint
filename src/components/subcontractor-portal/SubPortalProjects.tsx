@@ -161,11 +161,11 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
   }
 
   return (
-    <div className="p-3 md:p-6 space-y-4 max-w-full overflow-hidden">
+    <div className="p-3 md:p-6 space-y-4 w-full overflow-x-hidden">
       <h2 className="text-xl md:text-2xl font-bold text-foreground">Projects</h2>
 
       {/* Search */}
-      <div className="relative w-full">
+      <div className="relative w-full max-w-full">
         <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
         <Input
           placeholder="Search..."
@@ -176,14 +176,14 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
       </div>
 
       {/* Event Type Tabs - Mobile Scrollable */}
-      <div className="w-full -mx-3 px-3 overflow-x-auto scrollbar-hide">
-        <Tabs value={activeEventType} onValueChange={setActiveEventType} className="w-max min-w-full">
-          <TabsList className="inline-flex h-9 gap-1 bg-muted/50 p-1">
+      <div className="w-full overflow-x-auto scrollbar-hide -mx-3 px-3">
+        <Tabs value={activeEventType} onValueChange={setActiveEventType} className="min-w-0">
+          <TabsList className="inline-flex h-9 gap-1 bg-muted/50 p-1 w-auto">
             {EVENT_TYPES.map((type) => (
               <TabsTrigger 
                 key={type} 
                 value={type}
-                className="whitespace-nowrap px-3 text-xs md:text-sm data-[state=active]:bg-valoa-orange data-[state=active]:text-white"
+                className="whitespace-nowrap px-2 md:px-3 text-xs data-[state=active]:bg-valoa-orange data-[state=active]:text-white flex-shrink-0"
               >
                 {type}
               </TabsTrigger>
@@ -204,19 +204,19 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
           filteredProjects.map((project) => (
             <Card 
               key={project.id}
-              className="cursor-pointer hover:border-valoa-orange/50 transition-colors overflow-hidden"
+              className="cursor-pointer hover:border-valoa-orange/50 transition-colors"
               onClick={() => setSelectedProjectId(project.id)}
             >
-              <CardContent className="p-3 md:p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex-1 min-w-0 space-y-1.5">
+              <CardContent className="p-3">
+                <div className="flex items-start justify-between gap-2 min-w-0">
+                  <div className="flex-1 min-w-0 space-y-1">
                     {/* Customer Name */}
-                    <p className="font-semibold text-foreground text-sm md:text-base truncate">
+                    <p className="font-semibold text-foreground text-sm truncate">
                       {project.customers.first_name} {project.customers.last_name}
                     </p>
 
                     {/* Address */}
-                    <div className="flex items-center gap-1.5 text-xs md:text-sm text-muted-foreground">
+                    <div className="flex items-center gap-1 text-xs text-muted-foreground min-w-0">
                       <MapPin className="w-3 h-3 flex-shrink-0" />
                       <span className="truncate">
                         {project.address}, {project.city}
@@ -224,45 +224,45 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
                     </div>
 
                     {/* Equipment Row - Simplified for mobile */}
-                    <div className="flex flex-wrap items-center gap-1 text-xs">
+                    <div className="flex flex-wrap items-center gap-1">
                       {project.system_size && (
-                        <Badge variant="outline" className="gap-1 text-xs px-1.5 py-0">
+                        <Badge variant="outline" className="gap-0.5 text-[10px] px-1 py-0 h-5">
                           <Zap className="w-2.5 h-2.5" />
                           {project.system_size}kW
                         </Badge>
                       )}
                       {project.panel_count && (
-                        <Badge variant="outline" className="text-xs px-1.5 py-0">
-                          {project.panel_count} panels
+                        <Badge variant="outline" className="text-[10px] px-1 py-0 h-5">
+                          {project.panel_count}p
                         </Badge>
                       )}
                       {getBatteryInfo(project.adders) && (
-                        <Badge variant="outline" className="gap-1 border-valoa-teal text-valoa-teal text-xs px-1.5 py-0">
+                        <Badge variant="outline" className="gap-0.5 border-valoa-teal text-valoa-teal text-[10px] px-1 py-0 h-5">
                           <Battery className="w-2.5 h-2.5" />
-                          Battery
+                          Batt
                         </Badge>
                       )}
                     </div>
 
                     {/* Event Types */}
                     <div className="flex flex-wrap gap-1">
-                      {project.events.slice(0, 3).map((event) => (
+                      {project.events.slice(0, 2).map((event) => (
                         <Badge 
                           key={event.id} 
-                          className={`${EVENT_TYPE_COLORS[event.event_type] || 'bg-muted'} text-xs px-1.5 py-0`}
+                          className={`${EVENT_TYPE_COLORS[event.event_type] || 'bg-muted'} text-[10px] px-1 py-0 h-5`}
                         >
                           {event.event_type}
                         </Badge>
                       ))}
-                      {project.events.length > 3 && (
-                        <Badge variant="secondary" className="text-xs px-1.5 py-0">
-                          +{project.events.length - 3}
+                      {project.events.length > 2 && (
+                        <Badge variant="secondary" className="text-[10px] px-1 py-0 h-5">
+                          +{project.events.length - 2}
                         </Badge>
                       )}
                     </div>
                   </div>
 
-                  <ChevronRight className="w-4 h-4 text-muted-foreground flex-shrink-0 mt-1" />
+                  <ChevronRight className="w-4 h-4 text-muted-foreground flex-shrink-0" />
                 </div>
               </CardContent>
             </Card>
