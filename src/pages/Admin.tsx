@@ -53,7 +53,8 @@ const roleLabels: Record<AppRole, string> = {
   field_ops: 'Field Ops',
   funding: 'Funding',
   subcontractor: 'Subcontractor',
-  accounting: 'Accounting'
+  accounting: 'Accounting',
+  customer: 'Customer'
 };
 
 const roleColors: Record<AppRole, string> = {
@@ -65,7 +66,8 @@ const roleColors: Record<AppRole, string> = {
   field_ops: 'bg-green-600/20 text-green-400 border-green-600/30',
   funding: 'bg-cyan-600/20 text-cyan-400 border-cyan-600/30',
   subcontractor: 'bg-valoa-teal/20 text-valoa-teal border-valoa-teal/30',
-  accounting: 'bg-emerald-600/20 text-emerald-400 border-emerald-600/30'
+  accounting: 'bg-emerald-600/20 text-emerald-400 border-emerald-600/30',
+  customer: 'bg-sky-600/20 text-sky-400 border-sky-600/30'
 };
 
 const pageLabels: Record<string, string> = {

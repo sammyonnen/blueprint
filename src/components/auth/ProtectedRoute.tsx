@@ -25,11 +25,18 @@ export function ProtectedRoute({ children, requiredRoles, allowSubcontractor = f
 
   // Subcontractors should be redirected to their portal for internal pages
   const isSubcontractor = hasRole('subcontractor');
-  const isOnPortalRoute = location.pathname.startsWith('/portal/subcontractor');
+  const isCustomer = hasRole('customer');
+  const isOnSubPortalRoute = location.pathname.startsWith('/portal/subcontractor');
+  const isOnCustomerPortalRoute = location.pathname.startsWith('/portal/customer');
   
+  // Customers should always be redirected to customer portal
+  if (isCustomer && !isAdmin() && !isOnCustomerPortalRoute) {
+    return <Navigate to="/portal/customer" replace />;
+  }
+
   // If user is a subcontractor (and ONLY a subcontractor, not also an admin)
   // and this route doesn't allow subcontractors, redirect to portal
-  if (isSubcontractor && !isAdmin() && !allowSubcontractor && !isOnPortalRoute) {
+  if (isSubcontractor && !isAdmin() && !allowSubcontractor && !isOnSubPortalRoute) {
     return <Navigate to="/portal/subcontractor" replace />;
   }
 

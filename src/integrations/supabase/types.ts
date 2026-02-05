@@ -370,10 +370,52 @@ export type Database = {
           },
         ]
       }
+      customer_signup_tokens: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          customer_id: string
+          email: string
+          expires_at: string
+          id: string
+          token: string
+          used_at: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          customer_id: string
+          email: string
+          expires_at?: string
+          id?: string
+          token?: string
+          used_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          customer_id?: string
+          email?: string
+          expires_at?: string
+          id?: string
+          token?: string
+          used_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_signup_tokens_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       customers: {
         Row: {
           address: string
           assigned_rep_id: string | null
+          auth_user_id: string | null
           city: string | null
           created_at: string | null
           email: string | null
@@ -398,6 +440,7 @@ export type Database = {
         Insert: {
           address: string
           assigned_rep_id?: string | null
+          auth_user_id?: string | null
           city?: string | null
           created_at?: string | null
           email?: string | null
@@ -422,6 +465,7 @@ export type Database = {
         Update: {
           address?: string
           assigned_rep_id?: string | null
+          auth_user_id?: string | null
           city?: string | null
           created_at?: string | null
           email?: string | null
@@ -895,11 +939,13 @@ export type Database = {
           cost_ppw_gross: number | null
           cost_ppw_net: number | null
           created_at: string | null
+          customer_estimated_completion: string | null
           customer_id: string
           days_in_status: number | null
           deal_status: string | null
           dealer_fee_percent: number | null
           dealer_fees: number | null
+          design_document_url: string | null
           discounts: number | null
           equipment: Json | null
           finance_type: string | null
@@ -963,11 +1009,13 @@ export type Database = {
           cost_ppw_gross?: number | null
           cost_ppw_net?: number | null
           created_at?: string | null
+          customer_estimated_completion?: string | null
           customer_id: string
           days_in_status?: number | null
           deal_status?: string | null
           dealer_fee_percent?: number | null
           dealer_fees?: number | null
+          design_document_url?: string | null
           discounts?: number | null
           equipment?: Json | null
           finance_type?: string | null
@@ -1031,11 +1079,13 @@ export type Database = {
           cost_ppw_gross?: number | null
           cost_ppw_net?: number | null
           created_at?: string | null
+          customer_estimated_completion?: string | null
           customer_id?: string
           days_in_status?: number | null
           deal_status?: string | null
           dealer_fee_percent?: number | null
           dealer_fees?: number | null
+          design_document_url?: string | null
           discounts?: number | null
           equipment?: Json | null
           finance_type?: string | null
@@ -1284,6 +1334,54 @@ export type Database = {
           },
         ]
       }
+      service_requests: {
+        Row: {
+          created_at: string
+          customer_id: string
+          description: string
+          id: string
+          preferred_times: string | null
+          project_id: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          customer_id: string
+          description: string
+          id?: string
+          preferred_times?: string | null
+          project_id?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          customer_id?: string
+          description?: string
+          id?: string
+          preferred_times?: string | null
+          project_id?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_requests_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_requests_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       subcontractors: {
         Row: {
           adder_rates: Json | null
@@ -1363,6 +1461,7 @@ export type Database = {
       }
       is_accounting_or_admin: { Args: never; Returns: boolean }
       is_admin: { Args: never; Returns: boolean }
+      is_customer: { Args: never; Returns: boolean }
       is_sales_or_admin: { Args: never; Returns: boolean }
       is_subcontractor: { Args: never; Returns: boolean }
     }
@@ -1377,6 +1476,7 @@ export type Database = {
         | "funding"
         | "subcontractor"
         | "accounting"
+        | "customer"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1514,6 +1614,7 @@ export const Constants = {
         "funding",
         "subcontractor",
         "accounting",
+        "customer",
       ],
     },
   },
