@@ -24,6 +24,7 @@ import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
 import Marketing from "./pages/MarketingReport";
 import AccountingDetail from "./pages/AccountingDetail";
+import CalendarPage from "./pages/Calendar";
 
 const queryClient = new QueryClient();
 
@@ -43,6 +44,7 @@ const App = () => (
               <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
               <Route path="/sales" element={<ProtectedRoute><Sales /></ProtectedRoute>} />
               <Route path="/installs" element={<ProtectedRoute><Installs /></ProtectedRoute>} />
+              <Route path="/calendar" element={<ProtectedRoute><CalendarPage /></ProtectedRoute>} />
               <Route path="/permitting" element={<ProtectedRoute><Permitting /></ProtectedRoute>} />
               <Route path="/funding" element={<ProtectedRoute><Funding /></ProtectedRoute>} />
               <Route path="/cx" element={<ProtectedRoute><CX /></ProtectedRoute>} />

@@ -107,6 +107,7 @@ export function ScheduleEventDialog({
   const [isInternal, setIsInternal] = useState(true);
   const [selectedSubcontractorId, setSelectedSubcontractorId] = useState("");
   const [notes, setNotes] = useState("");
+  const [inspectionRequired, setInspectionRequired] = useState(false);
   
   // Project and proposal data
   const [project, setProject] = useState<Project | null>(null);
@@ -302,6 +303,7 @@ export function ScheduleEventDialog({
     setIsInternal(true);
     setSelectedSubcontractorId("");
     setNotes("");
+    setInspectionRequired(false);
     setProject(null);
     setSelectedAdders([]);
     setCustomAdders([]);
@@ -310,6 +312,10 @@ export function ScheduleEventDialog({
     setLineItems([]);
     setTotalAmount(0);
     setCustomerSearch("");
+  };
+
+  const handleRemoveAdder = (adderName: string) => {
+    setSelectedAdders(prev => prev.filter(a => a !== adderName));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -342,6 +348,7 @@ export function ScheduleEventDialog({
           scheduled_end: new Date(endDateTime).toISOString(),
           assigned_subcontractor_company_id: isInternal ? null : selectedSubcontractorId,
           notes: notes || null,
+          inspection_required: inspectionRequired,
           created_by_id: user?.id
         })
         .select('id')
@@ -545,6 +552,18 @@ export function ScheduleEventDialog({
                   />
                 </div>
               </div>
+
+              {/* Inspection Required Toggle */}
+              <div className="flex items-center gap-2 mt-3">
+                <Checkbox
+                  id="inspectionRequired"
+                  checked={inspectionRequired}
+                  onCheckedChange={(checked) => setInspectionRequired(checked === true)}
+                />
+                <Label htmlFor="inspectionRequired" className="cursor-pointer">
+                  Inspection required?
+                </Label>
+              </div>
             </div>
 
             {/* Internal vs External */}
@@ -598,14 +617,23 @@ export function ScheduleEventDialog({
               <div className="space-y-4 border rounded-lg p-4">
                 <Label className="text-base font-semibold">Adders & Pricing</Label>
                 
-                {/* Project Adders - Display only (no checkboxes) */}
-                {projectAdders.length > 0 && (
+                {/* Project Adders - with delete option */}
+                {selectedAdders.length > 0 && (
                   <div className="space-y-2">
-                    <p className="text-sm text-muted-foreground">Project Adders (from contract):</p>
+                    <p className="text-sm text-muted-foreground">Included Adders (click X to remove):</p>
                     <div className="flex flex-wrap gap-2">
-                      {projectAdders.map((adder, idx) => (
-                        <Badge key={idx} variant="secondary" className="text-xs">
-                          {adder.name}
+                      {selectedAdders.map((adderName, idx) => (
+                        <Badge key={idx} variant="secondary" className="text-xs flex items-center gap-1 pr-1">
+                          {adderName}
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-4 w-4 p-0 hover:bg-destructive/20"
+                            onClick={() => handleRemoveAdder(adderName)}
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </Button>
                         </Badge>
                       ))}
                     </div>

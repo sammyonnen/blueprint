@@ -49,17 +49,34 @@ export function SubPortalCalendar({ subcontractorCompanyId }: SubPortalCalendarP
       const monthStart = startOfMonth(currentMonth);
       const monthEnd = endOfMonth(currentMonth);
 
-      // First get projects assigned to this subcontractor
+      // First get all accepted proposals for this subcontractor
+      const { data: acceptedProposals, error: proposalsError } = await supabase
+        .from('pay_proposals')
+        .select('project_id, effective_event_id')
+        .eq('assigned_subcontractor_company_id', subcontractorCompanyId)
+        .eq('status', 'Accepted');
+
+      if (proposalsError) throw proposalsError;
+
+      const acceptedProjectIds = (acceptedProposals || []).map(p => p.project_id);
+      
+      if (acceptedProjectIds.length === 0) {
+        setEvents([]);
+        setLoading(false);
+        return;
+      }
+
+      // Get projects with accepted proposals
       const { data: projects, error: projectsError } = await supabase
         .from('projects')
         .select('id, address, city, state, customers!inner(first_name, last_name)')
-        .eq('assigned_subcontractor_id', subcontractorCompanyId);
+        .in('id', acceptedProjectIds);
 
       if (projectsError) throw projectsError;
 
       const projectIds = projects?.map(p => p.id) || [];
 
-      // Then get events for those projects
+      // Get events for those projects
       const { data: eventsData, error: eventsError } = await supabase
         .from('project_events')
         .select('*')
