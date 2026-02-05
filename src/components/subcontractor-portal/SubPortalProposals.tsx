@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { 
   FileText,
   CheckCircle2,
@@ -290,8 +291,8 @@ export function SubPortalProposals({ subcontractorCompanyId }: SubPortalProposal
 
       {/* Proposal Detail Dialog */}
       <Dialog open={!!selectedProposal && !rejectDialogOpen} onOpenChange={(open) => !open && setSelectedProposal(null)}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
+        <DialogContent className="max-w-md max-h-[90vh] flex flex-col">
+          <DialogHeader className="flex-shrink-0">
             <DialogTitle>Pay Proposal</DialogTitle>
             <DialogDescription>
               Review and respond to this proposal
@@ -299,114 +300,118 @@ export function SubPortalProposals({ subcontractorCompanyId }: SubPortalProposal
           </DialogHeader>
           
           {selectedProposal && (
-            <div className="space-y-4">
-              {/* Customer Name */}
-              <div className="space-y-1">
-                <p className="text-xs text-muted-foreground">Customer</p>
-                <p className="font-semibold">
-                  {selectedProposal.project?.customers.first_name} {selectedProposal.project?.customers.last_name}
-                </p>
-              </div>
-
-              {/* Project Address */}
-              <div className="space-y-1">
-                <p className="text-xs text-muted-foreground">Project Address</p>
-                <p className="text-sm">
-                  {selectedProposal.project?.address}, {selectedProposal.project?.city}, {selectedProposal.project?.state}
-                </p>
-              </div>
-
-              {/* System Info */}
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <p className="text-xs text-muted-foreground">System Size</p>
-                  <p className="font-medium">{selectedProposal.project?.system_size || 0} kW</p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">Panel Count</p>
-                  <p className="font-medium">{selectedProposal.project?.panel_count || 0} panels</p>
-                </div>
-              </div>
-
-              {/* Panel Type */}
-              {selectedProposal.project?.panel_name && (
+            <ScrollArea className="flex-1 pr-4">
+              <div className="space-y-4 pb-4">
+                {/* Customer Name */}
                 <div className="space-y-1">
-                  <p className="text-xs text-muted-foreground">Panel Type</p>
-                  <p className="text-sm">{selectedProposal.project?.panel_name}</p>
+                  <p className="text-xs text-muted-foreground">Customer</p>
+                  <p className="font-semibold">
+                    {selectedProposal.project?.customers.first_name} {selectedProposal.project?.customers.last_name}
+                  </p>
                 </div>
-              )}
 
-              {/* Adders */}
-              {selectedProposal.project?.adders && Array.isArray(selectedProposal.project.adders) && selectedProposal.project.adders.length > 0 && (
+                {/* Project Address */}
                 <div className="space-y-1">
-                  <p className="text-xs text-muted-foreground">Adders</p>
-                  <div className="flex flex-wrap gap-1">
-                    {(selectedProposal.project.adders as any[]).map((adder, idx) => (
-                      <Badge key={idx} variant="secondary" className="text-xs">
-                        {typeof adder === 'string' ? adder : adder.name || adder.title || 'Unknown'}
-                      </Badge>
-                    ))}
+                  <p className="text-xs text-muted-foreground">Project Address</p>
+                  <p className="text-sm">
+                    {selectedProposal.project?.address}, {selectedProposal.project?.city}, {selectedProposal.project?.state}
+                  </p>
+                </div>
+
+                {/* System Info */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <p className="text-xs text-muted-foreground">System Size</p>
+                    <p className="font-medium">{selectedProposal.project?.system_size || 0} kW</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Panel Count</p>
+                    <p className="font-medium">{selectedProposal.project?.panel_count || 0} panels</p>
                   </div>
                 </div>
-              )}
 
-              {/* Inspection Required */}
-              <div className="space-y-1">
-                <p className="text-xs text-muted-foreground">Inspection Required?</p>
-                <Badge variant={selectedProposal.event?.inspection_required ? "default" : "secondary"}>
-                  {selectedProposal.event?.inspection_required ? 'Yes' : 'No'}
-                </Badge>
-              </div>
-
-              {/* Proposed Amount */}
-              <div className="bg-muted/50 rounded-lg p-4 text-center">
-                <p className="text-sm text-muted-foreground">Proposed Amount</p>
-                <p className="text-3xl font-bold text-valoa-teal">
-                  ${selectedProposal.proposed_amount.toLocaleString()}
-                </p>
-              </div>
-
-              {/* Line Items if available */}
-              {selectedProposal.line_items && Array.isArray(selectedProposal.line_items) && selectedProposal.line_items.length > 0 && (
-                <div className="space-y-2">
-                  <p className="text-sm font-medium">Breakdown</p>
-                  <div className="text-sm space-y-1">
-                    {selectedProposal.line_items.map((item: any, idx: number) => (
-                      <div key={idx} className="flex justify-between">
-                        <span className="text-muted-foreground">{item.name}</span>
-                        <span>${item.amount?.toLocaleString()}</span>
-                      </div>
-                    ))}
+                {/* Panel Type */}
+                {selectedProposal.project?.panel_name && (
+                  <div className="space-y-1">
+                    <p className="text-xs text-muted-foreground">Panel Type</p>
+                    <p className="text-sm">{selectedProposal.project?.panel_name}</p>
                   </div>
-                </div>
-              )}
+                )}
 
-              <p className="text-xs text-muted-foreground">
-                Sent: {format(parseISO(selectedProposal.created_at), "MMMM d, yyyy 'at' h:mm a")}
-              </p>
+                {/* Included Adders - Only show adders from line_items */}
+                {selectedProposal.line_items && Array.isArray(selectedProposal.line_items) && selectedProposal.line_items.filter((item: any) => item.name !== 'Base Rate').length > 0 && (
+                  <div className="space-y-1">
+                    <p className="text-xs text-muted-foreground">Included Adders</p>
+                    <div className="flex flex-wrap gap-1">
+                      {(selectedProposal.line_items as any[])
+                        .filter((item: any) => item.name !== 'Base Rate')
+                        .map((item, idx) => (
+                          <Badge key={idx} variant="secondary" className="text-xs">
+                            {item.name}
+                          </Badge>
+                        ))}
+                    </div>
+                  </div>
+                )}
 
-              {(selectedProposal.status === 'Proposed' || selectedProposal.status === 'Revised') && (
-                <div className="flex gap-3 pt-2">
-                  <Button
-                    variant="outline"
-                    className="flex-1 border-red-500 text-red-500 hover:bg-red-500/10"
-                    onClick={() => setRejectDialogOpen(true)}
-                    disabled={submitting}
-                  >
-                    <XCircle className="w-4 h-4 mr-2" />
-                    Reject
-                  </Button>
-                  <Button
-                    className="flex-1 bg-green-600 hover:bg-green-700"
-                    onClick={() => handleAccept(selectedProposal)}
-                    disabled={submitting}
-                  >
-                    <CheckCircle2 className="w-4 h-4 mr-2" />
-                    Accept
-                  </Button>
+                {/* Inspection Required */}
+                <div className="space-y-1">
+                  <p className="text-xs text-muted-foreground">Inspection Required?</p>
+                  <Badge variant={selectedProposal.event?.inspection_required ? "default" : "secondary"}>
+                    {selectedProposal.event?.inspection_required ? 'Yes' : 'No'}
+                  </Badge>
                 </div>
-              )}
-            </div>
+
+                {/* Proposed Amount */}
+                <div className="bg-muted/50 rounded-lg p-4 text-center">
+                  <p className="text-sm text-muted-foreground">Proposed Amount</p>
+                  <p className="text-3xl font-bold text-valoa-teal">
+                    ${selectedProposal.proposed_amount.toLocaleString()}
+                  </p>
+                </div>
+
+                {/* Line Items breakdown */}
+                {selectedProposal.line_items && Array.isArray(selectedProposal.line_items) && selectedProposal.line_items.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-sm font-medium">Breakdown</p>
+                    <div className="text-sm space-y-1">
+                      {selectedProposal.line_items.map((item: any, idx: number) => (
+                        <div key={idx} className="flex justify-between">
+                          <span className="text-muted-foreground">{item.name}</span>
+                          <span>${item.amount?.toLocaleString()}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <p className="text-xs text-muted-foreground">
+                  Sent: {format(parseISO(selectedProposal.created_at), "MMMM d, yyyy 'at' h:mm a")}
+                </p>
+
+                {(selectedProposal.status === 'Proposed' || selectedProposal.status === 'Revised') && (
+                  <div className="flex gap-3 pt-2">
+                    <Button
+                      variant="outline"
+                      className="flex-1 border-red-500 text-red-500 hover:bg-red-500/10"
+                      onClick={() => setRejectDialogOpen(true)}
+                      disabled={submitting}
+                    >
+                      <XCircle className="w-4 h-4 mr-2" />
+                      Reject
+                    </Button>
+                    <Button
+                      className="flex-1 bg-green-600 hover:bg-green-700"
+                      onClick={() => handleAccept(selectedProposal)}
+                      disabled={submitting}
+                    >
+                      <CheckCircle2 className="w-4 h-4 mr-2" />
+                      Accept
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </ScrollArea>
           )}
         </DialogContent>
       </Dialog>

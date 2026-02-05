@@ -833,11 +833,11 @@ export default function CustomerRecord() {
         {selectedProject && (
           <div className="grid lg:grid-cols-2 gap-6">
             {/* Status Rings Card */}
-            <Card className="border-2 border-valoa-teal/20">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-lg font-semibold">Project Status</CardTitle>
+            <Card className="border-2 border-valoa-teal/20 h-fit">
+              <CardHeader className="pb-1 pt-3 px-4">
+                <CardTitle className="text-base font-semibold">Project Status</CardTitle>
               </CardHeader>
-              <CardContent className="pt-0">
+              <CardContent className="pt-0 px-4 pb-3">
                 <ConcentricStatusRings
                   installProgress={installProgress}
                   permittingProgress={permittingProgress}
@@ -848,38 +848,39 @@ export default function CustomerRecord() {
                   onUpdateInstall={() => openStatusDialog('install')}
                   onUpdatePermitting={() => openStatusDialog('permitting')}
                   onUpdateFunding={() => openStatusDialog('funding')}
+                  compact
                 />
               </CardContent>
             </Card>
 
             {/* Activity Feed */}
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="flex items-center gap-2 text-lg">
-                  <MessageSquare className="w-5 h-5" />
+            <Card className="h-fit">
+              <CardHeader className="pb-2 pt-3 px-4">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <MessageSquare className="w-4 h-4" />
                   Activity Feed
                 </CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4">
+              <CardContent className="space-y-3 px-4 pb-3">
                 <div className="space-y-2">
                   <Textarea
                     id="add-note-input"
                     placeholder="Add a note... Use @name to mention"
                     value={newNote}
                     onChange={(e) => setNewNote(e.target.value)}
-                    className="min-h-[80px]"
+                    className="min-h-[60px] text-sm"
                   />
                   <Button 
-                    className="w-full gradient-valoa text-primary-foreground"
+                    className="w-full gradient-valoa text-primary-foreground h-8 text-sm"
                     onClick={handleAddNote}
                     disabled={submitting || !newNote.trim()}
                   >
-                    <Send className="w-4 h-4 mr-2" />
+                    <Send className="w-3 h-3 mr-2" />
                     {submitting ? "Adding..." : "Add Note"}
                   </Button>
                 </div>
 
-                <ScrollArea className="h-[180px] pr-2 border rounded-lg p-3">
+                <ScrollArea className="h-[140px] pr-2 border rounded-lg p-2">
                   {projectActivities.length === 0 ? (
                     <p className="text-center text-muted-foreground py-4">No activity yet</p>
                   ) : (
