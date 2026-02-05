@@ -1094,43 +1094,7 @@ export default function CustomerRecord() {
                       </CardContent>
                     </Card>
 
-                    {/* Proposals Card */}
-                    {proposals.filter(p => p.project_id === selectedProjectId).length > 0 && (
-                      <Card>
-                        <CardHeader className="pb-3">
-                          <CardTitle className="flex items-center gap-2 text-lg">
-                            <Receipt className="w-5 h-5" />
-                            Subcontractor Proposals
-                          </CardTitle>
-                        </CardHeader>
-                        <CardContent className="space-y-3">
-                          {proposals
-                            .filter(p => p.project_id === selectedProjectId)
-                            .map(proposal => (
-                              <div key={proposal.id} className="flex items-center justify-between p-3 rounded-lg border bg-muted/30">
-                                <div>
-                                  <p className="font-medium">
-                                    {proposal.subcontractors?.company_name || 'Unknown Subcontractor'}
-                                  </p>
-                                  <p className="text-sm text-muted-foreground">
-                                    ${proposal.proposed_amount?.toLocaleString() || '0'} • {format(new Date(proposal.created_at), 'MMM d, yyyy')}
-                                  </p>
-                                </div>
-                                <Badge 
-                                  variant="outline" 
-                                  className={
-                                    proposal.status === 'Accepted' ? 'bg-green-600/20 text-green-400 border-green-600/30' :
-                                    proposal.status === 'Rejected' ? 'bg-red-600/20 text-red-400 border-red-600/30' :
-                                    'bg-amber-600/20 text-amber-400 border-amber-600/30'
-                                  }
-                                >
-                                  {proposal.status === 'Proposed' ? 'Pending Approval' : proposal.status}
-                                </Badge>
-                              </div>
-                            ))}
-                        </CardContent>
-                      </Card>
-                    )}
+                    {/* Proposal status is now shown on project events instead of a separate card */}
 
                     {/* Accordion for detailed project data */}
                     <Accordion type="multiple" className="space-y-2">

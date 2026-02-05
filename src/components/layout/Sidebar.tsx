@@ -25,6 +25,7 @@ const internalNavigation = [
   { name: "Dashboard", path: "/", icon: LayoutDashboard, roles: null },
   { name: "Sales", path: "/sales", icon: TrendingUp, roles: null },
   { name: "Installs", path: "/installs", icon: Wrench, roles: null },
+  { name: "Calendar", path: "/calendar", icon: Calendar, roles: null },
   { name: "Permitting", path: "/permitting", icon: FileText, roles: null },
   { name: "Funding", path: "/funding", icon: DollarSign, roles: null },
   { name: "CX", path: "/cx", icon: Headphones, roles: null },

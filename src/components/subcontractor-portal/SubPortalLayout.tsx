@@ -1,5 +1,6 @@
-import { ReactNode } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { 
   LayoutDashboard, 
   FolderKanban, 
@@ -9,15 +10,16 @@ import {
   Menu,
   X
 } from "lucide-react";
-import { useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
+import { supabase } from "@/integrations/supabase/client";
 
 interface SubPortalLayoutProps {
   children: ReactNode;
   activeTab: string;
   setActiveTab: (tab: string) => void;
   companyName: string;
+  subcontractorCompanyId: string;
 }
 
 const navItems = [
@@ -31,10 +33,35 @@ export function SubPortalLayout({
   children, 
   activeTab, 
   setActiveTab,
-  companyName 
+  companyName,
+  subcontractorCompanyId
 }: SubPortalLayoutProps) {
   const { signOut, profile } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [pendingProposalsCount, setPendingProposalsCount] = useState(0);
+
+  // Fetch pending proposals count
+  useEffect(() => {
+    const fetchPendingCount = async () => {
+      if (!subcontractorCompanyId) return;
+      
+      const { count, error } = await supabase
+        .from('pay_proposals')
+        .select('*', { count: 'exact', head: true })
+        .eq('assigned_subcontractor_company_id', subcontractorCompanyId)
+        .in('status', ['Proposed', 'Revised']);
+      
+      if (!error && count !== null) {
+        setPendingProposalsCount(count);
+      }
+    };
+
+    fetchPendingCount();
+    
+    // Refresh every 30 seconds
+    const interval = setInterval(fetchPendingCount, 30000);
+    return () => clearInterval(interval);
+  }, [subcontractorCompanyId]);
 
   const handleNavClick = (tabId: string) => {
     setActiveTab(tabId);
@@ -56,13 +83,18 @@ export function SubPortalLayout({
               key={item.id}
               variant={activeTab === item.id ? "secondary" : "ghost"}
               className={cn(
-                "w-full justify-start gap-3",
+                "w-full justify-start gap-3 relative",
                 activeTab === item.id && "bg-valoa-orange/10 text-valoa-orange hover:bg-valoa-orange/20"
               )}
               onClick={() => handleNavClick(item.id)}
             >
               <item.icon className="w-5 h-5" />
               {item.label}
+              {item.id === 'proposals' && pendingProposalsCount > 0 && (
+                <Badge className="absolute right-2 bg-red-500 text-white text-xs px-1.5 py-0.5 min-w-[20px] h-5">
+                  {pendingProposalsCount}
+                </Badge>
+              )}
             </Button>
           ))}
         </nav>
@@ -146,12 +178,19 @@ export function SubPortalLayout({
               variant="ghost"
               size="sm"
               className={cn(
-                "flex-col gap-1 h-auto py-2 px-3",
+                "flex-col gap-1 h-auto py-2 px-3 relative",
                 activeTab === item.id && "text-valoa-orange"
               )}
               onClick={() => handleNavClick(item.id)}
             >
-              <item.icon className="w-5 h-5" />
+              <div className="relative">
+                <item.icon className="w-5 h-5" />
+                {item.id === 'proposals' && pendingProposalsCount > 0 && (
+                  <Badge className="absolute -top-2 -right-2 bg-red-500 text-white text-[10px] px-1 py-0 min-w-[16px] h-4 flex items-center justify-center">
+                    {pendingProposalsCount}
+                  </Badge>
+                )}
+              </div>
               <span className="text-xs">{item.label}</span>
             </Button>
           ))}

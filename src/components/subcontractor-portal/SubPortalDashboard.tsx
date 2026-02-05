@@ -54,7 +54,26 @@ export function SubPortalDashboard({ subcontractorCompanyId, setActiveTab }: Sub
   const fetchDashboardData = async () => {
     setLoading(true);
     try {
-      // Fetch projects assigned to this subcontractor with their events
+      // First get all accepted proposals for this subcontractor
+      const { data: acceptedProposals, error: proposalsError } = await supabase
+        .from('pay_proposals')
+        .select('project_id')
+        .eq('assigned_subcontractor_company_id', subcontractorCompanyId)
+        .eq('status', 'Accepted');
+
+      if (proposalsError) throw proposalsError;
+
+      const acceptedProjectIds = (acceptedProposals || []).map(p => p.project_id);
+      
+      if (acceptedProjectIds.length === 0) {
+        setProjectsAwaitingAction([]);
+        setUpcomingEvents([]);
+        setEventTypeCounts({});
+        setLoading(false);
+        return;
+      }
+
+      // Fetch projects with accepted proposals
       const { data: projects, error: projectsError } = await supabase
         .from('projects')
         .select(`
@@ -64,7 +83,7 @@ export function SubPortalDashboard({ subcontractorCompanyId, setActiveTab }: Sub
           state,
           customers!inner(first_name, last_name)
         `)
-        .eq('assigned_subcontractor_id', subcontractorCompanyId);
+        .in('id', acceptedProjectIds);
 
       if (projectsError) throw projectsError;
 

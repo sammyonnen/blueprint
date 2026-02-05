@@ -71,6 +71,7 @@ export default function SubcontractorPortal() {
       activeTab={activeTab} 
       setActiveTab={setActiveTab}
       companyName={subcontractorCompany?.company_name || "Subcontractor Portal"}
+      subcontractorCompanyId={profile.subcontractor_company_id}
     >
       {activeTab === "dashboard" && (
         <SubPortalDashboard 

@@ -31,15 +31,25 @@ interface Proposal {
   line_items: any;
   created_at: string;
   updated_at: string;
+  effective_event_id: string | null;
   project?: {
     address: string;
     city: string;
     state: string;
+    system_size: number | null;
+    panel_count: number | null;
+    panel_name: string | null;
+    adders: any;
     customers: {
       first_name: string;
       last_name: string;
     };
   };
+  event?: {
+    event_type: string;
+    inspection_required: boolean | null;
+    scheduled_start: string;
+  } | null;
 }
 
 const STATUS_COLORS: Record<string, { bg: string; icon: any }> = {
@@ -73,14 +83,30 @@ export function SubPortalProposals({ subcontractorCompanyId }: SubPortalProposal
             address,
             city,
             state,
+            system_size,
+            panel_count,
+            panel_name,
+            adders,
             customers!inner(first_name, last_name)
+          ),
+          event:project_events(
+            event_type,
+            inspection_required,
+            scheduled_start
           )
         `)
         .eq('assigned_subcontractor_company_id', subcontractorCompanyId)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-      setProposals(data || []);
+      
+      // Transform to handle the event array
+      const transformed = (data || []).map(p => ({
+        ...p,
+        event: Array.isArray(p.event) && p.event.length > 0 ? p.event[0] : null
+      }));
+      
+      setProposals(transformed);
     } catch (error) {
       console.error('Error fetching proposals:', error);
     } finally {
@@ -274,15 +300,65 @@ export function SubPortalProposals({ subcontractorCompanyId }: SubPortalProposal
           
           {selectedProposal && (
             <div className="space-y-4">
-              <div className="space-y-2">
+              {/* Customer Name */}
+              <div className="space-y-1">
+                <p className="text-xs text-muted-foreground">Customer</p>
                 <p className="font-semibold">
                   {selectedProposal.project?.customers.first_name} {selectedProposal.project?.customers.last_name}
                 </p>
-                <p className="text-sm text-muted-foreground">
+              </div>
+
+              {/* Project Address */}
+              <div className="space-y-1">
+                <p className="text-xs text-muted-foreground">Project Address</p>
+                <p className="text-sm">
                   {selectedProposal.project?.address}, {selectedProposal.project?.city}, {selectedProposal.project?.state}
                 </p>
               </div>
 
+              {/* System Info */}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <p className="text-xs text-muted-foreground">System Size</p>
+                  <p className="font-medium">{selectedProposal.project?.system_size || 0} kW</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Panel Count</p>
+                  <p className="font-medium">{selectedProposal.project?.panel_count || 0} panels</p>
+                </div>
+              </div>
+
+              {/* Panel Type */}
+              {selectedProposal.project?.panel_name && (
+                <div className="space-y-1">
+                  <p className="text-xs text-muted-foreground">Panel Type</p>
+                  <p className="text-sm">{selectedProposal.project?.panel_name}</p>
+                </div>
+              )}
+
+              {/* Adders */}
+              {selectedProposal.project?.adders && Array.isArray(selectedProposal.project.adders) && selectedProposal.project.adders.length > 0 && (
+                <div className="space-y-1">
+                  <p className="text-xs text-muted-foreground">Adders</p>
+                  <div className="flex flex-wrap gap-1">
+                    {(selectedProposal.project.adders as any[]).map((adder, idx) => (
+                      <Badge key={idx} variant="secondary" className="text-xs">
+                        {typeof adder === 'string' ? adder : adder.name || adder.title || 'Unknown'}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Inspection Required */}
+              <div className="space-y-1">
+                <p className="text-xs text-muted-foreground">Inspection Required?</p>
+                <Badge variant={selectedProposal.event?.inspection_required ? "default" : "secondary"}>
+                  {selectedProposal.event?.inspection_required ? 'Yes' : 'No'}
+                </Badge>
+              </div>
+
+              {/* Proposed Amount */}
               <div className="bg-muted/50 rounded-lg p-4 text-center">
                 <p className="text-sm text-muted-foreground">Proposed Amount</p>
                 <p className="text-3xl font-bold text-valoa-teal">
