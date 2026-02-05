@@ -411,15 +411,15 @@ export function ScheduleEventDialog({
 
   return (
     <Dialog open={open} onOpenChange={(open) => { if (!open) resetForm(); onOpenChange(open); }}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-hidden flex flex-col">
-        <DialogHeader>
+      <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
+        <DialogHeader className="flex-shrink-0">
           <DialogTitle>Schedule Event</DialogTitle>
           <DialogDescription>
             Schedule a site survey, install, or other event. External events generate proposals.
           </DialogDescription>
         </DialogHeader>
 
-        <ScrollArea className="flex-1 pr-4">
+        <ScrollArea className="flex-1 min-h-0 pr-4">
           <form onSubmit={handleSubmit} className="space-y-6 pb-4">
             {/* Customer Selection */}
             <div className="space-y-2">

@@ -922,7 +922,8 @@ export default function AccountingDetail() {
                   Commission Milestones
                 </CardTitle>
                 <CardDescription>
-                  Formula: (Net $/W − Redline) × System Size × 1000
+                  {salesRep?.name || project?.sales_rep_name || 'Unknown Rep'}
+                  {salesOrg?.name && ` • ${salesOrg.name}`}
                 </CardDescription>
               </CardHeader>
               <CardContent>
