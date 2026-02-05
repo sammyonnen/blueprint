@@ -26,7 +26,8 @@ import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { 
   calculateSubcontractorPayment, 
-  SubcontractorRates 
+  SubcontractorRates,
+  isAdderNonBillable
 } from "@/lib/subContractorRates";
 import type { Json } from "@/integrations/supabase/types";
 
@@ -387,9 +388,11 @@ export function ScheduleEventDialog({
     }
   };
 
-  // Get project adders for display
+  // Get billable project adders (filter out monitoring, survey, etc.)
   const projectAdders = project?.adders && Array.isArray(project.adders) 
-    ? (project.adders as any[]).map(a => ({ name: a.name, price: a.price || 0 }))
+    ? (project.adders as any[])
+        .filter(a => a.name && !isAdderNonBillable(a.name))
+        .map(a => ({ name: a.name, price: a.price || 0 }))
     : [];
 
   // Get subcontractor available adders
@@ -562,24 +565,15 @@ export function ScheduleEventDialog({
               <div className="space-y-4 border rounded-lg p-4">
                 <Label className="text-base font-semibold">Adders & Pricing</Label>
                 
-                {/* Project Adders */}
+                {/* Project Adders - Display only (no checkboxes) */}
                 {projectAdders.length > 0 && (
                   <div className="space-y-2">
-                    <p className="text-sm text-muted-foreground">Project Adders:</p>
+                    <p className="text-sm text-muted-foreground">Project Adders (from contract):</p>
                     <div className="flex flex-wrap gap-2">
                       {projectAdders.map((adder, idx) => (
-                        <label key={idx} className="flex items-center gap-2">
-                          <Checkbox
-                            checked={selectedAdders.includes(adder.name)}
-                            onCheckedChange={() => toggleAdder(adder.name)}
-                          />
-                          <span className="text-sm">
-                            {adder.name}
-                            {adder.price > 0 && (
-                              <span className="text-muted-foreground"> (${adder.price})</span>
-                            )}
-                          </span>
-                        </label>
+                        <Badge key={idx} variant="secondary" className="text-xs">
+                          {adder.name}
+                        </Badge>
                       ))}
                     </div>
                   </div>

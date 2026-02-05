@@ -96,10 +96,15 @@ function normalizeAdderName(name: string | null | undefined): string {
   return name.toLowerCase().trim();
 }
 
-function isNonBillable(adderName: string | null | undefined): boolean {
+export function isAdderNonBillable(adderName: string | null | undefined): boolean {
   if (!adderName) return true; // Treat undefined/null as non-billable
   const normalized = normalizeAdderName(adderName);
   return NON_BILLABLE_ADDERS.some(nb => normalized.includes(normalizeAdderName(nb)));
+}
+
+// Internal alias for backwards compatibility
+function isNonBillable(adderName: string | null | undefined): boolean {
+  return isAdderNonBillable(adderName);
 }
 
 function findMatchingRate(
