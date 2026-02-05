@@ -336,25 +336,36 @@ export function ScheduleEventDialog({
 
       if (eventError) throw eventError;
 
-      // If external subcontractor, create a proposal
-      if (!isInternal && selectedSubcontractorId && totalAmount > 0) {
-        const { error: proposalError } = await supabase
-          .from('pay_proposals')
-          .insert({
-            project_id: project.id,
-            assigned_subcontractor_company_id: selectedSubcontractorId,
-            proposed_amount: totalAmount,
-            effective_event_id: eventData.id,
-            line_items: lineItems.map(item => ({
-              name: item.name,
-              amount: item.amount,
-              rateType: item.rateType
-            })),
-            status: 'Proposed',
-            created_by: user?.id
-          });
+      // If external subcontractor, create a proposal and assign sub to project
+      if (!isInternal && selectedSubcontractorId) {
+        // Assign the subcontractor to the project
+        const { error: assignError } = await supabase
+          .from('projects')
+          .update({ assigned_subcontractor_id: selectedSubcontractorId })
+          .eq('id', project.id);
 
-        if (proposalError) throw proposalError;
+        if (assignError) throw assignError;
+
+        // Create a proposal if there's an amount
+        if (totalAmount > 0) {
+          const { error: proposalError } = await supabase
+            .from('pay_proposals')
+            .insert({
+              project_id: project.id,
+              assigned_subcontractor_company_id: selectedSubcontractorId,
+              proposed_amount: totalAmount,
+              effective_event_id: eventData.id,
+              line_items: lineItems.map(item => ({
+                name: item.name,
+                amount: item.amount,
+                rateType: item.rateType
+              })),
+              status: 'Proposed',
+              created_by: user?.id
+            });
+
+          if (proposalError) throw proposalError;
+        }
       }
 
       // Send to Zapier webhook
@@ -389,10 +400,18 @@ export function ScheduleEventDialog({
   };
 
   // Get billable project adders (filter out monitoring, survey, etc.)
+  // Handle both string arrays ["Adder1", "Adder2"] and object arrays [{name: "Adder1", price: 100}]
   const projectAdders = project?.adders && Array.isArray(project.adders) 
     ? (project.adders as any[])
+        .map(a => {
+          // Handle string format
+          if (typeof a === 'string') {
+            return { name: a, price: 0 };
+          }
+          // Handle object format
+          return { name: a.name || a.title || '', price: a.price || a.amount || 0 };
+        })
         .filter(a => a.name && !isAdderNonBillable(a.name))
-        .map(a => ({ name: a.name, price: a.price || 0 }))
     : [];
 
   // Get subcontractor available adders

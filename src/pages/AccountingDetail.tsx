@@ -215,6 +215,7 @@ export default function AccountingDetail() {
   const [salesOrg, setSalesOrg] = useState<SalesOrg | null>(null);
   const [activities, setActivities] = useState<Activity[]>([]);
   const [payments, setPayments] = useState<ProjectPayment[]>([]);
+  const [proposals, setProposals] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [newNote, setNewNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -354,6 +355,23 @@ export default function AccountingDetail() {
         .eq('project_id', projectId);
 
       setPayments(paymentsData || []);
+      
+      // Fetch proposals for this project
+      const { data: proposalsData } = await supabase
+        .from('pay_proposals')
+        .select(`
+          id,
+          project_id,
+          proposed_amount,
+          status,
+          created_at,
+          assigned_subcontractor_company_id,
+          subcontractors:assigned_subcontractor_company_id(company_name)
+        `)
+        .eq('project_id', projectId)
+        .order('created_at', { ascending: false });
+
+      setProposals(proposalsData || []);
       
       // Load saved subcontractor payment overrides from the SubPayment record
       const subPaymentRecord = paymentsData?.find(p => p.milestone === 'Subcontractor Payment');
@@ -1000,26 +1018,48 @@ export default function AccountingDetail() {
             {/* Subcontractor Payments */}
             <Card>
               <CardHeader>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <CardTitle className="flex items-center gap-2">
-                      <Wrench className="w-5 h-5 text-valoa-teal" />
-                      Subcontractor
-                    </CardTitle>
-                    <CardDescription>
-                      All sub payments due at PTO approved
-                    </CardDescription>
-                  </div>
-                  <Button variant="outline" size="sm" onClick={() => {
-                    setSelectedSubId(project.assigned_subcontractor_id || "");
-                    setSubDialogOpen(true);
-                  }}>
-                    {subcontractor ? <Edit className="w-3 h-3 mr-1" /> : <Plus className="w-3 h-3 mr-1" />}
-                    {subcontractor ? 'Change' : 'Assign'}
-                  </Button>
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    <Wrench className="w-5 h-5 text-valoa-teal" />
+                    Subcontractor
+                  </CardTitle>
+                  <CardDescription>
+                    {subcontractor 
+                      ? 'All sub payments due at PTO approved' 
+                      : 'Assign via "Schedule Event" on Installs page'}
+                  </CardDescription>
                 </div>
               </CardHeader>
               <CardContent>
+                {/* Proposals Section */}
+                {proposals.length > 0 && (
+                  <div className="mb-4 space-y-2">
+                    <p className="text-sm font-medium text-muted-foreground">Proposals</p>
+                    {proposals.map(proposal => (
+                      <div key={proposal.id} className="flex items-center justify-between p-3 rounded-lg border bg-muted/30">
+                        <div>
+                          <p className="font-medium text-sm">
+                            {proposal.subcontractors?.company_name || 'Unknown Subcontractor'}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            ${proposal.proposed_amount?.toLocaleString() || '0'} • {format(new Date(proposal.created_at), 'MMM d, yyyy')}
+                          </p>
+                        </div>
+                        <Badge 
+                          variant="outline" 
+                          className={
+                            proposal.status === 'Accepted' ? 'bg-green-600/20 text-green-400 border-green-600/30' :
+                            proposal.status === 'Rejected' ? 'bg-red-600/20 text-red-400 border-red-600/30' :
+                            'bg-amber-600/20 text-amber-400 border-amber-600/30'
+                          }
+                        >
+                          {proposal.status === 'Proposed' ? 'Pending Approval' : proposal.status}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 {subcontractor ? (
                   <div className="space-y-4">
                     {/* Subcontractor Info Row */}
@@ -1455,38 +1495,7 @@ export default function AccountingDetail() {
         </DialogContent>
       </Dialog>
 
-      {/* Assign Subcontractor Dialog */}
-      <Dialog open={subDialogOpen} onOpenChange={setSubDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Assign Subcontractor</DialogTitle>
-          </DialogHeader>
-          <div className="py-4">
-            <Label className="mb-2 block">Select Subcontractor</Label>
-            <Select 
-              value={selectedSubId || "__none__"} 
-              onValueChange={(val) => setSelectedSubId(val === "__none__" ? "" : val)}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select a subcontractor" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="__none__">None</SelectItem>
-                {subcontractors.map(sub => (
-                  <SelectItem key={sub.id} value={sub.id}>{sub.company_name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setSubDialogOpen(false)}>Cancel</Button>
-            <Button onClick={handleAssignSubcontractor} disabled={submitting}>
-              {submitting && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
-              Save
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* Subcontractor assignment is now handled via Schedule Event dialog */}
 
       {/* Add Custom Adder Dialog */}
       <Dialog open={addAdderDialogOpen} onOpenChange={setAddAdderDialogOpen}>
