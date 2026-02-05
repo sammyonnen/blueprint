@@ -416,7 +416,7 @@ export default function CustomerRecord() {
       }));
       setActivities(transformedActivities);
 
-      // Fetch proposals for projects
+      // Fetch proposals for projects (include effective_event_id for linking to events)
       if (projectIds.length > 0) {
         const { data: proposalsData } = await supabase
           .from('pay_proposals')
@@ -426,6 +426,7 @@ export default function CustomerRecord() {
             proposed_amount,
             status,
             created_at,
+            effective_event_id,
             assigned_subcontractor_company_id,
             subcontractors:assigned_subcontractor_company_id(company_name)
           `)
@@ -1066,25 +1067,41 @@ export default function CustomerRecord() {
                         {events.length > 0 && (
                           <div className="space-y-2">
                             <p className="text-sm font-medium text-muted-foreground">Project Events</p>
-                            {events.map(event => (
-                              <div key={event.id} className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
-                                <div>
-                                  <p className="font-medium capitalize">{event.event_type.replace('_', ' ')}</p>
-                                  <p className="text-sm text-muted-foreground">
-                                    {format(new Date(event.scheduled_start), 'MMM d, yyyy h:mm a')}
-                                  </p>
-                                  {event.notes && <p className="text-xs text-muted-foreground">{event.notes}</p>}
-                                </div>
-                                <div className="text-right">
-                                  {event.inspection_required && <Badge variant="outline" className="text-xs">Inspection</Badge>}
-                                  {event.subcontractor_id && (
-                                    <p className="text-xs text-muted-foreground mt-1">
-                                      {getSubcontractorName(event.subcontractor_id)}
+                            {events.map(event => {
+                              // Find proposal linked to this event
+                              const eventProposal = proposals.find(p => p.effective_event_id === event.id);
+                              const proposalStatus = eventProposal?.status;
+                              
+                              return (
+                                <div key={event.id} className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
+                                  <div>
+                                    <p className="font-medium capitalize">{event.event_type.replace('_', ' ')}</p>
+                                    <p className="text-sm text-muted-foreground">
+                                      {format(new Date(event.scheduled_start), 'MMM d, yyyy h:mm a')}
                                     </p>
-                                  )}
+                                    {event.notes && <p className="text-xs text-muted-foreground">{event.notes}</p>}
+                                  </div>
+                                  <div className="text-right space-y-1">
+                                    <div className="flex items-center gap-2 justify-end">
+                                      {event.inspection_required && <Badge variant="outline" className="text-xs">Inspection</Badge>}
+                                      {proposalStatus && (
+                                        <Badge 
+                                          variant={proposalStatus === 'Accepted' ? 'default' : proposalStatus === 'Rejected' ? 'destructive' : 'secondary'}
+                                          className="text-xs"
+                                        >
+                                          {proposalStatus === 'Proposed' ? 'Pending Approval' : proposalStatus}
+                                        </Badge>
+                                      )}
+                                    </div>
+                                    {event.subcontractor_id && (
+                                      <p className="text-xs text-muted-foreground">
+                                        {getSubcontractorName(event.subcontractor_id)}
+                                      </p>
+                                    )}
+                                  </div>
                                 </div>
-                              </div>
-                            ))}
+                              );
+                            })}
                           </div>
                         )}
                         

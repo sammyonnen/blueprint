@@ -220,18 +220,10 @@ export function ScheduleEventDialog({
     const panelCount = project.panel_count || 0;
     const systemSize = project.system_size || 0;
 
-    // Get billable project adders (from the contract)
-    const billableProjectAdders = project.adders && Array.isArray(project.adders) 
-      ? (project.adders as any[])
-          .map(a => typeof a === 'string' ? a : (a.name || a.title || ''))
-          .filter(name => name && !isAdderNonBillable(name))
-      : [];
-
-    // Combine billable project adders with any additionally selected adders
-    const allAdders = [...new Set([...billableProjectAdders, ...selectedAdders])];
-
+    // Use only the currently selected adders (user can remove adders from the list)
+    // The selectedAdders state is the source of truth after user modifications
     const result = calculateSubcontractorPayment(
-      allAdders,
+      selectedAdders,
       rates,
       panelCount,
       systemSize
