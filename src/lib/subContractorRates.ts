@@ -30,6 +30,10 @@ const ADDER_MAPPINGS: Record<string, { category: string; key: string; rateType: 
   'enphase battery': { category: 'batteries', key: 'enphase_full_backup', rateType: 'fixed' },
   'enphase iq battery': { category: 'batteries', key: 'enphase_full_backup', rateType: 'fixed' },
   'solaredge battery': { category: 'batteries', key: 'solaredge_full_backup', rateType: 'fixed' },
+  // Contract often stores as "Battery (SolarEdge)" (order reversed)
+  'battery (solaredge)': { category: 'batteries', key: 'solaredge_full_backup', rateType: 'fixed' },
+  'battery (solar edge)': { category: 'batteries', key: 'solaredge_full_backup', rateType: 'fixed' },
+  'battery solaredge': { category: 'batteries', key: 'solaredge_full_backup', rateType: 'fixed' },
   'battery backup': { category: 'batteries', key: 'enphase_full_backup', rateType: 'fixed' },
   'full battery backup': { category: 'batteries', key: 'enphase_full_backup', rateType: 'fixed' },
   'partial battery backup': { category: 'batteries', key: 'enphase_partial_backup', rateType: 'fixed' },

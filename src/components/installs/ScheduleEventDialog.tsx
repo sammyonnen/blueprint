@@ -441,6 +441,7 @@ export function ScheduleEventDialog({
           }
           return [];
         })
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
     : [];
 
   return (
