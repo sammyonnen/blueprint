@@ -276,6 +276,11 @@ export default function CustomerRecord() {
   const [allProfiles, setAllProfiles] = useState<Profile[]>([]);
   const [subcontractors, setSubcontractors] = useState<Subcontractor[]>([]);
   const [proposals, setProposals] = useState<any[]>([]);
+  
+  // Cancel event dialog
+  const [cancelEventDialogOpen, setCancelEventDialogOpen] = useState(false);
+  const [selectedEventToCancel, setSelectedEventToCancel] = useState<ProjectEvent | null>(null);
+  const [cancelingEvent, setCancelingEvent] = useState(false);
   const [newNote, setNewNote] = useState("");
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -699,6 +704,39 @@ export default function CustomerRecord() {
     }
   };
 
+  // Cancel event handler - deletes event and associated proposal
+  const handleCancelEvent = async () => {
+    if (!selectedEventToCancel) return;
+    setCancelingEvent(true);
+    try {
+      // First delete any associated pay_proposals
+      const { error: proposalError } = await supabase
+        .from('pay_proposals')
+        .delete()
+        .eq('effective_event_id', selectedEventToCancel.id);
+
+      if (proposalError) throw proposalError;
+
+      // Then delete the event itself
+      const { error: eventError } = await supabase
+        .from('project_events')
+        .delete()
+        .eq('id', selectedEventToCancel.id);
+
+      if (eventError) throw eventError;
+
+      toast({ title: "Event canceled", description: "The event and any associated proposals have been removed." });
+      setCancelEventDialogOpen(false);
+      setSelectedEventToCancel(null);
+      fetchData();
+    } catch (error: any) {
+      console.error('Error canceling event:', error);
+      toast({ title: "Error canceling event", description: error.message, variant: "destructive" });
+    } finally {
+      setCancelingEvent(false);
+    }
+  };
+
   const APPOINTMENT_STATUSES = ['Scheduled', 'Sat', 'Sold', 'Canceled', 'No Show', 'DQ', 'Credit Fail', 'No Sale', 'Re-Scheduled', 'Reschedule - CC', 'Reschedule - SR', 'Virtual'];
 
   const getSubcontractorName = (subId: string | null) => {
@@ -1075,30 +1113,43 @@ export default function CustomerRecord() {
                               
                               return (
                                 <div key={event.id} className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
-                                  <div>
+                                  <div className="flex-1">
                                     <p className="font-medium capitalize">{event.event_type.replace('_', ' ')}</p>
                                     <p className="text-sm text-muted-foreground">
                                       {format(new Date(event.scheduled_start), 'MMM d, yyyy h:mm a')}
                                     </p>
                                     {event.notes && <p className="text-xs text-muted-foreground">{event.notes}</p>}
                                   </div>
-                                  <div className="text-right space-y-1">
-                                    <div className="flex items-center gap-2 justify-end">
-                                      {event.inspection_required && <Badge variant="outline" className="text-xs">Inspection</Badge>}
-                                      {proposalStatus && (
-                                        <Badge 
-                                          variant={proposalStatus === 'Accepted' ? 'default' : proposalStatus === 'Rejected' ? 'destructive' : 'secondary'}
-                                          className="text-xs"
-                                        >
-                                          {proposalStatus === 'Proposed' ? 'Pending Approval' : proposalStatus}
-                                        </Badge>
+                                  <div className="flex items-center gap-3">
+                                    <div className="text-right space-y-1">
+                                      <div className="flex items-center gap-2 justify-end">
+                                        {event.inspection_required && <Badge variant="outline" className="text-xs">Inspection</Badge>}
+                                        {proposalStatus && (
+                                          <Badge 
+                                            variant={proposalStatus === 'Accepted' ? 'default' : proposalStatus === 'Rejected' ? 'destructive' : 'secondary'}
+                                            className="text-xs"
+                                          >
+                                            {proposalStatus === 'Proposed' ? 'Pending Approval' : proposalStatus}
+                                          </Badge>
+                                        )}
+                                      </div>
+                                      {event.subcontractor_id && (
+                                        <p className="text-xs text-muted-foreground">
+                                          {getSubcontractorName(event.subcontractor_id)}
+                                        </p>
                                       )}
                                     </div>
-                                    {event.subcontractor_id && (
-                                      <p className="text-xs text-muted-foreground">
-                                        {getSubcontractorName(event.subcontractor_id)}
-                                      </p>
-                                    )}
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                                      onClick={() => {
+                                        setSelectedEventToCancel(event);
+                                        setCancelEventDialogOpen(true);
+                                      }}
+                                    >
+                                      <Trash2 className="w-4 h-4" />
+                                    </Button>
                                   </div>
                                 </div>
                               );
@@ -1742,6 +1793,16 @@ export default function CustomerRecord() {
         title="Delete Project"
         description="Are you sure you want to delete this project? This will also delete all associated events and activities. This action cannot be undone."
         loading={deleting}
+      />
+
+      {/* Cancel Event Confirmation */}
+      <DeleteConfirmDialog
+        open={cancelEventDialogOpen}
+        onOpenChange={setCancelEventDialogOpen}
+        onConfirm={handleCancelEvent}
+        title="Cancel Event"
+        description={`Are you sure you want to cancel this ${selectedEventToCancel?.event_type.replace('_', ' ')} event? This will also remove any associated subcontractor proposals. This action cannot be undone.`}
+        loading={cancelingEvent}
       />
     </MainLayout>
   );

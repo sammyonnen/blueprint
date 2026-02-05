@@ -291,7 +291,7 @@ export function SubPortalProposals({ subcontractorCompanyId }: SubPortalProposal
 
       {/* Proposal Detail Dialog */}
       <Dialog open={!!selectedProposal && !rejectDialogOpen} onOpenChange={(open) => !open && setSelectedProposal(null)}>
-        <DialogContent className="max-w-md max-h-[90vh] flex flex-col">
+        <DialogContent className="max-w-md max-h-[90vh] flex flex-col overflow-hidden">
           <DialogHeader className="flex-shrink-0">
             <DialogTitle>Pay Proposal</DialogTitle>
             <DialogDescription>
@@ -300,7 +300,7 @@ export function SubPortalProposals({ subcontractorCompanyId }: SubPortalProposal
           </DialogHeader>
           
           {selectedProposal && (
-            <ScrollArea className="flex-1 pr-4">
+            <div className="flex-1 overflow-y-auto pr-2 -mr-2">
               <div className="space-y-4 pb-4">
                 {/* Customer Name */}
                 <div className="space-y-1">
@@ -411,7 +411,7 @@ export function SubPortalProposals({ subcontractorCompanyId }: SubPortalProposal
                   </div>
                 )}
               </div>
-            </ScrollArea>
+            </div>
           )}
         </DialogContent>
       </Dialog>
