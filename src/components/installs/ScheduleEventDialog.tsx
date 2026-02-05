@@ -79,12 +79,13 @@ interface LineItem {
   rateType: string;
 }
 
-const EVENT_TYPES = [
-  "Service",
-  "Site Survey",
-  "Install",
-  "Inspection",
-  "Correction"
+// Display label -> Database value mapping
+const EVENT_TYPES: { label: string; value: string }[] = [
+  { label: "Service", value: "service" },
+  { label: "Site Survey", value: "site_survey" },
+  { label: "Install", value: "install" },
+  { label: "Inspection", value: "inspection" },
+  { label: "Correction", value: "correction" }
 ];
 
 export function ScheduleEventDialog({ 
@@ -520,7 +521,7 @@ export function ScheduleEventDialog({
                   </SelectTrigger>
                   <SelectContent>
                     {EVENT_TYPES.map(type => (
-                      <SelectItem key={type} value={type}>{type}</SelectItem>
+                      <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
