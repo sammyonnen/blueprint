@@ -19,6 +19,7 @@ interface CustomerPortalLayoutProps {
   setActiveTab: (tab: string) => void;
   customerName: string;
   onSignOut: () => void;
+  hasDesignPendingApproval?: boolean;
 }
 
 const navItems = [
@@ -34,7 +35,8 @@ export function CustomerPortalLayout({
   activeTab, 
   setActiveTab,
   customerName,
-  onSignOut
+  onSignOut,
+  hasDesignPendingApproval
 }: CustomerPortalLayoutProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -65,13 +67,16 @@ export function CustomerPortalLayout({
               key={item.id}
               variant={activeTab === item.id ? "secondary" : "ghost"}
               className={cn(
-                "w-full justify-start gap-3",
+                "w-full justify-start gap-3 relative",
                 activeTab === item.id && "bg-valoa-gold/10 text-valoa-gold hover:bg-valoa-gold/20"
               )}
               onClick={() => handleNavClick(item.id)}
             >
               <item.icon className="w-5 h-5" />
               {item.label}
+              {item.id === 'details' && hasDesignPendingApproval && (
+                <span className="ml-auto w-2.5 h-2.5 rounded-full bg-valoa-orange animate-pulse" />
+              )}
             </Button>
           ))}
         </nav>
@@ -156,13 +161,18 @@ export function CustomerPortalLayout({
               variant="ghost"
               size="sm"
               className={cn(
-                "flex-col gap-1 h-auto py-2 px-1 min-w-0 flex-1",
+                "flex-col gap-1 h-auto py-2 px-1 min-w-0 flex-1 relative",
                 activeTab === item.id && "text-valoa-gold"
               )}
               onClick={() => handleNavClick(item.id)}
             >
-              <item.icon className="w-5 h-5" />
-              <span className="text-[9px] truncate max-w-full">{item.label}</span>
+              <div className="relative">
+                <item.icon className="w-5 h-5" />
+                {item.id === 'details' && hasDesignPendingApproval && (
+                  <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-valoa-orange animate-pulse" />
+                )}
+              </div>
+              <span className="text-[9px] leading-tight text-center whitespace-normal max-w-full">{item.label}</span>
             </Button>
           ))}
         </nav>

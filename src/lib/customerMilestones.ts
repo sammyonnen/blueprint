@@ -71,13 +71,15 @@ export function getCustomerProgress(milestoneIndex: number): number {
 
 /**
  * Returns the estimated completion date/text for the current milestone.
+ * installEventDate: the scheduled_start of the earliest upcoming 'install' project_event (fallback for scheduled_install_date).
  */
 export function getEstimatedCompletion(
   milestoneIndex: number,
   lastStatusChange: string | null,
   scheduledSurveyDate: string | null,
   scheduledInstallDate: string | null,
-  customerOverride: string | null
+  customerOverride: string | null,
+  installEventDate?: string | null
 ): string {
   // Admin override takes priority
   if (customerOverride) {
@@ -97,8 +99,11 @@ export function getEstimatedCompletion(
   if (milestone.useScheduledDate === 'survey' && scheduledSurveyDate) {
     return format(new Date(scheduledSurveyDate), 'MMM d, yyyy');
   }
-  if (milestone.useScheduledDate === 'install' && scheduledInstallDate) {
-    return format(new Date(scheduledInstallDate), 'MMM d, yyyy');
+  if (milestone.useScheduledDate === 'install') {
+    const dateToUse = scheduledInstallDate || installEventDate;
+    if (dateToUse) {
+      return format(new Date(dateToUse), 'MMM d, yyyy');
+    }
   }
 
   // Rule-based estimate
