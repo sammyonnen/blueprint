@@ -49,7 +49,9 @@ import {
   History,
   Plus,
   Loader2,
-  Trash2
+  Trash2,
+  Link2,
+  Upload
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -58,6 +60,7 @@ import { format } from "date-fns";
 import { PieChart, Pie, Cell, ResponsiveContainer } from "recharts";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 import { ConcentricStatusRings } from "@/components/customer/ConcentricStatusRings";
+import { CustomerPortalActions } from "@/components/customer/CustomerPortalActions";
 
 interface Customer {
   id: string;
@@ -111,6 +114,7 @@ interface Project {
   sales_rep_phone: string | null;
   sales_rep_email: string | null;
   sales_company: string | null;
+  design_document_url: string | null;
 }
 
 interface ProjectEvent {
@@ -826,7 +830,19 @@ export default function CustomerRecord() {
             </div>
           </div>
           
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            {/* Customer Portal admin actions */}
+            {isAdmin() && (
+              <CustomerPortalActions
+                customerId={id!}
+                customerEmail={customer.email}
+                customerName={`${customer.first_name} ${customer.last_name}`}
+                projectId={selectedProjectId}
+                designDocumentUrl={(selectedProject as any)?.design_document_url || null}
+                onRefresh={fetchData}
+              />
+            )}
+
             {selectedProject?.opensolar_url && (
               <a 
                 href={selectedProject.opensolar_url} 
