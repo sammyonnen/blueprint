@@ -81,7 +81,8 @@ const pageLabels: Record<string, string> = {
   subcontractors: 'Subcontractors',
   marketing: 'Marketing',
   admin: 'Admin',
-  subcontractor_portal: 'Subcontractor Portal'
+  subcontractor_portal: 'Subcontractor Portal',
+  customer_portal: 'Customer Portal'
 };
 
 interface UserWithRoles {
@@ -248,7 +249,15 @@ export default function Admin() {
     }
   };
 
-  const filteredUsers = users.filter(u =>
+  const staffUsers = users.filter(u => !u.roles.includes('customer') || u.roles.length > 1);
+  const customerUsers = users.filter(u => u.roles.includes('customer'));
+
+  const filteredStaffUsers = staffUsers.filter(u =>
+    `${u.first_name || ''} ${u.last_name || ''}`.toLowerCase().includes(userSearchTerm.toLowerCase()) ||
+    u.email.toLowerCase().includes(userSearchTerm.toLowerCase())
+  );
+
+  const filteredCustomerUsers = customerUsers.filter(u =>
     `${u.first_name || ''} ${u.last_name || ''}`.toLowerCase().includes(userSearchTerm.toLowerCase()) ||
     u.email.toLowerCase().includes(userSearchTerm.toLowerCase())
   );
@@ -777,97 +786,164 @@ export default function Admin() {
               </Dialog>
             </div>
 
-            <Card>
-              <CardContent className="p-0">
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>User</TableHead>
-                        <TableHead className="hidden md:table-cell">Email</TableHead>
-                        <TableHead>Roles</TableHead>
-                        <TableHead className="hidden lg:table-cell">Company</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead className="hidden xl:table-cell">Created</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {filteredUsers.map((user) => {
-                        const linkedCompany = user.subcontractor_company_id 
-                          ? subcontractorCompanies.find(c => c.id === user.subcontractor_company_id)
-                          : null;
-                        return (
-                          <TableRow key={user.id}>
-                            <TableCell>
-                              <div>
-                                <p className="font-semibold text-foreground">
-                                  {user.first_name} {user.last_name}
-                                </p>
-                                <p className="text-xs text-muted-foreground md:hidden">{user.email}</p>
-                              </div>
-                            </TableCell>
-                            <TableCell className="hidden md:table-cell">{user.email}</TableCell>
-                            <TableCell>
-                              <div className="flex flex-wrap gap-1">
-                                {user.roles.length === 0 ? (
-                                  <Badge variant="outline" className="text-muted-foreground">No roles</Badge>
-                                ) : (
-                                  <>
-                                    {user.roles.slice(0, 2).map((role) => (
-                                      <Badge key={role} variant="outline" className={roleColors[role]}>
-                                        {roleLabels[role]}
-                                      </Badge>
-                                    ))}
-                                    {user.roles.length > 2 && (
-                                      <Badge variant="outline">+{user.roles.length - 2}</Badge>
-                                    )}
-                                  </>
-                                )}
-                              </div>
-                            </TableCell>
-                            <TableCell className="hidden lg:table-cell">
-                              {linkedCompany ? (
-                                <Badge variant="outline" className="bg-valoa-teal/10 text-valoa-teal border-valoa-teal/30">
-                                  {linkedCompany.company_name}
-                                </Badge>
-                              ) : user.roles.includes('subcontractor') ? (
-                                <Badge variant="outline" className="bg-destructive/10 text-destructive border-destructive/30">
-                                  Not Linked
-                                </Badge>
-                              ) : (
-                                <span className="text-muted-foreground text-xs">—</span>
-                              )}
-                            </TableCell>
-                            <TableCell>
-                              <Badge variant={user.is_active ? "default" : "secondary"} className={user.is_active ? "bg-green-600/20 text-green-400 border-green-600/30" : ""}>
-                                {user.is_active ? "Active" : "Inactive"}
-                              </Badge>
-                            </TableCell>
-                            <TableCell className="hidden xl:table-cell text-muted-foreground">
-                              {format(new Date(user.created_at), 'MMM d, yyyy')}
-                            </TableCell>
-                            <TableCell className="text-right">
-                              <Button variant="outline" size="sm" onClick={() => openEditRoles(user)}>
-                                <Edit className="w-4 h-4 mr-1" />
-                                Edit
-                              </Button>
-                            </TableCell>
+            <Tabs defaultValue="staff" className="space-y-4">
+              <TabsList>
+                <TabsTrigger value="staff">Staff ({staffUsers.length})</TabsTrigger>
+                <TabsTrigger value="customers">Customers ({customerUsers.length})</TabsTrigger>
+              </TabsList>
+
+              {/* Staff Sub-Tab */}
+              <TabsContent value="staff">
+                <Card>
+                  <CardContent className="p-0">
+                    <div className="overflow-x-auto">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>User</TableHead>
+                            <TableHead className="hidden md:table-cell">Email</TableHead>
+                            <TableHead>Roles</TableHead>
+                            <TableHead className="hidden lg:table-cell">Company</TableHead>
+                            <TableHead>Status</TableHead>
+                            <TableHead className="hidden xl:table-cell">Created</TableHead>
+                            <TableHead className="text-right">Actions</TableHead>
                           </TableRow>
-                        );
-                      })}
-                      {filteredUsers.length === 0 && (
-                        <TableRow>
-                          <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
-                            No users found
-                          </TableCell>
-                        </TableRow>
-                      )}
-                    </TableBody>
-                  </Table>
-                </div>
-              </CardContent>
-            </Card>
+                        </TableHeader>
+                        <TableBody>
+                          {filteredStaffUsers.map((user) => {
+                            const linkedCompany = user.subcontractor_company_id 
+                              ? subcontractorCompanies.find(c => c.id === user.subcontractor_company_id)
+                              : null;
+                            return (
+                              <TableRow key={user.id}>
+                                <TableCell>
+                                  <div>
+                                    <p className="font-semibold text-foreground">
+                                      {user.first_name} {user.last_name}
+                                    </p>
+                                    <p className="text-xs text-muted-foreground md:hidden">{user.email}</p>
+                                  </div>
+                                </TableCell>
+                                <TableCell className="hidden md:table-cell">{user.email}</TableCell>
+                                <TableCell>
+                                  <div className="flex flex-wrap gap-1">
+                                    {user.roles.length === 0 ? (
+                                      <Badge variant="outline" className="text-muted-foreground">No roles</Badge>
+                                    ) : (
+                                      <>
+                                        {user.roles.filter(r => r !== 'customer').slice(0, 2).map((role) => (
+                                          <Badge key={role} variant="outline" className={roleColors[role]}>
+                                            {roleLabels[role]}
+                                          </Badge>
+                                        ))}
+                                        {user.roles.filter(r => r !== 'customer').length > 2 && (
+                                          <Badge variant="outline">+{user.roles.filter(r => r !== 'customer').length - 2}</Badge>
+                                        )}
+                                      </>
+                                    )}
+                                  </div>
+                                </TableCell>
+                                <TableCell className="hidden lg:table-cell">
+                                  {linkedCompany ? (
+                                    <Badge variant="outline" className="bg-valoa-teal/10 text-valoa-teal border-valoa-teal/30">
+                                      {linkedCompany.company_name}
+                                    </Badge>
+                                  ) : user.roles.includes('subcontractor') ? (
+                                    <Badge variant="outline" className="bg-destructive/10 text-destructive border-destructive/30">
+                                      Not Linked
+                                    </Badge>
+                                  ) : (
+                                    <span className="text-muted-foreground text-xs">—</span>
+                                  )}
+                                </TableCell>
+                                <TableCell>
+                                  <Badge variant={user.is_active ? "default" : "secondary"} className={user.is_active ? "bg-green-600/20 text-green-400 border-green-600/30" : ""}>
+                                    {user.is_active ? "Active" : "Inactive"}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell className="hidden xl:table-cell text-muted-foreground">
+                                  {format(new Date(user.created_at), 'MMM d, yyyy')}
+                                </TableCell>
+                                <TableCell className="text-right">
+                                  <Button variant="outline" size="sm" onClick={() => openEditRoles(user)}>
+                                    <Edit className="w-4 h-4 mr-1" />
+                                    Edit
+                                  </Button>
+                                </TableCell>
+                              </TableRow>
+                            );
+                          })}
+                          {filteredStaffUsers.length === 0 && (
+                            <TableRow>
+                              <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
+                                No staff users found
+                              </TableCell>
+                            </TableRow>
+                          )}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              {/* Customers Sub-Tab */}
+              <TabsContent value="customers">
+                <Card>
+                  <CardContent className="p-0">
+                    <div className="overflow-x-auto">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Customer</TableHead>
+                            <TableHead className="hidden md:table-cell">Email</TableHead>
+                            <TableHead>Status</TableHead>
+                            <TableHead className="hidden xl:table-cell">Created</TableHead>
+                            <TableHead className="text-right">Actions</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {filteredCustomerUsers.map((user) => (
+                            <TableRow key={user.id}>
+                              <TableCell>
+                                <div>
+                                  <p className="font-semibold text-foreground">
+                                    {user.first_name} {user.last_name}
+                                  </p>
+                                  <p className="text-xs text-muted-foreground md:hidden">{user.email}</p>
+                                </div>
+                              </TableCell>
+                              <TableCell className="hidden md:table-cell">{user.email}</TableCell>
+                              <TableCell>
+                                <Badge variant={user.is_active ? "default" : "secondary"} className={user.is_active ? "bg-green-600/20 text-green-400 border-green-600/30" : ""}>
+                                  {user.is_active ? "Active" : "Inactive"}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="hidden xl:table-cell text-muted-foreground">
+                                {format(new Date(user.created_at), 'MMM d, yyyy')}
+                              </TableCell>
+                              <TableCell className="text-right">
+                                <Button variant="outline" size="sm" onClick={() => openEditRoles(user)}>
+                                  <Edit className="w-4 h-4 mr-1" />
+                                  Edit
+                                </Button>
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                          {filteredCustomerUsers.length === 0 && (
+                            <TableRow>
+                              <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
+                                No customer accounts found
+                              </TableCell>
+                            </TableRow>
+                          )}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+            </Tabs>
           </TabsContent>
 
           {/* Role Permissions Tab */}

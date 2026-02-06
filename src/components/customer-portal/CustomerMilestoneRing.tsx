@@ -49,12 +49,12 @@ export function CustomerMilestoneRing({
   const isActionRequired = currentMilestone?.actionRequired;
 
   return (
-    <div className="p-6">
+    <div className="p-4 md:p-6 max-w-full overflow-hidden">
       {/* Welcome */}
-      <h2 className="text-2xl md:text-3xl font-bold text-foreground mb-2">
+      <h2 className="text-xl md:text-3xl font-bold text-foreground mb-2">
         Welcome, {customerName}!
       </h2>
-      <p className="text-muted-foreground mb-8">Here's the latest on your solar project.</p>
+      <p className="text-sm md:text-base text-muted-foreground mb-6 md:mb-8">Here's the latest on your solar project.</p>
 
       <div className="flex flex-col lg:flex-row items-center gap-8">
         {/* Ring */}

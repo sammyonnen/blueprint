@@ -86,7 +86,7 @@ export default function CustomerPortalSignup() {
               </div>
               <h3 className="text-lg font-semibold text-foreground">Account Created!</h3>
               <p className="text-sm text-muted-foreground">You can now sign in to your customer portal.</p>
-              <Button className="gradient-valoa text-primary-foreground" onClick={() => navigate('/portal/customer')}>
+              <Button className="gradient-valoa text-primary-foreground" onClick={() => navigate('/auth')}>
                 Go to Sign In
               </Button>
             </CardContent>
