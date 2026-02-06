@@ -108,8 +108,16 @@ export default function CustomerPortal() {
 
   const customerName = `${customer.first_name} ${customer.last_name}`;
 
+  // Determine if there's a design awaiting approval on the selected project
+  const hasDesignPendingApproval = selectedProject?.design_document_url && 
+    (selectedProject?.design_approval_status === 'pending' || !selectedProject?.design_approval_status);
+
+  // Find the install event date from project_events as a fallback for scheduled_install_date
+  const installEvent = events.find(e => e.event_type === 'install' && e.status !== 'Cancelled');
+  const installEventDate = installEvent?.scheduled_start || null;
+
   return (
-    <CustomerPortalLayout activeTab={activeTab} setActiveTab={setActiveTab} customerName={customerName} onSignOut={signOut}>
+    <CustomerPortalLayout activeTab={activeTab} setActiveTab={setActiveTab} customerName={customerName} onSignOut={signOut} hasDesignPendingApproval={hasDesignPendingApproval}>
       {/* Project selector for multiple projects */}
       {projects.length > 1 && (
         <div className="p-4 border-b border-border bg-card">
@@ -139,6 +147,7 @@ export default function CustomerPortal() {
           scheduledInstallDate={selectedProject.scheduled_install_date}
           customerEstimatedCompletion={selectedProject.customer_estimated_completion}
           customerName={customer.first_name}
+          installEventDate={installEventDate}
         />
       )}
 

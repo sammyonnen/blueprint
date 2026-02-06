@@ -16,6 +16,7 @@ interface CustomerMilestoneRingProps {
   scheduledInstallDate: string | null;
   customerEstimatedCompletion: string | null;
   customerName: string;
+  installEventDate?: string | null;
 }
 
 export function CustomerMilestoneRing({
@@ -25,7 +26,8 @@ export function CustomerMilestoneRing({
   scheduledSurveyDate,
   scheduledInstallDate,
   customerEstimatedCompletion,
-  customerName
+  customerName,
+  installEventDate
 }: CustomerMilestoneRingProps) {
   const milestoneIndex = getCustomerMilestoneIndex(installStatus, permittingStatus);
   const progress = getCustomerProgress(milestoneIndex);
@@ -35,7 +37,8 @@ export function CustomerMilestoneRing({
     lastStatusChange,
     scheduledSurveyDate,
     scheduledInstallDate,
-    customerEstimatedCompletion
+    customerEstimatedCompletion,
+    installEventDate
   );
 
   // SVG ring properties
