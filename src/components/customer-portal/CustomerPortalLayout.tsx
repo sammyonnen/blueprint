@@ -2,6 +2,8 @@ import { ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { 
   LayoutDashboard, 
+  Calendar,
+  FileText,
   Wrench,
   Phone,
   LogOut,
@@ -20,7 +22,9 @@ interface CustomerPortalLayoutProps {
 }
 
 const navItems = [
-  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { id: "status", label: "Project Status", icon: LayoutDashboard },
+  { id: "events", label: "Scheduled Events", icon: Calendar },
+  { id: "details", label: "Project Details", icon: FileText },
   { id: "service", label: "Service Request", icon: Wrench },
   { id: "contact", label: "Contact", icon: Phone },
 ];
@@ -152,13 +156,13 @@ export function CustomerPortalLayout({
               variant="ghost"
               size="sm"
               className={cn(
-                "flex-col gap-1 h-auto py-2 px-3 min-w-0",
+                "flex-col gap-1 h-auto py-2 px-1 min-w-0 flex-1",
                 activeTab === item.id && "text-valoa-gold"
               )}
               onClick={() => handleNavClick(item.id)}
             >
               <item.icon className="w-5 h-5" />
-              <span className="text-[10px] truncate">{item.label}</span>
+              <span className="text-[9px] truncate max-w-full">{item.label}</span>
             </Button>
           ))}
         </nav>

@@ -106,7 +106,7 @@ export function CustomerMilestoneRing({
                 <div>
                   <p className="font-semibold text-valoa-orange">Action Required</p>
                   <p className="text-sm text-muted-foreground">
-                    Please review and approve your system design to proceed.
+                    Please review and approve your system design on the Project Details page to proceed.
                   </p>
                 </div>
               </CardContent>
