@@ -48,8 +48,9 @@ Deno.serve(async (req) => {
     }
 
     const customer = tokenData.customers as any
+    let userId: string
 
-    // Create auth user
+    // Try to create auth user
     const { data: newUser, error: createError } = await adminClient.auth.admin.createUser({
       email: tokenData.email,
       password,
@@ -61,30 +62,86 @@ Deno.serve(async (req) => {
     })
 
     if (createError) {
-      console.error('Error creating user:', createError)
-      return new Response(JSON.stringify({ error: createError.message }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-      })
+      // If user already exists, look them up and update their password
+      if (createError.message?.includes('already been registered') || (createError as any).code === 'email_exists') {
+        console.log('User already exists, looking up by email:', tokenData.email)
+        
+        const { data: { users }, error: listError } = await adminClient.auth.admin.listUsers()
+        
+        if (listError) {
+          console.error('Error listing users:', listError)
+          return new Response(JSON.stringify({ error: 'Failed to look up existing account' }), {
+            status: 500,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          })
+        }
+        
+        const existingUser = users?.find(u => u.email === tokenData.email)
+        
+        if (!existingUser) {
+          return new Response(JSON.stringify({ error: 'Could not find existing account' }), {
+            status: 400,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          })
+        }
+        
+        // Update the existing user's password
+        const { error: updateError } = await adminClient.auth.admin.updateUserById(existingUser.id, {
+          password,
+          email_confirm: true,
+          user_metadata: {
+            first_name: customer.first_name,
+            last_name: customer.last_name
+          }
+        })
+        
+        if (updateError) {
+          console.error('Error updating user password:', updateError)
+          return new Response(JSON.stringify({ error: 'Failed to update account password' }), {
+            status: 500,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          })
+        }
+        
+        userId = existingUser.id
+      } else {
+        console.error('Error creating user:', createError)
+        return new Response(JSON.stringify({ error: createError.message }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        })
+      }
+    } else {
+      userId = newUser.user.id
     }
 
     // Link customer record to auth user
     const { error: linkError } = await adminClient
       .from('customers')
-      .update({ auth_user_id: newUser.user.id })
+      .update({ auth_user_id: userId })
       .eq('id', tokenData.customer_id)
 
     if (linkError) {
       console.error('Error linking customer:', linkError)
     }
 
-    // Assign 'customer' role
+    // Assign 'customer' role (upsert to avoid duplicates)
     const { error: roleError } = await adminClient
       .from('user_roles')
-      .insert({ user_id: newUser.user.id, role: 'customer' })
+      .upsert(
+        { user_id: userId, role: 'customer' },
+        { onConflict: 'user_id,role' }
+      )
 
     if (roleError) {
-      console.error('Error assigning role:', roleError)
+      // If upsert fails, try insert and ignore duplicate
+      const { error: insertError } = await adminClient
+        .from('user_roles')
+        .insert({ user_id: userId, role: 'customer' })
+      
+      if (insertError && !insertError.message?.includes('duplicate')) {
+        console.error('Error assigning role:', insertError)
+      }
     }
 
     // Mark token as used
