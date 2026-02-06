@@ -14,13 +14,12 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sun, Mail, Lock } from "lucide-react";
 import { toast } from "sonner";
+import { useNavigate } from "react-router-dom";
 
 export default function CustomerPortal() {
   const { user, session, loading, signOut } = useAuth();
-  const [loginEmail, setLoginEmail] = useState("");
-  const [loginPassword, setLoginPassword] = useState("");
-  const [isLoggingIn, setIsLoggingIn] = useState(false);
-  const [activeTab, setActiveTab] = useState("status");
+  const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState("dashboard");
   const [customer, setCustomer] = useState<any>(null);
   const [projects, setProjects] = useState<any[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string>("");
@@ -34,7 +33,6 @@ export default function CustomerPortal() {
     if (!user) return;
     setDataLoading(true);
     try {
-      // Fetch customer record linked to this auth user
       const { data: custData } = await supabase
         .from('customers')
         .select('*')
@@ -44,7 +42,6 @@ export default function CustomerPortal() {
       if (!custData) { setDataLoading(false); return; }
       setCustomer(custData);
 
-      // Fetch projects
       const { data: projData } = await supabase
         .from('projects')
         .select('*')
@@ -55,7 +52,6 @@ export default function CustomerPortal() {
         setProjects(projData);
         if (!selectedProjectId) setSelectedProjectId(projData[0].id);
 
-        // Fetch events for all projects
         const projectIds = projData.map(p => p.id);
         const { data: eventsData } = await supabase
           .from('project_events')
@@ -63,7 +59,6 @@ export default function CustomerPortal() {
           .in('project_id', projectIds);
         setEvents(eventsData || []);
 
-        // Fetch service requests
         const { data: srData } = await supabase
           .from('service_requests')
           .select('*')
@@ -80,19 +75,6 @@ export default function CustomerPortal() {
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsLoggingIn(true);
-    try {
-      const { error } = await supabase.auth.signInWithPassword({ email: loginEmail, password: loginPassword });
-      if (error) throw error;
-    } catch (error: any) {
-      toast.error(error.message || "Sign in failed");
-    } finally {
-      setIsLoggingIn(false);
-    }
-  };
-
   // Loading state
   if (loading) {
     return (
@@ -102,52 +84,10 @@ export default function CustomerPortal() {
     );
   }
 
-  // Not logged in - show customer login
+  // Not logged in - redirect to main auth page
   if (!user) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center p-4">
-        <div className="w-full max-w-md space-y-6">
-          <div className="text-center space-y-2">
-            <div className="flex items-center justify-center gap-3">
-              <div className="w-12 h-12 rounded-lg gradient-valoa flex items-center justify-center">
-                <Sun className="w-7 h-7 text-primary-foreground" />
-              </div>
-              <div>
-                <h1 className="text-2xl font-bold text-foreground">Valoa</h1>
-                <p className="text-xs text-muted-foreground">Customer Portal</p>
-              </div>
-            </div>
-          </div>
-          <Card>
-            <CardHeader>
-              <CardTitle>Sign In</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={handleLogin} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="email">Email</Label>
-                  <div className="relative">
-                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                    <Input id="email" type="email" placeholder="your@email.com" className="pl-10" value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} />
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="password">Password</Label>
-                  <div className="relative">
-                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                    <Input id="password" type="password" placeholder="••••••••" className="pl-10" value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} />
-                  </div>
-                </div>
-                <Button type="submit" className="w-full gradient-valoa text-primary-foreground" disabled={isLoggingIn}>
-                  {isLoggingIn ? "Signing in..." : "Sign In"}
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
-          <p className="text-center text-xs text-muted-foreground">© {new Date().getFullYear()} Valoa Solar</p>
-        </div>
-      </div>
-    );
+    navigate('/auth');
+    return null;
   }
 
   // Logged in but no customer record
@@ -196,31 +136,28 @@ export default function CustomerPortal() {
         </div>
       )}
 
-      {selectedProject && activeTab === "status" && (
-        <CustomerMilestoneRing
-          installStatus={selectedProject.install_status}
-          permittingStatus={selectedProject.permitting_status}
-          lastStatusChange={selectedProject.last_status_change}
-          scheduledSurveyDate={selectedProject.scheduled_survey_date}
-          scheduledInstallDate={selectedProject.scheduled_install_date}
-          customerEstimatedCompletion={selectedProject.customer_estimated_completion}
-          customerName={customer.first_name}
-        />
-      )}
-
-      {activeTab === "events" && (
-        <CustomerScheduledEvents events={projectEvents} projectId={selectedProjectId} customerId={customer.id} />
-      )}
-
-      {selectedProject && activeTab === "details" && (
-        <CustomerProjectDetails
-          panelName={selectedProject.panel_name}
-          panelCount={selectedProject.panel_count}
-          inverterName={selectedProject.inverter_name}
-          inverterCount={selectedProject.inverter_count}
-          systemSize={selectedProject.system_size}
-          designDocumentUrl={selectedProject.design_document_url}
-        />
+      {/* Dashboard - Combined view of Project Status, Events, and Details */}
+      {activeTab === "dashboard" && selectedProject && (
+        <div className="space-y-0">
+          <CustomerMilestoneRing
+            installStatus={selectedProject.install_status}
+            permittingStatus={selectedProject.permitting_status}
+            lastStatusChange={selectedProject.last_status_change}
+            scheduledSurveyDate={selectedProject.scheduled_survey_date}
+            scheduledInstallDate={selectedProject.scheduled_install_date}
+            customerEstimatedCompletion={selectedProject.customer_estimated_completion}
+            customerName={customer.first_name}
+          />
+          <CustomerScheduledEvents events={projectEvents} projectId={selectedProjectId} customerId={customer.id} />
+          <CustomerProjectDetails
+            panelName={selectedProject.panel_name}
+            panelCount={selectedProject.panel_count}
+            inverterName={selectedProject.inverter_name}
+            inverterCount={selectedProject.inverter_count}
+            systemSize={selectedProject.system_size}
+            designDocumentUrl={selectedProject.design_document_url}
+          />
+        </div>
       )}
 
       {activeTab === "service" && (

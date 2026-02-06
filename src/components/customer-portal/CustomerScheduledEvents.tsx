@@ -89,23 +89,23 @@ export function CustomerScheduledEvents({ events, projectId, customerId }: Custo
     const endDate = new Date(event.scheduled_end);
 
     return (
-      <div key={event.id} className="flex items-start gap-4 p-4 rounded-lg bg-secondary/30 border border-border">
-        <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
-          <Icon className="w-6 h-6 text-primary" />
+      <div key={event.id} className="flex flex-col sm:flex-row items-start gap-3 sm:gap-4 p-3 sm:p-4 rounded-lg bg-secondary/30 border border-border">
+        <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+          <Icon className="w-5 h-5 sm:w-6 sm:h-6 text-primary" />
         </div>
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1">
-            <p className="font-semibold text-foreground">{label}</p>
+          <div className="flex items-center gap-2 mb-1 flex-wrap">
+            <p className="font-semibold text-foreground text-sm sm:text-base">{label}</p>
             {event.status && (
               <Badge variant="outline" className="text-xs">
                 {event.status}
               </Badge>
             )}
           </div>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-xs sm:text-sm text-muted-foreground">
             {format(startDate, 'EEEE, MMMM d, yyyy')}
           </p>
-          <p className="text-sm text-muted-foreground flex items-center gap-1">
+          <p className="text-xs sm:text-sm text-muted-foreground flex items-center gap-1">
             <Clock className="w-3 h-3" />
             {format(startDate, 'h:mm a')} – {format(endDate, 'h:mm a')}
           </p>
@@ -114,6 +114,7 @@ export function CustomerScheduledEvents({ events, projectId, customerId }: Custo
           <Button
             variant="outline"
             size="sm"
+            className="w-full sm:w-auto text-xs"
             onClick={() => setRescheduleEventId(event.id)}
           >
             Request Reschedule
@@ -124,10 +125,10 @@ export function CustomerScheduledEvents({ events, projectId, customerId }: Custo
   };
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-4 md:p-6 space-y-6 max-w-full overflow-hidden">
       <div>
-        <h2 className="text-2xl font-bold text-foreground mb-1">Scheduled Events</h2>
-        <p className="text-muted-foreground">View your upcoming appointments and past events.</p>
+        <h2 className="text-xl md:text-2xl font-bold text-foreground mb-1">Scheduled Events</h2>
+        <p className="text-sm text-muted-foreground">View your upcoming appointments and past events.</p>
       </div>
 
       {/* Upcoming Events */}

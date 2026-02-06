@@ -21,10 +21,10 @@ export function CustomerProjectDetails({
   designDocumentUrl
 }: CustomerProjectDetailsProps) {
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-4 md:p-6 space-y-6 max-w-full overflow-hidden">
       <div>
-        <h2 className="text-2xl font-bold text-foreground mb-1">Project Details</h2>
-        <p className="text-muted-foreground">Your solar system specifications and design documents.</p>
+        <h2 className="text-xl md:text-2xl font-bold text-foreground mb-1">Project Details</h2>
+        <p className="text-sm text-muted-foreground">Your solar system specifications and design documents.</p>
       </div>
 
       {/* System Design Document */}

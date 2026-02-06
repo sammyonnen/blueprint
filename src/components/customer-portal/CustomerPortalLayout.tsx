@@ -2,8 +2,6 @@ import { ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { 
   LayoutDashboard, 
-  Calendar, 
-  FileText, 
   Wrench,
   Phone,
   LogOut,
@@ -22,10 +20,8 @@ interface CustomerPortalLayoutProps {
 }
 
 const navItems = [
-  { id: "status", label: "Project Status", icon: LayoutDashboard },
-  { id: "events", label: "Scheduled Events", icon: Calendar },
-  { id: "details", label: "Project Details", icon: FileText },
-  { id: "service", label: "Service Requests", icon: Wrench },
+  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { id: "service", label: "Service Request", icon: Wrench },
   { id: "contact", label: "Contact", icon: Phone },
 ];
 
@@ -44,15 +40,15 @@ export function CustomerPortalLayout({
   };
 
   return (
-    <div className="min-h-screen bg-background flex">
+    <div className="min-h-screen bg-background flex w-full overflow-x-hidden">
       {/* Desktop Sidebar */}
-      <aside className="hidden md:flex md:w-64 flex-col bg-card border-r border-border">
+      <aside className="hidden md:flex md:w-64 flex-shrink-0 flex-col bg-card border-r border-border">
         <div className="p-4 border-b border-border">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg gradient-valoa flex items-center justify-center">
+            <div className="w-10 h-10 rounded-lg gradient-valoa flex items-center justify-center flex-shrink-0">
               <Sun className="w-6 h-6 text-primary-foreground" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h1 className="font-bold text-lg text-foreground">Valoa</h1>
               <p className="text-xs text-muted-foreground">Customer Portal</p>
             </div>
@@ -88,18 +84,18 @@ export function CustomerPortalLayout({
       </aside>
 
       {/* Mobile Header */}
-      <div className="flex-1 flex flex-col min-h-0">
+      <div className="flex-1 flex flex-col min-h-0 min-w-0 w-full">
         <header className="md:hidden flex items-center justify-between p-4 bg-card border-b border-border">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg gradient-valoa flex items-center justify-center">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-8 h-8 rounded-lg gradient-valoa flex items-center justify-center flex-shrink-0">
               <Sun className="w-5 h-5 text-primary-foreground" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h1 className="font-bold text-foreground">Valoa</h1>
               <p className="text-xs text-muted-foreground">Customer Portal</p>
             </div>
           </div>
-          <Button variant="ghost" size="icon" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>
+          <Button variant="ghost" size="icon" onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="flex-shrink-0">
             {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
           </Button>
         </header>
@@ -144,7 +140,7 @@ export function CustomerPortalLayout({
         )}
 
         {/* Main Content */}
-        <main className="flex-1 overflow-auto min-h-0">
+        <main className="flex-1 overflow-auto min-h-0 w-full">
           {children}
         </main>
 
@@ -156,13 +152,13 @@ export function CustomerPortalLayout({
               variant="ghost"
               size="sm"
               className={cn(
-                "flex-col gap-1 h-auto py-2 px-2",
+                "flex-col gap-1 h-auto py-2 px-3 min-w-0",
                 activeTab === item.id && "text-valoa-gold"
               )}
               onClick={() => handleNavClick(item.id)}
             >
               <item.icon className="w-5 h-5" />
-              <span className="text-[10px]">{item.label}</span>
+              <span className="text-[10px] truncate">{item.label}</span>
             </Button>
           ))}
         </nav>
