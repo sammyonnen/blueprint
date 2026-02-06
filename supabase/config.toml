@@ -8,3 +8,6 @@ verify_jwt = false
 
 [functions.subcontractor-notify]
 verify_jwt = false
+
+[functions.customer-signup]
+verify_jwt = false
