@@ -7,19 +7,16 @@ import { CustomerScheduledEvents } from "@/components/customer-portal/CustomerSc
 import { CustomerProjectDetails } from "@/components/customer-portal/CustomerProjectDetails";
 import { CustomerServiceRequests } from "@/components/customer-portal/CustomerServiceRequests";
 import { CustomerContactInfo } from "@/components/customer-portal/CustomerContactInfo";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sun, Mail, Lock } from "lucide-react";
-import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 
 export default function CustomerPortal() {
   const { user, session, loading, signOut } = useAuth();
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState("dashboard");
+  const [activeTab, setActiveTab] = useState("status");
   const [customer, setCustomer] = useState<any>(null);
   const [projects, setProjects] = useState<any[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string>("");
@@ -75,7 +72,6 @@ export default function CustomerPortal() {
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
-  // Loading state
   if (loading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
@@ -84,13 +80,11 @@ export default function CustomerPortal() {
     );
   }
 
-  // Not logged in - redirect to main auth page
   if (!user) {
     navigate('/auth');
     return null;
   }
 
-  // Logged in but no customer record
   if (!dataLoading && !customer) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center p-4">
@@ -113,7 +107,6 @@ export default function CustomerPortal() {
   }
 
   const customerName = `${customer.first_name} ${customer.last_name}`;
-  const projectEvents = events.filter(e => e.project_id === selectedProjectId || projects.some(p => p.id === selectedProjectId));
 
   return (
     <CustomerPortalLayout activeTab={activeTab} setActiveTab={setActiveTab} customerName={customerName} onSignOut={signOut}>
@@ -136,34 +129,46 @@ export default function CustomerPortal() {
         </div>
       )}
 
-      {/* Dashboard - Combined view of Project Status, Events, and Details */}
-      {activeTab === "dashboard" && selectedProject && (
-        <div className="space-y-0">
-          <CustomerMilestoneRing
-            installStatus={selectedProject.install_status}
-            permittingStatus={selectedProject.permitting_status}
-            lastStatusChange={selectedProject.last_status_change}
-            scheduledSurveyDate={selectedProject.scheduled_survey_date}
-            scheduledInstallDate={selectedProject.scheduled_install_date}
-            customerEstimatedCompletion={selectedProject.customer_estimated_completion}
-            customerName={customer.first_name}
-          />
-          <CustomerScheduledEvents events={projectEvents} projectId={selectedProjectId} customerId={customer.id} />
-          <CustomerProjectDetails
-            panelName={selectedProject.panel_name}
-            panelCount={selectedProject.panel_count}
-            inverterName={selectedProject.inverter_name}
-            inverterCount={selectedProject.inverter_count}
-            systemSize={selectedProject.system_size}
-            designDocumentUrl={selectedProject.design_document_url}
-          />
-        </div>
+      {/* Project Status */}
+      {activeTab === "status" && selectedProject && (
+        <CustomerMilestoneRing
+          installStatus={selectedProject.install_status}
+          permittingStatus={selectedProject.permitting_status}
+          lastStatusChange={selectedProject.last_status_change}
+          scheduledSurveyDate={selectedProject.scheduled_survey_date}
+          scheduledInstallDate={selectedProject.scheduled_install_date}
+          customerEstimatedCompletion={selectedProject.customer_estimated_completion}
+          customerName={customer.first_name}
+        />
       )}
 
+      {/* Scheduled Events */}
+      {activeTab === "events" && (
+        <CustomerScheduledEvents events={events} projectId={selectedProjectId} customerId={customer.id} />
+      )}
+
+      {/* Project Details */}
+      {activeTab === "details" && selectedProject && (
+        <CustomerProjectDetails
+          projectId={selectedProject.id}
+          panelName={selectedProject.panel_name}
+          panelCount={selectedProject.panel_count}
+          inverterName={selectedProject.inverter_name}
+          inverterCount={selectedProject.inverter_count}
+          systemSize={selectedProject.system_size}
+          designDocumentUrl={selectedProject.design_document_url}
+          designApprovalStatus={selectedProject.design_approval_status}
+          designRejectionReason={selectedProject.design_rejection_reason}
+          onRefresh={fetchData}
+        />
+      )}
+
+      {/* Service Requests */}
       {activeTab === "service" && (
         <CustomerServiceRequests serviceRequests={serviceRequests} customerId={customer.id} projectId={selectedProjectId} onRefresh={fetchData} />
       )}
 
+      {/* Contact */}
       {activeTab === "contact" && (
         <CustomerContactInfo lender={selectedProject?.lender} />
       )}

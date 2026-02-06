@@ -1,25 +1,92 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useState } from "react";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Zap, FileText, ExternalLink, Sun } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Zap, FileText, ExternalLink, Sun, CheckCircle2, XCircle, Clock, AlertCircle } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 
 interface CustomerProjectDetailsProps {
+  projectId: string;
   panelName: string | null;
   panelCount: number | null;
   inverterName: string | null;
   inverterCount: number | null;
   systemSize: number | null;
   designDocumentUrl: string | null;
+  designApprovalStatus: string | null;
+  designRejectionReason: string | null;
+  onRefresh: () => void;
 }
 
 export function CustomerProjectDetails({
+  projectId,
   panelName,
   panelCount,
   inverterName,
   inverterCount,
   systemSize,
-  designDocumentUrl
+  designDocumentUrl,
+  designApprovalStatus,
+  designRejectionReason,
+  onRefresh
 }: CustomerProjectDetailsProps) {
+  const [showRejectDialog, setShowRejectDialog] = useState(false);
+  const [rejectionReason, setRejectionReason] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const status = designApprovalStatus || 'pending';
+
+  const handleApprove = async () => {
+    setIsSubmitting(true);
+    try {
+      const { error } = await supabase
+        .from('projects')
+        .update({ 
+          design_approval_status: 'approved',
+          design_rejection_reason: null 
+        })
+        .eq('id', projectId);
+
+      if (error) throw error;
+      toast.success("Design approved! Your project will move to permitting.");
+      onRefresh();
+    } catch (err) {
+      console.error('Error approving design:', err);
+      toast.error("Failed to submit approval. Please try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleReject = async () => {
+    if (!rejectionReason.trim()) return;
+    setIsSubmitting(true);
+    try {
+      const { error } = await supabase
+        .from('projects')
+        .update({ 
+          design_approval_status: 'rejected',
+          design_rejection_reason: rejectionReason.trim()
+        })
+        .eq('id', projectId);
+
+      if (error) throw error;
+      toast.success("Feedback submitted. We'll revise the design and get back to you.");
+      setShowRejectDialog(false);
+      setRejectionReason('');
+      onRefresh();
+    } catch (err) {
+      console.error('Error rejecting design:', err);
+      toast.error("Failed to submit feedback. Please try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   return (
     <div className="p-4 md:p-6 space-y-6 max-w-full overflow-hidden">
       <div>
@@ -27,25 +94,102 @@ export function CustomerProjectDetails({
         <p className="text-sm text-muted-foreground">Your solar system specifications and design documents.</p>
       </div>
 
-      {/* System Design Document */}
+      {/* Design Review & Approval */}
       {designDocumentUrl && (
-        <Card className="border-primary/30">
+        <Card className={
+          status === 'approved' ? "border-green-600/30" : 
+          status === 'rejected' ? "border-destructive/30" : 
+          "border-primary/30"
+        }>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <FileText className="w-5 h-5 text-primary" />
               System Design
             </CardTitle>
+            <CardDescription>
+              {status === 'pending' 
+                ? "Please review your system design and approve or request changes."
+                : status === 'approved'
+                ? "You've approved this design."
+                : "You've requested changes to this design."
+              }
+            </CardDescription>
           </CardHeader>
-          <CardContent>
-            <p className="text-muted-foreground mb-4">
-              View your approved system design document.
-            </p>
-            <Button asChild className="gradient-valoa text-primary-foreground">
+          <CardContent className="space-y-4">
+            {/* Status badge */}
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-muted-foreground">Status:</span>
+              {status === 'approved' && (
+                <Badge className="bg-green-600/20 text-green-400 border-green-600/30">
+                  <CheckCircle2 className="w-3 h-3 mr-1" /> Approved
+                </Badge>
+              )}
+              {status === 'rejected' && (
+                <Badge className="bg-destructive/20 text-destructive border-destructive/30">
+                  <XCircle className="w-3 h-3 mr-1" /> Changes Requested
+                </Badge>
+              )}
+              {status === 'pending' && (
+                <Badge className="bg-valoa-gold/20 text-valoa-gold border-valoa-gold/30">
+                  <Clock className="w-3 h-3 mr-1" /> Awaiting Your Review
+                </Badge>
+              )}
+            </div>
+
+            {/* Rejection reason display */}
+            {status === 'rejected' && designRejectionReason && (
+              <Card className="border-destructive/20 bg-destructive/5">
+                <CardContent className="p-3">
+                  <p className="text-sm text-muted-foreground font-medium mb-1">Your feedback:</p>
+                  <p className="text-sm text-foreground">{designRejectionReason}</p>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* View document */}
+            <Button asChild variant="outline">
               <a href={designDocumentUrl} target="_blank" rel="noopener noreferrer">
                 <ExternalLink className="w-4 h-4 mr-2" />
                 View Design Document
               </a>
             </Button>
+
+            {/* Approve / Reject buttons */}
+            {status === 'pending' && (
+              <div className="flex flex-col sm:flex-row gap-3 pt-2">
+                <Button 
+                  onClick={handleApprove} 
+                  disabled={isSubmitting}
+                  className="bg-green-600 hover:bg-green-700 text-white"
+                >
+                  <CheckCircle2 className="w-4 h-4 mr-2" />
+                  Approve Design
+                </Button>
+                <Button 
+                  variant="outline"
+                  onClick={() => setShowRejectDialog(true)} 
+                  disabled={isSubmitting}
+                  className="border-destructive/50 text-destructive hover:bg-destructive/10"
+                >
+                  <XCircle className="w-4 h-4 mr-2" />
+                  Request Changes
+                </Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Pending upload notice when no design document yet */}
+      {!designDocumentUrl && (
+        <Card className="border-border">
+          <CardContent className="p-6 text-center space-y-3">
+            <div className="w-12 h-12 mx-auto rounded-full bg-muted flex items-center justify-center">
+              <FileText className="w-6 h-6 text-muted-foreground" />
+            </div>
+            <p className="text-muted-foreground">
+              Your system design will appear here once it's ready for review.
+            </p>
           </CardContent>
         </Card>
       )}
@@ -96,6 +240,45 @@ export function CustomerProjectDetails({
           )}
         </CardContent>
       </Card>
+
+      {/* Rejection Dialog */}
+      <Dialog open={showRejectDialog} onOpenChange={() => { setShowRejectDialog(false); setRejectionReason(''); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <AlertCircle className="w-5 h-5 text-destructive" />
+              Request Design Changes
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              Please describe what changes you'd like made to the design. Our team will revise it and send you an updated version for review.
+            </p>
+            <div className="space-y-2">
+              <Label htmlFor="rejection-reason">What would you like changed? *</Label>
+              <Textarea
+                id="rejection-reason"
+                placeholder="e.g., I'd like the panels moved to the south-facing roof, or I need fewer panels..."
+                value={rejectionReason}
+                onChange={(e) => setRejectionReason(e.target.value)}
+                rows={4}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setShowRejectDialog(false); setRejectionReason(''); }}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleReject} 
+              disabled={!rejectionReason.trim() || isSubmitting}
+              variant="destructive"
+            >
+              {isSubmitting ? "Submitting..." : "Submit Feedback"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

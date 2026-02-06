@@ -945,7 +945,9 @@ export type Database = {
           deal_status: string | null
           dealer_fee_percent: number | null
           dealer_fees: number | null
+          design_approval_status: string | null
           design_document_url: string | null
+          design_rejection_reason: string | null
           discounts: number | null
           equipment: Json | null
           finance_type: string | null
@@ -1015,7 +1017,9 @@ export type Database = {
           deal_status?: string | null
           dealer_fee_percent?: number | null
           dealer_fees?: number | null
+          design_approval_status?: string | null
           design_document_url?: string | null
+          design_rejection_reason?: string | null
           discounts?: number | null
           equipment?: Json | null
           finance_type?: string | null
@@ -1085,7 +1089,9 @@ export type Database = {
           deal_status?: string | null
           dealer_fee_percent?: number | null
           dealer_fees?: number | null
+          design_approval_status?: string | null
           design_document_url?: string | null
+          design_rejection_reason?: string | null
           discounts?: number | null
           equipment?: Json | null
           finance_type?: string | null

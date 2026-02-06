@@ -12,7 +12,7 @@ export const CUSTOMER_MILESTONES: CustomerMilestone[] = [
   { label: 'Contract Signed', daysOffset: 2 },
   { label: 'Site Survey Scheduled', daysOffset: 2, useScheduledDate: 'survey' },
   { label: 'Submitted to Engineering', daysOffset: 7 },
-  { label: 'Pending Design Approval', daysOffset: null, actionRequired: true },
+  { label: 'Pending Customer Approval', daysOffset: null, actionRequired: true },
   { label: 'Pending Permit Submission', daysOffset: 2 },
   { label: 'Permit Application Submitted', daysOffset: 7 },
   { label: 'Ready to Install', daysOffset: 2 },
@@ -49,8 +49,11 @@ export function getCustomerMilestoneIndex(
   if (idx >= getInstallIndex('PENDING PERMIT')) {
     if (permittingStatus?.toLowerCase().includes('permit application submitted')) return 5;
     if (permittingStatus?.toLowerCase().includes('pending permit submission')) return 4;
-    return 3; // Pending Design Approval
+    return 4; // Pending Permit Submission
   }
+  
+  // Customer approval milestone
+  if (idx >= getInstallIndex('PENDING CUSTOMER APPROVAL')) return 3;
   
   if (idx >= getInstallIndex('SUBMITTED TO DESIGN')) return 2;
   if (idx >= getInstallIndex('SITE SURVEY SCHEDULED')) return 1;
@@ -87,7 +90,7 @@ export function getEstimatedCompletion(
   // Complete milestone
   if (milestoneIndex === 11) return 'Complete!';
 
-  // Action Required for design approval
+  // Action Required for customer approval
   if (milestone.actionRequired) return 'Action Required';
 
   // Use scheduled date if available
