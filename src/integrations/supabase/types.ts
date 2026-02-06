@@ -1450,6 +1450,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_customer_ids_for_auth_user: { Args: never; Returns: string[] }
+      get_customer_ids_for_subcontractor: { Args: never; Returns: string[] }
       get_user_office: { Args: never; Returns: string }
       get_user_subcontractor_company_id: { Args: never; Returns: string }
       has_role: {
