@@ -61,6 +61,8 @@ import { PieChart, Pie, Cell, ResponsiveContainer } from "recharts";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 import { ConcentricStatusRings } from "@/components/customer/ConcentricStatusRings";
 import { CustomerPortalActions } from "@/components/customer/CustomerPortalActions";
+import { MilestoneRequirementsCard } from "@/components/customer/MilestoneRequirementsCard";
+import { useStatusEngine } from "@/hooks/useStatusEngine";
 
 interface Customer {
   id: string;
@@ -199,12 +201,12 @@ const LEAD_STATUSES = ['Scheduled', 'Sat', 'Canceled', 'DQ', 'Credit Fail', 'No 
 
 const INSTALL_STATUSES = [
   'PENDING WELCOME CALL', 'READY FOR SITE SURVEY', 'SITE SURVEY SCHEDULED', 'REVIEW SITE SURVEY',
-  'READY FOR DESIGN', 'SUBMITTED TO DESIGN', 'PENDING PERMIT', 'ASSIGN & SCHEDULE INSTALL',
-  'ORDER MATERIALS', 'INSTALL SCHEDULED', 'INSTALL IN PROGRESS', 'READY FOR INSPECTION',
-  'AHJ INSPECTION SCHEDULED', 'PENDING CONTRACT APPROVAL', 'AHJ INSPECTION FAILED',
-  'AHJ RE-INSP. SCHEDULED', 'PENDING UTILITY SUBMISSION', 'UTILITY INSP. REQUESTED',
-  'UTILITY INSPECTION FAILED', 'UTILITY RE-INSP. SCHEDULED', 'PENDING PTO',
-  'PENDING FUNDING (M3)', 'COMPLETE'
+  'READY FOR DESIGN', 'SUBMITTED TO DESIGN', 'PENDING CUSTOMER APPROVAL', 'PENDING PERMIT',
+  'ASSIGN & SCHEDULE INSTALL', 'ORDER MATERIALS', 'INSTALL SCHEDULED', 'INSTALL IN PROGRESS',
+  'READY FOR INSPECTION', 'AHJ INSPECTION SCHEDULED', 'PENDING CONTRACT APPROVAL',
+  'AHJ INSPECTION FAILED', 'AHJ RE-INSP. SCHEDULED', 'PENDING UTILITY SUBMISSION',
+  'UTILITY INSP. REQUESTED', 'UTILITY INSPECTION FAILED', 'UTILITY RE-INSP. SCHEDULED',
+  'PENDING PTO', 'PENDING FUNDING (M3)', 'COMPLETE'
 ];
 
 const PERMITTING_STATUSES = [
@@ -268,7 +270,7 @@ function StatusDonut({ progress, color, label }: { progress: number; color: stri
 export default function CustomerRecord() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, roles } = useAuth();
   const { toast } = useToast();
 
   const [customer, setCustomer] = useState<Customer | null>(null);
@@ -280,6 +282,7 @@ export default function CustomerRecord() {
   const [allProfiles, setAllProfiles] = useState<Profile[]>([]);
   const [subcontractors, setSubcontractors] = useState<Subcontractor[]>([]);
   const [proposals, setProposals] = useState<any[]>([]);
+  const [ahjRecords, setAhjRecords] = useState<Array<{ id: string; city: string; county: string; state: string }>>([]);
   
   // Cancel event dialog
   const [cancelEventDialogOpen, setCancelEventDialogOpen] = useState(false);
@@ -320,6 +323,9 @@ export default function CustomerRecord() {
   const [editAppointmentLocation, setEditAppointmentLocation] = useState("");
   const [editAppointmentNotes, setEditAppointmentNotes] = useState("");
 
+  // Status engine hook
+  const statusEngine = useStatusEngine(selectedProjectId);
+
   useEffect(() => {
     if (id) fetchData();
   }, [id]);
@@ -329,6 +335,38 @@ export default function CustomerRecord() {
       setSelectedProjectId(projects[0].id);
     }
   }, [projects, selectedProjectId]);
+
+  // Map legacy permitting status strings to new status keys
+  const mapLegacyPermittingStatus = (status: string): string => {
+    const map: Record<string, string> = {
+      'Verify Approved System Size': 'VERIFY_APPROVED_SYSTEM_SIZE',
+      'AHJ Discovery': 'AHJ_DISCOVERY',
+      'Pending Design': 'PENDING_DESIGN',
+      'Submit to Utility': 'SUBMIT_TO_UTILITY',
+      'Submit Permit Application': 'SUBMIT_PERMIT_APPLICATION',
+      'Permit Application Submitted': 'PERMIT_APPLICATION_SUBMITTED',
+      'Permit Approved': 'PERMIT_APPROVED',
+      'Schedule Shut-Off': 'SCHEDULE_SHUTOFF',
+      'Pending Install': 'PENDING_INSTALL',
+      'Verify/Schedule AHJ Inspection': 'VERIFY_SCHEDULE_AHJ_INSPECTION',
+      'Request Utility Inspection': 'REQUEST_UTILITY_INSPECTION',
+      'Utility Inspection Requested': 'UTILITY_INSPECTION_REQUESTED',
+      'Utility Inspection Failed': 'UTILITY_INSPECTION_FAILED',
+      'PTO Granted': 'PTO_GRANTED',
+    };
+    return map[status] || 'VERIFY_APPROVED_SYSTEM_SIZE';
+  };
+
+  // Initialize department statuses when project is selected and no statuses exist
+  useEffect(() => {
+    if (selectedProjectId && !statusEngine.loading && !loading && statusEngine.departmentStatuses.length === 0) {
+      const selectedProj = projects.find(p => p.id === selectedProjectId);
+      if (selectedProj) {
+        const permStatusKey = mapLegacyPermittingStatus(selectedProj.permitting_status);
+        statusEngine.initializeDepartment('Permitting', permStatusKey);
+      }
+    }
+  }, [selectedProjectId, statusEngine.loading, loading, statusEngine.departmentStatuses.length]);
 
   const fetchData = async () => {
     setLoading(true);
@@ -444,6 +482,13 @@ export default function CustomerRecord() {
 
         setProposals(proposalsData || []);
       }
+
+      // Fetch AHJ records for jurisdiction dropdown
+      const { data: ahjData } = await supabase
+        .from('ahj_records')
+        .select('id, city, county, state')
+        .order('state', { ascending: true });
+      setAhjRecords(ahjData || []);
     } catch (error) {
       console.error('Error fetching data:', error);
       toast({ title: "Error loading customer", variant: "destructive" });
@@ -883,7 +928,7 @@ export default function CustomerRecord() {
           </div>
         </div>
 
-        {/* Status Rings + Activity Feed Side by Side */}
+        {/* Project Status + Milestone Requirements Side by Side */}
         {selectedProject && (
           <div className="grid lg:grid-cols-2 gap-6">
             {/* Status Rings Card */}
@@ -907,61 +952,21 @@ export default function CustomerRecord() {
               </CardContent>
             </Card>
 
-            {/* Activity Feed */}
-            <Card className="h-fit">
-              <CardHeader className="pb-2 pt-3 px-4">
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <MessageSquare className="w-4 h-4" />
-                  Activity Feed
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3 px-4 pb-3">
-                <div className="space-y-2">
-                  <Textarea
-                    id="add-note-input"
-                    placeholder="Add a note... Use @name to mention"
-                    value={newNote}
-                    onChange={(e) => setNewNote(e.target.value)}
-                    className="min-h-[60px] text-sm"
-                  />
-                  <Button 
-                    className="w-full gradient-valoa text-primary-foreground h-8 text-sm"
-                    onClick={handleAddNote}
-                    disabled={submitting || !newNote.trim()}
-                  >
-                    <Send className="w-3 h-3 mr-2" />
-                    {submitting ? "Adding..." : "Add Note"}
-                  </Button>
-                </div>
-
-                <ScrollArea className="h-[140px] pr-2 border rounded-lg p-2">
-                  {projectActivities.length === 0 ? (
-                    <p className="text-center text-muted-foreground py-4">No activity yet</p>
-                  ) : (
-                    <div className="space-y-4">
-                      {projectActivities.map((activity) => (
-                        <div key={activity.id} className="flex gap-3">
-                          <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${activityColors[activity.activity_type] || activityColors.system}`}>
-                            {activityIcons[activity.activity_type] || activityIcons.system}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 mb-1">
-                              <span className="font-medium text-sm">{activity.user_name || 'System'}</span>
-                              <span className="text-xs text-muted-foreground">
-                                {format(new Date(activity.created_at), 'MMM d, h:mm a')}
-                              </span>
-                            </div>
-                            <p className="text-sm text-muted-foreground break-words">
-                              {parseNoteContent(activity.content)}
-                            </p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </ScrollArea>
-              </CardContent>
-            </Card>
+            {/* Milestone Requirements Card */}
+            <MilestoneRequirementsCard
+              department={statusEngine.selectedDepartment}
+              statusKey={statusEngine.getDepartmentStatus(statusEngine.selectedDepartment)?.current_status_key}
+              requirements={statusEngine.getDepartmentRequirements(
+                statusEngine.selectedDepartment,
+                statusEngine.getDepartmentStatus(statusEngine.selectedDepartment)?.current_status_key || ''
+              )}
+              canEdit={statusEngine.canEdit(statusEngine.selectedDepartment)}
+              transitioning={statusEngine.transitioning}
+              onUpdateRequirement={statusEngine.updateRequirement}
+              onComplete={() => statusEngine.completeAndAdvance(statusEngine.selectedDepartment)}
+              onDepartmentChange={statusEngine.setSelectedDepartment}
+              ahjRecords={ahjRecords}
+            />
           </div>
         )}
 
@@ -1567,9 +1572,65 @@ export default function CustomerRecord() {
             </Tabs>
           </div>
 
-          {/* Sidebar */}
+          {/* Sidebar: Activity Feed + Contact */}
           <div className="space-y-6">
-            {/* Customer Info */}
+            {/* Activity Feed */}
+            <Card className="h-fit">
+              <CardHeader className="pb-2 pt-3 px-4">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <MessageSquare className="w-4 h-4" />
+                  Activity Feed
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 px-4 pb-3">
+                <div className="space-y-2">
+                  <Textarea
+                    id="add-note-input"
+                    placeholder="Add a note... Use @name to mention"
+                    value={newNote}
+                    onChange={(e) => setNewNote(e.target.value)}
+                    className="min-h-[60px] text-sm"
+                  />
+                  <Button 
+                    className="w-full gradient-valoa text-primary-foreground h-8 text-sm"
+                    onClick={handleAddNote}
+                    disabled={submitting || !newNote.trim()}
+                  >
+                    <Send className="w-3 h-3 mr-2" />
+                    {submitting ? "Adding..." : "Add Note"}
+                  </Button>
+                </div>
+
+                <ScrollArea className="h-[200px] pr-2 border rounded-lg p-2">
+                  {projectActivities.length === 0 ? (
+                    <p className="text-center text-muted-foreground py-4">No activity yet</p>
+                  ) : (
+                    <div className="space-y-4">
+                      {projectActivities.map((activity) => (
+                        <div key={activity.id} className="flex gap-3">
+                          <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${activityColors[activity.activity_type] || activityColors.system}`}>
+                            {activityIcons[activity.activity_type] || activityIcons.system}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 mb-1">
+                              <span className="font-medium text-sm">{activity.user_name || 'System'}</span>
+                              <span className="text-xs text-muted-foreground">
+                                {format(new Date(activity.created_at), 'MMM d, h:mm a')}
+                              </span>
+                            </div>
+                            <p className="text-sm text-muted-foreground break-words">
+                              {parseNoteContent(activity.content)}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </ScrollArea>
+              </CardContent>
+            </Card>
+
+            {/* Contact Card */}
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center gap-2 text-lg">
@@ -1603,25 +1664,6 @@ export default function CustomerRecord() {
                 )}
               </CardContent>
             </Card>
-
-            {/* Quick Actions */}
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-lg">Quick Actions</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                <Button variant="outline" className="w-full justify-start" onClick={() => navigate('/installs')}>
-                  <Calendar className="w-4 h-4 mr-2" /> Schedule Event
-                </Button>
-                <Button variant="outline" className="w-full justify-start" onClick={() => navigate('/cx')}>
-                  <Phone className="w-4 h-4 mr-2" /> Log Call
-                </Button>
-                <Button variant="outline" className="w-full justify-start" onClick={() => document.getElementById('add-note-input')?.focus()}>
-                  <Plus className="w-4 h-4 mr-2" /> Add Note
-                </Button>
-              </CardContent>
-            </Card>
-
           </div>
         </div>
       </div>
