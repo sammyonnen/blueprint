@@ -757,6 +757,56 @@ export type Database = {
           },
         ]
       }
+      project_department_status: {
+        Row: {
+          created_at: string
+          current_status_key: string
+          department: string
+          id: string
+          last_completed_by_role: string | null
+          last_completed_by_user_id: string | null
+          metadata_json: Json | null
+          project_id: string
+          status_completed_at: string | null
+          status_started_at: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          current_status_key: string
+          department: string
+          id?: string
+          last_completed_by_role?: string | null
+          last_completed_by_user_id?: string | null
+          metadata_json?: Json | null
+          project_id: string
+          status_completed_at?: string | null
+          status_started_at?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          current_status_key?: string
+          department?: string
+          id?: string
+          last_completed_by_role?: string | null
+          last_completed_by_user_id?: string | null
+          metadata_json?: Json | null
+          project_id?: string
+          status_completed_at?: string | null
+          status_started_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_department_status_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       project_events: {
         Row: {
           assigned_subcontractor_company_id: string | null
@@ -874,6 +924,65 @@ export type Database = {
           },
         ]
       }
+      project_milestone_requirements: {
+        Row: {
+          created_at: string
+          department: string
+          id: string
+          is_complete: boolean
+          is_required: boolean
+          label: string
+          options: Json | null
+          project_id: string
+          requirement_key: string
+          requirement_type: string
+          sort_order: number
+          status_key: string
+          updated_at: string
+          value_json: Json | null
+        }
+        Insert: {
+          created_at?: string
+          department: string
+          id?: string
+          is_complete?: boolean
+          is_required?: boolean
+          label: string
+          options?: Json | null
+          project_id: string
+          requirement_key: string
+          requirement_type: string
+          sort_order?: number
+          status_key: string
+          updated_at?: string
+          value_json?: Json | null
+        }
+        Update: {
+          created_at?: string
+          department?: string
+          id?: string
+          is_complete?: boolean
+          is_required?: boolean
+          label?: string
+          options?: Json | null
+          project_id?: string
+          requirement_key?: string
+          requirement_type?: string
+          sort_order?: number
+          status_key?: string
+          updated_at?: string
+          value_json?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_milestone_requirements_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       project_payments: {
         Row: {
           amount_expected: number | null
@@ -917,6 +1026,56 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "project_payments_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      project_status_audit_log: {
+        Row: {
+          created_at: string
+          department: string
+          from_status_key: string | null
+          id: string
+          metadata_json: Json | null
+          project_id: string
+          reason: string | null
+          source: string
+          to_status_key: string
+          triggered_by_event_id: string | null
+          triggered_by_user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          department: string
+          from_status_key?: string | null
+          id?: string
+          metadata_json?: Json | null
+          project_id: string
+          reason?: string | null
+          source: string
+          to_status_key: string
+          triggered_by_event_id?: string | null
+          triggered_by_user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          department?: string
+          from_status_key?: string | null
+          id?: string
+          metadata_json?: Json | null
+          project_id?: string
+          reason?: string | null
+          source?: string
+          to_status_key?: string
+          triggered_by_event_id?: string | null
+          triggered_by_user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_status_audit_log_project_id_fkey"
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
