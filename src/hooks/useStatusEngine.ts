@@ -4,12 +4,21 @@ import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
 import {
   getPermittingStatus,
-  isCompleteEnabled,
-  resolveTransition,
+  getVisibleRequirements,
+  isCompleteEnabledGeneric,
+  resolveTransitionGeneric,
   canEditDepartment,
   PERMITTING_STATUS_KEYS,
   type PermittingStatusKey,
+  type StatusDef,
 } from '@/lib/permittingWorkflow';
+import {
+  determineFundingTrack,
+  getFundingStatus,
+  getFundingStatuses,
+  getInitialFundingStatus,
+  type FundingTrack,
+} from '@/lib/fundingWorkflow';
 
 interface DepartmentStatus {
   id: string;
@@ -55,40 +64,32 @@ export function useStatusEngine(projectId: string | null) {
   const [loading, setLoading] = useState(false);
   const [transitioning, setTransitioning] = useState(false);
   const [selectedDepartment, setSelectedDepartment] = useState<string>('Permitting');
+  const [fundingTrack, setFundingTrack] = useState<FundingTrack>('unknown');
 
   const fetchData = useCallback(async () => {
     if (!projectId) return;
     setLoading(true);
     try {
-      // Fetch department statuses
-      const { data: statuses, error: statusError } = await supabase
-        .from('project_department_status')
-        .select('*')
-        .eq('project_id', projectId);
-      
-      if (statusError) throw statusError;
-      setDepartmentStatuses((statuses || []) as unknown as DepartmentStatus[]);
+      const [statusRes, reqRes, logRes, projRes] = await Promise.all([
+        supabase.from('project_department_status').select('*').eq('project_id', projectId),
+        supabase.from('project_milestone_requirements').select('*').eq('project_id', projectId).order('sort_order', { ascending: true }),
+        supabase.from('project_status_audit_log').select('*').eq('project_id', projectId).order('created_at', { ascending: false }).limit(50),
+        supabase.from('projects').select('finance_type, lender').eq('id', projectId).maybeSingle(),
+      ]);
 
-      // Fetch requirements for current department
-      const { data: reqs, error: reqError } = await supabase
-        .from('project_milestone_requirements')
-        .select('*')
-        .eq('project_id', projectId)
-        .order('sort_order', { ascending: true });
-      
-      if (reqError) throw reqError;
-      setRequirements((reqs || []) as unknown as MilestoneRequirement[]);
+      if (statusRes.error) throw statusRes.error;
+      setDepartmentStatuses((statusRes.data || []) as unknown as DepartmentStatus[]);
 
-      // Fetch audit log
-      const { data: logs, error: logError } = await supabase
-        .from('project_status_audit_log')
-        .select('*')
-        .eq('project_id', projectId)
-        .order('created_at', { ascending: false })
-        .limit(50);
-      
-      if (logError) throw logError;
-      setAuditLog((logs || []) as unknown as AuditLogEntry[]);
+      if (reqRes.error) throw reqRes.error;
+      setRequirements((reqRes.data || []) as unknown as MilestoneRequirement[]);
+
+      if (logRes.error) throw logRes.error;
+      setAuditLog((logRes.data || []) as unknown as AuditLogEntry[]);
+
+      // Determine funding track
+      if (projRes.data) {
+        setFundingTrack(determineFundingTrack(projRes.data.finance_type, projRes.data.lender));
+      }
     } catch (error) {
       console.error('Error fetching status engine data:', error);
     } finally {
@@ -108,6 +109,13 @@ export function useStatusEngine(projectId: string | null) {
     return requirements.filter(r => r.department === department && r.status_key === statusKey);
   }, [requirements]);
 
+  /** Get the StatusDef for a department's current status */
+  const getStatusDef = useCallback((department: string, statusKey: string): StatusDef | undefined => {
+    if (department === 'Permitting') return getPermittingStatus(statusKey);
+    if (department === 'Funding') return getFundingStatus(fundingTrack, statusKey);
+    return undefined;
+  }, [fundingTrack]);
+
   /** Initialize department status if not yet created */
   const initializeDepartment = useCallback(async (department: string, initialStatusKey: string) => {
     if (!projectId) return;
@@ -116,7 +124,6 @@ export function useStatusEngine(projectId: string | null) {
     if (existing) return;
 
     try {
-      // Create department status
       const { error: statusError } = await supabase
         .from('project_department_status')
         .insert({
@@ -127,10 +134,8 @@ export function useStatusEngine(projectId: string | null) {
       
       if (statusError) throw statusError;
 
-      // Generate requirements for initial status
       await generateRequirements(projectId, department, initialStatusKey);
 
-      // Create audit log
       await supabase.from('project_status_audit_log').insert({
         project_id: projectId,
         source: 'system',
@@ -149,35 +154,38 @@ export function useStatusEngine(projectId: string | null) {
 
   /** Generate requirements in DB for a given status */
   const generateRequirements = async (projId: string, department: string, statusKey: string) => {
-    // Clear existing requirements for this department
     await supabase
       .from('project_milestone_requirements')
       .delete()
       .eq('project_id', projId)
       .eq('department', department);
 
+    let statusDef: StatusDef | undefined;
     if (department === 'Permitting') {
-      const statusDef = getPermittingStatus(statusKey);
-      if (!statusDef || statusDef.requirements.length === 0) return;
-
-      const reqInserts = statusDef.requirements.map((req, idx) => ({
-        project_id: projId,
-        department,
-        status_key: statusKey,
-        requirement_key: req.key,
-        requirement_type: req.type,
-        label: req.label,
-        options: req.options ? { values: req.options } : null,
-        is_required: req.isRequired,
-        sort_order: idx,
-      }));
-
-      const { error } = await supabase
-        .from('project_milestone_requirements')
-        .insert(reqInserts);
-      
-      if (error) console.error('Error generating requirements:', error);
+      statusDef = getPermittingStatus(statusKey);
+    } else if (department === 'Funding') {
+      statusDef = getFundingStatus(fundingTrack, statusKey);
     }
+
+    if (!statusDef || statusDef.requirements.length === 0) return;
+
+    const reqInserts = statusDef.requirements.map((req, idx) => ({
+      project_id: projId,
+      department,
+      status_key: statusKey,
+      requirement_key: req.key,
+      requirement_type: req.type,
+      label: req.label,
+      options: req.options ? { values: req.options } : null,
+      is_required: req.isRequired,
+      sort_order: idx,
+    }));
+
+    const { error } = await supabase
+      .from('project_milestone_requirements')
+      .insert(reqInserts);
+    
+    if (error) console.error('Error generating requirements:', error);
   };
 
   /** Update a requirement value */
@@ -204,6 +212,8 @@ export function useStatusEngine(projectId: string | null) {
     if (!deptStatus) return;
 
     const currentKey = deptStatus.current_status_key;
+    const statusDef = getStatusDef(department, currentKey);
+    if (!statusDef) return;
     
     // Build values map from requirements
     const deptReqs = getDepartmentRequirements(department, currentKey);
@@ -213,13 +223,13 @@ export function useStatusEngine(projectId: string | null) {
     });
 
     // Check if complete is enabled
-    if (!isCompleteEnabled(currentKey, values)) {
+    if (!isCompleteEnabledGeneric(statusDef, values)) {
       toast({ title: 'Requirements not met', description: 'Complete all required items first.', variant: 'destructive' });
       return;
     }
 
     // Resolve transition
-    const result = resolveTransition(currentKey, values);
+    const result = resolveTransitionGeneric(statusDef, values);
     if (!result) {
       toast({ title: 'No transition defined', variant: 'destructive' });
       return;
@@ -254,8 +264,30 @@ export function useStatusEngine(projectId: string | null) {
         metadata_json: values as any,
       });
 
-      // Post activity feed if specified (e.g., shutoff scheduled)
-      if (currentKey === 'SCHEDULE_SHUTOFF') {
+      // Post activity message if specified (rejections)
+      if (result.activityMessage) {
+        // Find rejection reason from values
+        const rejectionKeys = Object.keys(values).filter(k => k.includes('rejection_reason'));
+        let rejectionDetail = '';
+        for (const rk of rejectionKeys) {
+          const val = values[rk];
+          if (val && typeof val === 'object' && 'text' in val) {
+            rejectionDetail = (val as { text: string }).text;
+            break;
+          }
+        }
+
+        await supabase.from('activities').insert({
+          project_id: projectId,
+          activity_type: 'system',
+          content: rejectionDetail
+            ? `${result.activityMessage}: ${rejectionDetail}`
+            : result.activityMessage,
+        });
+      }
+
+      // Post shutoff activity (permitting-specific)
+      if (department === 'Permitting' && currentKey === 'SCHEDULE_SHUTOFF') {
         const shutoffReq = values.shutoff_required;
         const isYes = shutoffReq && typeof shutoffReq === 'object' && 'selected' in shutoffReq && (shutoffReq as any).selected === 'Yes';
         if (isYes) {
@@ -276,7 +308,7 @@ export function useStatusEngine(projectId: string | null) {
         const targetDept = getDepartmentStatus(effect.department);
         if (targetDept) {
           if (effect.fromStatus && targetDept.current_status_key !== effect.fromStatus) {
-            continue; // Skip if the target is not in the expected status
+            continue;
           }
           
           await supabase
@@ -297,13 +329,12 @@ export function useStatusEngine(projectId: string | null) {
             triggered_by_user_id: user.id,
           });
 
-          // Regenerate requirements for the affected department
           await generateRequirements(projectId, effect.department, effect.toStatus);
         }
       }
 
-      // Handle P9 PENDING_INSTALL cross-dept trigger on entry
-      if (result.nextStatus === 'PENDING_INSTALL') {
+      // Handle Permitting P9 PENDING_INSTALL cross-dept trigger on entry
+      if (department === 'Permitting' && result.nextStatus === 'PENDING_INSTALL') {
         const installStatus = getDepartmentStatus('Install');
         if (installStatus && installStatus.current_status_key === 'PENDING_PERMIT') {
           await supabase
@@ -328,6 +359,59 @@ export function useStatusEngine(projectId: string | null) {
         }
       }
 
+      // Handle cross-dept auto-advance triggers for Funding
+      // Install READY_FOR_INSPECTION → Lightreach PENDING_INSTALL → SUBMIT_INSTALL_PACKAGE
+      if (department === 'Install' && result.nextStatus === 'READY_FOR_INSPECTION') {
+        const fundingStatus = getDepartmentStatus('Funding');
+        if (fundingStatus && fundingStatus.current_status_key === 'PENDING_INSTALL' && fundingTrack === 'lightreach') {
+          await supabase
+            .from('project_department_status')
+            .update({
+              current_status_key: 'SUBMIT_INSTALL_PACKAGE',
+              status_started_at: new Date().toISOString(),
+            })
+            .eq('id', fundingStatus.id);
+
+          await supabase.from('project_status_audit_log').insert({
+            project_id: projectId,
+            source: 'system',
+            department: 'Funding',
+            from_status_key: 'PENDING_INSTALL',
+            to_status_key: 'SUBMIT_INSTALL_PACKAGE',
+            reason: 'Install reached Ready for Inspection; auto-advancing Funding',
+            triggered_by_user_id: user.id,
+          });
+
+          await generateRequirements(projectId, 'Funding', 'SUBMIT_INSTALL_PACKAGE');
+        }
+      }
+
+      // Permitting PTO_GRANTED → Lightreach PENDING_PTO → SUBMIT_ACTIVATION_PACKAGE
+      if (department === 'Permitting' && result.nextStatus === 'PTO_GRANTED') {
+        const fundingStatus = getDepartmentStatus('Funding');
+        if (fundingStatus && fundingStatus.current_status_key === 'PENDING_PTO' && fundingTrack === 'lightreach') {
+          await supabase
+            .from('project_department_status')
+            .update({
+              current_status_key: 'SUBMIT_ACTIVATION_PACKAGE',
+              status_started_at: new Date().toISOString(),
+            })
+            .eq('id', fundingStatus.id);
+
+          await supabase.from('project_status_audit_log').insert({
+            project_id: projectId,
+            source: 'system',
+            department: 'Funding',
+            from_status_key: 'PENDING_PTO',
+            to_status_key: 'SUBMIT_ACTIVATION_PACKAGE',
+            reason: 'Permitting reached PTO Granted; auto-advancing Funding',
+            triggered_by_user_id: user.id,
+          });
+
+          await generateRequirements(projectId, 'Funding', 'SUBMIT_ACTIVATION_PACKAGE');
+        }
+      }
+
       // Generate requirements for new status
       await generateRequirements(projectId, department, result.nextStatus);
 
@@ -339,7 +423,7 @@ export function useStatusEngine(projectId: string | null) {
     } finally {
       setTransitioning(false);
     }
-  }, [projectId, user, roles, getDepartmentStatus, getDepartmentRequirements, fetchData, toast]);
+  }, [projectId, user, roles, getDepartmentStatus, getDepartmentRequirements, getStatusDef, fundingTrack, fetchData, toast]);
 
   const canEdit = useCallback((department: string): boolean => {
     return canEditDepartment(department, roles);
@@ -353,6 +437,7 @@ export function useStatusEngine(projectId: string | null) {
     transitioning,
     selectedDepartment,
     setSelectedDepartment,
+    fundingTrack,
     getDepartmentStatus,
     getDepartmentRequirements,
     initializeDepartment,

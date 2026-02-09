@@ -1,11 +1,13 @@
 /**
- * Permitting Workflow Definitions — Phase 1
+ * Permitting Workflow Definitions — Phase 1 + Phase 2 upgrades
  * 
  * Defines the exact 14-step permitting workflow with requirements,
  * branching logic, and cross-department triggers.
+ * 
+ * Phase 2: Yes/No questions use 'radio' type instead of dropdowns.
  */
 
-export type RequirementType = 'checkbox' | 'dropdown' | 'date' | 'text';
+export type RequirementType = 'checkbox' | 'dropdown' | 'date' | 'text' | 'radio';
 
 export interface RequirementDef {
   key: string;
@@ -26,7 +28,7 @@ export interface StatusTransition {
     nextStatus: string;
     /** Cross-department effects */
     crossDeptEffects?: Array<{
-      department: 'Install' | 'Funding';
+      department: 'Install' | 'Funding' | 'Permitting';
       fromStatus?: string;
       toStatus: string;
     }>;
@@ -35,7 +37,7 @@ export interface StatusTransition {
   }>;
   /** Cross-department effects on completion (non-branching) */
   crossDeptEffects?: Array<{
-    department: 'Install' | 'Funding';
+    department: 'Install' | 'Funding' | 'Permitting';
     fromStatus?: string;
     toStatus: string;
   }>;
@@ -45,20 +47,23 @@ export interface StatusTransition {
   waitingMessage?: string;
   /** Auto-complete trigger from another department */
   autoCompleteTrigger?: {
-    department: 'Install' | 'Funding';
+    department: 'Install' | 'Funding' | 'Permitting';
     statusKey: string;
     nextStatus: string;
     auditReason: string;
   };
 }
 
-export interface PermittingStatusDef {
+export interface StatusDef {
   key: string;
   label: string;
   order: number;
   requirements: RequirementDef[];
   transition: StatusTransition;
 }
+
+// Legacy alias
+export type PermittingStatusDef = StatusDef;
 
 export const PERMITTING_STATUS_KEYS = [
   'VERIFY_APPROVED_SYSTEM_SIZE',
@@ -79,7 +84,7 @@ export const PERMITTING_STATUS_KEYS = [
 
 export type PermittingStatusKey = typeof PERMITTING_STATUS_KEYS[number];
 
-export const PERMITTING_STATUSES: Record<PermittingStatusKey, PermittingStatusDef> = {
+export const PERMITTING_STATUSES: Record<PermittingStatusKey, StatusDef> = {
   VERIFY_APPROVED_SYSTEM_SIZE: {
     key: 'VERIFY_APPROVED_SYSTEM_SIZE',
     label: 'Verify Approved System Size',
@@ -87,16 +92,17 @@ export const PERMITTING_STATUSES: Record<PermittingStatusKey, PermittingStatusDe
     requirements: [
       {
         key: 'system_size_within_limits',
-        type: 'checkbox',
-        label: 'Is the proposed system size within the limits of the approved size provided by the utility?',
+        type: 'radio',
+        label: 'Is the proposed system size within the limits of the approved size?',
+        options: ['Yes', 'No'],
         isRequired: true,
       },
       {
         key: 'admin_notified',
         type: 'checkbox',
-        label: 'If no, have you notified an admin of the issue?',
-        isRequired: false,
-        visibleWhen: { requirementKey: 'system_size_within_limits', value: false },
+        label: 'Admin has been notified of the issue',
+        isRequired: true,
+        visibleWhen: { requirementKey: 'system_size_within_limits', value: 'No' },
       },
     ],
     transition: {
@@ -112,20 +118,20 @@ export const PERMITTING_STATUSES: Record<PermittingStatusKey, PermittingStatusDe
       {
         key: 'jurisdiction_verified',
         type: 'checkbox',
-        label: 'Have you verified which city/county has jurisdiction over this project?',
+        label: 'Jurisdiction verified for this project',
         isRequired: true,
       },
       {
         key: 'ahj_requirements_updated',
         type: 'checkbox',
-        label: 'Are the requirements up to date in the AHJ database?',
+        label: 'AHJ requirements are up to date',
         isRequired: true,
       },
       {
         key: 'ahj_selection',
         type: 'dropdown',
-        label: 'Select that jurisdiction',
-        options: [], // Will be populated from AHJ data at runtime
+        label: 'Select jurisdiction',
+        options: [], // Populated from AHJ data at runtime
         isRequired: true,
       },
     ],
@@ -153,7 +159,7 @@ export const PERMITTING_STATUSES: Record<PermittingStatusKey, PermittingStatusDe
       {
         key: 'documents_submitted_to_utility',
         type: 'checkbox',
-        label: 'Required documents submitted to utility?',
+        label: 'Required documents submitted to utility',
         isRequired: true,
       },
     ],
@@ -186,22 +192,22 @@ export const PERMITTING_STATUSES: Record<PermittingStatusKey, PermittingStatusDe
     requirements: [
       {
         key: 'permit_approved',
-        type: 'dropdown',
-        label: 'Permit approved?',
+        type: 'radio',
+        label: 'Was the permit approved?',
         options: ['Yes', 'No'],
         isRequired: true,
       },
       {
         key: 'fees_paid',
-        type: 'dropdown',
-        label: 'Fees paid?',
+        type: 'radio',
+        label: 'Have all fees been paid?',
         options: ['Yes', 'No'],
         isRequired: true,
         visibleWhen: { requirementKey: 'permit_approved', value: 'Yes' },
       },
       {
         key: 'requires_redesign',
-        type: 'dropdown',
+        type: 'radio',
         label: 'Does it require a redesign?',
         options: ['Yes', 'No'],
         isRequired: true,
@@ -256,8 +262,8 @@ export const PERMITTING_STATUSES: Record<PermittingStatusKey, PermittingStatusDe
     requirements: [
       {
         key: 'shutoff_required',
-        type: 'dropdown',
-        label: 'Shutoff required?',
+        type: 'radio',
+        label: 'Is a shutoff required?',
         options: ['Yes', 'No'],
         isRequired: true,
       },
@@ -297,7 +303,7 @@ export const PERMITTING_STATUSES: Record<PermittingStatusKey, PermittingStatusDe
     requirements: [
       {
         key: 'ahj_inspection_required',
-        type: 'dropdown',
+        type: 'radio',
         label: 'Does this project require an AHJ inspection?',
         options: ['Yes', 'No'],
         isRequired: true,
@@ -352,8 +358,8 @@ export const PERMITTING_STATUSES: Record<PermittingStatusKey, PermittingStatusDe
     requirements: [
       {
         key: 'utility_inspection_result',
-        type: 'dropdown',
-        label: 'Utility inspection result',
+        type: 'radio',
+        label: 'Did the utility inspection pass?',
         options: ['Pass', 'Fail'],
         isRequired: true,
       },
@@ -387,14 +393,14 @@ export const PERMITTING_STATUSES: Record<PermittingStatusKey, PermittingStatusDe
     requirements: [
       {
         key: 'issues_resolved',
-        type: 'dropdown',
+        type: 'radio',
         label: 'Have all issues been resolved?',
         options: ['Yes', 'No'],
         isRequired: true,
       },
       {
         key: 'new_inspection_requested',
-        type: 'dropdown',
+        type: 'radio',
         label: 'Has a new inspection been requested?',
         options: ['Yes', 'No'],
         isRequired: true,
@@ -417,12 +423,12 @@ export const PERMITTING_STATUSES: Record<PermittingStatusKey, PermittingStatusDe
 };
 
 /** Get ordered list of permitting statuses */
-export function getPermittingStatusList(): PermittingStatusDef[] {
+export function getPermittingStatusList(): StatusDef[] {
   return PERMITTING_STATUS_KEYS.map(key => PERMITTING_STATUSES[key]);
 }
 
 /** Get status definition by key */
-export function getPermittingStatus(key: string): PermittingStatusDef | undefined {
+export function getPermittingStatus(key: string): StatusDef | undefined {
   return PERMITTING_STATUSES[key as PermittingStatusKey];
 }
 
@@ -439,28 +445,33 @@ export function getPermittingProgress(statusKey: string): number {
 }
 
 /**
+ * Extract the value from a requirement value_json object.
+ * Handles: { checked: bool }, { selected: string }, { date: string }, { text: string }
+ */
+export function extractValue(val: unknown): string | boolean | null {
+  if (val === null || val === undefined) return null;
+  if (typeof val === 'object' && val !== null) {
+    if ('checked' in val) return (val as { checked: boolean }).checked;
+    if ('selected' in val) return (val as { selected: string }).selected || null;
+    if ('date' in val) return (val as { date: string }).date || null;
+    if ('text' in val) return (val as { text: string }).text || null;
+  }
+  if (typeof val === 'boolean') return val;
+  if (typeof val === 'string') return val;
+  return null;
+}
+
+/**
  * Evaluate which requirements are visible based on current values.
- * Returns requirement keys that should be visible.
  */
 export function getVisibleRequirements(
-  statusDef: PermittingStatusDef,
+  statusDef: StatusDef,
   values: Record<string, unknown>
 ): RequirementDef[] {
   return statusDef.requirements.filter(req => {
     if (!req.visibleWhen) return true;
-    const parentValue = values[req.visibleWhen.requirementKey];
-    // For checkboxes, the value is stored as { checked: true/false }
-    if (typeof req.visibleWhen.value === 'boolean') {
-      const checked = parentValue && typeof parentValue === 'object' && 'checked' in parentValue
-        ? (parentValue as { checked: boolean }).checked
-        : parentValue === true;
-      return checked === req.visibleWhen.value;
-    }
-    // For dropdowns, compare the selected value
-    const selected = parentValue && typeof parentValue === 'object' && 'selected' in parentValue
-      ? (parentValue as { selected: string }).selected
-      : parentValue;
-    return selected === req.visibleWhen.value;
+    const parentVal = extractValue(values[req.visibleWhen.requirementKey]);
+    return parentVal === req.visibleWhen.value;
   });
 }
 
@@ -468,159 +479,44 @@ export function getVisibleRequirements(
  * Check if all required visible requirements are complete.
  */
 export function areRequirementsComplete(
-  statusDef: PermittingStatusDef,
+  statusDef: StatusDef,
   values: Record<string, unknown>
 ): boolean {
   const visible = getVisibleRequirements(statusDef, values);
   return visible
     .filter(r => r.isRequired)
     .every(req => {
-      const val = values[req.key];
-      if (!val) return false;
-      if (req.type === 'checkbox') {
-        return typeof val === 'object' && val !== null && 'checked' in val && (val as { checked: boolean }).checked === true;
-      }
-      if (req.type === 'dropdown') {
-        return typeof val === 'object' && val !== null && 'selected' in val && (val as { selected: string }).selected !== '';
-      }
-      if (req.type === 'date') {
-        return typeof val === 'object' && val !== null && 'date' in val && (val as { date: string }).date !== '';
-      }
-      if (req.type === 'text') {
-        return typeof val === 'object' && val !== null && 'text' in val && (val as { text: string }).text.trim() !== '';
-      }
-      return false;
+      const val = extractValue(values[req.key]);
+      if (val === null || val === '' || val === false) return false;
+      if (req.type === 'checkbox') return val === true;
+      return true; // radio, dropdown, date, text — any truthy/non-empty value
     });
 }
 
 /**
- * Evaluate P1 special logic: If system_size_within_limits = NO, 
- * require admin_notified = YES to allow Complete.
+ * Check if the Complete button should be enabled for a given status (generic).
+ * Works for any department by receiving the status definition.
  */
-export function evaluateP1Logic(values: Record<string, unknown>): boolean {
-  const sizeOk = values.system_size_within_limits;
-  const isChecked = sizeOk && typeof sizeOk === 'object' && 'checked' in sizeOk && (sizeOk as { checked: boolean }).checked;
-  
-  if (isChecked) return true;
-  
-  // Size NOT ok — require admin_notified
-  const adminNotified = values.admin_notified;
-  return !!(adminNotified && typeof adminNotified === 'object' && 'checked' in adminNotified && (adminNotified as { checked: boolean }).checked);
+export function isCompleteEnabledGeneric(statusDef: StatusDef, values: Record<string, unknown>): boolean {
+  if (statusDef.transition.noManualComplete) return false;
+  return areRequirementsComplete(statusDef, values);
 }
 
 /**
- * Evaluate P6 special logic for enabling Complete button.
- */
-export function evaluateP6Logic(values: Record<string, unknown>): boolean {
-  const permitApproved = values.permit_approved;
-  const approved = permitApproved && typeof permitApproved === 'object' && 'selected' in permitApproved
-    ? (permitApproved as { selected: string }).selected
-    : null;
-
-  if (approved === 'Yes') {
-    const feesPaid = values.fees_paid;
-    const paid = feesPaid && typeof feesPaid === 'object' && 'selected' in feesPaid
-      ? (feesPaid as { selected: string }).selected
-      : null;
-    return paid === 'Yes';
-  }
-  
-  if (approved === 'No') {
-    const redesign = values.requires_redesign;
-    const redesignVal = redesign && typeof redesign === 'object' && 'selected' in redesign
-      ? (redesign as { selected: string }).selected
-      : null;
-    return redesignVal !== null && redesignVal !== '';
-  }
-  
-  return false;
-}
-
-/**
- * Evaluate P8 Schedule Shutoff special logic.
- */
-export function evaluateP8Logic(values: Record<string, unknown>): boolean {
-  const shutoffRequired = values.shutoff_required;
-  const required = shutoffRequired && typeof shutoffRequired === 'object' && 'selected' in shutoffRequired
-    ? (shutoffRequired as { selected: string }).selected
-    : null;
-  
-  if (required === 'No') return true;
-  
-  if (required === 'Yes') {
-    const date = values.shutoff_date;
-    return !!(date && typeof date === 'object' && 'date' in date && (date as { date: string }).date);
-  }
-  
-  return false;
-}
-
-/**
- * Evaluate P10 special logic.
- */
-export function evaluateP10Logic(values: Record<string, unknown>): boolean {
-  const required = values.ahj_inspection_required;
-  const reqVal = required && typeof required === 'object' && 'selected' in required
-    ? (required as { selected: string }).selected
-    : null;
-  
-  if (reqVal === 'No') return true;
-  
-  if (reqVal === 'Yes') {
-    const date = values.ahj_inspection_scheduled_date;
-    return !!(date && typeof date === 'object' && 'date' in date && (date as { date: string }).date);
-  }
-  
-  return false;
-}
-
-/**
- * Evaluate P13 Utility Inspection Failed logic.
- */
-export function evaluateP13Logic(values: Record<string, unknown>): boolean {
-  const resolved = values.issues_resolved;
-  const resolvedVal = resolved && typeof resolved === 'object' && 'selected' in resolved
-    ? (resolved as { selected: string }).selected
-    : null;
-  
-  const requested = values.new_inspection_requested;
-  const requestedVal = requested && typeof requested === 'object' && 'selected' in requested
-    ? (requested as { selected: string }).selected
-    : null;
-  
-  return resolvedVal === 'Yes' && requestedVal === 'Yes';
-}
-
-/**
- * Check if the Complete button should be enabled for a given status.
+ * Check if the Complete button should be enabled for a permitting status.
+ * Delegates to generic logic now that radio types handle conditional visibility.
  */
 export function isCompleteEnabled(statusKey: string, values: Record<string, unknown>): boolean {
   const statusDef = PERMITTING_STATUSES[statusKey as PermittingStatusKey];
   if (!statusDef) return false;
-  if (statusDef.transition.noManualComplete) return false;
-  
-  // Special logic per status
-  switch (statusKey) {
-    case 'VERIFY_APPROVED_SYSTEM_SIZE':
-      return evaluateP1Logic(values);
-    case 'PERMIT_APPLICATION_SUBMITTED':
-      return evaluateP6Logic(values);
-    case 'SCHEDULE_SHUTOFF':
-      return evaluateP8Logic(values);
-    case 'VERIFY_SCHEDULE_AHJ_INSPECTION':
-      return evaluateP10Logic(values);
-    case 'UTILITY_INSPECTION_FAILED':
-      return evaluateP13Logic(values);
-    default:
-      return areRequirementsComplete(statusDef, values);
-  }
+  return isCompleteEnabledGeneric(statusDef, values);
 }
 
 /**
- * Determine the next status and effects when Complete is clicked.
+ * Determine the next status and effects when Complete is clicked (generic).
  */
-export function resolveTransition(
-  statusKey: string,
+export function resolveTransitionGeneric(
+  statusDef: StatusDef,
   values: Record<string, unknown>
 ): {
   nextStatus: string;
@@ -628,26 +524,14 @@ export function resolveTransition(
   crossDeptEffects: Array<{ department: string; fromStatus?: string; toStatus: string }>;
   activityMessage?: string;
 } | null {
-  const statusDef = PERMITTING_STATUSES[statusKey as PermittingStatusKey];
-  if (!statusDef) return null;
-  
   const transition = statusDef.transition;
   
   // Check branches first
   if (transition.branches) {
     for (const branch of transition.branches) {
       const matches = Object.entries(branch.conditions).every(([key, expected]) => {
-        const val = values[key];
-        if (typeof expected === 'boolean') {
-          const checked = val && typeof val === 'object' && 'checked' in val
-            ? (val as { checked: boolean }).checked
-            : val === true;
-          return checked === expected;
-        }
-        const selected = val && typeof val === 'object' && 'selected' in val
-          ? (val as { selected: string }).selected
-          : val;
-        return selected === expected;
+        const val = extractValue(values[key]);
+        return val === expected;
       });
       
       if (matches) {
@@ -671,6 +555,18 @@ export function resolveTransition(
   }
   
   return null;
+}
+
+/**
+ * Determine the next status for permitting (legacy wrapper).
+ */
+export function resolveTransition(
+  statusKey: string,
+  values: Record<string, unknown>
+): ReturnType<typeof resolveTransitionGeneric> {
+  const statusDef = PERMITTING_STATUSES[statusKey as PermittingStatusKey];
+  if (!statusDef) return null;
+  return resolveTransitionGeneric(statusDef, values);
 }
 
 /** Roles that can edit Permitting */

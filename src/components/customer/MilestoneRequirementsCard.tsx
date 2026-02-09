@@ -4,6 +4,8 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Loader2, CheckCircle2, Clock, ChevronRight } from 'lucide-react';
@@ -11,9 +13,16 @@ import {
   getPermittingStatus,
   getPermittingStatusLabel,
   getVisibleRequirements,
-  isCompleteEnabled,
+  isCompleteEnabledGeneric,
+  type StatusDef,
   type RequirementDef,
 } from '@/lib/permittingWorkflow';
+import {
+  determineFundingTrack,
+  getFundingStatus,
+  getFundingStatusLabel,
+  type FundingTrack,
+} from '@/lib/fundingWorkflow';
 
 interface MilestoneRequirement {
   id: string;
@@ -37,6 +46,7 @@ interface MilestoneRequirementsCardProps {
   onComplete: () => void;
   onDepartmentChange: (dept: string) => void;
   ahjRecords?: Array<{ id: string; city: string; county: string; state: string }>;
+  fundingTrack?: FundingTrack;
 }
 
 export function MilestoneRequirementsCard({
@@ -49,6 +59,7 @@ export function MilestoneRequirementsCard({
   onComplete,
   onDepartmentChange,
   ahjRecords = [],
+  fundingTrack = 'unknown',
 }: MilestoneRequirementsCardProps) {
   // Build values map from requirements
   const values: Record<string, unknown> = {};
@@ -56,13 +67,24 @@ export function MilestoneRequirementsCard({
     values[req.requirement_key] = req.value_json;
   });
 
-  const statusDef = department === 'Permitting' && statusKey
-    ? getPermittingStatus(statusKey)
-    : undefined;
+  // Get the status definition for the current department
+  const getStatusDef = (): StatusDef | undefined => {
+    if (!statusKey) return undefined;
+    if (department === 'Permitting') return getPermittingStatus(statusKey);
+    if (department === 'Funding') return getFundingStatus(fundingTrack, statusKey);
+    return undefined;
+  };
 
-  const statusLabel = statusKey
-    ? (department === 'Permitting' ? getPermittingStatusLabel(statusKey) : statusKey.replace(/_/g, ' '))
-    : 'Not initialized';
+  const statusDef = getStatusDef();
+
+  const getStatusLabel = (): string => {
+    if (!statusKey) return 'Not initialized';
+    if (department === 'Permitting') return getPermittingStatusLabel(statusKey);
+    if (department === 'Funding') return getFundingStatusLabel(fundingTrack, statusKey);
+    return statusKey.replace(/_/g, ' ');
+  };
+
+  const statusLabel = getStatusLabel();
 
   // Get visible requirements based on current values
   const visibleReqDefs = statusDef ? getVisibleRequirements(statusDef, values) : [];
@@ -71,18 +93,17 @@ export function MilestoneRequirementsCard({
   // Filter DB requirements to only show visible ones
   const visibleRequirements = requirements.filter(r => visibleReqKeys.has(r.requirement_key));
 
-  const completeEnabled = statusKey ? isCompleteEnabled(statusKey, values) : false;
+  const completeEnabled = statusDef ? isCompleteEnabledGeneric(statusDef, values) : false;
   const noManualComplete = statusDef?.transition.noManualComplete;
   const waitingMessage = statusDef?.transition.waitingMessage;
 
+  const isTerminalState = statusKey === 'PTO_GRANTED' || statusKey === 'COMPLETE';
+
   const getDropdownOptions = (req: MilestoneRequirement, def?: RequirementDef): string[] => {
-    // Special case: AHJ selection dropdown
     if (req.requirement_key === 'ahj_selection' && ahjRecords.length > 0) {
       return ahjRecords.map(a => `${a.city}, ${a.county}, ${a.state}`);
     }
-    // Use definition options
     if (def?.options && def.options.length > 0) return def.options;
-    // Fallback to DB options
     if (req.options && typeof req.options === 'object' && 'values' in req.options) {
       return (req.options as { values: string[] }).values;
     }
@@ -91,6 +112,10 @@ export function MilestoneRequirementsCard({
 
   const handleCheckboxChange = async (req: MilestoneRequirement, checked: boolean) => {
     await onUpdateRequirement(req.id, { checked }, checked);
+  };
+
+  const handleRadioChange = async (req: MilestoneRequirement, selected: string) => {
+    await onUpdateRequirement(req.id, { selected }, selected !== '');
   };
 
   const handleDropdownChange = async (req: MilestoneRequirement, selected: string) => {
@@ -109,7 +134,6 @@ export function MilestoneRequirementsCard({
     <Card className="h-fit">
       <CardHeader className="pb-2 pt-3 px-4">
         <CardTitle className="text-base font-semibold">Milestone Requirements</CardTitle>
-        {/* Department tabs */}
         <Tabs value={department} onValueChange={onDepartmentChange} className="mt-2">
           <TabsList className="h-8">
             <TabsTrigger value="Permitting" className="text-xs px-3 h-7">Permitting</TabsTrigger>
@@ -124,6 +148,11 @@ export function MilestoneRequirementsCard({
           <Badge variant="outline" className="text-xs">
             {statusLabel}
           </Badge>
+          {department === 'Funding' && fundingTrack !== 'unknown' && (
+            <Badge variant="secondary" className="text-xs capitalize">
+              {fundingTrack}
+            </Badge>
+          )}
         </div>
 
         {/* No status initialized */}
@@ -133,7 +162,7 @@ export function MilestoneRequirementsCard({
           </p>
         )}
 
-        {/* Waiting message for no-manual-complete statuses */}
+        {/* Waiting message */}
         {statusKey && noManualComplete && waitingMessage && (
           <div className="flex items-center gap-2 p-3 rounded-lg bg-muted/50 border">
             <Clock className="w-4 h-4 text-muted-foreground flex-shrink-0" />
@@ -142,7 +171,7 @@ export function MilestoneRequirementsCard({
         )}
 
         {/* Auto-complete trigger message */}
-        {statusKey && noManualComplete && !waitingMessage && statusDef?.transition.autoCompleteTrigger && (
+        {statusKey && noManualComplete && !waitingMessage && !isTerminalState && statusDef?.transition.autoCompleteTrigger && (
           <div className="flex items-center gap-2 p-3 rounded-lg bg-muted/50 border">
             <Clock className="w-4 h-4 text-muted-foreground flex-shrink-0" />
             <p className="text-sm text-muted-foreground">
@@ -152,10 +181,12 @@ export function MilestoneRequirementsCard({
         )}
 
         {/* Terminal state */}
-        {statusKey === 'PTO_GRANTED' && (
+        {isTerminalState && (
           <div className="flex items-center gap-2 p-3 rounded-lg bg-primary/10 border border-primary/20">
             <CheckCircle2 className="w-4 h-4 text-primary flex-shrink-0" />
-            <p className="text-sm text-primary font-medium">Permitting Complete — PTO Granted</p>
+            <p className="text-sm text-primary font-medium">
+              {department} Complete{statusKey === 'PTO_GRANTED' ? ' — PTO Granted' : ''}
+            </p>
           </div>
         )}
 
@@ -180,6 +211,30 @@ export function MilestoneRequirementsCard({
                         {req.label}
                         {req.is_required && <span className="text-destructive ml-1">*</span>}
                       </label>
+                    </div>
+                  )}
+
+                  {req.requirement_type === 'radio' && (
+                    <div className="space-y-2 p-2">
+                      <label className="text-sm font-medium">
+                        {req.label}
+                        {req.is_required && <span className="text-destructive ml-1">*</span>}
+                      </label>
+                      <RadioGroup
+                        value={(currentValue?.selected as string) || ''}
+                        onValueChange={(val) => handleRadioChange(req, val)}
+                        disabled={!canEdit}
+                        className="flex gap-4"
+                      >
+                        {getDropdownOptions(req, def).map(opt => (
+                          <div key={opt} className="flex items-center space-x-2">
+                            <RadioGroupItem value={opt} id={`${req.id}-${opt}`} />
+                            <Label htmlFor={`${req.id}-${opt}`} className="text-sm cursor-pointer">
+                              {opt}
+                            </Label>
+                          </div>
+                        ))}
+                      </RadioGroup>
                     </div>
                   )}
 
@@ -252,7 +307,7 @@ export function MilestoneRequirementsCard({
           </div>
         )}
 
-        {/* Complete / Next button (editors only) */}
+        {/* Complete / Next button */}
         {canEdit && statusKey && !noManualComplete && (
           <Button
             className="w-full gradient-valoa text-primary-foreground h-8 text-sm"

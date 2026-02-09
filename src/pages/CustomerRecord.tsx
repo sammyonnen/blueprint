@@ -63,6 +63,7 @@ import { ConcentricStatusRings } from "@/components/customer/ConcentricStatusRin
 import { CustomerPortalActions } from "@/components/customer/CustomerPortalActions";
 import { MilestoneRequirementsCard } from "@/components/customer/MilestoneRequirementsCard";
 import { useStatusEngine } from "@/hooks/useStatusEngine";
+import { getInitialFundingStatus } from "@/lib/fundingWorkflow";
 
 interface Customer {
   id: string;
@@ -359,14 +360,21 @@ export default function CustomerRecord() {
 
   // Initialize department statuses when project is selected and no statuses exist
   useEffect(() => {
-    if (selectedProjectId && !statusEngine.loading && !loading && statusEngine.departmentStatuses.length === 0) {
+    if (selectedProjectId && !statusEngine.loading && !loading) {
       const selectedProj = projects.find(p => p.id === selectedProjectId);
       if (selectedProj) {
-        const permStatusKey = mapLegacyPermittingStatus(selectedProj.permitting_status);
-        statusEngine.initializeDepartment('Permitting', permStatusKey);
+        // Initialize Permitting if not exists
+        if (!statusEngine.getDepartmentStatus('Permitting')) {
+          const permStatusKey = mapLegacyPermittingStatus(selectedProj.permitting_status);
+          statusEngine.initializeDepartment('Permitting', permStatusKey);
+        }
+        // Initialize Funding if not exists and track is known
+        if (!statusEngine.getDepartmentStatus('Funding') && statusEngine.fundingTrack !== 'unknown') {
+          statusEngine.initializeDepartment('Funding', getInitialFundingStatus(statusEngine.fundingTrack));
+        }
       }
     }
-  }, [selectedProjectId, statusEngine.loading, loading, statusEngine.departmentStatuses.length]);
+  }, [selectedProjectId, statusEngine.loading, loading, statusEngine.departmentStatuses.length, statusEngine.fundingTrack]);
 
   const fetchData = async () => {
     setLoading(true);
@@ -966,6 +974,7 @@ export default function CustomerRecord() {
               onComplete={() => statusEngine.completeAndAdvance(statusEngine.selectedDepartment)}
               onDepartmentChange={statusEngine.setSelectedDepartment}
               ahjRecords={ahjRecords}
+              fundingTrack={statusEngine.fundingTrack}
             />
           </div>
         )}
