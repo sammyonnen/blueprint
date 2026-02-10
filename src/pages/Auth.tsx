@@ -59,7 +59,33 @@ export default function Auth() {
     setIsLoading(true);
     try {
       await signIn(loginEmail, loginPassword);
-      navigate("/");
+      
+      // Fetch user roles to determine redirect
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        const { data: roles } = await supabase
+          .from('user_roles')
+          .select('role')
+          .eq('user_id', user.id);
+        
+        const roleList = roles?.map(r => r.role) || [];
+        const isAdmin = roleList.includes('admin');
+        const isSalesRep = roleList.includes('sales_rep') || roleList.includes('sales_admin');
+        const isCustomer = roleList.includes('customer');
+        const isSub = roleList.includes('subcontractor');
+
+        if (isCustomer && !isAdmin) {
+          navigate("/portal/customer");
+        } else if (isSub && !isAdmin) {
+          navigate("/portal/subcontractor");
+        } else if (isSalesRep && !isAdmin) {
+          navigate("/portal/rep");
+        } else {
+          navigate("/");
+        }
+      } else {
+        navigate("/");
+      }
     } catch (error) {
       // Error handled in useAuth
     } finally {
