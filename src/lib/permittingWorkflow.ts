@@ -76,6 +76,8 @@ export const PERMITTING_STATUS_KEYS = [
   'SCHEDULE_SHUTOFF',
   'PENDING_INSTALL',
   'VERIFY_SCHEDULE_AHJ_INSPECTION',
+  'AHJ_INSPECTION_SCHEDULED',
+  'AHJ_INSPECTION_FAILED',
   'REQUEST_UTILITY_INSPECTION',
   'UTILITY_INSPECTION_REQUESTED',
   'UTILITY_INSPECTION_FAILED',
@@ -317,15 +319,84 @@ export const PERMITTING_STATUSES: Record<PermittingStatusKey, StatusDef> = {
       },
     ],
     transition: {
-      defaultNext: 'REQUEST_UTILITY_INSPECTION',
       branches: [
         {
           conditions: { ahj_inspection_required: 'Yes' },
-          nextStatus: 'REQUEST_UTILITY_INSPECTION',
+          nextStatus: 'AHJ_INSPECTION_SCHEDULED',
           crossDeptEffects: [
             { department: 'Install', fromStatus: 'READY_FOR_INSPECTION', toStatus: 'AHJ_INSPECTION_SCHEDULED' },
           ],
-          auditReason: 'AHJ inspection scheduled via calendar event; updating Install status',
+          auditReason: 'AHJ inspection scheduled; advancing to AHJ Inspection Scheduled',
+        },
+        {
+          conditions: { ahj_inspection_required: 'No' },
+          nextStatus: 'REQUEST_UTILITY_INSPECTION',
+          auditReason: 'No AHJ inspection required; skipping to Request Utility Inspection',
+          crossDeptEffects: [
+            { department: 'Install', fromStatus: 'READY_FOR_INSPECTION', toStatus: 'PENDING_UTILITY_SUBMISSION' },
+          ],
+        },
+      ],
+    },
+  },
+
+  AHJ_INSPECTION_SCHEDULED: {
+    key: 'AHJ_INSPECTION_SCHEDULED',
+    label: 'AHJ Inspection Scheduled',
+    order: 11,
+    requirements: [
+      {
+        key: 'ahj_inspection_result',
+        type: 'radio',
+        label: 'Did the AHJ inspection pass?',
+        options: ['Pass', 'Fail'],
+        isRequired: true,
+      },
+    ],
+    transition: {
+      branches: [
+        {
+          conditions: { ahj_inspection_result: 'Pass' },
+          nextStatus: 'REQUEST_UTILITY_INSPECTION',
+          auditReason: 'AHJ inspection passed; advancing to Request Utility Inspection',
+          crossDeptEffects: [
+            { department: 'Install', toStatus: 'PENDING_UTILITY_SUBMISSION' },
+          ],
+        },
+        {
+          conditions: { ahj_inspection_result: 'Fail' },
+          nextStatus: 'AHJ_INSPECTION_FAILED',
+          auditReason: 'AHJ inspection failed',
+          crossDeptEffects: [
+            { department: 'Install', toStatus: 'AHJ_INSPECTION_FAILED' },
+          ],
+        },
+      ],
+    },
+  },
+
+  AHJ_INSPECTION_FAILED: {
+    key: 'AHJ_INSPECTION_FAILED',
+    label: 'AHJ Inspection Failed',
+    order: 12,
+    requirements: [
+      {
+        key: 'ahj_issues_resolved',
+        type: 'radio',
+        label: 'Have the inspection issues been resolved?',
+        options: ['Yes', 'No'],
+        isRequired: true,
+      },
+    ],
+    transition: {
+      branches: [
+        {
+          conditions: { ahj_issues_resolved: 'Yes' },
+          nextStatus: 'AHJ_INSPECTION_SCHEDULED',
+          auditReason: 'AHJ issues resolved; scheduling re-inspection',
+          crossDeptEffects: [
+            { department: 'Install', toStatus: 'AHJ_REINSP_SCHEDULED' },
+          ],
         },
       ],
     },
@@ -334,7 +405,7 @@ export const PERMITTING_STATUSES: Record<PermittingStatusKey, StatusDef> = {
   REQUEST_UTILITY_INSPECTION: {
     key: 'REQUEST_UTILITY_INSPECTION',
     label: 'Request Utility Inspection',
-    order: 11,
+    order: 13,
     requirements: [
       {
         key: 'utility_inspection_requested',
@@ -354,7 +425,7 @@ export const PERMITTING_STATUSES: Record<PermittingStatusKey, StatusDef> = {
   UTILITY_INSPECTION_REQUESTED: {
     key: 'UTILITY_INSPECTION_REQUESTED',
     label: 'Utility Inspection Requested',
-    order: 12,
+    order: 14,
     requirements: [
       {
         key: 'utility_inspection_result',
@@ -389,7 +460,7 @@ export const PERMITTING_STATUSES: Record<PermittingStatusKey, StatusDef> = {
   UTILITY_INSPECTION_FAILED: {
     key: 'UTILITY_INSPECTION_FAILED',
     label: 'Utility Inspection Failed',
-    order: 13,
+    order: 15,
     requirements: [
       {
         key: 'issues_resolved',
@@ -414,7 +485,7 @@ export const PERMITTING_STATUSES: Record<PermittingStatusKey, StatusDef> = {
   PTO_GRANTED: {
     key: 'PTO_GRANTED',
     label: 'PTO Granted',
-    order: 14,
+    order: 16,
     requirements: [],
     transition: {
       noManualComplete: true,
