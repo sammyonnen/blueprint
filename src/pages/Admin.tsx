@@ -29,7 +29,8 @@ import {
   Check,
   X,
   Upload,
-  Building2
+  Building2,
+  Trash2
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { DataImportCard } from "@/components/admin/DataImportCard";
@@ -37,6 +38,7 @@ import { AHJImportCard } from "@/components/admin/AHJImportCard";
 import { MondayAppointmentsImport } from "@/components/admin/MondayAppointmentsImport";
 import { SalesRepManagement } from "@/components/admin/SalesRepManagement";
 import { SalesOrgManagement } from "@/components/admin/SalesOrgManagement";
+import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { format } from "date-fns";
@@ -82,7 +84,8 @@ const pageLabels: Record<string, string> = {
   marketing: 'Marketing',
   admin: 'Admin',
   subcontractor_portal: 'Subcontractor Portal',
-  customer_portal: 'Customer Portal'
+  customer_portal: 'Customer Portal',
+  sales_rep_portal: 'Sales Rep Portal'
 };
 
 interface UserWithRoles {
@@ -163,6 +166,11 @@ export default function Admin() {
   const [newUserRoles, setNewUserRoles] = useState<AppRole[]>(['sales_rep']);
   const [newUserSubcontractorCompanyId, setNewUserSubcontractorCompanyId] = useState<string | null>(null);
   const [creatingUser, setCreatingUser] = useState(false);
+
+  // Delete user state
+  const [deleteUserOpen, setDeleteUserOpen] = useState(false);
+  const [deletingUser, setDeletingUser] = useState<UserWithRoles | null>(null);
+  const [deletingUserLoading, setDeletingUserLoading] = useState(false);
 
   useEffect(() => {
     fetchData();
@@ -485,6 +493,27 @@ export default function Admin() {
       toast({ title: "Error creating user", variant: "destructive" });
     } finally {
       setCreatingUser(false);
+    }
+  };
+
+  const handleDeleteUser = async () => {
+    if (!deletingUser) return;
+    setDeletingUserLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('create-user', {
+        body: { action: 'delete', user_id: deletingUser.id }
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+
+      toast({ title: "User deleted successfully" });
+      setDeleteUserOpen(false);
+      setDeletingUser(null);
+      fetchData();
+    } catch (e: any) {
+      toast({ title: e.message || "Error deleting user", variant: "destructive" });
+    } finally {
+      setDeletingUserLoading(false);
     }
   };
 
@@ -865,10 +894,20 @@ export default function Admin() {
                                   {format(new Date(user.created_at), 'MMM d, yyyy')}
                                 </TableCell>
                                 <TableCell className="text-right">
-                                  <Button variant="outline" size="sm" onClick={() => openEditRoles(user)}>
-                                    <Edit className="w-4 h-4 mr-1" />
-                                    Edit
-                                  </Button>
+                                  <div className="flex items-center justify-end gap-1">
+                                    <Button variant="outline" size="sm" onClick={() => openEditRoles(user)}>
+                                      <Edit className="w-4 h-4 mr-1" />
+                                      Edit
+                                    </Button>
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      className="text-destructive hover:text-destructive"
+                                      onClick={() => { setDeletingUser(user); setDeleteUserOpen(true); }}
+                                    >
+                                      <Trash2 className="w-4 h-4" />
+                                    </Button>
+                                  </div>
                                 </TableCell>
                               </TableRow>
                             );
@@ -923,10 +962,20 @@ export default function Admin() {
                                 {format(new Date(user.created_at), 'MMM d, yyyy')}
                               </TableCell>
                               <TableCell className="text-right">
-                                <Button variant="outline" size="sm" onClick={() => openEditRoles(user)}>
-                                  <Edit className="w-4 h-4 mr-1" />
-                                  Edit
-                                </Button>
+                                <div className="flex items-center justify-end gap-1">
+                                  <Button variant="outline" size="sm" onClick={() => openEditRoles(user)}>
+                                    <Edit className="w-4 h-4 mr-1" />
+                                    Edit
+                                  </Button>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="text-destructive hover:text-destructive"
+                                    onClick={() => { setDeletingUser(user); setDeleteUserOpen(true); }}
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </Button>
+                                </div>
                               </TableCell>
                             </TableRow>
                           ))}
@@ -1337,6 +1386,15 @@ export default function Admin() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <DeleteConfirmDialog
+        open={deleteUserOpen}
+        onOpenChange={setDeleteUserOpen}
+        onConfirm={handleDeleteUser}
+        loading={deletingUserLoading}
+        title="Delete User"
+        description={`This will permanently delete the account for ${deletingUser?.first_name} ${deletingUser?.last_name} (${deletingUser?.email}). This action cannot be undone.`}
+      />
     </MainLayout>
   );
 }
