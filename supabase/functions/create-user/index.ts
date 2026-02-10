@@ -57,7 +57,31 @@ Deno.serve(async (req) => {
     }
 
     // Parse request body
-    const { email, password, first_name, last_name, office, roles } = await req.json()
+    const body = await req.json()
+    const { action, email, password, first_name, last_name, office, roles, user_id } = body
+
+    // Handle delete action
+    if (action === 'delete') {
+      if (!user_id) {
+        return new Response(JSON.stringify({ error: 'user_id is required' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        })
+      }
+
+      const { error: deleteError } = await adminClient.auth.admin.deleteUser(user_id)
+      if (deleteError) {
+        return new Response(JSON.stringify({ error: deleteError.message }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        })
+      }
+
+      return new Response(JSON.stringify({ success: true }), {
+        status: 200,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      })
+    }
 
     if (!email || !password) {
       return new Response(JSON.stringify({ error: 'Email and password are required' }), {
