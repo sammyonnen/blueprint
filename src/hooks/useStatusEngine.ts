@@ -19,6 +19,7 @@ import {
   getInitialFundingStatus,
   type FundingTrack,
 } from '@/lib/fundingWorkflow';
+import { getInstallStatus } from '@/lib/installWorkflow';
 
 interface DepartmentStatus {
   id: string;
@@ -113,6 +114,7 @@ export function useStatusEngine(projectId: string | null) {
   const getStatusDef = useCallback((department: string, statusKey: string): StatusDef | undefined => {
     if (department === 'Permitting') return getPermittingStatus(statusKey);
     if (department === 'Funding') return getFundingStatus(fundingTrack, statusKey);
+    if (department === 'Install') return getInstallStatus(statusKey);
     return undefined;
   }, [fundingTrack]);
 
@@ -165,6 +167,8 @@ export function useStatusEngine(projectId: string | null) {
       statusDef = getPermittingStatus(statusKey);
     } else if (department === 'Funding') {
       statusDef = getFundingStatus(fundingTrack, statusKey);
+    } else if (department === 'Install') {
+      statusDef = getInstallStatus(statusKey);
     }
 
     if (!statusDef || statusDef.requirements.length === 0) return;
@@ -387,6 +391,7 @@ export function useStatusEngine(projectId: string | null) {
       }
 
       // Permitting PTO_GRANTED → Lightreach PENDING_PTO → SUBMIT_ACTIVATION_PACKAGE
+      // Permitting PTO_GRANTED → Install UTILITY_INSP_REQUESTED or UTILITY_REINSP_REQUESTED → PENDING_FUNDING_M3
       if (department === 'Permitting' && result.nextStatus === 'PTO_GRANTED') {
         const fundingStatus = getDepartmentStatus('Funding');
         if (fundingStatus && fundingStatus.current_status_key === 'PENDING_PTO' && fundingTrack === 'lightreach') {
@@ -409,6 +414,84 @@ export function useStatusEngine(projectId: string | null) {
           });
 
           await generateRequirements(projectId, 'Funding', 'SUBMIT_ACTIVATION_PACKAGE');
+        }
+
+        // Also advance Install to PENDING_FUNDING_M3 if at utility inspection stages
+        const installStatus = getDepartmentStatus('Install');
+        if (installStatus && ['UTILITY_INSP_REQUESTED', 'UTILITY_REINSP_REQUESTED'].includes(installStatus.current_status_key)) {
+          const fromKey = installStatus.current_status_key;
+          await supabase
+            .from('project_department_status')
+            .update({
+              current_status_key: 'PENDING_FUNDING_M3',
+              status_started_at: new Date().toISOString(),
+            })
+            .eq('id', installStatus.id);
+
+          await supabase.from('project_status_audit_log').insert({
+            project_id: projectId,
+            source: 'system',
+            department: 'Install',
+            from_status_key: fromKey,
+            to_status_key: 'PENDING_FUNDING_M3',
+            reason: 'Permitting reached PTO Granted; auto-advancing Install to Pending Funding',
+            triggered_by_user_id: user.id,
+          });
+
+          await generateRequirements(projectId, 'Install', 'PENDING_FUNDING_M3');
+        }
+      }
+
+      // Permitting UTILITY_INSPECTION_FAILED → Install → UTILITY_INSPECTION_FAILED
+      if (department === 'Permitting' && result.nextStatus === 'UTILITY_INSPECTION_FAILED') {
+        const installStatus = getDepartmentStatus('Install');
+        if (installStatus && ['UTILITY_INSP_REQUESTED', 'UTILITY_REINSP_REQUESTED'].includes(installStatus.current_status_key)) {
+          const fromKey = installStatus.current_status_key;
+          await supabase
+            .from('project_department_status')
+            .update({
+              current_status_key: 'UTILITY_INSPECTION_FAILED',
+              status_started_at: new Date().toISOString(),
+            })
+            .eq('id', installStatus.id);
+
+          await supabase.from('project_status_audit_log').insert({
+            project_id: projectId,
+            source: 'system',
+            department: 'Install',
+            from_status_key: fromKey,
+            to_status_key: 'UTILITY_INSPECTION_FAILED',
+            reason: 'Permitting utility inspection failed; updating Install',
+            triggered_by_user_id: user.id,
+          });
+
+          await generateRequirements(projectId, 'Install', 'UTILITY_INSPECTION_FAILED');
+        }
+      }
+
+      // Funding COMPLETE → Install PENDING_FUNDING_M3 → COMPLETE
+      if (department === 'Funding' && result.nextStatus === 'COMPLETE') {
+        const installStatus = getDepartmentStatus('Install');
+        if (installStatus && installStatus.current_status_key === 'PENDING_FUNDING_M3') {
+          await supabase
+            .from('project_department_status')
+            .update({
+              current_status_key: 'COMPLETE',
+              status_started_at: new Date().toISOString(),
+            })
+            .eq('id', installStatus.id);
+
+          await supabase.from('project_status_audit_log').insert({
+            project_id: projectId,
+            source: 'system',
+            department: 'Install',
+            from_status_key: 'PENDING_FUNDING_M3',
+            to_status_key: 'COMPLETE',
+            reason: 'Funding complete; auto-advancing Install to Complete',
+            triggered_by_user_id: user.id,
+          });
+
+          await generateRequirements(projectId, 'Install', 'COMPLETE');
         }
       }
 

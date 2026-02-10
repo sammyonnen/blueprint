@@ -64,6 +64,7 @@ import { CustomerPortalActions } from "@/components/customer/CustomerPortalActio
 import { MilestoneRequirementsCard } from "@/components/customer/MilestoneRequirementsCard";
 import { useStatusEngine } from "@/hooks/useStatusEngine";
 import { getInitialFundingStatus } from "@/lib/fundingWorkflow";
+import { mapLegacyInstallStatus } from "@/lib/installWorkflow";
 
 interface Customer {
   id: string;
@@ -363,6 +364,11 @@ export default function CustomerRecord() {
     if (selectedProjectId && !statusEngine.loading && !loading) {
       const selectedProj = projects.find(p => p.id === selectedProjectId);
       if (selectedProj) {
+        // Initialize Install if not exists
+        if (!statusEngine.getDepartmentStatus('Install')) {
+          const installStatusKey = mapLegacyInstallStatus(selectedProj.install_status || 'PENDING WELCOME CALL');
+          statusEngine.initializeDepartment('Install', installStatusKey);
+        }
         // Initialize Permitting if not exists
         if (!statusEngine.getDepartmentStatus('Permitting')) {
           const permStatusKey = mapLegacyPermittingStatus(selectedProj.permitting_status);
