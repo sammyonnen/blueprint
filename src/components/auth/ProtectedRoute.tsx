@@ -28,10 +28,17 @@ export function ProtectedRoute({ children, requiredRoles, allowSubcontractor = f
   const isCustomer = hasRole('customer');
   const isOnSubPortalRoute = location.pathname.startsWith('/portal/subcontractor');
   const isOnCustomerPortalRoute = location.pathname.startsWith('/portal/customer');
+  const isOnRepPortalRoute = location.pathname.startsWith('/portal/rep');
   
   // Customers should always be redirected to customer portal
   if (isCustomer && !isAdmin() && !isOnCustomerPortalRoute) {
     return <Navigate to="/portal/customer" replace />;
+  }
+
+  // Sales reps (who are ONLY sales reps, not admins) should go to rep portal
+  const isSalesRepOnly = (hasRole('sales_rep') || hasRole('sales_admin')) && !isAdmin() && !isSubcontractor && !isCustomer;
+  if (isSalesRepOnly && !isOnRepPortalRoute && !requiredRoles?.some(r => ['sales_rep', 'sales_admin'].includes(r))) {
+    return <Navigate to="/portal/rep" replace />;
   }
 
   // If user is a subcontractor (and ONLY a subcontractor, not also an admin)
