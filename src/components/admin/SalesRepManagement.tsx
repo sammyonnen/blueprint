@@ -8,10 +8,11 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Users, Plus, Edit } from "lucide-react";
+import { Users, Plus, Edit, KeyRound, Trash2, Loader2, Eye, EyeOff } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { MARKETS } from "@/lib/constants";
+import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 
 interface SalesRep {
   id: string;
@@ -40,6 +41,15 @@ export function SalesRepManagement() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingRep, setEditingRep] = useState<SalesRep | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Portal access state
+  const [portalDialogOpen, setPortalDialogOpen] = useState(false);
+  const [portalRep, setPortalRep] = useState<SalesRep | null>(null);
+  const [portalPassword, setPortalPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [portalLoading, setPortalLoading] = useState(false);
+  const [portalUserInfo, setPortalUserInfo] = useState<{ exists: boolean; user_id?: string } | null>(null);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
 
   const [form, setForm] = useState({
     name: "",
@@ -168,6 +178,93 @@ export function SalesRepManagement() {
   const getOrgRedline = (orgId: string | null) => {
     if (!orgId) return null;
     return orgs.find(o => o.id === orgId)?.redline || null;
+  };
+
+  const openPortalDialog = async (rep: SalesRep) => {
+    if (!rep.email) {
+      toast({ title: "This rep has no email set", variant: "destructive" });
+      return;
+    }
+    setPortalRep(rep);
+    setPortalPassword("");
+    setShowPassword(false);
+    setPortalUserInfo(null);
+    setPortalDialogOpen(true);
+    setPortalLoading(true);
+
+    try {
+      const { data, error } = await supabase.functions.invoke('manage-rep-user', {
+        body: { action: 'lookup', email: rep.email }
+      });
+      if (error) throw error;
+      setPortalUserInfo(data);
+    } catch (e) {
+      console.error('Lookup error:', e);
+      setPortalUserInfo({ exists: false });
+    } finally {
+      setPortalLoading(false);
+    }
+  };
+
+  const handleCreateOrUpdatePassword = async () => {
+    if (!portalRep?.email || !portalPassword) return;
+    if (portalPassword.length < 6) {
+      toast({ title: "Password must be at least 6 characters", variant: "destructive" });
+      return;
+    }
+    setPortalLoading(true);
+    try {
+      const nameParts = portalRep.name.split(' ');
+      const action = portalUserInfo?.exists ? 'update_password' : 'create';
+      const body: any = {
+        action,
+        email: portalRep.email,
+        password: portalPassword,
+      };
+      if (action === 'create') {
+        body.first_name = nameParts[0] || '';
+        body.last_name = nameParts.slice(1).join(' ') || '';
+      }
+      if (action === 'update_password') {
+        body.user_id = portalUserInfo?.user_id;
+      }
+
+      const { data, error } = await supabase.functions.invoke('manage-rep-user', { body });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+
+      toast({ title: action === 'create' ? "Portal user created" : "Password updated" });
+      setPortalPassword("");
+      // Refresh lookup
+      const { data: lookup } = await supabase.functions.invoke('manage-rep-user', {
+        body: { action: 'lookup', email: portalRep.email }
+      });
+      setPortalUserInfo(lookup);
+    } catch (e: any) {
+      toast({ title: e.message || "Error managing user", variant: "destructive" });
+    } finally {
+      setPortalLoading(false);
+    }
+  };
+
+  const handleDeleteRepUser = async () => {
+    if (!portalUserInfo?.user_id) return;
+    setPortalLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('manage-rep-user', {
+        body: { action: 'delete', user_id: portalUserInfo.user_id }
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+
+      toast({ title: "Portal user deleted" });
+      setPortalUserInfo({ exists: false });
+      setDeleteConfirmOpen(false);
+    } catch (e: any) {
+      toast({ title: e.message || "Error deleting user", variant: "destructive" });
+    } finally {
+      setPortalLoading(false);
+    }
   };
 
   const isExternal = form.rep_type === 'external';
@@ -342,9 +439,14 @@ export function SalesRepManagement() {
                     <Switch checked={rep.is_active ?? true} onCheckedChange={() => handleToggleActive(rep)} />
                   </TableCell>
                   <TableCell className="text-right">
-                    <Button variant="outline" size="sm" onClick={() => openEditDialog(rep)}>
-                      <Edit className="w-4 h-4" />
-                    </Button>
+                    <div className="flex items-center justify-end gap-1">
+                      <Button variant="outline" size="sm" onClick={() => openPortalDialog(rep)} title="Portal Access">
+                        <KeyRound className="w-4 h-4" />
+                      </Button>
+                      <Button variant="outline" size="sm" onClick={() => openEditDialog(rep)}>
+                        <Edit className="w-4 h-4" />
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
@@ -352,6 +454,87 @@ export function SalesRepManagement() {
           </Table>
         )}
       </CardContent>
+
+      {/* Portal Access Dialog */}
+      <Dialog open={portalDialogOpen} onOpenChange={setPortalDialogOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <KeyRound className="w-5 h-5" />
+              Portal Access
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <p className="font-medium">{portalRep?.name}</p>
+              <p className="text-sm text-muted-foreground">{portalRep?.email}</p>
+            </div>
+
+            {portalLoading && !portalUserInfo ? (
+              <div className="flex items-center gap-2 text-muted-foreground">
+                <Loader2 className="w-4 h-4 animate-spin" /> Checking account...
+              </div>
+            ) : (
+              <>
+                <Badge variant={portalUserInfo?.exists ? "default" : "secondary"}>
+                  {portalUserInfo?.exists ? "Portal account active" : "No portal account"}
+                </Badge>
+
+                <div className="space-y-2">
+                  <Label>{portalUserInfo?.exists ? "New Password" : "Set Password"}</Label>
+                  <div className="relative">
+                    <Input
+                      type={showPassword ? "text" : "password"}
+                      value={portalPassword}
+                      onChange={(e) => setPortalPassword(e.target.value)}
+                      placeholder="Min 6 characters"
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="absolute right-0 top-0 h-full px-3"
+                      onClick={() => setShowPassword(!showPassword)}
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="flex gap-2">
+                  <Button
+                    onClick={handleCreateOrUpdatePassword}
+                    disabled={!portalPassword || portalLoading}
+                    className="flex-1"
+                  >
+                    {portalLoading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                    {portalUserInfo?.exists ? "Update Password" : "Create Account"}
+                  </Button>
+
+                  {portalUserInfo?.exists && (
+                    <Button
+                      variant="destructive"
+                      size="icon"
+                      onClick={() => setDeleteConfirmOpen(true)}
+                      disabled={portalLoading}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <DeleteConfirmDialog
+        open={deleteConfirmOpen}
+        onOpenChange={setDeleteConfirmOpen}
+        onConfirm={handleDeleteRepUser}
+        title="Delete Portal Account"
+        description={`This will permanently delete the portal account for ${portalRep?.name}. They will no longer be able to log in.`}
+      />
     </Card>
   );
 }
