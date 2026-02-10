@@ -23,6 +23,7 @@ export const INSTALL_STATUS_KEYS = [
   'INSTALL_SCHEDULED',
   'INSTALL_IN_PROGRESS',
   'READY_FOR_INSPECTION',
+  'AHJ_INSPECTION_SCHEDULED',
   'AHJ_INSPECTION_FAILED',
   'AHJ_REINSP_SCHEDULED',
   'PENDING_UTILITY_SUBMISSION',
@@ -274,11 +275,23 @@ export const INSTALL_STATUSES: Record<InstallStatusKey, StatusDef> = {
     },
   },
 
-  // 13) AHJ_INSPECTION_FAILED
+  // 12.5) AHJ_INSPECTION_SCHEDULED
+  AHJ_INSPECTION_SCHEDULED: {
+    key: 'AHJ_INSPECTION_SCHEDULED',
+    label: 'AHJ Inspection Scheduled',
+    order: 13,
+    requirements: [],
+    transition: {
+      noManualComplete: true,
+      waitingMessage: 'Waiting for AHJ inspection results from Permitting',
+    },
+  },
+
+  // 14) AHJ_INSPECTION_FAILED
   AHJ_INSPECTION_FAILED: {
     key: 'AHJ_INSPECTION_FAILED',
     label: 'AHJ Inspection Failed',
-    order: 13,
+    order: 14,
     requirements: [
       {
         key: 'ahj_issues_resolved',
@@ -299,11 +312,11 @@ export const INSTALL_STATUSES: Record<InstallStatusKey, StatusDef> = {
     },
   },
 
-  // 14) AHJ_REINSP_SCHEDULED
+  // 15) AHJ_REINSP_SCHEDULED
   AHJ_REINSP_SCHEDULED: {
     key: 'AHJ_REINSP_SCHEDULED',
     label: 'AHJ Re-Inspection Scheduled',
-    order: 14,
+    order: 15,
     requirements: [
       {
         key: 'reinspection_passed',
@@ -329,11 +342,11 @@ export const INSTALL_STATUSES: Record<InstallStatusKey, StatusDef> = {
     },
   },
 
-  // 15) PENDING_UTILITY_SUBMISSION
+  // 16) PENDING_UTILITY_SUBMISSION
   PENDING_UTILITY_SUBMISSION: {
     key: 'PENDING_UTILITY_SUBMISSION',
     label: 'Pending Utility Submission',
-    order: 15,
+    order: 16,
     requirements: [],
     transition: {
       noManualComplete: true,
@@ -341,11 +354,11 @@ export const INSTALL_STATUSES: Record<InstallStatusKey, StatusDef> = {
     },
   },
 
-  // 16) UTILITY_INSP_REQUESTED
+  // 17) UTILITY_INSP_REQUESTED
   UTILITY_INSP_REQUESTED: {
     key: 'UTILITY_INSP_REQUESTED',
     label: 'Utility Inspection Requested',
-    order: 16,
+    order: 17,
     requirements: [],
     transition: {
       noManualComplete: true,
@@ -353,11 +366,11 @@ export const INSTALL_STATUSES: Record<InstallStatusKey, StatusDef> = {
     },
   },
 
-  // 17) UTILITY_INSPECTION_FAILED
+  // 18) UTILITY_INSPECTION_FAILED
   UTILITY_INSPECTION_FAILED: {
     key: 'UTILITY_INSPECTION_FAILED',
     label: 'Utility Inspection Failed',
-    order: 17,
+    order: 18,
     requirements: [
       {
         key: 'utility_issues_resolved',
@@ -378,11 +391,11 @@ export const INSTALL_STATUSES: Record<InstallStatusKey, StatusDef> = {
     },
   },
 
-  // 18) UTILITY_REINSP_REQUESTED
+  // 19) UTILITY_REINSP_REQUESTED
   UTILITY_REINSP_REQUESTED: {
     key: 'UTILITY_REINSP_REQUESTED',
     label: 'Utility Re-Inspection Requested',
-    order: 18,
+    order: 19,
     requirements: [],
     transition: {
       noManualComplete: true,
@@ -390,11 +403,11 @@ export const INSTALL_STATUSES: Record<InstallStatusKey, StatusDef> = {
     },
   },
 
-  // 19) PENDING_FUNDING_M3
+  // 20) PENDING_FUNDING_M3
   PENDING_FUNDING_M3: {
     key: 'PENDING_FUNDING_M3',
     label: 'Pending Funding (M3)',
-    order: 19,
+    order: 20,
     requirements: [],
     transition: {
       noManualComplete: true,
@@ -408,11 +421,11 @@ export const INSTALL_STATUSES: Record<InstallStatusKey, StatusDef> = {
     },
   },
 
-  // 20) COMPLETE
+  // 21) COMPLETE
   COMPLETE: {
     key: 'COMPLETE',
     label: 'Complete',
-    order: 20,
+    order: 21,
     requirements: [],
     transition: {
       noManualComplete: true,
@@ -458,7 +471,7 @@ export function mapLegacyInstallStatus(status: string): string {
     'INSTALL SCHEDULED': 'INSTALL_SCHEDULED',
     'INSTALL IN PROGRESS': 'INSTALL_IN_PROGRESS',
     'READY FOR INSPECTION': 'READY_FOR_INSPECTION',
-    'AHJ INSPECTION SCHEDULED': 'AHJ_REINSP_SCHEDULED',
+    'AHJ INSPECTION SCHEDULED': 'AHJ_INSPECTION_SCHEDULED',
     'PENDING CONTRACT APPROVAL': 'READY_FOR_INSPECTION',
     'AHJ INSPECTION FAILED': 'AHJ_INSPECTION_FAILED',
     'AHJ RE-INSP. SCHEDULED': 'AHJ_REINSP_SCHEDULED',

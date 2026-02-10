@@ -23,6 +23,7 @@ import {
   getFundingStatusLabel,
   type FundingTrack,
 } from '@/lib/fundingWorkflow';
+import { getInstallStatus, getInstallStatusLabel } from '@/lib/installWorkflow';
 
 interface MilestoneRequirement {
   id: string;
@@ -72,6 +73,7 @@ export function MilestoneRequirementsCard({
     if (!statusKey) return undefined;
     if (department === 'Permitting') return getPermittingStatus(statusKey);
     if (department === 'Funding') return getFundingStatus(fundingTrack, statusKey);
+    if (department === 'Install') return getInstallStatus(statusKey);
     return undefined;
   };
 
@@ -81,6 +83,7 @@ export function MilestoneRequirementsCard({
     if (!statusKey) return 'Not initialized';
     if (department === 'Permitting') return getPermittingStatusLabel(statusKey);
     if (department === 'Funding') return getFundingStatusLabel(fundingTrack, statusKey);
+    if (department === 'Install') return getInstallStatusLabel(statusKey);
     return statusKey.replace(/_/g, ' ');
   };
 

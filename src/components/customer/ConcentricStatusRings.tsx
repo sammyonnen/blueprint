@@ -7,9 +7,6 @@ interface ConcentricStatusRingsProps {
   installStatus: string;
   permittingStatus: string;
   fundingStatus: string;
-  onUpdateInstall?: () => void;
-  onUpdatePermitting?: () => void;
-  onUpdateFunding?: () => void;
   compact?: boolean;
 }
 
@@ -29,9 +26,6 @@ export function ConcentricStatusRings({
   installStatus,
   permittingStatus,
   fundingStatus,
-  onUpdateInstall,
-  onUpdatePermitting,
-  onUpdateFunding,
   compact = false
 }: ConcentricStatusRingsProps) {
   // Create data for each ring
@@ -126,9 +120,8 @@ export function ConcentricStatusRings({
       {/* Legend */}
       <div className={`flex flex-col ${legendGap} flex-1 w-full lg:w-auto min-w-0`}>
         {/* Permitting (inner) */}
-        <button 
-          onClick={onUpdatePermitting}
-          className={`flex items-center gap-2 ${legendPadding} rounded-lg hover:bg-muted/50 transition-colors text-left border border-transparent hover:border-border`}
+        <div 
+          className={`flex items-center gap-2 ${legendPadding} rounded-lg text-left`}
         >
           <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: COLORS.permitting }} />
           <div className="flex-1 min-w-0 overflow-hidden">
@@ -138,12 +131,11 @@ export function ConcentricStatusRings({
             </div>
             <p className={`${compact ? "text-xs" : "text-sm"} font-medium mt-0.5 break-words leading-tight truncate`}>{permittingStatus}</p>
           </div>
-        </button>
+        </div>
 
         {/* Install (middle) */}
-        <button 
-          onClick={onUpdateInstall}
-          className={`flex items-center gap-2 ${legendPadding} rounded-lg hover:bg-muted/50 transition-colors text-left border border-transparent hover:border-border`}
+        <div 
+          className={`flex items-center gap-2 ${legendPadding} rounded-lg text-left`}
         >
           <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: COLORS.install }} />
           <div className="flex-1 min-w-0 overflow-hidden">
@@ -153,12 +145,11 @@ export function ConcentricStatusRings({
             </div>
             <p className={`${compact ? "text-xs" : "text-sm"} font-medium mt-0.5 break-words leading-tight truncate`}>{installStatus}</p>
           </div>
-        </button>
+        </div>
 
         {/* Funding (outer) */}
-        <button 
-          onClick={onUpdateFunding}
-          className={`flex items-center gap-2 ${legendPadding} rounded-lg hover:bg-muted/50 transition-colors text-left border border-transparent hover:border-border`}
+        <div 
+          className={`flex items-center gap-2 ${legendPadding} rounded-lg text-left`}
         >
           <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: COLORS.funding }} />
           <div className="flex-1 min-w-0 overflow-hidden">
@@ -168,7 +159,7 @@ export function ConcentricStatusRings({
             </div>
             <p className={`${compact ? "text-xs" : "text-sm"} font-medium mt-0.5 break-words leading-tight truncate`}>{fundingStatus}</p>
           </div>
-        </button>
+        </div>
       </div>
     </div>
   );
