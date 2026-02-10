@@ -309,9 +309,9 @@ export const PERMITTING_STATUSES: Record<PermittingStatusKey, StatusDef> = {
         isRequired: true,
       },
       {
-        key: 'ahj_inspection_scheduled_date',
-        type: 'date',
-        label: 'Enter scheduled AHJ inspection date',
+        key: 'ahj_inspection_event_scheduled',
+        type: 'checkbox',
+        label: 'Inspection event has been scheduled on the calendar',
         isRequired: true,
         visibleWhen: { requirementKey: 'ahj_inspection_required', value: 'Yes' },
       },
@@ -325,7 +325,7 @@ export const PERMITTING_STATUSES: Record<PermittingStatusKey, StatusDef> = {
           crossDeptEffects: [
             { department: 'Install', fromStatus: 'READY_FOR_INSPECTION', toStatus: 'AHJ_INSPECTION_SCHEDULED' },
           ],
-          auditReason: 'AHJ inspection required and date provided; updating Install status',
+          auditReason: 'AHJ inspection scheduled via calendar event; updating Install status',
         },
       ],
     },

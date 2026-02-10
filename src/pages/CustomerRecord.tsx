@@ -63,8 +63,9 @@ import { ConcentricStatusRings } from "@/components/customer/ConcentricStatusRin
 import { CustomerPortalActions } from "@/components/customer/CustomerPortalActions";
 import { MilestoneRequirementsCard } from "@/components/customer/MilestoneRequirementsCard";
 import { useStatusEngine } from "@/hooks/useStatusEngine";
-import { getInitialFundingStatus } from "@/lib/fundingWorkflow";
-import { mapLegacyInstallStatus } from "@/lib/installWorkflow";
+import { getInitialFundingStatus, getFundingStatus, getFundingStatuses } from "@/lib/fundingWorkflow";
+import { mapLegacyInstallStatus, getInstallProgress, getInstallStatusLabel } from "@/lib/installWorkflow";
+import { getPermittingProgress, getPermittingStatusLabel } from "@/lib/permittingWorkflow";
 
 interface Customer {
   id: string;
@@ -295,10 +296,6 @@ export default function CustomerRecord() {
   const [submitting, setSubmitting] = useState(false);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   
-  // Status update dialog
-  const [statusDialogOpen, setStatusDialogOpen] = useState(false);
-  const [statusType, setStatusType] = useState<'install' | 'permitting' | 'funding' | 'lead'>('install');
-  const [newStatus, setNewStatus] = useState("");
 
   // OpenSolar URL edit dialog
   const [openSolarDialogOpen, setOpenSolarDialogOpen] = useState(false);
@@ -539,40 +536,6 @@ export default function CustomerRecord() {
     }
   };
 
-  const handleUpdateStatus = async () => {
-    if (!newStatus) return;
-
-    try {
-      if (statusType === 'lead') {
-        const { error } = await supabase
-          .from('customers')
-          .update({ lead_status: newStatus })
-          .eq('id', id);
-        if (error) throw error;
-      } else if (selectedProjectId) {
-        const updateData = statusType === 'install' 
-          ? { install_status: newStatus }
-          : statusType === 'permitting'
-          ? { permitting_status: newStatus }
-          : { funding_milestone: newStatus };
-
-        const { error } = await supabase
-          .from('projects')
-          .update(updateData)
-          .eq('id', selectedProjectId);
-        if (error) throw error;
-      }
-
-      toast({ title: "Status updated successfully" });
-      setStatusDialogOpen(false);
-      setNewStatus("");
-      fetchData();
-    } catch (error) {
-      console.error('Error updating status:', error);
-      toast({ title: "Error updating status", variant: "destructive" });
-    }
-  };
-
   const handleUpdateOpenSolarUrl = async () => {
     if (!selectedProjectId) return;
 
@@ -617,27 +580,6 @@ export default function CustomerRecord() {
     }
   };
 
-  const openStatusDialog = (type: 'install' | 'permitting' | 'funding' | 'lead') => {
-    setStatusType(type);
-    if (type === 'lead') {
-      setNewStatus(customer?.lead_status || 'Scheduled');
-    } else {
-      const currentProject = projects.find(p => p.id === selectedProjectId);
-      if (type === 'install') setNewStatus(currentProject?.install_status || '');
-      else if (type === 'permitting') setNewStatus(currentProject?.permitting_status || '');
-      else setNewStatus(currentProject?.funding_milestone || '');
-    }
-    setStatusDialogOpen(true);
-  };
-
-  const getStatusOptions = () => {
-    if (statusType === 'lead') return LEAD_STATUSES;
-    if (statusType === 'install') return INSTALL_STATUSES;
-    if (statusType === 'permitting') return PERMITTING_STATUSES;
-    const currentProject = projects.find(p => p.id === selectedProjectId);
-    const financeType = (currentProject?.finance_type || 'lightreach') as keyof typeof FUNDING_MILESTONES;
-    return FUNDING_MILESTONES[financeType] || FUNDING_MILESTONES.lightreach;
-  };
 
   // Delete handlers (admin only)
   const handleDeleteCustomer = async () => {
@@ -827,11 +769,27 @@ export default function CustomerRecord() {
   const isLead = customer?.is_lead !== false && projects.length === 0;
   const selectedProject = projects.find(p => p.id === selectedProjectId);
 
-  // Progress calculations
-  const installProgress = selectedProject ? getStatusProgress(selectedProject.install_status, INSTALL_STATUSES) : 0;
-  const permittingProgress = selectedProject ? getStatusProgress(selectedProject.permitting_status, PERMITTING_STATUSES) : 0;
-  const fundingMilestones = FUNDING_MILESTONES[(selectedProject?.finance_type || 'lightreach') as keyof typeof FUNDING_MILESTONES] || FUNDING_MILESTONES.lightreach;
-  const fundingProgress = selectedProject ? getStatusProgress(selectedProject.funding_milestone, fundingMilestones) : 0;
+  // Progress calculations — use status engine data when available
+  const installDeptStatus = statusEngine.getDepartmentStatus('Install');
+  const permittingDeptStatus = statusEngine.getDepartmentStatus('Permitting');
+  const fundingDeptStatus = statusEngine.getDepartmentStatus('Funding');
+
+  const installStatusKey = installDeptStatus?.current_status_key || '';
+  const permittingStatusKey = permittingDeptStatus?.current_status_key || '';
+  const fundingStatusKey = fundingDeptStatus?.current_status_key || '';
+
+  const installProgress = installStatusKey ? getInstallProgress(installStatusKey) : 0;
+  const permittingProgress = permittingStatusKey ? getPermittingProgress(permittingStatusKey) : 0;
+
+  const fundingProgress = (() => {
+    if (!fundingStatusKey) return 0;
+    const statusDef = getFundingStatus(statusEngine.fundingTrack, fundingStatusKey);
+    if (!statusDef) return 0;
+    const statuses = getFundingStatuses(statusEngine.fundingTrack);
+    if (!statuses) return 0;
+    const totalKeys = Object.keys(statuses).length;
+    return Math.round((statusDef.order / totalKeys) * 100);
+  })();
 
   if (loading) {
     return (
@@ -955,12 +913,9 @@ export default function CustomerRecord() {
                   installProgress={installProgress}
                   permittingProgress={permittingProgress}
                   fundingProgress={fundingProgress}
-                  installStatus={selectedProject.install_status}
-                  permittingStatus={selectedProject.permitting_status}
-                  fundingStatus={selectedProject.funding_milestone}
-                  onUpdateInstall={() => openStatusDialog('install')}
-                  onUpdatePermitting={() => openStatusDialog('permitting')}
-                  onUpdateFunding={() => openStatusDialog('funding')}
+                  installStatus={installStatusKey ? getInstallStatusLabel(installStatusKey) : 'Not Started'}
+                  permittingStatus={permittingStatusKey ? getPermittingStatusLabel(permittingStatusKey) : 'Not Started'}
+                  fundingStatus={fundingStatusKey ? (getFundingStatus(statusEngine.fundingTrack, fundingStatusKey)?.label || 'Not Started') : 'Not Started'}
                   compact
                 />
               </CardContent>
@@ -1382,15 +1337,28 @@ export default function CustomerRecord() {
                 {isLead && (
                   <Card>
                     <CardHeader>
-                      <CardTitle className="flex items-center justify-between">
-                        <span className="flex items-center gap-2"><Clock className="w-5 h-5" />Lead Status</span>
-                        <Button variant="outline" size="sm" onClick={() => openStatusDialog('lead')}><Edit className="w-4 h-4 mr-1" />Update Status</Button>
+                      <CardTitle className="flex items-center gap-2">
+                        <Clock className="w-5 h-5" />Lead Status
                       </CardTitle>
                     </CardHeader>
-                    <CardContent>
-                      <Badge variant="outline" className="text-lg px-4 py-2 bg-valoa-gold/20 text-valoa-gold border-valoa-gold/30">
-                        {customer.lead_status || 'Scheduled'}
-                      </Badge>
+                    <CardContent className="space-y-3">
+                      <Select
+                        value={customer.lead_status || 'Scheduled'}
+                        onValueChange={async (val) => {
+                          try {
+                            await supabase.from('customers').update({ lead_status: val }).eq('id', id);
+                            toast({ title: "Lead status updated" });
+                            fetchData();
+                          } catch { toast({ title: "Error updating status", variant: "destructive" }); }
+                        }}
+                      >
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {LEAD_STATUSES.map(s => (
+                            <SelectItem key={s} value={s}>{s}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </CardContent>
                   </Card>
                 )}
@@ -1683,33 +1651,6 @@ export default function CustomerRecord() {
         </div>
       </div>
 
-      {/* Status Update Dialog */}
-      <Dialog open={statusDialogOpen} onOpenChange={setStatusDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              Update {statusType === 'lead' ? 'Lead' : statusType === 'install' ? 'Install' : statusType === 'permitting' ? 'Permitting' : 'Funding'} Status
-            </DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>New Status</Label>
-              <Select value={newStatus} onValueChange={setNewStatus}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {getStatusOptions().map(status => (
-                    <SelectItem key={status} value={status}>{status}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex justify-end gap-3">
-              <Button variant="outline" onClick={() => setStatusDialogOpen(false)}>Cancel</Button>
-              <Button className="gradient-valoa text-primary-foreground" onClick={handleUpdateStatus}>Update Status</Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
 
       {/* OpenSolar URL Dialog */}
       <Dialog open={openSolarDialogOpen} onOpenChange={setOpenSolarDialogOpen}>
