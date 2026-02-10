@@ -78,7 +78,7 @@ export function CustomerMilestoneRing({
               cy={size / 2}
               r={radius}
               fill="none"
-              stroke={isComplete ? "hsl(142, 71%, 45%)" : "hsl(45, 93%, 47%)"}
+              stroke={isComplete ? "hsl(142, 71%, 45%)" : "hsl(199, 89%, 58%)"}
               strokeWidth={strokeWidth}
               strokeLinecap="round"
               strokeDasharray={circumference}

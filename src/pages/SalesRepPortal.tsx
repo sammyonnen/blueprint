@@ -15,9 +15,11 @@ import {
   Calendar as CalendarIcon,
   Briefcase,
   Clock,
-  MapPin
+  MapPin,
+  ExternalLink,
+  Zap
 } from "lucide-react";
-import { format, startOfMonth, startOfYear, isAfter, isBefore, parseISO, isSameMonth, isSameYear } from "date-fns";
+import { format, startOfMonth, startOfYear, isAfter, isBefore, parseISO, isSameMonth, isSameYear, isToday, startOfWeek, endOfWeek, addWeeks } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { SalesPortalLayout } from "@/components/sales-portal/SalesPortalLayout";
@@ -108,36 +110,18 @@ interface RepAppointment {
   } | null;
 }
 
-interface RepEvent {
-  id: string;
-  event_type: string;
-  scheduled_start: string;
-  scheduled_end: string;
-  status: string | null;
-  notes: string | null;
-  project: {
-    id: string;
-    address: string | null;
-    customer: {
-      first_name: string;
-      last_name: string;
-    } | null;
-  } | null;
-}
-
 export default function SalesRepPortal() {
   const { user, profile, signOut, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
 
-  const [activeTab, setActiveTab] = useState("leads");
+  const [activeTab, setActiveTab] = useState("dashboard");
   const [loading, setLoading] = useState(true);
 
   // Data states
   const [leads, setLeads] = useState<RepLead[]>([]);
   const [appointments, setAppointments] = useState<RepAppointment[]>([]);
   const [projects, setProjects] = useState<RepProject[]>([]);
-  const [events, setEvents] = useState<RepEvent[]>([]);
   const [salesReps, setSalesReps] = useState<{ name: string; redline: number | null; sales_org_id: string | null }[]>([]);
   const [salesOrgs, setSalesOrgs] = useState<{ id: string; redline: number | null }[]>([]);
   const [payments, setPayments] = useState<{ project_id: string; milestone: string; payment_status: string }[]>([]);
@@ -146,8 +130,9 @@ export default function SalesRepPortal() {
   const [leadSearch, setLeadSearch] = useState("");
   const [projectSearch, setProjectSearch] = useState("");
 
-  // Selected project for detail view
+  // Selected project for detail view (used in both projects and commissions tabs)
   const [selectedProject, setSelectedProject] = useState<RepProject | null>(null);
+  const [detailSourceTab, setDetailSourceTab] = useState<string>("projects");
 
   const repEmail = user?.email || "";
   const repName = profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : repEmail;
@@ -161,21 +146,18 @@ export default function SalesRepPortal() {
   const fetchAllData = async () => {
     setLoading(true);
     try {
-      const [leadsRes, appointmentsRes, projectsRes, eventsRes, repsRes, orgsRes, paymentsRes] = await Promise.all([
-        // Leads: customers assigned to this rep via email match on sales_reps
+      const [leadsRes, appointmentsRes, projectsRes, repsRes, orgsRes, paymentsRes] = await Promise.all([
         supabase
           .from('customers')
           .select('id, first_name, last_name, email, phone, address, lead_status, created_at, last_contacted_at, is_lead')
           .eq('is_lead', true)
           .order('created_at', { ascending: false }),
 
-        // Appointments for this rep
         supabase
           .from('appointments')
           .select('id, scheduled_at, status, type, duration, notes, customer:customers(id, first_name, last_name, address, phone)')
-          .order('scheduled_at', { ascending: false }),
+          .order('scheduled_at', { ascending: true }),
 
-        // Projects where sales_rep_email matches
         supabase
           .from('projects')
           .select(`
@@ -189,42 +171,23 @@ export default function SalesRepPortal() {
           .eq('sales_rep_email', repEmail)
           .order('sold_date', { ascending: false, nullsFirst: false }),
 
-        // Calendar events for rep's projects
-        supabase
-          .from('project_events')
-          .select('id, event_type, scheduled_start, scheduled_end, status, notes, project:projects(id, address, customer:customers(first_name, last_name))')
-          .order('scheduled_start', { ascending: true }),
-
         supabase.from('sales_reps').select('name, redline, sales_org_id'),
         supabase.from('sales_orgs').select('id, redline'),
         supabase.from('project_payments').select('project_id, milestone, payment_status'),
       ]);
 
-      // Filter leads by assigned rep (match through appointments or sales_rep_email)
       setLeads(leadsRes.data || []);
 
-      // Filter appointments by matching rep email
       setAppointments((appointmentsRes.data || []).map(a => ({
         ...a,
         customer: Array.isArray(a.customer) ? a.customer[0] : a.customer,
       })));
 
-      // Process projects  
       const processedProjects = (projectsRes.data || []).map(p => ({
         ...p,
         customer: Array.isArray(p.customer) ? p.customer[0] : p.customer,
       }));
       setProjects(processedProjects);
-
-      // Filter events to only rep's projects
-      const repProjectIds = new Set(processedProjects.map(p => p.id));
-      const repEvents = (eventsRes.data || [])
-        .map(e => ({
-          ...e,
-          project: Array.isArray(e.project) ? e.project[0] : e.project,
-        }))
-        .filter(e => e.project && repProjectIds.has(e.project.id));
-      setEvents(repEvents);
 
       setSalesReps(repsRes.data || []);
       setSalesOrgs(orgsRes.data || []);
@@ -237,13 +200,21 @@ export default function SalesRepPortal() {
     }
   };
 
-  // Active projects = sold, not Complete
+  // Active projects = not Cancelled/Voided
   const activeProjects = useMemo(() => 
-    projects.filter(p => p.deal_status !== 'Complete' && p.deal_status !== 'Cancelled' && p.deal_status !== 'Voided'),
+    projects.filter(p => p.deal_status !== 'Cancelled' && p.deal_status !== 'Voided'),
     [projects]
   );
 
-  // Commission calculations (matching Accounting logic)
+  // Commission projects = Active or Complete deal_status
+  const commissionProjects = useMemo(() =>
+    projects.filter(p => p.deal_status === 'Active' || p.deal_status === 'Complete' || 
+      (!p.deal_status && p.install_status) // include projects without explicit deal_status that have install status
+    ),
+    [projects]
+  );
+
+  // Commission calculations
   const commissionData = useMemo(() => {
     const installScheduledIdx = INSTALL_STATUSES_FOR_M1.indexOf('INSTALL SCHEDULED');
     let mtd = 0, ytd = 0;
@@ -262,7 +233,6 @@ export default function SalesRepPortal() {
       const totalCommission = (netPpw - redline) * systemSize * 1000;
       if (totalCommission <= 0) return;
 
-      // M1 (80%) is owed when past install scheduled
       const currentIdx = INSTALL_STATUSES_FOR_M1.indexOf(p.install_status || '');
       const m1Paid = payments.find(pay => pay.project_id === p.id && pay.milestone === 'Commission M1' && pay.payment_status === 'paid');
       
@@ -275,7 +245,6 @@ export default function SalesRepPortal() {
         }
       }
 
-      // M2 (20%) at completion
       const m2Paid = payments.find(pay => pay.project_id === p.id && pay.milestone === 'Commission M2' && pay.payment_status === 'paid');
       if (p.install_status === 'COMPLETE' && m2Paid && p.sold_date) {
         const m2Amount = totalCommission * 0.2;
@@ -288,7 +257,7 @@ export default function SalesRepPortal() {
     return { mtd, ytd };
   }, [projects, salesReps, salesOrgs, payments]);
 
-  // Estimated M1/M2 for a project
+  // Get redline + commission for a project
   const getProjectCommission = (p: RepProject) => {
     const rep = salesReps.find(r => r.name?.toLowerCase() === p.sales_rep_name?.toLowerCase());
     let redline = rep?.redline || 0;
@@ -297,8 +266,52 @@ export default function SalesRepPortal() {
       redline = org?.redline || 0;
     }
     const total = ((p.net_ppw || 0) - redline) * (p.system_size || 0) * 1000;
-    return { m1: total * 0.8, m2: total * 0.2, total };
+    return { m1: total * 0.8, m2: total * 0.2, total, redline };
   };
+
+  // kW sold this month
+  const kwSoldThisMonth = useMemo(() => {
+    const now = new Date();
+    return projects
+      .filter(p => p.sold_date && isSameMonth(parseISO(p.sold_date), now) && isSameYear(parseISO(p.sold_date), now))
+      .reduce((sum, p) => sum + (p.system_size || 0), 0);
+  }, [projects]);
+
+  // Next appointment
+  const nextAppointment = useMemo(() => {
+    const now = new Date();
+    return appointments.find(a => a.customer && isAfter(parseISO(a.scheduled_at), now));
+  }, [appointments]);
+
+  // Appointment grouping
+  const groupedAppointments = useMemo(() => {
+    const now = new Date();
+    const weekEnd = endOfWeek(now, { weekStartsOn: 1 });
+    
+    const today: RepAppointment[] = [];
+    const thisWeek: RepAppointment[] = [];
+    const upcoming: RepAppointment[] = [];
+    const past: RepAppointment[] = [];
+
+    appointments.forEach(a => {
+      if (!a.customer) return;
+      const date = parseISO(a.scheduled_at);
+      if (isBefore(date, now) && !isToday(date)) {
+        past.push(a);
+      } else if (isToday(date)) {
+        today.push(a);
+      } else if (isBefore(date, weekEnd) || isToday(date)) {
+        thisWeek.push(a);
+      } else {
+        upcoming.push(a);
+      }
+    });
+
+    // Sort past descending, others ascending
+    past.sort((a, b) => parseISO(b.scheduled_at).getTime() - parseISO(a.scheduled_at).getTime());
+
+    return { today, thisWeek, upcoming, past };
+  }, [appointments]);
 
   // Filtered leads
   const filteredLeads = useMemo(() => {
@@ -321,38 +334,6 @@ export default function SalesRepPortal() {
     );
   }, [activeProjects, projectSearch]);
 
-  // Calendar items (appointments + project events)
-  const calendarItems = useMemo(() => {
-    const items: { date: string; label: string; type: 'appointment' | 'event'; id: string; detail: string }[] = [];
-    
-    appointments.forEach(a => {
-      if (a.customer) {
-        items.push({
-          date: a.scheduled_at,
-          label: `${a.customer.first_name} ${a.customer.last_name}`,
-          type: 'appointment',
-          id: a.id,
-          detail: a.type?.replace('_', ' ') || 'Appointment',
-        });
-      }
-    });
-
-    events.forEach(e => {
-      if (e.project?.customer) {
-        items.push({
-          date: e.scheduled_start,
-          label: `${e.project.customer.first_name} ${e.project.customer.last_name}`,
-          type: 'event',
-          id: e.id,
-          detail: e.event_type.replace('_', ' '),
-        });
-      }
-    });
-
-    items.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-    return items;
-  }, [appointments, events]);
-
   if (authLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -361,17 +342,28 @@ export default function SalesRepPortal() {
     );
   }
 
+  // === Shared project detail view (used from projects and commissions tabs) ===
   const renderProjectDetail = (p: RepProject) => {
     const milestoneIdx = getCustomerMilestoneIndex(p.install_status, p.permitting_status);
     const progress = getCustomerProgress(milestoneIdx);
     const currentMilestone = CUSTOMER_MILESTONES[milestoneIdx];
     const estimate = getEstimatedCompletion(milestoneIdx, p.last_status_change, p.scheduled_survey_date, p.scheduled_install_date, p.customer_estimated_completion);
     const commission = getProjectCommission(p);
+    const isComplete = milestoneIdx === 11;
+
+    // SVG ring properties (matching customer portal style)
+    const size = 180;
+    const strokeWidth = 12;
+    const radius = (size - strokeWidth) / 2;
+    const circumference = 2 * Math.PI * radius;
+    const strokeDashoffset = circumference - (progress / 100) * circumference;
+
+    const backLabel = detailSourceTab === "commissions" ? "← Back to Commissions" : "← Back to Active Projects";
 
     return (
-      <div className="space-y-6 p-4 md:p-6">
+      <div className="space-y-6 p-4 md:p-6 max-w-5xl mx-auto">
         <button onClick={() => setSelectedProject(null)} className="text-sm text-muted-foreground hover:text-foreground transition-colors">
-          ← Back to Active Projects
+          {backLabel}
         </button>
 
         <div>
@@ -379,87 +371,142 @@ export default function SalesRepPortal() {
           <p className="text-muted-foreground">{p.customer?.address}</p>
         </div>
 
-        {/* Status Timeline */}
+        {/* Status Ring (light blue, matching customer portal) */}
         <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Project Status</CardTitle>
-            <CardDescription>{currentMilestone?.label || 'Unknown'}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <Progress value={progress} className="h-3" />
-            <div className="flex justify-between text-sm">
-              <span className="text-muted-foreground">Progress</span>
-              <span className="font-semibold">{progress}%</span>
-            </div>
-            <div className="flex justify-between text-sm">
-              <span className="text-muted-foreground">Est. Completion</span>
-              <span className="font-semibold">{estimate}</span>
-            </div>
-
-            {/* Milestone list */}
-            <div className="space-y-1 pt-2">
-              {CUSTOMER_MILESTONES.map((m, idx) => (
-                <div key={m.label} className={`flex items-center gap-2 text-sm py-1 ${idx <= milestoneIdx ? 'text-foreground' : 'text-muted-foreground/50'}`}>
-                  <div className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${
-                    idx < milestoneIdx ? 'bg-green-500' : idx === milestoneIdx ? 'bg-valoa-gold' : 'bg-muted'
-                  }`} />
-                  <span>{m.label}</span>
+          <CardContent className="p-6">
+            <div className="flex flex-col lg:flex-row items-center gap-8">
+              <div className="relative flex-shrink-0">
+                <svg width={size} height={size} className="transform -rotate-90">
+                  <circle
+                    cx={size / 2}
+                    cy={size / 2}
+                    r={radius}
+                    fill="none"
+                    stroke="hsl(var(--muted))"
+                    strokeWidth={strokeWidth}
+                  />
+                  <circle
+                    cx={size / 2}
+                    cy={size / 2}
+                    r={radius}
+                    fill="none"
+                    stroke={isComplete ? "hsl(142, 71%, 45%)" : "hsl(199, 89%, 58%)"}
+                    strokeWidth={strokeWidth}
+                    strokeLinecap="round"
+                    strokeDasharray={circumference}
+                    strokeDashoffset={strokeDashoffset}
+                    className="transition-all duration-1000 ease-out"
+                  />
+                </svg>
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <div className="text-center">
+                    <span className="text-3xl font-bold text-foreground">{progress}%</span>
+                    <p className="text-xs text-muted-foreground mt-1">Complete</p>
+                  </div>
                 </div>
-              ))}
+              </div>
+
+              <div className="flex-1 text-center lg:text-left space-y-3">
+                <div>
+                  <p className="text-sm text-muted-foreground mb-1">Current Milestone</p>
+                  <h3 className="text-lg font-bold text-foreground">{currentMilestone?.label}</h3>
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">Est. Completion</p>
+                  <p className="font-semibold text-foreground">{estimate}</p>
+                </div>
+                {/* Milestone list */}
+                <div className="space-y-1 pt-2">
+                  {CUSTOMER_MILESTONES.map((m, idx) => (
+                    <div key={m.label} className={`flex items-center gap-2 text-sm py-0.5 ${idx <= milestoneIdx ? 'text-foreground' : 'text-muted-foreground/50'}`}>
+                      <div className={`w-2 h-2 rounded-full flex-shrink-0 ${
+                        idx < milestoneIdx ? 'bg-green-500' : idx === milestoneIdx ? 'bg-sky-400' : 'bg-muted'
+                      }`} />
+                      <span className="text-xs">{m.label}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           </CardContent>
         </Card>
 
-        {/* Customer Info */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Customer Info</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2 text-sm">
-            <div className="flex justify-between"><span className="text-muted-foreground">Name</span><span>{p.customer?.first_name} {p.customer?.last_name}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Phone</span><span>{p.customer?.phone || '—'}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Email</span><span>{p.customer?.email || '—'}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Address</span><span>{p.customer?.address}</span></div>
-          </CardContent>
-        </Card>
-
-        {/* System Details */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">System Details</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2 text-sm">
-            <div className="flex justify-between"><span className="text-muted-foreground">System Size</span><span>{p.system_size ? `${p.system_size} kW` : '—'}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Panels</span><span>{p.panel_count ? `${p.panel_count}x ${p.panel_name || ''}` : '—'}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Inverter</span><span>{p.inverter_count ? `${p.inverter_count}x ${p.inverter_name || ''}` : '—'}</span></div>
-          </CardContent>
-        </Card>
-
-        {/* Financials */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Financials</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2 text-sm">
-            <div className="flex justify-between"><span className="text-muted-foreground">Finance Type</span><span>{p.finance_type || '—'}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Lender</span><span>{p.lender || '—'}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Contract Value</span><span>{p.contract_value ? `$${p.contract_value.toLocaleString()}` : '—'}</span></div>
-          </CardContent>
-        </Card>
-
-        {/* Commission Estimates */}
-        <Card className="border-valoa-gold/30">
+        {/* Financial Details: M1/M2, PPW, Redline */}
+        <Card className="border-sky-500/30">
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
-              <DollarSign className="w-4 h-4 text-valoa-gold" />
-              Estimated Commission
+              <DollarSign className="w-4 h-4 text-sky-400" />
+              Financials & Commission
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-2 text-sm">
-            <div className="flex justify-between"><span className="text-muted-foreground">Est. M1 (80%)</span><span className="font-semibold text-valoa-gold">{commission.m1 > 0 ? `$${commission.m1.toLocaleString(undefined, { maximumFractionDigits: 2 })}` : '—'}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Est. M2 (20%)</span><span className="font-semibold">{commission.m2 > 0 ? `$${commission.m2.toLocaleString(undefined, { maximumFractionDigits: 2 })}` : '—'}</span></div>
+          <CardContent className="space-y-3 text-sm">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <p className="text-muted-foreground">Sold PPW</p>
+                <p className="text-lg font-bold">{p.net_ppw ? `$${p.net_ppw.toFixed(2)}` : '—'}</p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Redline</p>
+                <p className="text-lg font-bold">{commission.redline ? `$${commission.redline.toFixed(2)}` : '—'}</p>
+              </div>
+            </div>
+            <div className="border-t border-border pt-3 space-y-2">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Expected M1 (80%)</span>
+                <span className="font-semibold text-sky-400">{commission.m1 > 0 ? `$${commission.m1.toLocaleString(undefined, { maximumFractionDigits: 2 })}` : '—'}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Expected M2 (20%)</span>
+                <span className="font-semibold">{commission.m2 > 0 ? `$${commission.m2.toLocaleString(undefined, { maximumFractionDigits: 2 })}` : '—'}</span>
+              </div>
+            </div>
           </CardContent>
         </Card>
+      </div>
+    );
+  };
+
+  // === Appointment card renderer ===
+  const renderAppointmentCard = (apt: RepAppointment) => {
+    if (!apt.customer) return null;
+    return (
+      <Card key={apt.id}>
+        <CardContent className="p-4">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-4 min-w-0">
+              <div className="w-14 h-14 rounded-lg bg-primary/20 flex flex-col items-center justify-center flex-shrink-0">
+                <span className="text-xs text-muted-foreground">{format(parseISO(apt.scheduled_at), 'MMM')}</span>
+                <span className="text-xl font-bold text-primary">{format(parseISO(apt.scheduled_at), 'd')}</span>
+              </div>
+              <div className="min-w-0">
+                <p className="font-semibold truncate">{apt.customer.first_name} {apt.customer.last_name}</p>
+                <p className="text-sm text-muted-foreground truncate">{apt.customer.address}</p>
+                <div className="flex items-center gap-2 mt-1">
+                  {apt.type && <Badge variant="outline" className="text-xs capitalize">{apt.type.replace('_', ' ')}</Badge>}
+                  <span className="text-xs text-muted-foreground flex items-center gap-1">
+                    <Clock className="w-3 h-3" />
+                    {format(parseISO(apt.scheduled_at), 'h:mm a')}
+                    {apt.duration && ` (${apt.duration} min)`}
+                  </span>
+                </div>
+              </div>
+            </div>
+            <Badge variant="outline" className="capitalize flex-shrink-0">{apt.status || 'Scheduled'}</Badge>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  };
+
+  // === Appointment section renderer ===
+  const renderAppointmentSection = (title: string, items: RepAppointment[]) => {
+    if (items.length === 0) return null;
+    return (
+      <div className="space-y-2">
+        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">{title}</h3>
+        <div className="grid gap-2">
+          {items.map(renderAppointmentCard)}
+        </div>
       </div>
     );
   };
@@ -471,7 +518,7 @@ export default function SalesRepPortal() {
       repName={repName}
       onSignOut={signOut}
     >
-      <div className="p-4 md:p-6 space-y-6 max-w-5xl mx-auto">
+      <div className="p-4 md:p-6 space-y-6 max-w-5xl mx-auto w-full overflow-x-hidden">
         {loading ? (
           <div className="space-y-4">
             <Skeleton className="h-32 w-full" />
@@ -479,6 +526,100 @@ export default function SalesRepPortal() {
           </div>
         ) : (
           <>
+            {/* ============ DASHBOARD TAB ============ */}
+            {activeTab === "dashboard" && (
+              <div className="space-y-6">
+                <h2 className="text-xl font-bold">Welcome, {profile?.first_name || 'Rep'}!</h2>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {/* Next Appointment */}
+                  <Card className="cursor-pointer hover:border-primary/50 transition-colors" onClick={() => setActiveTab("appointments")}>
+                    <CardContent className="p-5">
+                      <div className="flex items-center gap-3 mb-3">
+                        <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center">
+                          <CalendarIcon className="w-5 h-5 text-primary" />
+                        </div>
+                        <p className="text-sm text-muted-foreground">Next Appointment</p>
+                      </div>
+                      {nextAppointment && nextAppointment.customer ? (
+                        <div>
+                          <p className="font-semibold truncate">{nextAppointment.customer.first_name} {nextAppointment.customer.last_name}</p>
+                          <p className="text-sm text-muted-foreground">
+                            {format(parseISO(nextAppointment.scheduled_at), 'MMM d, h:mm a')}
+                          </p>
+                        </div>
+                      ) : (
+                        <p className="text-muted-foreground text-sm">No upcoming appointments</p>
+                      )}
+                    </CardContent>
+                  </Card>
+
+                  {/* kW Sold This Month */}
+                  <Card>
+                    <CardContent className="p-5">
+                      <div className="flex items-center gap-3 mb-3">
+                        <div className="w-10 h-10 rounded-lg bg-sky-500/20 flex items-center justify-center">
+                          <Zap className="w-5 h-5 text-sky-400" />
+                        </div>
+                        <p className="text-sm text-muted-foreground">kW Sold This Month</p>
+                      </div>
+                      <p className="text-2xl font-bold">{kwSoldThisMonth.toFixed(1)} kW</p>
+                    </CardContent>
+                  </Card>
+
+                  {/* New Proposal */}
+                  <Card 
+                    className="cursor-pointer hover:border-valoa-gold/50 transition-colors"
+                    onClick={() => window.open("https://subhub.valoasolar.com", "_blank")}
+                  >
+                    <CardContent className="p-5">
+                      <div className="flex items-center gap-3 mb-3">
+                        <div className="w-10 h-10 rounded-lg bg-valoa-gold/20 flex items-center justify-center">
+                          <ExternalLink className="w-5 h-5 text-valoa-gold" />
+                        </div>
+                        <p className="text-sm text-muted-foreground">Create New Proposal</p>
+                      </div>
+                      <p className="font-semibold text-valoa-gold flex items-center gap-1">
+                        Open Subcontractor Hub <ExternalLink className="w-3 h-3" />
+                      </p>
+                    </CardContent>
+                  </Card>
+                </div>
+
+                {/* Quick stats */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                  <Card>
+                    <CardContent className="p-4 text-center">
+                      <p className="text-2xl font-bold">{activeProjects.length}</p>
+                      <p className="text-xs text-muted-foreground">Active Projects</p>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardContent className="p-4 text-center">
+                      <p className="text-2xl font-bold">{leads.length}</p>
+                      <p className="text-xs text-muted-foreground">Leads</p>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardContent className="p-4 text-center">
+                      <p className="text-2xl font-bold text-valoa-gold">
+                        ${commissionData.mtd.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                      </p>
+                      <p className="text-xs text-muted-foreground">MTD Commission</p>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardContent className="p-4 text-center">
+                      <p className="text-2xl font-bold">
+                        ${commissionData.ytd.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                      </p>
+                      <p className="text-xs text-muted-foreground">YTD Commission</p>
+                    </CardContent>
+                  </Card>
+                </div>
+              </div>
+            )}
+
             {/* ============ LEADS TAB ============ */}
             {activeTab === "leads" && (
               <div className="space-y-4">
@@ -495,9 +636,9 @@ export default function SalesRepPortal() {
 
                 <Card>
                   <CardContent className="p-0">
-                    <div className="overflow-x-auto">
+                    <div className="overflow-x-auto max-h-[calc(100vh-280px)] overflow-y-auto">
                       <Table>
-                        <TableHeader>
+                        <TableHeader className="sticky top-0 bg-card z-10">
                           <TableRow>
                             <TableHead>Customer</TableHead>
                             <TableHead className="hidden md:table-cell">Status</TableHead>
@@ -548,48 +689,27 @@ export default function SalesRepPortal() {
 
             {/* ============ APPOINTMENTS TAB ============ */}
             {activeTab === "appointments" && (
-              <div className="space-y-4">
+              <div className="space-y-4 w-full overflow-hidden">
                 <div className="flex items-center gap-3">
                   <CalendarIcon className="w-5 h-5 text-primary" />
                   <h2 className="text-xl font-bold">Appointments</h2>
                   <Badge variant="secondary">{appointments.length}</Badge>
                 </div>
 
-                <div className="grid gap-3">
-                  {appointments.length === 0 ? (
+                <div className="space-y-6 w-full">
+                  {groupedAppointments.today.length === 0 && groupedAppointments.thisWeek.length === 0 && 
+                   groupedAppointments.upcoming.length === 0 && groupedAppointments.past.length === 0 ? (
                     <Card>
                       <CardContent className="py-8 text-center text-muted-foreground">No appointments found</CardContent>
                     </Card>
-                  ) : appointments.map(apt => {
-                    if (!apt.customer) return null;
-                    return (
-                      <Card key={apt.id}>
-                        <CardContent className="p-4">
-                          <div className="flex items-center justify-between gap-4">
-                            <div className="flex items-center gap-4 min-w-0">
-                              <div className="w-14 h-14 rounded-lg bg-primary/20 flex flex-col items-center justify-center flex-shrink-0">
-                                <span className="text-xs text-muted-foreground">{format(parseISO(apt.scheduled_at), 'MMM')}</span>
-                                <span className="text-xl font-bold text-primary">{format(parseISO(apt.scheduled_at), 'd')}</span>
-                              </div>
-                              <div className="min-w-0">
-                                <p className="font-semibold truncate">{apt.customer.first_name} {apt.customer.last_name}</p>
-                                <p className="text-sm text-muted-foreground truncate">{apt.customer.address}</p>
-                                <div className="flex items-center gap-2 mt-1">
-                                  {apt.type && <Badge variant="outline" className="text-xs capitalize">{apt.type.replace('_', ' ')}</Badge>}
-                                  <span className="text-xs text-muted-foreground flex items-center gap-1">
-                                    <Clock className="w-3 h-3" />
-                                    {format(parseISO(apt.scheduled_at), 'h:mm a')}
-                                    {apt.duration && ` (${apt.duration} min)`}
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-                            <Badge variant="outline" className="capitalize flex-shrink-0">{apt.status || 'Scheduled'}</Badge>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    );
-                  })}
+                  ) : (
+                    <>
+                      {renderAppointmentSection("Today", groupedAppointments.today)}
+                      {renderAppointmentSection("This Week", groupedAppointments.thisWeek)}
+                      {renderAppointmentSection("Upcoming", groupedAppointments.upcoming)}
+                      {renderAppointmentSection("Past", groupedAppointments.past)}
+                    </>
+                  )}
                 </div>
               </div>
             )}
@@ -621,8 +741,8 @@ export default function SalesRepPortal() {
                       return (
                         <Card 
                           key={p.id} 
-                          className="cursor-pointer hover:border-valoa-gold/50 transition-colors"
-                          onClick={() => setSelectedProject(p)}
+                          className="cursor-pointer hover:border-sky-500/50 transition-colors"
+                          onClick={() => { setSelectedProject(p); setDetailSourceTab("projects"); }}
                         >
                           <CardContent className="p-4">
                             <div className="flex items-center justify-between gap-4">
@@ -638,7 +758,7 @@ export default function SalesRepPortal() {
                                 </div>
                               </div>
                               <div className="text-right flex-shrink-0">
-                                <div className="text-sm font-semibold text-valoa-gold">{progress}%</div>
+                                <div className="text-sm font-semibold text-sky-400">{progress}%</div>
                                 <Progress value={progress} className="h-1.5 w-16 mt-1" />
                               </div>
                             </div>
@@ -651,123 +771,91 @@ export default function SalesRepPortal() {
               )
             )}
 
-            {/* ============ CALENDAR TAB ============ */}
-            {activeTab === "calendar" && (
-              <div className="space-y-4">
-                <div className="flex items-center gap-3">
-                  <CalendarIcon className="w-5 h-5 text-primary" />
-                  <h2 className="text-xl font-bold">Calendar</h2>
-                </div>
-
-                <div className="grid gap-3">
-                  {calendarItems.length === 0 ? (
-                    <Card>
-                      <CardContent className="py-8 text-center text-muted-foreground">No upcoming events</CardContent>
-                    </Card>
-                  ) : calendarItems.map(item => (
-                    <Card key={`${item.type}-${item.id}`}>
-                      <CardContent className="p-4">
-                        <div className="flex items-center gap-4">
-                          <div className="w-14 h-14 rounded-lg bg-primary/20 flex flex-col items-center justify-center flex-shrink-0">
-                            <span className="text-xs text-muted-foreground">{format(parseISO(item.date), 'MMM')}</span>
-                            <span className="text-xl font-bold text-primary">{format(parseISO(item.date), 'd')}</span>
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="font-semibold truncate">{item.label}</p>
-                            <div className="flex items-center gap-2 mt-1">
-                              <Badge variant={item.type === 'appointment' ? 'default' : 'outline'} className="text-xs capitalize">
-                                {item.detail}
-                              </Badge>
-                              <span className="text-xs text-muted-foreground">
-                                {format(parseISO(item.date), 'h:mm a')}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
-              </div>
-            )}
-
             {/* ============ COMMISSIONS TAB ============ */}
             {activeTab === "commissions" && (
-              <div className="space-y-6">
-                <div className="flex items-center gap-3">
-                  <Award className="w-5 h-5 text-valoa-gold" />
-                  <h2 className="text-xl font-bold">Commissions</h2>
-                </div>
+              selectedProject ? renderProjectDetail(selectedProject) : (
+                <div className="space-y-6">
+                  <div className="flex items-center gap-3">
+                    <Award className="w-5 h-5 text-valoa-gold" />
+                    <h2 className="text-xl font-bold">Commissions</h2>
+                  </div>
 
-                {/* Summary Cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <Card className="border-valoa-gold/30">
-                    <CardContent className="p-4">
-                      <p className="text-sm text-muted-foreground">Month to Date</p>
-                      <p className="text-2xl font-bold text-valoa-gold">
-                        ${commissionData.mtd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      </p>
-                    </CardContent>
-                  </Card>
+                  {/* Summary Cards */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <Card className="border-valoa-gold/30">
+                      <CardContent className="p-4">
+                        <p className="text-sm text-muted-foreground">Month to Date</p>
+                        <p className="text-2xl font-bold text-valoa-gold">
+                          ${commissionData.mtd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </p>
+                      </CardContent>
+                    </Card>
+                    <Card>
+                      <CardContent className="p-4">
+                        <p className="text-sm text-muted-foreground">Year to Date</p>
+                        <p className="text-2xl font-bold text-foreground">
+                          ${commissionData.ytd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </p>
+                      </CardContent>
+                    </Card>
+                  </div>
+
+                  {/* Project-level commission view */}
                   <Card>
-                    <CardContent className="p-4">
-                      <p className="text-sm text-muted-foreground">Year to Date</p>
-                      <p className="text-2xl font-bold text-foreground">
-                        ${commissionData.ytd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      </p>
+                    <CardHeader>
+                      <CardTitle className="text-base">Project Commissions</CardTitle>
+                      <CardDescription>Click a project to see details</CardDescription>
+                    </CardHeader>
+                    <CardContent className="p-0">
+                      <div className="overflow-x-auto">
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>Customer</TableHead>
+                              <TableHead className="hidden md:table-cell">Status</TableHead>
+                              <TableHead className="text-right">Est. M1</TableHead>
+                              <TableHead className="text-right hidden sm:table-cell">Est. M2</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {commissionProjects.map(p => {
+                              const c = getProjectCommission(p);
+                              const milestoneIdx = getCustomerMilestoneIndex(p.install_status, p.permitting_status);
+                              const milestone = CUSTOMER_MILESTONES[milestoneIdx];
+                              return (
+                                <TableRow 
+                                  key={p.id} 
+                                  className="cursor-pointer hover:bg-muted/50"
+                                  onClick={() => { setSelectedProject(p); setDetailSourceTab("commissions"); }}
+                                >
+                                  <TableCell>
+                                    <p className="font-semibold">{p.customer?.first_name} {p.customer?.last_name}</p>
+                                    <p className="text-xs text-muted-foreground truncate max-w-[200px]">{p.customer?.address}</p>
+                                  </TableCell>
+                                  <TableCell className="hidden md:table-cell">
+                                    <Badge variant="outline" className="text-xs">{milestone?.label || '—'}</Badge>
+                                  </TableCell>
+                                  <TableCell className="text-right font-semibold text-valoa-gold">
+                                    {c.m1 > 0 ? `$${c.m1.toLocaleString(undefined, { maximumFractionDigits: 2 })}` : '—'}
+                                  </TableCell>
+                                  <TableCell className="text-right hidden sm:table-cell">
+                                    {c.m2 > 0 ? `$${c.m2.toLocaleString(undefined, { maximumFractionDigits: 2 })}` : '—'}
+                                  </TableCell>
+                                </TableRow>
+                              );
+                            })}
+                            {commissionProjects.length === 0 && (
+                              <TableRow>
+                                <TableCell colSpan={4} className="text-center text-muted-foreground py-8">No projects found</TableCell>
+                              </TableRow>
+                            )}
+                          </TableBody>
+                        </Table>
+                      </div>
                     </CardContent>
                   </Card>
                 </div>
-
-                {/* Project-level commission view */}
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-base">Project Commissions</CardTitle>
-                    <CardDescription>Estimated payouts by project</CardDescription>
-                  </CardHeader>
-                  <CardContent className="p-0">
-                    <div className="overflow-x-auto">
-                      <Table>
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead>Customer</TableHead>
-                            <TableHead className="hidden md:table-cell">Status</TableHead>
-                            <TableHead className="text-right">Est. M1</TableHead>
-                            <TableHead className="text-right hidden sm:table-cell">Est. M2</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {projects.filter(p => {
-                            const c = getProjectCommission(p);
-                            return c.total > 0;
-                          }).map(p => {
-                            const c = getProjectCommission(p);
-                            const milestoneIdx = getCustomerMilestoneIndex(p.install_status, p.permitting_status);
-                            const milestone = CUSTOMER_MILESTONES[milestoneIdx];
-                            return (
-                              <TableRow key={p.id}>
-                                <TableCell>
-                                  <p className="font-semibold">{p.customer?.first_name} {p.customer?.last_name}</p>
-                                  <p className="text-xs text-muted-foreground truncate max-w-[200px]">{p.customer?.address}</p>
-                                </TableCell>
-                                <TableCell className="hidden md:table-cell">
-                                  <Badge variant="outline" className="text-xs">{milestone?.label || '—'}</Badge>
-                                </TableCell>
-                                <TableCell className="text-right font-semibold text-valoa-gold">
-                                  ${c.m1.toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                                </TableCell>
-                                <TableCell className="text-right hidden sm:table-cell">
-                                  ${c.m2.toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                                </TableCell>
-                              </TableRow>
-                            );
-                          })}
-                        </TableBody>
-                      </Table>
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
+              )
             )}
           </>
         )}
