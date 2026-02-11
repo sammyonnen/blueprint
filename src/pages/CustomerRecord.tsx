@@ -141,6 +141,7 @@ interface Appointment {
   lead_source: string | null;
   notes: string | null;
   call_center_notes: string | null;
+  language: string | null;
 }
 
 interface AppointmentStatusHistory {
@@ -433,7 +434,7 @@ export default function CustomerRecord() {
       // Fetch appointments for this customer
       const { data: appointmentsData, error: appointmentsError } = await supabase
         .from('appointments')
-        .select('id, scheduled_at, status, assigned_rep, location, lead_source, notes, call_center_notes')
+        .select('id, scheduled_at, status, assigned_rep, location, lead_source, notes, call_center_notes, language')
         .eq('customer_id', id)
         .order('scheduled_at', { ascending: false });
 
@@ -1082,8 +1083,14 @@ export default function CustomerRecord() {
                                     {appt.assigned_rep && (
                                       <p className="text-sm text-muted-foreground">Rep: {appt.assigned_rep}</p>
                                     )}
+                                    {appt.language && (
+                                      <p className="text-xs text-muted-foreground">Language: {appt.language}</p>
+                                    )}
                                     {appt.location && (
                                       <p className="text-xs text-muted-foreground mt-1">{appt.location}</p>
+                                    )}
+                                    {appt.call_center_notes && (
+                                      <p className="text-xs text-muted-foreground mt-1 italic">Notes: {appt.call_center_notes}</p>
                                     )}
                                   </div>
                                   <Badge variant="outline">{appt.status || 'Scheduled'}</Badge>
