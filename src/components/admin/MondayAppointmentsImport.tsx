@@ -221,6 +221,16 @@ export function MondayAppointmentsImport() {
           // Parse time
           const appointmentTime = parseTimeString(row.appointment_time || '');
 
+          // Parse date_submitted for created_at
+          let createdAt: string | undefined = undefined;
+          const dateSubmittedStr = row.date_submitted;
+          if (dateSubmittedStr) {
+            const parsedSubmitted = new Date(dateSubmittedStr);
+            if (!isNaN(parsedSubmitted.getTime())) {
+              createdAt = parsedSubmitted.toISOString();
+            }
+          }
+
           // Insert appointment - map columns correctly per CSV structure
           const { error } = await supabase.from('monday_appointments').upsert({
             monday_item_id: mondayItemId,
@@ -236,6 +246,7 @@ export function MondayAppointmentsImport() {
             rep_notes: row.sales_rep_notes || null,
             language: row.language || row.lg || null,
             customer_id: customerId,
+            ...(createdAt ? { created_at: createdAt } : {}),
           }, {
             onConflict: 'monday_item_id',
           });
