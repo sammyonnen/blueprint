@@ -134,7 +134,7 @@ export function MondayAppointmentsImport() {
         // appointment_date, phone, address, city, state, zip, email, call_center_notes, 
         // sales_rep_notes, screen_shot, utility_bill, date_submitted, team, item_id
         
-        const customerName = row.customer_name?.trim() || '';
+        const customerName = (row.name || row.customer_name)?.trim() || '';
         
         // Skip empty rows
         if (!customerName) {
@@ -234,7 +234,7 @@ export function MondayAppointmentsImport() {
             lead_source: 'IMPACC',
             call_center_notes: row.call_center_notes || null,
             rep_notes: row.sales_rep_notes || null,
-            language: row.lg || null,
+            language: row.language || row.lg || null,
             customer_id: customerId,
           }, {
             onConflict: 'monday_item_id',
