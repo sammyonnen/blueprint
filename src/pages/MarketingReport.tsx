@@ -215,8 +215,8 @@ export default function Marketing() {
     (data || []).forEach(item => {
       total++;
       const status = item.status || '';
-      // Only "Sold" status counts as sold - not Solar or Sale
-      if (status === 'Sold') {
+      // Only "Sale" status counts for the Sale card
+      if (status === 'Sale') {
         sold++;
       }
       if (['Sat', 'Credit Fail', 'DQ'].includes(status)) {
@@ -504,8 +504,8 @@ export default function Marketing() {
             />
             
             <SummaryCard
-              title="Sold"
-              total={reportData?.by_status.find(s => s.status === "Sold")?.count || 0}
+              title="Sale"
+              total={reportData?.by_status.find(s => s.status === "Sale")?.count || 0}
               icon={<TrendingUp className="w-6 h-6 text-valoa-mint" />}
               iconBgClass="bg-valoa-mint/10"
               breakdown={soldBreakdown || undefined}
@@ -723,14 +723,14 @@ export default function Marketing() {
               <Card className="h-[360px] flex flex-col">
                 <CardHeader className="pb-2 flex-shrink-0">
                   <CardTitle className="text-base">Close Ratio by Lead Source</CardTitle>
-                  <CardDescription className="text-xs">Sold vs All Appointments</CardDescription>
+                  <CardDescription className="text-xs">Sale vs All Appointments</CardDescription>
                 </CardHeader>
                 <CardContent className="overflow-auto flex-1">
                   <Table>
                     <TableHeader>
                       <TableRow>
                         <TableHead>Lead Source</TableHead>
-                        <TableHead className="text-right">Sold</TableHead>
+                        <TableHead className="text-right">Sale</TableHead>
                         <TableHead className="text-right">Total</TableHead>
                         <TableHead className="text-right">Ratio</TableHead>
                       </TableRow>
@@ -745,8 +745,8 @@ export default function Marketing() {
                             leadSourceStats[source] = { sold: 0, total: 0 };
                           }
                           leadSourceStats[source].total++;
-                          // Only "Sold" status counts as sold - not Solar or Sale
-                          if (appt.status === 'Sold') {
+                          // Only "Sale" status counts
+                          if (appt.status === 'Sale') {
                             leadSourceStats[source].sold++;
                           }
                         });
