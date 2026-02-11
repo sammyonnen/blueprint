@@ -162,7 +162,7 @@ export function MondayAppointmentsImport() {
           // Check if customer already exists by name (case-insensitive)
           const { data: existingCustomer } = await supabase
             .from('customers')
-            .select('id, address')
+            .select('id, address, phone, email')
             .ilike('first_name', firstName)
             .ilike('last_name', lastName)
             .maybeSingle();
@@ -195,17 +195,21 @@ export function MondayAppointmentsImport() {
             }
             customerId = customer?.id;
             customersCreated++;
-          } else if (existingCustomer && (!existingCustomer.address || existingCustomer.address === 'TBD') && fullAddress) {
-            // Update customer address if it was missing
-            await supabase
-              .from('customers')
-              .update({
-                address: fullAddress,
-                city: row.city || undefined,
-                state: row.state || undefined,
-                zip: row.zip || undefined,
-              })
-              .eq('id', existingCustomer.id);
+          } else if (existingCustomer) {
+            // Update customer with any missing info
+            const updates: Record<string, any> = {};
+            if ((!existingCustomer.address || existingCustomer.address === 'TBD') && fullAddress) {
+              updates.address = fullAddress;
+              if (row.city) updates.city = row.city;
+              if (row.state) updates.state = row.state;
+              if (row.zip) updates.zip = row.zip;
+            }
+            if (!existingCustomer.phone && row.phone) updates.phone = row.phone;
+            if (!existingCustomer.email && row.email) updates.email = row.email;
+            
+            if (Object.keys(updates).length > 0) {
+              await supabase.from('customers').update(updates).eq('id', existingCustomer.id);
+            }
           }
 
           // Parse date - support formats like "2026-01-07" or "1/7/2026"
@@ -252,6 +256,36 @@ export function MondayAppointmentsImport() {
           });
 
           if (error) throw error;
+
+          // Also sync to the unified appointments table
+          if (customerId) {
+            // Build scheduled_at from date + time
+            let scheduledAt: string;
+            if (appointmentDate && appointmentTime) {
+              scheduledAt = `${appointmentDate}T${appointmentTime}Z`;
+            } else if (appointmentDate) {
+              scheduledAt = `${appointmentDate}T00:00:00Z`;
+            } else {
+              scheduledAt = new Date().toISOString();
+            }
+
+            await supabase.from('appointments').upsert({
+              customer_id: customerId,
+              monday_item_id: mondayItemId,
+              monday_board_id: mondayBoardId,
+              scheduled_at: scheduledAt,
+              status: row.status || 'Scheduled',
+              assigned_rep: row.assigned_rep || null,
+              location: fullAddress,
+              lead_source: 'IMPACC',
+              call_center_notes: row.call_center_notes || null,
+              rep_notes: row.sales_rep_notes || null,
+              language: row.language || row.lg || null,
+              notes: `Monday Item: ${customerName}`,
+            }, {
+              onConflict: 'monday_item_id',
+            });
+          }
 
           successCount++;
         } catch (err: any) {
