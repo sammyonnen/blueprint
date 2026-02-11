@@ -85,6 +85,55 @@ export function MondayAppointmentsImport() {
     return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:00`;
   };
 
+  // Parse full CSV content into rows, handling multiline quoted fields
+  const parseCSVRows = (content: string): string[][] => {
+    const rows: string[][] = [];
+    let currentRow: string[] = [];
+    let currentField = '';
+    let inQuotes = false;
+    
+    for (let i = 0; i < content.length; i++) {
+      const char = content[i];
+      const nextChar = content[i + 1];
+      
+      if (char === '"') {
+        if (inQuotes && nextChar === '"') {
+          // Escaped quote
+          currentField += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (char === ',' && !inQuotes) {
+        currentRow.push(currentField.trim());
+        currentField = '';
+      } else if ((char === '\n' || (char === '\r' && nextChar === '\n')) && !inQuotes) {
+        currentRow.push(currentField.trim());
+        if (currentRow.some(f => f !== '')) {
+          rows.push(currentRow);
+        }
+        currentRow = [];
+        currentField = '';
+        if (char === '\r') i++; // skip \n in \r\n
+      } else if (char === '\r' && !inQuotes) {
+        currentRow.push(currentField.trim());
+        if (currentRow.some(f => f !== '')) {
+          rows.push(currentRow);
+        }
+        currentRow = [];
+        currentField = '';
+      } else {
+        currentField += char;
+      }
+    }
+    // Push last field/row
+    currentRow.push(currentField.trim());
+    if (currentRow.some(f => f !== '')) {
+      rows.push(currentRow);
+    }
+    return rows;
+  };
+
   const handleImport = async () => {
     if (!csvContent.trim()) {
       toast({
@@ -99,15 +148,20 @@ export function MondayAppointmentsImport() {
     setResult(null);
 
     try {
-      const lines = csvContent.split('\n').filter(l => l.trim());
+      const allRows = parseCSVRows(csvContent);
+      if (allRows.length < 2) {
+        throw new Error('CSV must have a header row and at least one data row');
+      }
+      
       // Parse headers - normalize by converting to lowercase and replacing spaces with underscores
-      const rawHeaders = parseCSVLine(lines[0]);
-      const headers = rawHeaders.map(h => h.toLowerCase().replace(/\s+/g, '_').trim());
+      const headers = allRows[0].map(h => h.toLowerCase().replace(/\s+/g, '_').trim());
       
       console.log('Parsed headers:', headers);
+      console.log('Total data rows:', allRows.length - 1);
       
       if (clearExisting) {
         await supabase.from('appointment_status_history').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+        await supabase.from('appointments').delete().neq('id', '00000000-0000-0000-0000-000000000000');
         await supabase.from('monday_appointments').delete().neq('id', '00000000-0000-0000-0000-000000000000');
       }
 
@@ -123,8 +177,8 @@ export function MondayAppointmentsImport() {
       let customersCreated = 0;
       const errors: string[] = [];
 
-      for (let i = 1; i < lines.length; i++) {
-        const values = parseCSVLine(lines[i]);
+      for (let i = 1; i < allRows.length; i++) {
+        const values = allRows[i];
         const row: Record<string, string> = {};
         headers.forEach((h, idx) => {
           row[h] = values[idx] || '';
