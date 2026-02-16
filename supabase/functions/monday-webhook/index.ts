@@ -20,7 +20,8 @@ const COLUMN_MAPPING = {
   ZIP: "text_mkz5nx1t",
   CALL_CENTER_NOTES: "text_mkzd5fkv",
   DATE_SUBMITTED: "date3c93vips",
-  // No dedicated column for rep_notes or lead_source in the provided IDs
+  REP_NOTES: "long_text_mm7owwqo",
+  LEAD_SOURCE: "color_mknsqv8r",
 };
 
 // ── Extraction helpers ──────────────────────────────────────────────
@@ -30,14 +31,12 @@ function extractColumnText(event: Record<string, unknown>, columnId: string): st
   const value = event.value as Record<string, unknown> | undefined;
   if (!value) return null;
 
-  // text columns: { value: "..." }
   if (typeof value.value === "string") return value.value;
-  // date columns: { date: "2025-01-15" }
   if (typeof value.date === "string") return value.date;
-  // email columns: { email: "x@y.com", text: "x@y.com" }
   if (typeof value.email === "string") return value.email;
-  // phone columns: { phone: "+1...", countryShortName: "US" }
   if (typeof value.phone === "string") return value.phone;
+  // long_text columns: { text: "..." }
+  if (typeof value.text === "string") return value.text;
 
   return null;
 }
@@ -47,17 +46,14 @@ function extractDropdownValue(event: Record<string, unknown>, columnId: string):
   const value = event.value as Record<string, unknown> | undefined;
   if (!value) return null;
 
-  // Dropdown: { chosenValues: [{ id: ..., name: "..." }] }
   if (Array.isArray(value.chosenValues) && value.chosenValues.length > 0) {
     const first = value.chosenValues[0] as Record<string, unknown>;
     return (first?.name as string) || null;
   }
 
-  // Single-select / status: { label: { text: "..." } }
   const label = value.label as Record<string, unknown> | undefined;
   if (label && typeof label.text === "string") return label.text;
 
-  // Fallback: text representation
   if (typeof value.value === "string") return value.value;
   return null;
 }
@@ -76,7 +72,6 @@ function extractPreviousStatus(event: Record<string, unknown>): string | null {
   return (label?.text as string) || null;
 }
 
-// Parse various time formats into HH:mm:ss (mirrors CSV import)
 function parseTimeString(timeStr: string): string | null {
   if (!timeStr) return null;
   const normalized = timeStr.toLowerCase().replace(/\s+/g, "").trim();
@@ -100,6 +95,17 @@ function parseTimeString(timeStr: string): string | null {
   if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) return null;
 
   return `${hours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}:00`;
+}
+
+// Helper: only include non-null values in an update payload
+function nonNullFields(obj: Record<string, unknown>): Record<string, unknown> {
+  const result: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(obj)) {
+    if (value !== null && value !== undefined) {
+      result[key] = value;
+    }
+  }
+  return result;
 }
 
 // ── Main handler ────────────────────────────────────────────────────
@@ -156,7 +162,7 @@ Deno.serve(async (req) => {
       .eq("monday_item_id", String(itemId))
       .maybeSingle();
 
-    // ── Extract the changed field ──
+    // ── Extract ONLY the changed field from this webhook ──
     const newStatus = extractStatus(event);
     const previousStatus = extractPreviousStatus(event);
     const newAssignedRep = extractDropdownValue(event, COLUMN_MAPPING.ASSIGNED_REP);
@@ -172,75 +178,57 @@ Deno.serve(async (req) => {
     const newEmail = extractColumnText(event, COLUMN_MAPPING.EMAIL);
     const newCallCenterNotes = extractColumnText(event, COLUMN_MAPPING.CALL_CENTER_NOTES);
     const newDateSubmitted = extractColumnText(event, COLUMN_MAPPING.DATE_SUBMITTED);
+    const newRepNotes = extractColumnText(event, COLUMN_MAPPING.REP_NOTES);
+    const newLeadSource = extractDropdownValue(event, COLUMN_MAPPING.LEAD_SOURCE);
 
     console.log("Extracted updates:", {
       columnId,
       newStatus, previousStatus, newAssignedRep, newLanguage,
       newAppointmentDate, newAppointmentTime,
       newAddress, newCity, newState, newZip, newPhone, newEmail,
-      newCallCenterNotes, newDateSubmitted,
+      newCallCenterNotes, newDateSubmitted, newRepNotes, newLeadSource,
       existingAppt: existingAppt ? "found" : "not found",
       existingMonday: existingMonday ? "found" : "not found",
     });
 
-    // ── Merge: new value → existing appointment → existing monday → default ──
-    const merge = <T>(newVal: T | null, ...fallbacks: (T | null | undefined)[]): T | null => {
-      if (newVal !== null && newVal !== undefined) return newVal;
-      for (const fb of fallbacks) {
-        if (fb !== null && fb !== undefined) return fb;
-      }
-      return null;
-    };
+    // ── Build location ONLY if address-related fields changed ──
+    let newLocation: string | null = null;
+    if (newAddress || newCity || newState || newZip) {
+      const addr = newAddress || existingMonday?.location?.split(",")[0]?.trim() || null;
+      const cty = newCity || null;
+      const st = newState || null;
+      const zp = newZip || null;
+      const parts: string[] = [];
+      if (addr) parts.push(addr);
+      if (cty) parts.push(cty);
+      if (st) parts.push(st);
+      if (zp) parts.push(zp);
+      newLocation = parts.length > 0 ? parts.join(", ") : null;
+    }
 
-    const status = merge(newStatus, existingAppt?.status, existingMonday?.status, "Scheduled");
-    const assignedRep = merge(newAssignedRep, existingAppt?.assigned_rep, existingMonday?.assigned_rep);
-    const language = merge(newLanguage, existingAppt?.language, existingMonday?.language);
-    const callCenterNotes = merge(newCallCenterNotes, existingAppt?.call_center_notes, existingMonday?.call_center_notes);
-    const address = merge(newAddress, existingMonday?.location?.split(",")[0]?.trim());
-    const city = merge(newCity);
-    const state = merge(newState);
-    const zip = merge(newZip);
-    const phone = merge(newPhone);
-    const email = merge(newEmail);
-
-    // Build full location string (mirrors CSV import)
-    const locationParts: string[] = [];
-    if (address) locationParts.push(address);
-    if (city) locationParts.push(city);
-    if (state) locationParts.push(state);
-    if (zip) locationParts.push(zip);
-    const fullLocation = locationParts.length > 0 ? locationParts.join(", ") : merge(null, existingAppt?.location, existingMonday?.location);
-
-    // Build appointment_date / appointment_time (for monday_appointments table)
-    const appointmentDate = merge(newAppointmentDate, existingMonday?.appointment_date);
-    const appointmentTime = merge(newAppointmentTime, existingMonday?.appointment_time);
-
-    // Build scheduled_at for appointments table
-    let scheduledAt: string;
-    if (appointmentDate && appointmentTime) {
-      scheduledAt = `${appointmentDate}T${appointmentTime}Z`;
-    } else if (appointmentDate) {
-      scheduledAt = `${appointmentDate}T00:00:00Z`;
-    } else if (existingAppt?.scheduled_at) {
-      // If only time changed, update time on existing date
-      if (newAppointmentTime) {
+    // ── Build scheduled_at ONLY if date or time changed ──
+    let newScheduledAt: string | null = null;
+    if (newAppointmentDate || newAppointmentTime) {
+      const date = newAppointmentDate || existingMonday?.appointment_date || null;
+      const time = newAppointmentTime || existingMonday?.appointment_time || null;
+      if (date && time) {
+        newScheduledAt = `${date}T${time}Z`;
+      } else if (date) {
+        newScheduledAt = `${date}T00:00:00Z`;
+      } else if (time && existingAppt?.scheduled_at) {
         const existingDate = existingAppt.scheduled_at.split("T")[0];
-        scheduledAt = `${existingDate}T${newAppointmentTime}Z`;
-      } else {
-        scheduledAt = existingAppt.scheduled_at;
+        newScheduledAt = `${existingDate}T${time}Z`;
       }
-    } else {
-      scheduledAt = new Date().toISOString();
     }
 
     // created_at from date_submitted
-    let createdAt: string | undefined;
+    let createdAt: string | null = null;
     if (newDateSubmitted) {
       const parsed = new Date(newDateSubmitted);
       if (!isNaN(parsed.getTime())) createdAt = parsed.toISOString();
     }
 
-    // ── Customer handling (mirrors CSV import) ──
+    // ── Customer handling ──
     const customerName = itemName || "";
     const nameParts = customerName.split(" ");
     const firstName = nameParts[0] || "Unknown";
@@ -248,7 +236,6 @@ Deno.serve(async (req) => {
 
     let customerId: string | null = existingAppt?.customer_id || existingMonday?.customer_id || null;
 
-    // Get IMPACC lead source
     const { data: leadSource } = await supabase
       .from("lead_sources")
       .select("id")
@@ -256,7 +243,6 @@ Deno.serve(async (req) => {
       .single();
 
     if (!customerId && customerName) {
-      // Check if customer exists by name (case-insensitive) — same as CSV import
       const { data: existingCustomer } = await supabase
         .from("customers")
         .select("id, address, phone, email")
@@ -266,34 +252,32 @@ Deno.serve(async (req) => {
 
       if (existingCustomer) {
         customerId = existingCustomer.id;
-        // Enrich existing customer with new data (same as CSV import)
         const updates: Record<string, unknown> = {};
-        if ((!existingCustomer.address || existingCustomer.address === "TBD") && fullLocation) {
-          updates.address = fullLocation;
-          if (city) updates.city = city;
-          if (state) updates.state = state;
-          if (zip) updates.zip = zip;
+        if ((!existingCustomer.address || existingCustomer.address === "TBD") && newLocation) {
+          updates.address = newLocation;
+          if (newCity) updates.city = newCity;
+          if (newState) updates.state = newState;
+          if (newZip) updates.zip = newZip;
         }
-        if (!existingCustomer.phone && phone) updates.phone = phone;
-        if (!existingCustomer.email && email) updates.email = email;
+        if (!existingCustomer.phone && newPhone) updates.phone = newPhone;
+        if (!existingCustomer.email && newEmail) updates.email = newEmail;
         if (Object.keys(updates).length > 0) {
           await supabase.from("customers").update(updates).eq("id", existingCustomer.id);
         }
       } else {
-        // Create new customer
         const { data: newCustomer, error: customerError } = await supabase
           .from("customers")
           .insert({
             first_name: firstName,
             last_name: lastName,
-            address: fullLocation || "TBD",
-            city: city || null,
-            state: state || null,
-            zip: zip || null,
-            email: email || null,
-            phone: phone || null,
+            address: newLocation || "TBD",
+            city: newCity || null,
+            state: newState || null,
+            zip: newZip || null,
+            email: newEmail || null,
+            phone: newPhone || null,
             lead_source_id: leadSource?.id || null,
-            lead_status: status || "Scheduled",
+            lead_status: newStatus || "Scheduled",
             is_lead: true,
           })
           .select("id")
@@ -307,24 +291,36 @@ Deno.serve(async (req) => {
       }
     } else if (customerId) {
       // Enrich existing customer with any new contact info from this webhook
-      const { data: existingCustomer } = await supabase
-        .from("customers")
-        .select("id, address, phone, email")
-        .eq("id", customerId)
-        .single();
-
-      if (existingCustomer) {
-        const updates: Record<string, unknown> = {};
-        if ((!existingCustomer.address || existingCustomer.address === "TBD") && fullLocation) {
-          updates.address = fullLocation;
-          if (city) updates.city = city;
-          if (state) updates.state = state;
-          if (zip) updates.zip = zip;
-        }
-        if (!existingCustomer.phone && phone) updates.phone = phone;
-        if (!existingCustomer.email && email) updates.email = email;
-        if (Object.keys(updates).length > 0) {
-          await supabase.from("customers").update(updates).eq("id", existingCustomer.id);
+      const updates: Record<string, unknown> = {};
+      if (newPhone) updates.phone = newPhone;
+      if (newEmail) updates.email = newEmail;
+      if (newLocation) {
+        updates.address = newLocation;
+        if (newCity) updates.city = newCity;
+        if (newState) updates.state = newState;
+        if (newZip) updates.zip = newZip;
+      }
+      if (Object.keys(updates).length > 0) {
+        // Only overwrite address if it was TBD
+        const { data: existingCustomer } = await supabase
+          .from("customers")
+          .select("address, phone, email")
+          .eq("id", customerId)
+          .single();
+        
+        if (existingCustomer) {
+          const finalUpdates: Record<string, unknown> = {};
+          if (newPhone && !existingCustomer.phone) finalUpdates.phone = newPhone;
+          if (newEmail && !existingCustomer.email) finalUpdates.email = newEmail;
+          if (newLocation && (!existingCustomer.address || existingCustomer.address === "TBD")) {
+            finalUpdates.address = newLocation;
+            if (newCity) finalUpdates.city = newCity;
+            if (newState) finalUpdates.state = newState;
+            if (newZip) finalUpdates.zip = newZip;
+          }
+          if (Object.keys(finalUpdates).length > 0) {
+            await supabase.from("customers").update(finalUpdates).eq("id", customerId);
+          }
         }
       }
     }
@@ -336,68 +332,113 @@ Deno.serve(async (req) => {
       });
     }
 
-    // ── Upsert monday_appointments (mirrors CSV import) ──
-    const mondayData: Record<string, unknown> = {
-      monday_item_id: String(itemId),
-      monday_board_id: String(boardId),
-      name: customerName || null,
-      status: status,
-      appointment_date: appointmentDate || null,
-      appointment_time: appointmentTime || null,
-      assigned_rep: assignedRep,
-      location: fullLocation,
-      lead_source: "IMPACC",
-      call_center_notes: callCenterNotes,
-      rep_notes: existingMonday?.rep_notes || null,
-      language: language,
-      customer_id: customerId,
-      raw_monday: body,
-    };
-    if (createdAt) mondayData.created_at = createdAt;
+    // ── Build PARTIAL update payloads — only include fields that changed ──
+    
+    // Fields for monday_appointments
+    const mondayChanges: Record<string, unknown> = {};
+    if (newStatus !== null) mondayChanges.status = newStatus;
+    if (newAppointmentDate !== null) mondayChanges.appointment_date = newAppointmentDate;
+    if (newAppointmentTime !== null) mondayChanges.appointment_time = newAppointmentTime;
+    if (newAssignedRep !== null) mondayChanges.assigned_rep = newAssignedRep;
+    if (newLocation !== null) mondayChanges.location = newLocation;
+    if (newCallCenterNotes !== null) mondayChanges.call_center_notes = newCallCenterNotes;
+    if (newRepNotes !== null) mondayChanges.rep_notes = newRepNotes;
+    if (newLanguage !== null) mondayChanges.language = newLanguage;
+    if (newLeadSource !== null) mondayChanges.lead_source = newLeadSource;
+    if (createdAt !== null) mondayChanges.created_at = createdAt;
 
-    const { error: mondayError } = await supabase
-      .from("monday_appointments")
-      .upsert(mondayData, { onConflict: "monday_item_id" });
+    // Fields for appointments
+    const apptChanges: Record<string, unknown> = {};
+    if (newStatus !== null) apptChanges.status = newStatus;
+    if (newScheduledAt !== null) apptChanges.scheduled_at = newScheduledAt;
+    if (newAssignedRep !== null) apptChanges.assigned_rep = newAssignedRep;
+    if (newLocation !== null) apptChanges.location = newLocation;
+    if (newCallCenterNotes !== null) apptChanges.call_center_notes = newCallCenterNotes;
+    if (newRepNotes !== null) apptChanges.rep_notes = newRepNotes;
+    if (newLanguage !== null) apptChanges.language = newLanguage;
+    if (newLeadSource !== null) apptChanges.lead_source = newLeadSource;
 
-    if (mondayError) {
-      console.error("Error upserting monday_appointments:", mondayError);
+    // Always update raw_monday with latest webhook data
+    mondayChanges.raw_monday = body;
+    apptChanges.raw_monday = body;
+    mondayChanges.customer_id = customerId;
+    apptChanges.customer_id = customerId;
+
+    if (existingMonday) {
+      // UPDATE only changed fields
+      const { error: mondayError } = await supabase
+        .from("monday_appointments")
+        .update(mondayChanges)
+        .eq("monday_item_id", String(itemId));
+      if (mondayError) console.error("Error updating monday_appointments:", mondayError);
+    } else {
+      // INSERT new record with defaults
+      const insertData = {
+        monday_item_id: String(itemId),
+        monday_board_id: String(boardId),
+        name: customerName || null,
+        status: newStatus || "Scheduled",
+        lead_source: newLeadSource || "IMPACC",
+        customer_id: customerId,
+        raw_monday: body,
+        ...nonNullFields({
+          appointment_date: newAppointmentDate,
+          appointment_time: newAppointmentTime,
+          assigned_rep: newAssignedRep,
+          location: newLocation,
+          call_center_notes: newCallCenterNotes,
+          rep_notes: newRepNotes,
+          language: newLanguage,
+        }),
+        ...(createdAt ? { created_at: createdAt } : {}),
+      };
+      const { error: mondayError } = await supabase
+        .from("monday_appointments")
+        .insert(insertData);
+      if (mondayError) console.error("Error inserting monday_appointments:", mondayError);
     }
 
-    // ── Upsert appointments (mirrors CSV import) ──
-    const apptData: Record<string, unknown> = {
-      customer_id: customerId,
-      monday_item_id: String(itemId),
-      monday_board_id: String(boardId),
-      scheduled_at: scheduledAt,
-      status: status,
-      assigned_rep: assignedRep,
-      location: fullLocation,
-      lead_source: "IMPACC",
-      call_center_notes: callCenterNotes,
-      rep_notes: existingAppt?.rep_notes || null,
-      language: language,
-      notes: `Monday Item: ${customerName}`,
-      type: "consultation",
-      raw_monday: body,
-    };
-
-    const { data: upsertedAppt, error: apptError } = await supabase
-      .from("appointments")
-      .upsert(apptData, { onConflict: "monday_item_id" })
-      .select("id, status")
-      .single();
-
-    if (apptError) {
-      console.error("Error upserting appointments:", apptError);
-      return new Response(JSON.stringify({ error: "Database error", details: apptError }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    if (existingAppt) {
+      // UPDATE only changed fields
+      const { error: apptError } = await supabase
+        .from("appointments")
+        .update(apptChanges)
+        .eq("monday_item_id", String(itemId));
+      if (apptError) console.error("Error updating appointments:", apptError);
+    } else {
+      // INSERT new record with defaults
+      const insertData = {
+        customer_id: customerId,
+        monday_item_id: String(itemId),
+        monday_board_id: String(boardId),
+        scheduled_at: newScheduledAt || new Date().toISOString(),
+        status: newStatus || "Scheduled",
+        lead_source: newLeadSource || "IMPACC",
+        notes: `Monday Item: ${customerName}`,
+        type: "consultation",
+        raw_monday: body,
+        ...nonNullFields({
+          assigned_rep: newAssignedRep,
+          location: newLocation,
+          call_center_notes: newCallCenterNotes,
+          rep_notes: newRepNotes,
+          language: newLanguage,
+        }),
+      };
+      const { error: apptError } = await supabase
+        .from("appointments")
+        .insert(insertData);
+      if (apptError) {
+        console.error("Error inserting appointments:", apptError);
+        return new Response(JSON.stringify({ error: "Database error", details: apptError }), {
+          status: 500,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
     }
 
-    // ── Track status change in history (fix: use monday_appointment_id) ──
-    if (upsertedAppt && newStatus && newStatus !== previousStatus) {
-      // Get the monday_appointments record ID for the history FK
+    // ── Track status change in history ──
+    if (newStatus && newStatus !== previousStatus) {
       const { data: mondayRecord } = await supabase
         .from("monday_appointments")
         .select("id")
@@ -418,9 +459,9 @@ Deno.serve(async (req) => {
       await supabase.from("customers").update({ lead_status: newStatus }).eq("id", customerId);
     }
 
-    console.log("Successfully processed Monday webhook for item:", itemId);
+    console.log("Successfully processed Monday webhook for item:", itemId, "column:", columnId);
 
-    return new Response(JSON.stringify({ success: true, itemId }), {
+    return new Response(JSON.stringify({ success: true, itemId, columnId }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (error) {
