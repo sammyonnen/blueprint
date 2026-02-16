@@ -46,10 +46,11 @@ import type { Database } from "@/integrations/supabase/types";
 
 type AppRole = Database['public']['Enums']['app_role'];
 
-const roleLabels: Record<AppRole, string> = {
+const roleLabels: Record<string, string> = {
   admin: 'Admin',
   sales_rep: 'Sales Rep',
   sales_admin: 'Sales Admin',
+  sales_rep_manager: 'Sales Rep Manager',
   customer_service: 'CX',
   permitting: 'Permitting',
   field_ops: 'Field Ops',
@@ -59,10 +60,11 @@ const roleLabels: Record<AppRole, string> = {
   customer: 'Customer'
 };
 
-const roleColors: Record<AppRole, string> = {
+const roleColors: Record<string, string> = {
   admin: 'bg-red-600/20 text-red-400 border-red-600/30',
   sales_rep: 'bg-valoa-gold/20 text-valoa-gold border-valoa-gold/30',
   sales_admin: 'bg-valoa-orange/20 text-valoa-orange border-valoa-orange/30',
+  sales_rep_manager: 'bg-amber-600/20 text-amber-400 border-amber-600/30',
   customer_service: 'bg-blue-600/20 text-blue-400 border-blue-600/30',
   permitting: 'bg-purple-600/20 text-purple-400 border-purple-600/30',
   field_ops: 'bg-green-600/20 text-green-400 border-green-600/30',
