@@ -101,6 +101,8 @@ interface RepAppointment {
   type: string | null;
   duration: number | null;
   notes: string | null;
+  assigned_rep: string | null;
+  location: string | null;
   customer: {
     id: string;
     first_name: string;
@@ -146,16 +148,19 @@ export default function SalesRepPortal() {
   const fetchAllData = async () => {
     setLoading(true);
     try {
-      const [leadsRes, appointmentsRes, projectsRes, repsRes, orgsRes, paymentsRes] = await Promise.all([
-        supabase
-          .from('customers')
-          .select('id, first_name, last_name, email, phone, address, lead_status, created_at, last_contacted_at, is_lead')
-          .eq('is_lead', true)
-          .order('created_at', { ascending: false }),
+      // First, look up rep name(s) from sales_reps by email to match assigned_rep field
+      const { data: repRecord } = await supabase
+        .from('sales_reps')
+        .select('name')
+        .eq('email', repEmail)
+        .maybeSingle();
 
+      const repMatchName = repRecord?.name || repName;
+
+      const [appointmentsRes, projectsRes, repsRes, orgsRes, paymentsRes] = await Promise.all([
         supabase
           .from('appointments')
-          .select('id, scheduled_at, status, type, duration, notes, customer:customers(id, first_name, last_name, address, phone)')
+          .select('id, scheduled_at, status, type, duration, notes, assigned_rep, location, customer:customers(id, first_name, last_name, address, phone)')
           .order('scheduled_at', { ascending: true }),
 
         supabase
@@ -176,12 +181,30 @@ export default function SalesRepPortal() {
         supabase.from('project_payments').select('project_id, milestone, payment_status'),
       ]);
 
-      setLeads(leadsRes.data || []);
-
-      setAppointments((appointmentsRes.data || []).map(a => ({
+      // Filter appointments assigned to this rep
+      const allAppointments = (appointmentsRes.data || []).map(a => ({
         ...a,
         customer: Array.isArray(a.customer) ? a.customer[0] : a.customer,
-      })));
+      }));
+      
+      const myAppointments = allAppointments.filter(a => {
+        const assignedRep = a.assigned_rep?.toLowerCase()?.trim() || '';
+        const matchName = repMatchName.toLowerCase().trim();
+        const profileName = repName.toLowerCase().trim();
+        return assignedRep === matchName || assignedRep === profileName;
+      });
+      setAppointments(myAppointments);
+
+      // Filter leads to only customers linked to this rep's appointments
+      const repCustomerIds = new Set(myAppointments.map(a => a.customer?.id).filter(Boolean));
+      const { data: leadsData } = await supabase
+        .from('customers')
+        .select('id, first_name, last_name, email, phone, address, lead_status, created_at, last_contacted_at, is_lead')
+        .eq('is_lead', true)
+        .order('created_at', { ascending: false });
+      
+      const myLeads = (leadsData || []).filter(l => repCustomerIds.has(l.id));
+      setLeads(myLeads);
 
       const processedProjects = (projectsRes.data || []).map(p => ({
         ...p,
@@ -485,7 +508,15 @@ export default function SalesRepPortal() {
                   {apt.type && <Badge variant="outline" className="text-xs capitalize">{apt.type.replace('_', ' ')}</Badge>}
                   <span className="text-xs text-muted-foreground flex items-center gap-1">
                     <Clock className="w-3 h-3" />
-                    {format(parseISO(apt.scheduled_at), 'h:mm a')}
+                    {(() => {
+                      const d = parseISO(apt.scheduled_at);
+                      const h = d.getUTCHours();
+                      const m = d.getUTCMinutes();
+                      if (h === 0 && m === 0) return 'TBD';
+                      const hour12 = h % 12 || 12;
+                      const ampm = h >= 12 ? 'PM' : 'AM';
+                      return `${hour12}:${m.toString().padStart(2, '0')} ${ampm}`;
+                    })()}
                     {apt.duration && ` (${apt.duration} min)`}
                   </span>
                 </div>
@@ -545,7 +576,13 @@ export default function SalesRepPortal() {
                         <div>
                           <p className="font-semibold truncate">{nextAppointment.customer.first_name} {nextAppointment.customer.last_name}</p>
                           <p className="text-sm text-muted-foreground">
-                            {format(parseISO(nextAppointment.scheduled_at), 'MMM d, h:mm a')}
+                            {(() => {
+                              const d = parseISO(nextAppointment.scheduled_at);
+                              const h = d.getUTCHours();
+                              const m = d.getUTCMinutes();
+                              const timeStr = (h === 0 && m === 0) ? '' : `, ${h % 12 || 12}:${m.toString().padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
+                              return `${format(d, 'MMM d')}${timeStr}`;
+                            })()}
                           </p>
                         </div>
                       ) : (
@@ -689,14 +726,14 @@ export default function SalesRepPortal() {
 
             {/* ============ APPOINTMENTS TAB ============ */}
             {activeTab === "appointments" && (
-              <div className="space-y-4 w-full overflow-hidden">
+              <div className="space-y-4 w-full max-w-full overflow-hidden">
                 <div className="flex items-center gap-3">
                   <CalendarIcon className="w-5 h-5 text-primary" />
                   <h2 className="text-xl font-bold">Appointments</h2>
                   <Badge variant="secondary">{appointments.length}</Badge>
                 </div>
 
-                <div className="space-y-6 w-full">
+                <div className="space-y-6 w-full max-h-[calc(100vh-220px)] overflow-y-auto pr-1">
                   {groupedAppointments.today.length === 0 && groupedAppointments.thisWeek.length === 0 && 
                    groupedAppointments.upcoming.length === 0 && groupedAppointments.past.length === 0 ? (
                     <Card>
