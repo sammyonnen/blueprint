@@ -1702,6 +1702,7 @@ export type Database = {
         | "subcontractor"
         | "accounting"
         | "customer"
+        | "sales_rep_manager"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1840,6 +1841,7 @@ export const Constants = {
         "subcontractor",
         "accounting",
         "customer",
+        "sales_rep_manager",
       ],
     },
   },
