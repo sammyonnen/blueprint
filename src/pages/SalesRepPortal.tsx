@@ -23,6 +23,9 @@ import { format, startOfMonth, startOfYear, isAfter, isBefore, parseISO, isSameM
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { SalesPortalLayout } from "@/components/sales-portal/SalesPortalLayout";
+import { ManagerDashboard } from "@/components/sales-portal/ManagerDashboard";
+import { ManagerCalendar } from "@/components/sales-portal/ManagerCalendar";
+import { ManagerReassign } from "@/components/sales-portal/ManagerReassign";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { 
@@ -113,20 +116,29 @@ interface RepAppointment {
 }
 
 export default function SalesRepPortal() {
-  const { user, profile, signOut, loading: authLoading } = useAuth();
+  const { user, profile, signOut, loading: authLoading, hasRole } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
 
-  const [activeTab, setActiveTab] = useState("dashboard");
+  const isManager = hasRole('sales_rep_manager') || hasRole('admin');
+  const isRep = hasRole('sales_rep') || hasRole('sales_admin') || hasRole('admin');
+
+  const [activeTab, setActiveTab] = useState(isRep ? "dashboard" : "manager-dashboard");
   const [loading, setLoading] = useState(true);
 
   // Data states
   const [leads, setLeads] = useState<RepLead[]>([]);
   const [appointments, setAppointments] = useState<RepAppointment[]>([]);
   const [projects, setProjects] = useState<RepProject[]>([]);
-  const [salesReps, setSalesReps] = useState<{ name: string; redline: number | null; sales_org_id: string | null }[]>([]);
+  const [salesReps, setSalesReps] = useState<{ name: string; email: string | null; redline: number | null; sales_org_id: string | null }[]>([]);
   const [salesOrgs, setSalesOrgs] = useState<{ id: string; redline: number | null }[]>([]);
   const [payments, setPayments] = useState<{ project_id: string; milestone: string; payment_status: string }[]>([]);
+
+  // Manager data states
+  const [managerAssignments, setManagerAssignments] = useState<{ rep_email: string; active: boolean }[]>([]);
+  const [allAppointments, setAllAppointments] = useState<any[]>([]);
+  const [managerProjects, setManagerProjects] = useState<RepProject[]>([]);
+  const [projectEvents, setProjectEvents] = useState<any[]>([]);
 
   // Search states
   const [leadSearch, setLeadSearch] = useState("");
@@ -138,6 +150,32 @@ export default function SalesRepPortal() {
 
   const repEmail = user?.email || "";
   const repName = profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : repEmail;
+
+  // Manager: assigned rep emails
+  const assignedRepEmails = useMemo(() => 
+    managerAssignments.filter(a => a.active).map(a => a.rep_email.toLowerCase()),
+    [managerAssignments]
+  );
+
+  // Manager: rep email -> name map
+  const repNameMap = useMemo(() => {
+    const map = new Map<string, string>();
+    salesReps.forEach(r => {
+      if (r.email) map.set(r.email.toLowerCase(), r.name);
+    });
+    return map;
+  }, [salesReps]);
+
+  // Manager: filtered appointments for team
+  const teamAppointments = useMemo(() => {
+    return allAppointments.filter(a => {
+      const rep = a.assigned_rep?.toLowerCase()?.trim() || '';
+      return assignedRepEmails.some(email => {
+        const name = repNameMap.get(email)?.toLowerCase()?.trim() || '';
+        return rep === name || rep === email;
+      });
+    });
+  }, [allAppointments, assignedRepEmails, repNameMap]);
 
   useEffect(() => {
     if (!authLoading && repEmail) {
@@ -176,7 +214,7 @@ export default function SalesRepPortal() {
           .eq('sales_rep_email', repEmail)
           .order('sold_date', { ascending: false, nullsFirst: false }),
 
-        supabase.from('sales_reps').select('name, redline, sales_org_id'),
+        supabase.from('sales_reps').select('name, email, redline, sales_org_id'),
         supabase.from('sales_orgs').select('id, redline'),
         supabase.from('project_payments').select('project_id, milestone, payment_status'),
       ]);
@@ -215,6 +253,64 @@ export default function SalesRepPortal() {
       setSalesReps(repsRes.data || []);
       setSalesOrgs(orgsRes.data || []);
       setPayments(paymentsRes.data || []);
+
+      // Fetch manager data if user is a manager
+      if (isManager) {
+        const { data: assignments } = await supabase
+          .from('rep_manager_assignments')
+          .select('rep_email, active')
+          .eq('manager_email', repEmail);
+        setManagerAssignments(assignments || []);
+
+        const activeRepEmails = (assignments || []).filter(a => a.active).map(a => a.rep_email.toLowerCase());
+
+        // Fetch all appointments for team view (unfiltered)
+        setAllAppointments(allAppointments.length ? allAppointments : (appointmentsRes.data || []).map(a => ({
+          ...a,
+          customer: Array.isArray(a.customer) ? a.customer[0] : a.customer,
+        })));
+
+        // Fetch projects for all assigned reps
+        if (activeRepEmails.length > 0) {
+          const repSalesReps = (repsRes.data || []).filter(r => r.email && activeRepEmails.includes(r.email.toLowerCase()));
+          const repEmails = repSalesReps.map(r => r.email!.toLowerCase());
+          
+          const { data: mgrProjects } = await supabase
+            .from('projects')
+            .select(`id, customer_id, install_status, permitting_status, system_size, panel_count, panel_name,
+              inverter_name, inverter_count, finance_type, contract_value, net_ppw, lender,
+              sold_date, last_status_change, scheduled_survey_date, scheduled_install_date,
+              customer_estimated_completion, deal_status, sales_rep_name, sales_rep_email,
+              address, city, state, equipment, adders,
+              customer:customers(id, first_name, last_name, email, phone, address)`)
+            .in('sales_rep_email', [...activeRepEmails, ...repEmails]);
+          
+          setManagerProjects((mgrProjects || []).map(p => ({
+            ...p,
+            customer: Array.isArray(p.customer) ? p.customer[0] : p.customer,
+          })));
+
+          // Fetch project events for team calendar
+          const projectIds = (mgrProjects || []).map(p => p.id);
+          if (projectIds.length > 0) {
+            const { data: events } = await supabase
+              .from('project_events')
+              .select('id, project_id, event_type, scheduled_start, scheduled_end, status, notes')
+              .in('project_id', projectIds);
+            setProjectEvents(events || []);
+          }
+        }
+
+        // Also store all appointments unfiltered for manager views
+        const { data: allApptsRaw } = await supabase
+          .from('appointments')
+          .select('id, scheduled_at, status, type, duration, notes, assigned_rep, location, customer_id, monday_item_id, customer:customers(id, first_name, last_name, address, phone)')
+          .order('scheduled_at', { ascending: true });
+        setAllAppointments((allApptsRaw || []).map(a => ({
+          ...a,
+          customer: Array.isArray(a.customer) ? a.customer[0] : a.customer,
+        })));
+      }
     } catch (error) {
       console.error('Error fetching rep data:', error);
       toast({ title: "Error loading data", variant: "destructive" });
@@ -548,6 +644,8 @@ export default function SalesRepPortal() {
       setActiveTab={(tab) => { setActiveTab(tab); setSelectedProject(null); }}
       repName={repName}
       onSignOut={signOut}
+      isManager={isManager}
+      isRep={isRep}
     >
       <div className="p-4 md:p-6 space-y-6 max-w-5xl mx-auto w-full overflow-x-hidden">
         {loading ? (
@@ -893,6 +991,42 @@ export default function SalesRepPortal() {
                   </Card>
                 </div>
               )
+            )}
+
+            {/* ============ MANAGER DASHBOARD TAB ============ */}
+            {activeTab === "manager-dashboard" && isManager && (
+              <ManagerDashboard
+                appointments={teamAppointments}
+                projects={managerProjects}
+                assignedRepEmails={assignedRepEmails}
+                repNames={repNameMap}
+                salesReps={salesReps}
+                salesOrgs={salesOrgs}
+                payments={payments}
+              />
+            )}
+
+            {/* ============ MANAGER CALENDAR TAB ============ */}
+            {activeTab === "manager-calendar" && isManager && (
+              <ManagerCalendar
+                appointments={allAppointments}
+                projectEvents={projectEvents}
+                repNames={repNameMap}
+                assignedRepEmails={assignedRepEmails}
+                onAppointmentClick={(customerId) => navigate(`/customers/${customerId}`)}
+                onProjectClick={(projectId) => navigate(`/projects/${projectId}`)}
+              />
+            )}
+
+            {/* ============ MANAGER REASSIGN TAB ============ */}
+            {activeTab === "manager-reassign" && isManager && (
+              <ManagerReassign
+                appointments={teamAppointments}
+                repNames={repNameMap}
+                assignedRepEmails={assignedRepEmails}
+                userId={user?.id || ''}
+                onRefresh={fetchAllData}
+              />
             )}
           </>
         )}

@@ -149,6 +149,36 @@ export type Database = {
         }
         Relationships: []
       }
+      appointment_reassignment_log: {
+        Row: {
+          appointment_id: string
+          created_at: string
+          from_rep_email: string | null
+          id: string
+          reason: string | null
+          reassigned_by: string
+          to_rep_email: string
+        }
+        Insert: {
+          appointment_id: string
+          created_at?: string
+          from_rep_email?: string | null
+          id?: string
+          reason?: string | null
+          reassigned_by: string
+          to_rep_email: string
+        }
+        Update: {
+          appointment_id?: string
+          created_at?: string
+          from_rep_email?: string | null
+          id?: string
+          reason?: string | null
+          reassigned_by?: string
+          to_rep_email?: string
+        }
+        Relationships: []
+      }
       appointment_status_history: {
         Row: {
           changed_at: string
@@ -1317,6 +1347,33 @@ export type Database = {
           },
         ]
       }
+      rep_manager_assignments: {
+        Row: {
+          active: boolean
+          created_at: string
+          id: string
+          manager_email: string
+          rep_email: string
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          manager_email: string
+          rep_email: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          manager_email?: string
+          rep_email?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       role_permissions: {
         Row: {
           can_access: boolean | null
@@ -1630,6 +1687,7 @@ export type Database = {
       is_admin: { Args: never; Returns: boolean }
       is_customer: { Args: never; Returns: boolean }
       is_sales_or_admin: { Args: never; Returns: boolean }
+      is_sales_rep_manager: { Args: never; Returns: boolean }
       is_subcontractor: { Args: never; Returns: boolean }
     }
     Enums: {

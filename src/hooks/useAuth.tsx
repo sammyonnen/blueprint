@@ -13,7 +13,8 @@ export type AppRole =
   | 'funding' 
   | 'subcontractor'
   | 'accounting'
-  | 'customer';
+  | 'customer'
+  | 'sales_rep_manager';
 
 interface Profile {
   id: string;
