@@ -35,8 +35,8 @@ export function ProtectedRoute({ children, requiredRoles, allowSubcontractor = f
     return <Navigate to="/portal/customer" replace />;
   }
 
-  // Sales reps (who are ONLY sales reps, not admins) should always go to rep portal
-  const isSalesRepOnly = (hasRole('sales_rep') || hasRole('sales_admin')) && !isAdmin() && !isSubcontractor && !isCustomer;
+  // Sales reps and sales rep managers (who are not admins) should always go to rep portal
+  const isSalesRepOnly = (hasRole('sales_rep') || hasRole('sales_admin') || hasRole('sales_rep_manager')) && !isAdmin() && !isSubcontractor && !isCustomer;
   if (isSalesRepOnly && !isOnRepPortalRoute) {
     return <Navigate to="/portal/rep" replace />;
   }

@@ -62,7 +62,7 @@ const App = () => (
               <Route path="/portal/customer" element={<CustomerPortal />} />
               <Route path="/portal/customer/signup" element={<CustomerPortalSignup />} />
               <Route path="/portal/rep" element={
-                <ProtectedRoute requiredRoles={['sales_rep', 'sales_admin', 'admin']}>
+                <ProtectedRoute requiredRoles={['sales_rep', 'sales_admin', 'admin', 'sales_rep_manager']}>
                   <SalesRepPortal />
                 </ProtectedRoute>
               } />

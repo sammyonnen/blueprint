@@ -10,9 +10,12 @@ import {
   Menu,
   X,
   Sun,
-  LayoutDashboard
+  LayoutDashboard,
+  BarChart3,
+  UserCog
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Separator } from "@/components/ui/separator";
 
 interface SalesPortalLayoutProps {
   children: ReactNode;
@@ -20,9 +23,11 @@ interface SalesPortalLayoutProps {
   setActiveTab: (tab: string) => void;
   repName: string;
   onSignOut: () => void;
+  isManager?: boolean;
+  isRep?: boolean;
 }
 
-const navItems = [
+const repNavItems = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { id: "leads", label: "Leads", icon: Users },
   { id: "appointments", label: "Appointments", icon: Calendar },
@@ -31,16 +36,24 @@ const navItems = [
   { id: "commissions", label: "Commissions", icon: DollarSign },
 ];
 
+const managerNavItems = [
+  { id: "manager-dashboard", label: "Team Dashboard", icon: BarChart3 },
+  { id: "manager-calendar", label: "Team Calendar", icon: Calendar },
+  { id: "manager-reassign", label: "Reassign", icon: UserCog },
+];
+
 export function SalesPortalLayout({ 
   children, 
   activeTab, 
   setActiveTab,
   repName,
   onSignOut,
+  isManager = false,
+  isRep = true,
 }: SalesPortalLayoutProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const handleNavClick = (item: typeof navItems[number]) => {
+  const handleNavClick = (item: { id: string; isExternal?: boolean }) => {
     if (item.isExternal) {
       window.open("https://subhub.valoasolar.com", "_blank");
       return;
@@ -48,6 +61,19 @@ export function SalesPortalLayout({
     setActiveTab(item.id);
     setMobileMenuOpen(false);
   };
+
+  // Build nav items based on roles
+  const allNavItems = [
+    ...(isRep ? repNavItems : []),
+    ...(isManager && isRep ? [{ id: "__separator", label: "", icon: Users }] : []),
+    ...(isManager ? managerNavItems : []),
+  ];
+
+  // For bottom nav on mobile, show a condensed set
+  const bottomNavItems = [
+    ...(isRep ? repNavItems.filter(i => !i.isExternal) : []),
+    ...(isManager ? managerNavItems.filter(i => i.id !== 'manager-reassign') : []),
+  ];
 
   return (
     <div className="min-h-screen bg-background flex w-full overflow-x-hidden">
@@ -60,13 +86,18 @@ export function SalesPortalLayout({
             </div>
             <div className="min-w-0">
               <h1 className="font-bold text-lg text-foreground">Valoa</h1>
-              <p className="text-xs text-muted-foreground">Sales Portal</p>
+              <p className="text-xs text-muted-foreground">
+                {isManager && isRep ? 'Sales Portal' : isManager ? 'Manager Portal' : 'Sales Portal'}
+              </p>
             </div>
           </div>
         </div>
         
-        <nav className="flex-1 p-4 space-y-2">
-          {navItems.map((item) => (
+        <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
+          {isRep && (
+            <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest px-3 pb-1">Rep</p>
+          )}
+          {repNavItems.map((item) => isRep && (
             <Button
               key={item.id}
               variant={activeTab === item.id ? "secondary" : "ghost"}
@@ -81,6 +112,27 @@ export function SalesPortalLayout({
               {item.isExternal && <ExternalLink className="w-3 h-3 ml-auto opacity-50" />}
             </Button>
           ))}
+
+          {isManager && (
+            <>
+              {isRep && <Separator className="my-3" />}
+              <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest px-3 pb-1">Manager</p>
+              {managerNavItems.map((item) => (
+                <Button
+                  key={item.id}
+                  variant={activeTab === item.id ? "secondary" : "ghost"}
+                  className={cn(
+                    "w-full justify-start gap-3",
+                    activeTab === item.id && "bg-valoa-gold/10 text-valoa-gold hover:bg-valoa-gold/20"
+                  )}
+                  onClick={() => handleNavClick(item)}
+                >
+                  <item.icon className="w-5 h-5" />
+                  {item.label}
+                </Button>
+              ))}
+            </>
+          )}
         </nav>
 
         <div className="p-4 border-t border-border">
@@ -121,8 +173,8 @@ export function SalesPortalLayout({
                   <X className="w-6 h-6" />
                 </Button>
               </div>
-              <nav className="flex-1 p-4 space-y-2">
-                {navItems.map((item) => (
+              <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
+                {isRep && repNavItems.map((item) => (
                   <Button
                     key={item.id}
                     variant={activeTab === item.id ? "secondary" : "ghost"}
@@ -137,6 +189,26 @@ export function SalesPortalLayout({
                     {item.isExternal && <ExternalLink className="w-4 h-4 ml-auto opacity-50" />}
                   </Button>
                 ))}
+                {isManager && (
+                  <>
+                    {isRep && <Separator className="my-3" />}
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest px-3 py-2">Manager</p>
+                    {managerNavItems.map((item) => (
+                      <Button
+                        key={item.id}
+                        variant={activeTab === item.id ? "secondary" : "ghost"}
+                        className={cn(
+                          "w-full justify-start gap-3 text-lg py-6",
+                          activeTab === item.id && "bg-valoa-gold/10 text-valoa-gold"
+                        )}
+                        onClick={() => handleNavClick(item)}
+                      >
+                        <item.icon className="w-6 h-6" />
+                        {item.label}
+                      </Button>
+                    ))}
+                  </>
+                )}
               </nav>
               <div className="p-4 border-t border-border">
                 <div className="text-sm text-muted-foreground mb-3">
@@ -158,7 +230,7 @@ export function SalesPortalLayout({
 
         {/* Mobile Bottom Navigation */}
         <nav className="md:hidden flex items-center justify-around p-2 bg-card border-t border-border safe-area-pb">
-          {navItems.filter(i => !i.isExternal).map((item) => (
+          {bottomNavItems.map((item) => (
             <Button
               key={item.id}
               variant="ghost"
