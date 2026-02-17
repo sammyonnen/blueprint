@@ -26,6 +26,7 @@ import { SalesPortalLayout } from "@/components/sales-portal/SalesPortalLayout";
 import { ManagerDashboard } from "@/components/sales-portal/ManagerDashboard";
 import { ManagerCalendar } from "@/components/sales-portal/ManagerCalendar";
 import { ManagerReassign } from "@/components/sales-portal/ManagerReassign";
+import { RepCustomerDetail } from "@/components/sales-portal/RepCustomerDetail";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { 
@@ -147,6 +148,10 @@ export default function SalesRepPortal() {
   // Selected project for detail view (used in both projects and commissions tabs)
   const [selectedProject, setSelectedProject] = useState<RepProject | null>(null);
   const [detailSourceTab, setDetailSourceTab] = useState<string>("projects");
+  
+  // In-portal customer detail view
+  const [viewingCustomerId, setViewingCustomerId] = useState<string | null>(null);
+  const [viewingCustomerTab, setViewingCustomerTab] = useState<string>("overview");
 
   const repEmail = user?.email || "";
   const repName = profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : repEmail;
@@ -600,7 +605,7 @@ export default function SalesRepPortal() {
   const renderAppointmentCard = (apt: RepAppointment) => {
     if (!apt.customer) return null;
     return (
-      <Card key={apt.id} className="cursor-pointer hover:border-primary/50 transition-colors" onClick={() => apt.customer && navigate(`/customers/${apt.customer.id}?tab=events`)}>
+      <Card key={apt.id} className="cursor-pointer hover:border-primary/50 transition-colors" onClick={() => { if (apt.customer) { setViewingCustomerId(apt.customer.id); setViewingCustomerTab("events"); } }}>
         <CardContent className="p-4">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-4 min-w-0">
@@ -652,14 +657,21 @@ export default function SalesRepPortal() {
   return (
     <SalesPortalLayout
       activeTab={activeTab}
-      setActiveTab={(tab) => { setActiveTab(tab); setSelectedProject(null); }}
+      setActiveTab={(tab) => { setActiveTab(tab); setSelectedProject(null); setViewingCustomerId(null); }}
       repName={repName}
       onSignOut={signOut}
       isManager={isManager}
       isRep={isRep}
     >
       <div className="p-4 md:p-6 space-y-6 max-w-5xl mx-auto w-full overflow-x-hidden">
-        {loading ? (
+        {/* In-portal customer detail view */}
+        {viewingCustomerId ? (
+          <RepCustomerDetail
+            customerId={viewingCustomerId}
+            initialTab={viewingCustomerTab}
+            onBack={() => setViewingCustomerId(null)}
+          />
+        ) : loading ? (
           <div className="space-y-4">
             <Skeleton className="h-32 w-full" />
             <Skeleton className="h-64 w-full" />
@@ -798,7 +810,7 @@ export default function SalesRepPortal() {
                               <TableCell colSpan={4} className="text-center text-muted-foreground py-8">No leads found</TableCell>
                             </TableRow>
                           ) : filteredLeads.map(lead => (
-                            <TableRow key={lead.id} className="cursor-pointer hover:bg-muted/50" onClick={() => navigate(`/customers/${lead.id}`)}>
+                            <TableRow key={lead.id} className="cursor-pointer hover:bg-muted/50" onClick={() => { setViewingCustomerId(lead.id); setViewingCustomerTab("overview"); }}>
                               <TableCell>
                                 <p className="font-semibold">{lead.first_name} {lead.last_name}</p>
                                 <p className="text-xs text-muted-foreground">{lead.address}</p>
@@ -1024,8 +1036,12 @@ export default function SalesRepPortal() {
                 projectEvents={projectEvents}
                 repNames={repNameMap}
                 assignedRepEmails={assignedRepEmails}
-                onAppointmentClick={(customerId) => navigate(`/customers/${customerId}?tab=events`)}
-                onProjectClick={(projectId) => navigate(`/projects/${projectId}`)}
+                onAppointmentClick={(customerId) => { setViewingCustomerId(customerId); setViewingCustomerTab("events"); }}
+                onProjectClick={(projectId) => {
+                  // Find the project and show its customer detail
+                  const proj = managerProjects.find(p => p.id === projectId);
+                  if (proj?.customer?.id) { setViewingCustomerId(proj.customer.id); setViewingCustomerTab("overview"); }
+                }}
               />
             )}
 

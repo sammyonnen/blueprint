@@ -1,0 +1,453 @@
+import { useState, useEffect } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  ArrowLeft, Phone, Mail, MapPin, Calendar, Clock, User, Zap
+} from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { format, parseISO } from "date-fns";
+import { ConcentricStatusRings } from "@/components/customer/ConcentricStatusRings";
+import { getInstallProgress, getInstallStatusLabel } from "@/lib/installWorkflow";
+import { getPermittingProgress, getPermittingStatusLabel } from "@/lib/permittingWorkflow";
+import { getInitialFundingStatus, getFundingStatuses } from "@/lib/fundingWorkflow";
+import {
+  getCustomerMilestoneIndex,
+  getCustomerProgress,
+  getEstimatedCompletion,
+  CUSTOMER_MILESTONES
+} from "@/lib/customerMilestones";
+
+interface RepCustomerDetailProps {
+  customerId: string;
+  initialTab?: string;
+  onBack: () => void;
+}
+
+interface CustomerData {
+  id: string;
+  first_name: string;
+  last_name: string;
+  email: string | null;
+  phone: string | null;
+  address: string;
+  city: string | null;
+  state: string | null;
+  zip: string | null;
+  lead_status: string | null;
+  is_lead: boolean | null;
+}
+
+interface ProjectData {
+  id: string;
+  install_status: string | null;
+  permitting_status: string | null;
+  funding_milestone: string | null;
+  finance_type: string | null;
+  system_size: number | null;
+  contract_value: number | null;
+  sold_date: string | null;
+  last_status_change: string | null;
+  scheduled_survey_date: string | null;
+  scheduled_install_date: string | null;
+  customer_estimated_completion: string | null;
+  panel_count: number | null;
+  panel_name: string | null;
+  inverter_name: string | null;
+  inverter_count: number | null;
+  address: string | null;
+  city: string | null;
+  state: string | null;
+}
+
+interface EventData {
+  id: string;
+  event_type: string;
+  scheduled_start: string;
+  scheduled_end: string;
+  status: string | null;
+  notes: string | null;
+  inspection_required: boolean | null;
+}
+
+interface AppointmentData {
+  id: string;
+  scheduled_at: string;
+  status: string | null;
+  assigned_rep: string | null;
+  location: string | null;
+  notes: string | null;
+  call_center_notes: string | null;
+  language: string | null;
+  lead_source: string | null;
+}
+
+export function RepCustomerDetail({ customerId, initialTab = "overview", onBack }: RepCustomerDetailProps) {
+  const [customer, setCustomer] = useState<CustomerData | null>(null);
+  const [projects, setProjects] = useState<ProjectData[]>([]);
+  const [events, setEvents] = useState<EventData[]>([]);
+  const [appointments, setAppointments] = useState<AppointmentData[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchData();
+  }, [customerId]);
+
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      const [custRes, projRes, apptRes] = await Promise.all([
+        supabase.from('customers').select('*').eq('id', customerId).maybeSingle(),
+        supabase.from('projects').select('*').eq('customer_id', customerId),
+        supabase.from('appointments').select('*').eq('customer_id', customerId).order('scheduled_at', { ascending: false }),
+      ]);
+
+      setCustomer(custRes.data);
+      setProjects(projRes.data || []);
+      setAppointments(apptRes.data || []);
+
+      // Fetch events for projects
+      const projectIds = (projRes.data || []).map(p => p.id);
+      if (projectIds.length > 0) {
+        const { data: eventsData } = await supabase
+          .from('project_events')
+          .select('*')
+          .in('project_id', projectIds)
+          .order('scheduled_start', { ascending: true });
+        setEvents(eventsData || []);
+      }
+    } catch (err) {
+      console.error('Error fetching customer data:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="space-y-4 p-4">
+        <button onClick={onBack} className="text-sm text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1">
+          <ArrowLeft className="w-4 h-4" /> Back
+        </button>
+        <div className="animate-pulse space-y-4">
+          <div className="h-8 bg-muted rounded w-48" />
+          <div className="h-64 bg-muted rounded" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!customer) {
+    return (
+      <div className="p-4">
+        <button onClick={onBack} className="text-sm text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1">
+          <ArrowLeft className="w-4 h-4" /> Back
+        </button>
+        <p className="text-muted-foreground mt-4">Customer not found.</p>
+      </div>
+    );
+  }
+
+  const project = projects[0]; // Primary project
+
+  // Compute status ring data
+  const installProgress = project ? getInstallProgress(project.install_status || '') : 0;
+  const installLabel = project ? getInstallStatusLabel(project.install_status || '') : 'N/A';
+  const permittingProgress = project ? getPermittingProgress(project.permitting_status || '') : 0;
+  const permittingLabel = project ? getPermittingStatusLabel(project.permitting_status || '') : 'N/A';
+
+  // Funding
+  let fundingProgress = 0;
+  let fundingLabel = 'N/A';
+  if (project) {
+    const track = (project.finance_type || 'lightreach').toLowerCase();
+    const fundingStatusesMap = getFundingStatuses(track as any);
+    const statusKeys = Object.keys(fundingStatusesMap);
+    const currentFunding = project.funding_milestone || getInitialFundingStatus(track as any);
+    const fundingIdx = statusKeys.indexOf(currentFunding);
+    fundingProgress = fundingIdx >= 0 ? Math.round(((fundingIdx + 1) / statusKeys.length) * 100) : 0;
+    const fundingStatusObj = fundingStatusesMap[currentFunding];
+    fundingLabel = fundingStatusObj?.label || currentFunding;
+  }
+
+  // Customer milestone for overview
+  const milestoneIdx = project ? getCustomerMilestoneIndex(project.install_status, project.permitting_status) : 0;
+  const progress = getCustomerProgress(milestoneIdx);
+  const currentMilestone = CUSTOMER_MILESTONES[milestoneIdx];
+  const estimate = project ? getEstimatedCompletion(milestoneIdx, project.last_status_change, project.scheduled_survey_date, project.scheduled_install_date, project.customer_estimated_completion) : 'TBD';
+
+  const upcomingEvents = events.filter(e => new Date(e.scheduled_start) >= new Date() && e.status !== 'Cancelled');
+  const pastEvents = events.filter(e => new Date(e.scheduled_start) < new Date() || e.status === 'Cancelled');
+
+  return (
+    <div className="space-y-4 p-4 md:p-6 max-w-5xl mx-auto">
+      <button onClick={onBack} className="text-sm text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1">
+        <ArrowLeft className="w-4 h-4" /> Back
+      </button>
+
+      {/* Header */}
+      <div>
+        <h2 className="text-xl font-bold">{customer.first_name} {customer.last_name}</h2>
+        <p className="text-muted-foreground flex items-center gap-1">
+          <MapPin className="w-3 h-3" />
+          {customer.address}{customer.city ? `, ${customer.city}` : ''}{customer.state ? `, ${customer.state}` : ''} {customer.zip || ''}
+        </p>
+        {customer.is_lead && (
+          <Badge variant="outline" className="mt-1 capitalize">{customer.lead_status || 'Lead'}</Badge>
+        )}
+      </div>
+
+      <Tabs defaultValue={initialTab} className="space-y-4">
+        <TabsList className="w-full justify-start">
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="events">Events</TabsTrigger>
+          <TabsTrigger value="contact">Contact</TabsTrigger>
+        </TabsList>
+
+        {/* OVERVIEW TAB */}
+        <TabsContent value="overview" className="space-y-4">
+          {project ? (
+            <>
+              {/* Status Rings */}
+              <Card>
+                <CardContent className="p-2">
+                  <ConcentricStatusRings
+                    installProgress={installProgress}
+                    permittingProgress={permittingProgress}
+                    fundingProgress={fundingProgress}
+                    installStatus={installLabel}
+                    permittingStatus={permittingLabel}
+                    fundingStatus={fundingLabel}
+                  />
+                </CardContent>
+              </Card>
+
+              {/* Milestone Progress */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base">Project Milestones</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-1">
+                    {CUSTOMER_MILESTONES.map((m, idx) => (
+                      <div key={m.label} className={`flex items-center gap-2 text-sm py-0.5 ${idx <= milestoneIdx ? 'text-foreground' : 'text-muted-foreground/50'}`}>
+                        <div className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${
+                          idx < milestoneIdx ? 'bg-green-500' : idx === milestoneIdx ? 'bg-sky-400 animate-pulse' : 'bg-muted'
+                        }`} />
+                        <span className="text-xs">{m.label}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-4 text-sm">
+                    <p className="text-muted-foreground">Estimated Completion</p>
+                    <p className="font-semibold">{estimate}</p>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* System Info */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Zap className="w-4 h-4 text-sky-400" /> System Details
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="text-sm space-y-2">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <p className="text-muted-foreground">System Size</p>
+                      <p className="font-semibold">{project.system_size ? `${project.system_size} kW` : '—'}</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Panel Count</p>
+                      <p className="font-semibold">{project.panel_count || '—'}</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Panels</p>
+                      <p className="font-semibold">{project.panel_name || '—'}</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Inverter</p>
+                      <p className="font-semibold">{project.inverter_name || '—'}</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Finance Type</p>
+                      <p className="font-semibold capitalize">{project.finance_type || '—'}</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Sold Date</p>
+                      <p className="font-semibold">{project.sold_date ? format(parseISO(project.sold_date), 'MMM d, yyyy') : '—'}</p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </>
+          ) : (
+            <Card>
+              <CardContent className="py-8 text-center text-muted-foreground">
+                No project found for this customer. This is a lead without an active project yet.
+              </CardContent>
+            </Card>
+          )}
+        </TabsContent>
+
+        {/* EVENTS TAB */}
+        <TabsContent value="events" className="space-y-4">
+          {/* Appointments */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2">
+                <Calendar className="w-4 h-4" /> Appointments
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {appointments.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No appointments</p>
+              ) : appointments.map(apt => (
+                <div key={apt.id} className="flex items-start gap-3 p-3 rounded-lg bg-muted/30">
+                  <div className="w-12 h-12 rounded-lg bg-primary/20 flex flex-col items-center justify-center flex-shrink-0">
+                    <span className="text-[10px] text-muted-foreground">{format(parseISO(apt.scheduled_at), 'MMM')}</span>
+                    <span className="text-lg font-bold text-primary">{format(parseISO(apt.scheduled_at), 'd')}</span>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline" className="capitalize text-xs">{apt.status || 'Scheduled'}</Badge>
+                      {apt.lead_source && <span className="text-xs text-muted-foreground">{apt.lead_source}</span>}
+                    </div>
+                    <p className="text-sm mt-1 flex items-center gap-1">
+                      <Clock className="w-3 h-3" />
+                      {(() => {
+                        const d = parseISO(apt.scheduled_at);
+                        const h = d.getUTCHours();
+                        const m = d.getUTCMinutes();
+                        if (h === 0 && m === 0) return 'Time TBD';
+                        const hour12 = h % 12 || 12;
+                        const ampm = h >= 12 ? 'PM' : 'AM';
+                        return `${hour12}:${m.toString().padStart(2, '0')} ${ampm}`;
+                      })()}
+                    </p>
+                    {apt.location && <p className="text-xs text-muted-foreground mt-0.5">{apt.location}</p>}
+                    {apt.call_center_notes && <p className="text-xs text-muted-foreground mt-1 italic">Notes: {apt.call_center_notes}</p>}
+                    {apt.assigned_rep && <p className="text-xs text-muted-foreground mt-0.5">Rep: {apt.assigned_rep}</p>}
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+
+          {/* Project Events */}
+          {events.length > 0 && (
+            <>
+              {upcomingEvents.length > 0 && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base">Upcoming Events</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    {upcomingEvents.map(ev => (
+                      <div key={ev.id} className="flex items-start gap-3 p-3 rounded-lg bg-muted/30">
+                        <div className="w-12 h-12 rounded-lg bg-sky-500/20 flex flex-col items-center justify-center flex-shrink-0">
+                          <span className="text-[10px] text-muted-foreground">{format(parseISO(ev.scheduled_start), 'MMM')}</span>
+                          <span className="text-lg font-bold text-sky-400">{format(parseISO(ev.scheduled_start), 'd')}</span>
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-semibold text-sm capitalize">{ev.event_type.replace(/_/g, ' ')}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {format(parseISO(ev.scheduled_start), 'h:mm a')} – {format(parseISO(ev.scheduled_end), 'h:mm a')}
+                          </p>
+                          <Badge variant="outline" className="text-xs mt-1">{ev.status || 'Scheduled'}</Badge>
+                          {ev.notes && <p className="text-xs text-muted-foreground mt-1">{ev.notes}</p>}
+                        </div>
+                      </div>
+                    ))}
+                  </CardContent>
+                </Card>
+              )}
+
+              {pastEvents.length > 0 && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base text-muted-foreground">Past Events</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    {pastEvents.map(ev => (
+                      <div key={ev.id} className="flex items-start gap-3 p-3 rounded-lg bg-muted/20 opacity-60">
+                        <div className="w-12 h-12 rounded-lg bg-muted flex flex-col items-center justify-center flex-shrink-0">
+                          <span className="text-[10px] text-muted-foreground">{format(parseISO(ev.scheduled_start), 'MMM')}</span>
+                          <span className="text-lg font-bold">{format(parseISO(ev.scheduled_start), 'd')}</span>
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-semibold text-sm capitalize">{ev.event_type.replace(/_/g, ' ')}</p>
+                          <Badge variant="outline" className="text-xs mt-1">{ev.status || 'Completed'}</Badge>
+                        </div>
+                      </div>
+                    ))}
+                  </CardContent>
+                </Card>
+              )}
+            </>
+          )}
+
+          {events.length === 0 && appointments.length === 0 && (
+            <Card>
+              <CardContent className="py-8 text-center text-muted-foreground">
+                No events or appointments found.
+              </CardContent>
+            </Card>
+          )}
+        </TabsContent>
+
+        {/* CONTACT TAB */}
+        <TabsContent value="contact" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2">
+                <User className="w-4 h-4" /> Contact Information
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-3">
+                {customer.phone && (
+                  <a href={`tel:${customer.phone}`} className="flex items-center gap-3 p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors">
+                    <div className="w-10 h-10 rounded-full bg-green-500/20 flex items-center justify-center">
+                      <Phone className="w-5 h-5 text-green-400" />
+                    </div>
+                    <div>
+                      <p className="text-sm text-muted-foreground">Phone</p>
+                      <p className="font-semibold">{customer.phone}</p>
+                    </div>
+                  </a>
+                )}
+                {customer.email && (
+                  <a href={`mailto:${customer.email}`} className="flex items-center gap-3 p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors">
+                    <div className="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center">
+                      <Mail className="w-5 h-5 text-blue-400" />
+                    </div>
+                    <div>
+                      <p className="text-sm text-muted-foreground">Email</p>
+                      <p className="font-semibold">{customer.email}</p>
+                    </div>
+                  </a>
+                )}
+                <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/30">
+                  <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center">
+                    <MapPin className="w-5 h-5 text-primary" />
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">Address</p>
+                    <p className="font-semibold">{customer.address}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {[customer.city, customer.state, customer.zip].filter(Boolean).join(', ')}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
