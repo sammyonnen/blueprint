@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -274,6 +274,8 @@ function StatusDonut({ progress, color, label }: { progress: number; color: stri
 export default function CustomerRecord() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const initialTab = searchParams.get("tab") || "overview";
   const { user, isAdmin, roles } = useAuth();
   const { toast } = useToast();
 
@@ -976,7 +978,7 @@ export default function CustomerRecord() {
             )}
 
             {/* Tabs: Overview, Events, Calls, History */}
-            <Tabs defaultValue="overview" className="space-y-4">
+            <Tabs defaultValue={initialTab} className="space-y-4">
               <TabsList>
                 <TabsTrigger value="overview">Overview</TabsTrigger>
                 <TabsTrigger value="events">Events</TabsTrigger>
