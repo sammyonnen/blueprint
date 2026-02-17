@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Calendar, Clock, MapPin } from "lucide-react";
-import { format, parseISO, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, isSameMonth, addMonths, subMonths, getDay } from "date-fns";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Calendar, ChevronLeft, ChevronRight, Clock, MapPin } from "lucide-react";
+import { format, parseISO, isSameDay, addDays, subDays } from "date-fns";
 
 interface ManagerCalendarProps {
   appointments: any[];
@@ -15,6 +15,17 @@ interface ManagerCalendarProps {
   onProjectClick?: (projectId: string) => void;
 }
 
+const HOURS = Array.from({ length: 13 }, (_, i) => i + 7); // 7 AM – 7 PM
+
+function getInitials(name: string) {
+  return name
+    .split(" ")
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2);
+}
+
 export function ManagerCalendar({
   appointments,
   projectEvents,
@@ -23,191 +34,172 @@ export function ManagerCalendar({
   onAppointmentClick,
   onProjectClick,
 }: ManagerCalendarProps) {
-  const [currentMonth, setCurrentMonth] = useState(new Date());
-  const [enabledReps, setEnabledReps] = useState<Set<string>>(new Set(assignedRepEmails));
+  const [currentDay, setCurrentDay] = useState(new Date());
 
-  const toggleRep = (email: string) => {
-    setEnabledReps(prev => {
-      const next = new Set(prev);
-      if (next.has(email)) next.delete(email);
-      else next.add(email);
-      return next;
+  const goToday = () => setCurrentDay(new Date());
+
+  // Build rep list with names
+  const reps = useMemo(() => {
+    return assignedRepEmails.map((email) => ({
+      email,
+      name: repNames.get(email) || email,
+    }));
+  }, [assignedRepEmails, repNames]);
+
+  // Filter appointments for current day, grouped by rep
+  const dayAppointments = useMemo(() => {
+    return appointments.filter((a) => {
+      try {
+        return isSameDay(parseISO(a.scheduled_at), currentDay);
+      } catch {
+        return false;
+      }
+    });
+  }, [appointments, currentDay]);
+
+  // Filter project events for current day
+  const dayEvents = useMemo(() => {
+    return projectEvents.filter((e) => {
+      try {
+        return isSameDay(parseISO(e.scheduled_start), currentDay);
+      } catch {
+        return false;
+      }
+    });
+  }, [projectEvents, currentDay]);
+
+  // Map appointments to rep columns
+  const getRepAppointments = (repEmail: string) => {
+    const repName = repNames.get(repEmail)?.toLowerCase()?.trim() || "";
+    return dayAppointments.filter((a) => {
+      const assignedRep = a.assigned_rep?.toLowerCase()?.trim() || "";
+      return assignedRep === repName || assignedRep === repEmail.toLowerCase();
     });
   };
 
-  const monthStart = startOfMonth(currentMonth);
-  const monthEnd = endOfMonth(currentMonth);
-  const days = eachDayOfInterval({ start: monthStart, end: monthEnd });
-
-  // Pad start of month
-  const startPad = getDay(monthStart); // 0=Sun
-
-  // Filter appointments by enabled reps
-  const filteredAppointments = useMemo(() => {
-    return appointments.filter(a => {
-      const rep = a.assigned_rep?.toLowerCase()?.trim() || '';
-      return Array.from(enabledReps).some(email => {
-        const name = repNames.get(email)?.toLowerCase()?.trim() || '';
-        return rep === name || rep === email.toLowerCase();
-      });
-    });
-  }, [appointments, enabledReps, repNames]);
-
-  // Get events for a specific day
-  const getEventsForDay = (day: Date) => {
-    const dayAppts = filteredAppointments.filter(a => isSameDay(parseISO(a.scheduled_at), day));
-    const dayEvents = projectEvents.filter(e => isSameDay(parseISO(e.scheduled_start), day));
-    return { appointments: dayAppts, events: dayEvents };
+  // Parse hour from scheduled_at (UTC)
+  const getEventHour = (dateStr: string): number => {
+    const d = parseISO(dateStr);
+    return d.getUTCHours();
   };
-
-  // Selected day for detail view
-  const [selectedDay, setSelectedDay] = useState<Date | null>(null);
-  const selectedDayData = selectedDay ? getEventsForDay(selectedDay) : null;
 
   const formatUTCTime = (dateStr: string) => {
     const d = parseISO(dateStr);
     const h = d.getUTCHours();
     const m = d.getUTCMinutes();
-    if (h === 0 && m === 0) return 'TBD';
+    if (h === 0 && m === 0) return "TBD";
     const hour12 = h % 12 || 12;
-    const ampm = h >= 12 ? 'PM' : 'AM';
-    return `${hour12}:${m.toString().padStart(2, '0')} ${ampm}`;
+    const ampm = h >= 12 ? "PM" : "AM";
+    return `${hour12}:${m.toString().padStart(2, "0")} ${ampm}`;
   };
+
+  const isToday = isSameDay(currentDay, new Date());
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3">
+      {/* Header bar */}
+      <div className="flex items-center gap-3 flex-wrap">
         <Calendar className="w-5 h-5 text-primary" />
         <h2 className="text-xl font-bold">Team Calendar</h2>
+        <div className="flex items-center gap-1 ml-auto">
+          <Button variant="outline" size="sm" onClick={goToday} className={isToday ? "bg-primary/10" : ""}>
+            Today
+          </Button>
+          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setCurrentDay(subDays(currentDay, 1))}>
+            <ChevronLeft className="w-4 h-4" />
+          </Button>
+          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setCurrentDay(addDays(currentDay, 1))}>
+            <ChevronRight className="w-4 h-4" />
+          </Button>
+          <span className="text-sm font-semibold min-w-[160px] text-center">
+            {format(currentDay, "EEEE, MMMM d, yyyy")}
+          </span>
+        </div>
       </div>
 
-      {/* Rep filters */}
-      <Card>
-        <CardContent className="p-3">
-          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Filter by Rep</p>
-          <div className="flex flex-wrap gap-3">
-            {assignedRepEmails.map(email => (
-              <label key={email} className="flex items-center gap-2 text-sm cursor-pointer">
-                <Checkbox
-                  checked={enabledReps.has(email)}
-                  onCheckedChange={() => toggleRep(email)}
-                />
-                <span>{repNames.get(email) || email}</span>
-              </label>
+      {/* Schedule grid */}
+      <Card className="overflow-hidden">
+        <CardContent className="p-0 overflow-x-auto">
+          <div
+            className="grid min-w-[600px]"
+            style={{ gridTemplateColumns: `60px repeat(${reps.length || 1}, minmax(150px, 1fr))` }}
+          >
+            {/* Header row: empty corner + rep columns */}
+            <div className="sticky top-0 bg-background border-b border-border z-10" />
+            {reps.map((rep) => (
+              <div
+                key={rep.email}
+                className="sticky top-0 bg-background border-b border-l border-border z-10 p-3 flex items-center gap-2"
+              >
+                <Avatar className="h-8 w-8">
+                  <AvatarFallback className="text-xs bg-primary/10 text-primary font-semibold">
+                    {getInitials(rep.name)}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold truncate">{rep.name}</p>
+                </div>
+              </div>
             ))}
-            {assignedRepEmails.length === 0 && (
-              <p className="text-sm text-muted-foreground">No reps assigned</p>
+            {reps.length === 0 && (
+              <div className="sticky top-0 bg-background border-b border-l border-border z-10 p-3 text-sm text-muted-foreground">
+                No reps assigned
+              </div>
             )}
-          </div>
-        </CardContent>
-      </Card>
 
-      {/* Calendar */}
-      <Card>
-        <CardHeader className="pb-2">
-          <div className="flex items-center justify-between">
-            <Button variant="ghost" size="sm" onClick={() => setCurrentMonth(subMonths(currentMonth, 1))}>←</Button>
-            <CardTitle className="text-base">{format(currentMonth, 'MMMM yyyy')}</CardTitle>
-            <Button variant="ghost" size="sm" onClick={() => setCurrentMonth(addMonths(currentMonth, 1))}>→</Button>
-          </div>
-        </CardHeader>
-        <CardContent className="p-2">
-          <div className="grid grid-cols-7 gap-px">
-            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => (
-              <div key={d} className="text-center text-xs font-semibold text-muted-foreground py-2">{d}</div>
-            ))}
-            {/* Pad start */}
-            {Array.from({ length: startPad }).map((_, i) => (
-              <div key={`pad-${i}`} className="min-h-[60px]" />
-            ))}
-            {days.map(day => {
-              const { appointments: dayAppts, events: dayEvents } = getEventsForDay(day);
-              const hasEvents = dayAppts.length > 0 || dayEvents.length > 0;
-              const isSelected = selectedDay && isSameDay(day, selectedDay);
-              const isToday = isSameDay(day, new Date());
-
-              return (
+            {/* Hour rows */}
+            {HOURS.map((hour) => (
+              <>
+                {/* Time label */}
                 <div
-                  key={day.toISOString()}
-                  className={`min-h-[60px] p-1 border border-border/50 rounded cursor-pointer transition-colors
-                    ${isSelected ? 'bg-primary/10 border-primary' : 'hover:bg-muted/50'}
-                    ${isToday ? 'ring-1 ring-primary/50' : ''}
-                  `}
-                  onClick={() => setSelectedDay(day)}
+                  key={`time-${hour}`}
+                  className="border-b border-border px-2 py-3 text-xs font-medium text-muted-foreground text-right pr-3"
+                  style={{ minHeight: 72 }}
                 >
-                  <div className="text-xs font-medium text-right">{format(day, 'd')}</div>
-                  {hasEvents && (
-                    <div className="flex flex-wrap gap-0.5 mt-0.5">
-                      {dayAppts.length > 0 && (
-                        <div className="w-2 h-2 rounded-full bg-sky-400" title={`${dayAppts.length} appointment(s)`} />
-                      )}
-                      {dayEvents.length > 0 && (
-                        <div className="w-2 h-2 rounded-full bg-green-500" title={`${dayEvents.length} event(s)`} />
-                      )}
-                    </div>
-                  )}
+                  {hour <= 12 ? hour : hour - 12}:00 {hour < 12 ? "AM" : "PM"}
                 </div>
-              );
-            })}
+
+                {/* Rep cells */}
+                {(reps.length === 0 ? [{ email: "__none", name: "" }] : reps).map((rep) => {
+                  const repAppts = rep.email === "__none" ? [] : getRepAppointments(rep.email);
+                  const cellAppts = repAppts.filter((a) => getEventHour(a.scheduled_at) === hour);
+
+                  return (
+                    <div
+                      key={`${rep.email}-${hour}`}
+                      className="border-b border-l border-border relative"
+                      style={{ minHeight: 72 }}
+                    >
+                      {cellAppts.map((a: any) => (
+                        <div
+                          key={a.id}
+                          className="absolute inset-x-1 top-1 bottom-1 rounded-md bg-sky-100 dark:bg-sky-900/30 border-l-4 border-sky-500 p-2 cursor-pointer hover:bg-sky-200 dark:hover:bg-sky-900/50 transition-colors overflow-hidden"
+                          onClick={() => a.customer_id && onAppointmentClick?.(a.customer_id)}
+                        >
+                          <p className="text-xs font-bold truncate">
+                            {a.customer?.first_name} {a.customer?.last_name}
+                          </p>
+                          <p className="text-[10px] text-muted-foreground flex items-center gap-0.5 mt-0.5">
+                            <Clock className="w-2.5 h-2.5" /> {formatUTCTime(a.scheduled_at)}
+                          </p>
+                          {a.location && (
+                            <p className="text-[10px] text-muted-foreground flex items-center gap-0.5 truncate">
+                              <MapPin className="w-2.5 h-2.5" /> {a.location}
+                            </p>
+                          )}
+                          <Badge variant="secondary" className="text-[9px] mt-0.5 px-1 py-0">
+                            {a.status || "Scheduled"}
+                          </Badge>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })}
+              </>
+            ))}
           </div>
         </CardContent>
       </Card>
-
-      {/* Selected Day Detail */}
-      {selectedDay && selectedDayData && (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">{format(selectedDay, 'EEEE, MMMM d, yyyy')}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {selectedDayData.appointments.length === 0 && selectedDayData.events.length === 0 && (
-              <p className="text-sm text-muted-foreground py-4 text-center">No events on this day</p>
-            )}
-            {selectedDayData.appointments.map((a: any) => (
-              <div
-                key={a.id}
-                className="p-3 rounded-lg border border-sky-500/30 bg-sky-500/5 cursor-pointer hover:bg-sky-500/10 transition-colors"
-                onClick={() => a.customer_id && onAppointmentClick?.(a.customer_id)}
-              >
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="font-semibold text-sm">
-                      {a.customer?.first_name} {a.customer?.last_name}
-                    </p>
-                    <p className="text-xs text-muted-foreground flex items-center gap-1">
-                      <Clock className="w-3 h-3" /> {formatUTCTime(a.scheduled_at)}
-                    </p>
-                    {a.location && (
-                      <p className="text-xs text-muted-foreground flex items-center gap-1">
-                        <MapPin className="w-3 h-3" /> {a.location}
-                      </p>
-                    )}
-                  </div>
-                  <div className="text-right">
-                    <Badge variant="outline" className="text-xs">{a.assigned_rep || '—'}</Badge>
-                    <Badge variant="secondary" className="text-xs ml-1">{a.status || 'Scheduled'}</Badge>
-                  </div>
-                </div>
-              </div>
-            ))}
-            {selectedDayData.events.map((e: any) => (
-              <div
-                key={e.id}
-                className="p-3 rounded-lg border border-green-500/30 bg-green-500/5 cursor-pointer hover:bg-green-500/10 transition-colors"
-                onClick={() => onProjectClick?.(e.project_id)}
-              >
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="font-semibold text-sm">{e.event_type}</p>
-                    <p className="text-xs text-muted-foreground">{e.notes || 'Project event'}</p>
-                  </div>
-                  <Badge variant="outline" className="text-xs">{e.status || 'Scheduled'}</Badge>
-                </div>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      )}
     </div>
   );
 }
