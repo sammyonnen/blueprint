@@ -39,7 +39,7 @@ const repNavItems = [
 const managerNavItems = [
   { id: "manager-dashboard", label: "Team Dashboard", icon: BarChart3 },
   { id: "manager-calendar", label: "Team Calendar", icon: Calendar },
-  { id: "manager-reassign", label: "Reassign", icon: UserCog },
+  { id: "manager-reassign", label: "Assign Appointments", icon: UserCog },
 ];
 
 export function SalesPortalLayout({ 
