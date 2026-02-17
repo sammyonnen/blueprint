@@ -130,6 +130,13 @@ interface SubcontractorCompany {
   is_active: boolean;
 }
 
+interface ManagerAssignment {
+  id: string;
+  rep_email: string;
+  manager_email: string;
+  active: boolean;
+}
+
 export default function Admin() {
   const { toast } = useToast();
   const { user } = useAuth();
@@ -139,6 +146,8 @@ export default function Admin() {
   const [leadSources, setLeadSources] = useState<LeadSource[]>([]);
   const [rolePermissions, setRolePermissions] = useState<RolePermission[]>([]);
   const [subcontractorCompanies, setSubcontractorCompanies] = useState<SubcontractorCompany[]>([]);
+  const [managerAssignments, setManagerAssignments] = useState<ManagerAssignment[]>([]);
+  const [selectedManagerEmail, setSelectedManagerEmail] = useState<string>("");
   const [loading, setLoading] = useState(true);
   
   // Edit user roles dialog
@@ -251,6 +260,16 @@ export default function Admin() {
       if (!subcontractorsError && subcontractorsData) {
         setSubcontractorCompanies(subcontractorsData);
       }
+
+      // Fetch manager assignments
+      const { data: assignmentsData, error: assignmentsError } = await supabase
+        .from('rep_manager_assignments')
+        .select('*')
+        .eq('active', true);
+
+      if (!assignmentsError && assignmentsData) {
+        setManagerAssignments(assignmentsData);
+      }
     } catch (error) {
       console.error('Error fetching data:', error);
       toast({ title: "Error loading data", variant: "destructive" });
@@ -272,10 +291,22 @@ export default function Admin() {
     u.email.toLowerCase().includes(userSearchTerm.toLowerCase())
   );
 
+  // Get managers (users with sales_rep_manager role)
+  const managerUsers = users.filter(u => u.roles.includes('sales_rep_manager'));
+
+  const getManagerForUser = (userEmail: string) => {
+    const assignment = managerAssignments.find(a => a.rep_email.toLowerCase() === userEmail.toLowerCase());
+    if (!assignment) return null;
+    const manager = users.find(u => u.email.toLowerCase() === assignment.manager_email.toLowerCase());
+    return manager ? `${manager.first_name || ''} ${manager.last_name || ''}`.trim() || assignment.manager_email : assignment.manager_email;
+  };
+
   const openEditRoles = (user: UserWithRoles) => {
     setSelectedUser(user);
     setSelectedRoles([...user.roles]);
     setSelectedSubcontractorCompanyId(user.subcontractor_company_id);
+    const assignment = managerAssignments.find(a => a.rep_email.toLowerCase() === user.email.toLowerCase());
+    setSelectedManagerEmail(assignment?.manager_email || "");
     setEditRolesOpen(true);
   };
 
@@ -330,10 +361,31 @@ export default function Admin() {
           .eq('id', selectedUser.id);
       }
 
+      // Handle manager assignment for sales_rep users
+      if (selectedRoles.includes('sales_rep')) {
+        // Delete existing assignment
+        await supabase
+          .from('rep_manager_assignments')
+          .delete()
+          .eq('rep_email', selectedUser.email);
+
+        // Insert new assignment if a manager is selected
+        if (selectedManagerEmail) {
+          await supabase
+            .from('rep_manager_assignments')
+            .insert({
+              rep_email: selectedUser.email,
+              manager_email: selectedManagerEmail,
+              active: true,
+            });
+        }
+      }
+
       toast({ title: "User updated successfully" });
       setEditRolesOpen(false);
       setSelectedUser(null);
       setSelectedSubcontractorCompanyId(null);
+      setSelectedManagerEmail("");
       fetchData();
     } catch (error) {
       console.error('Error updating roles:', error);
@@ -835,6 +887,7 @@ export default function Admin() {
                             <TableHead className="hidden md:table-cell">Email</TableHead>
                             <TableHead>Roles</TableHead>
                             <TableHead className="hidden lg:table-cell">Company</TableHead>
+                            <TableHead className="hidden lg:table-cell">Manager</TableHead>
                             <TableHead>Status</TableHead>
                             <TableHead className="hidden xl:table-cell">Created</TableHead>
                             <TableHead className="text-right">Actions</TableHead>
@@ -887,6 +940,17 @@ export default function Admin() {
                                     <span className="text-muted-foreground text-xs">—</span>
                                   )}
                                 </TableCell>
+                                <TableCell className="hidden lg:table-cell">
+                                  {user.roles.includes('sales_rep') ? (
+                                    getManagerForUser(user.email) ? (
+                                      <span className="text-sm">{getManagerForUser(user.email)}</span>
+                                    ) : (
+                                      <span className="text-xs text-muted-foreground">Unassigned</span>
+                                    )
+                                  ) : (
+                                    <span className="text-muted-foreground text-xs">—</span>
+                                  )}
+                                </TableCell>
                                 <TableCell>
                                   <Badge variant={user.is_active ? "default" : "secondary"} className={user.is_active ? "bg-green-600/20 text-green-400 border-green-600/30" : ""}>
                                     {user.is_active ? "Active" : "Inactive"}
@@ -916,7 +980,7 @@ export default function Admin() {
                           })}
                           {filteredStaffUsers.length === 0 && (
                             <TableRow>
-                              <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
+                              <TableCell colSpan={8} className="text-center text-muted-foreground py-8">
                                 No staff users found
                               </TableCell>
                             </TableRow>
@@ -1307,6 +1371,28 @@ export default function Admin() {
                 </select>
                 <p className="text-xs text-muted-foreground">
                   Link this user to a subcontractor company to grant portal access.
+                </p>
+              </div>
+            )}
+
+            {/* Manager assignment - only show when sales_rep role is selected */}
+            {selectedRoles.includes('sales_rep') && (
+              <div className="space-y-2 p-4 rounded-lg border border-amber-600/30 bg-amber-600/5">
+                <Label>Assigned Manager</Label>
+                <select
+                  value={selectedManagerEmail}
+                  onChange={(e) => setSelectedManagerEmail(e.target.value)}
+                  className="w-full h-10 px-3 rounded-md border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                >
+                  <option value="">No manager assigned</option>
+                  {managerUsers.map((mgr) => (
+                    <option key={mgr.id} value={mgr.email}>
+                      {mgr.first_name} {mgr.last_name} ({mgr.email})
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-muted-foreground">
+                  Assign a Sales Rep Manager to oversee this representative.
                 </p>
               </div>
             )}
