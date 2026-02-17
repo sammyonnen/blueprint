@@ -26,9 +26,20 @@ const COLUMN_MAPPING = {
 
 // ── Extraction helpers ──────────────────────────────────────────────
 
+/** Monday sometimes sends value/previousValue as a JSON string instead of object */
+function parseVal(raw: unknown): Record<string, unknown> | null {
+  if (!raw) return null;
+  if (typeof raw === "object" && raw !== null) return raw as Record<string, unknown>;
+  if (typeof raw === "string") {
+    try { const parsed = JSON.parse(raw); return typeof parsed === "object" ? parsed : null; }
+    catch { return null; }
+  }
+  return null;
+}
+
 function extractColumnText(event: Record<string, unknown>, columnId: string): string | null {
   if (event.columnId !== columnId) return null;
-  const value = event.value as Record<string, unknown> | undefined;
+  const value = parseVal(event.value);
   if (!value) return null;
 
   if (typeof value.value === "string") return value.value;
@@ -37,13 +48,15 @@ function extractColumnText(event: Record<string, unknown>, columnId: string): st
   if (typeof value.phone === "string") return value.phone;
   // long_text columns: { text: "..." }
   if (typeof value.text === "string") return value.text;
+  // plain text columns may just have value as string
+  if (typeof value === "string") return value;
 
   return null;
 }
 
 function extractDropdownValue(event: Record<string, unknown>, columnId: string): string | null {
   if (event.columnId !== columnId) return null;
-  const value = event.value as Record<string, unknown> | undefined;
+  const value = parseVal(event.value);
   if (!value) return null;
 
   if (Array.isArray(value.chosenValues) && value.chosenValues.length > 0) {
@@ -51,24 +64,25 @@ function extractDropdownValue(event: Record<string, unknown>, columnId: string):
     return (first?.name as string) || null;
   }
 
-  const label = value.label as Record<string, unknown> | undefined;
+  const label = parseVal(value.label);
   if (label && typeof label.text === "string") return label.text;
 
   if (typeof value.value === "string") return value.value;
+  if (typeof value.text === "string") return value.text;
   return null;
 }
 
 function extractStatus(event: Record<string, unknown>): string | null {
   if (event.columnId !== COLUMN_MAPPING.STATUS) return null;
-  const value = event.value as Record<string, unknown> | undefined;
-  const label = value?.label as Record<string, unknown> | undefined;
-  return (label?.text as string) || null;
+  const value = parseVal(event.value);
+  const label = parseVal(value?.label);
+  return (label?.text as string) || (typeof value?.value === "string" ? value.value : null) || null;
 }
 
 function extractPreviousStatus(event: Record<string, unknown>): string | null {
   if (event.columnId !== COLUMN_MAPPING.STATUS) return null;
-  const prev = event.previousValue as Record<string, unknown> | undefined;
-  const label = prev?.label as Record<string, unknown> | undefined;
+  const prev = parseVal(event.previousValue);
+  const label = parseVal(prev?.label);
   return (label?.text as string) || null;
 }
 
@@ -291,37 +305,17 @@ Deno.serve(async (req) => {
       }
     } else if (customerId) {
       // Enrich existing customer with any new contact info from this webhook
-      const updates: Record<string, unknown> = {};
-      if (newPhone) updates.phone = newPhone;
-      if (newEmail) updates.email = newEmail;
+      const enrichUpdates: Record<string, unknown> = {};
+      if (newPhone) enrichUpdates.phone = newPhone;
+      if (newEmail) enrichUpdates.email = newEmail;
       if (newLocation) {
-        updates.address = newLocation;
-        if (newCity) updates.city = newCity;
-        if (newState) updates.state = newState;
-        if (newZip) updates.zip = newZip;
+        enrichUpdates.address = newLocation;
+        if (newCity) enrichUpdates.city = newCity;
+        if (newState) enrichUpdates.state = newState;
+        if (newZip) enrichUpdates.zip = newZip;
       }
-      if (Object.keys(updates).length > 0) {
-        // Only overwrite address if it was TBD
-        const { data: existingCustomer } = await supabase
-          .from("customers")
-          .select("address, phone, email")
-          .eq("id", customerId)
-          .single();
-        
-        if (existingCustomer) {
-          const finalUpdates: Record<string, unknown> = {};
-          if (newPhone && !existingCustomer.phone) finalUpdates.phone = newPhone;
-          if (newEmail && !existingCustomer.email) finalUpdates.email = newEmail;
-          if (newLocation && (!existingCustomer.address || existingCustomer.address === "TBD")) {
-            finalUpdates.address = newLocation;
-            if (newCity) finalUpdates.city = newCity;
-            if (newState) finalUpdates.state = newState;
-            if (newZip) finalUpdates.zip = newZip;
-          }
-          if (Object.keys(finalUpdates).length > 0) {
-            await supabase.from("customers").update(finalUpdates).eq("id", customerId);
-          }
-        }
+      if (Object.keys(enrichUpdates).length > 0) {
+        await supabase.from("customers").update(enrichUpdates).eq("id", customerId);
       }
     }
 
