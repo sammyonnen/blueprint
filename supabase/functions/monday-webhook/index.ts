@@ -195,9 +195,27 @@ Deno.serve(async (req) => {
     const newRepNotes = extractColumnText(event, COLUMN_MAPPING.REP_NOTES);
     const newLeadSource = extractDropdownValue(event, COLUMN_MAPPING.LEAD_SOURCE);
 
+    // ── Match assigned rep name to existing sales_reps record ──
+    let matchedAssignedRep = newAssignedRep;
+    if (newAssignedRep) {
+      const { data: matchedRep } = await supabase
+        .from("sales_reps")
+        .select("name")
+        .ilike("name", newAssignedRep.trim())
+        .maybeSingle();
+
+      if (matchedRep) {
+        matchedAssignedRep = matchedRep.name; // Use exact casing from DB
+        console.log(`Matched rep "${newAssignedRep}" to "${matchedRep.name}"`);
+      } else {
+        matchedAssignedRep = "Unassigned";
+        console.log(`No matching rep found for "${newAssignedRep}", setting to Unassigned`);
+      }
+    }
+
     console.log("Extracted updates:", {
       columnId,
-      newStatus, previousStatus, newAssignedRep, newLanguage,
+      newStatus, previousStatus, newAssignedRep, matchedAssignedRep, newLanguage,
       newAppointmentDate, newAppointmentTime,
       newAddress, newCity, newState, newZip, newPhone, newEmail,
       newCallCenterNotes, newDateSubmitted, newRepNotes, newLeadSource,
@@ -333,7 +351,7 @@ Deno.serve(async (req) => {
     if (newStatus !== null) mondayChanges.status = newStatus;
     if (newAppointmentDate !== null) mondayChanges.appointment_date = newAppointmentDate;
     if (newAppointmentTime !== null) mondayChanges.appointment_time = newAppointmentTime;
-    if (newAssignedRep !== null) mondayChanges.assigned_rep = newAssignedRep;
+    if (matchedAssignedRep !== null) mondayChanges.assigned_rep = matchedAssignedRep;
     if (newLocation !== null) mondayChanges.location = newLocation;
     if (newCallCenterNotes !== null) mondayChanges.call_center_notes = newCallCenterNotes;
     if (newRepNotes !== null) mondayChanges.rep_notes = newRepNotes;
@@ -345,7 +363,7 @@ Deno.serve(async (req) => {
     const apptChanges: Record<string, unknown> = {};
     if (newStatus !== null) apptChanges.status = newStatus;
     if (newScheduledAt !== null) apptChanges.scheduled_at = newScheduledAt;
-    if (newAssignedRep !== null) apptChanges.assigned_rep = newAssignedRep;
+    if (matchedAssignedRep !== null) apptChanges.assigned_rep = matchedAssignedRep;
     if (newLocation !== null) apptChanges.location = newLocation;
     if (newCallCenterNotes !== null) apptChanges.call_center_notes = newCallCenterNotes;
     if (newRepNotes !== null) apptChanges.rep_notes = newRepNotes;
@@ -378,7 +396,7 @@ Deno.serve(async (req) => {
         ...nonNullFields({
           appointment_date: newAppointmentDate,
           appointment_time: newAppointmentTime,
-          assigned_rep: newAssignedRep,
+          assigned_rep: matchedAssignedRep,
           location: newLocation,
           call_center_notes: newCallCenterNotes,
           rep_notes: newRepNotes,
@@ -412,7 +430,7 @@ Deno.serve(async (req) => {
         type: "consultation",
         raw_monday: body,
         ...nonNullFields({
-          assigned_rep: newAssignedRep,
+          assigned_rep: matchedAssignedRep,
           location: newLocation,
           call_center_notes: newCallCenterNotes,
           rep_notes: newRepNotes,

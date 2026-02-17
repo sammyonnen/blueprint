@@ -166,16 +166,27 @@ export default function SalesRepPortal() {
     return map;
   }, [salesReps]);
 
-  // Manager: filtered appointments for team
+  // Manager: filtered appointments for team (includes manager's own + unassigned + reps)
   const teamAppointments = useMemo(() => {
+    const managerNameLower = repName.toLowerCase().trim();
+    const managerEmailLower = repEmail.toLowerCase().trim();
+    
     return allAppointments.filter(a => {
       const rep = a.assigned_rep?.toLowerCase()?.trim() || '';
+      
+      // Include unassigned
+      if (!rep || rep === 'unassigned') return true;
+      
+      // Include manager's own
+      if (rep === managerNameLower || rep === managerEmailLower) return true;
+      
+      // Include reps under this manager
       return assignedRepEmails.some(email => {
         const name = repNameMap.get(email)?.toLowerCase()?.trim() || '';
         return rep === name || rep === email;
       });
     });
-  }, [allAppointments, assignedRepEmails, repNameMap]);
+  }, [allAppointments, assignedRepEmails, repNameMap, repName, repEmail]);
 
   useEffect(() => {
     if (!authLoading && repEmail) {
@@ -1022,9 +1033,12 @@ export default function SalesRepPortal() {
             {activeTab === "manager-reassign" && isManager && (
               <ManagerReassign
                 appointments={teamAppointments}
+                allAppointments={allAppointments}
                 repNames={repNameMap}
                 assignedRepEmails={assignedRepEmails}
                 userId={user?.id || ''}
+                managerEmail={repEmail}
+                managerName={repName}
                 onRefresh={fetchAllData}
               />
             )}
