@@ -600,7 +600,7 @@ export default function SalesRepPortal() {
   const renderAppointmentCard = (apt: RepAppointment) => {
     if (!apt.customer) return null;
     return (
-      <Card key={apt.id}>
+      <Card key={apt.id} className="cursor-pointer hover:border-primary/50 transition-colors" onClick={() => apt.customer && navigate(`/customers/${apt.customer.id}?tab=events`)}>
         <CardContent className="p-4">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-4 min-w-0">
@@ -798,7 +798,7 @@ export default function SalesRepPortal() {
                               <TableCell colSpan={4} className="text-center text-muted-foreground py-8">No leads found</TableCell>
                             </TableRow>
                           ) : filteredLeads.map(lead => (
-                            <TableRow key={lead.id}>
+                            <TableRow key={lead.id} className="cursor-pointer hover:bg-muted/50" onClick={() => navigate(`/customers/${lead.id}`)}>
                               <TableCell>
                                 <p className="font-semibold">{lead.first_name} {lead.last_name}</p>
                                 <p className="text-xs text-muted-foreground">{lead.address}</p>
