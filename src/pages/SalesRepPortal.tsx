@@ -1024,7 +1024,7 @@ export default function SalesRepPortal() {
                 projectEvents={projectEvents}
                 repNames={repNameMap}
                 assignedRepEmails={assignedRepEmails}
-                onAppointmentClick={(customerId) => navigate(`/customers/${customerId}`)}
+                onAppointmentClick={(customerId) => navigate(`/customers/${customerId}?tab=events`)}
                 onProjectClick={(projectId) => navigate(`/projects/${projectId}`)}
               />
             )}

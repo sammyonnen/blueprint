@@ -218,6 +218,7 @@ export type Database = {
           created_at: string | null
           customer_id: string
           duration: number | null
+          end_time: string | null
           id: string
           language: string | null
           lead_source: string | null
@@ -238,6 +239,7 @@ export type Database = {
           created_at?: string | null
           customer_id: string
           duration?: number | null
+          end_time?: string | null
           id?: string
           language?: string | null
           lead_source?: string | null
@@ -258,6 +260,7 @@ export type Database = {
           created_at?: string | null
           customer_id?: string
           duration?: number | null
+          end_time?: string | null
           id?: string
           language?: string | null
           lead_source?: string | null
