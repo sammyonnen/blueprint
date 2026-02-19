@@ -412,6 +412,59 @@ export default function Permitting() {
           </p>
         </div>
 
+        {/* Priority Cards */}
+        {(() => {
+          const overdue = projects.filter(p => {
+            const days = p.days_in_status || 0;
+            return days > 7;
+          });
+          const pendingDesign = projects.filter(p => p.permitting_status === 'Pending Design');
+          const readyToSubmit = projects.filter(p => ['Submit Permit Application', 'Submit to Utility'].includes(p.permitting_status || ''));
+          const pendingInstall = projects.filter(p => p.permitting_status === 'Pending Install');
+          const readyForInspection = projects.filter(p => p.permitting_status === 'Verify/Schedule AHJ Inspection');
+          const permitRejected = projects.filter(p => p.permitting_status === 'Utility Inspection Failed');
+          return (
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+              <Card className={overdue.length > 0 ? "border-destructive/40 bg-destructive/5" : ""}>
+                <CardContent className="p-3">
+                  <p className="text-xs text-muted-foreground">Overdue</p>
+                  <p className="text-2xl font-bold text-destructive">{overdue.length}</p>
+                </CardContent>
+              </Card>
+              <Card className={pendingDesign.length > 0 ? "border-valoa-gold/40 bg-valoa-gold/5" : ""}>
+                <CardContent className="p-3">
+                  <p className="text-xs text-muted-foreground">Pending Design</p>
+                  <p className="text-2xl font-bold">{pendingDesign.length}</p>
+                </CardContent>
+              </Card>
+              <Card className={readyToSubmit.length > 0 ? "border-valoa-teal/40 bg-valoa-teal/5" : ""}>
+                <CardContent className="p-3">
+                  <p className="text-xs text-muted-foreground">Ready to Submit</p>
+                  <p className="text-2xl font-bold text-valoa-teal">{readyToSubmit.length}</p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-3">
+                  <p className="text-xs text-muted-foreground">Pending Install</p>
+                  <p className="text-2xl font-bold">{pendingInstall.length}</p>
+                </CardContent>
+              </Card>
+              <Card className={readyForInspection.length > 0 ? "border-valoa-mint/40 bg-valoa-mint/5" : ""}>
+                <CardContent className="p-3">
+                  <p className="text-xs text-muted-foreground">Ready for Inspection</p>
+                  <p className="text-2xl font-bold">{readyForInspection.length}</p>
+                </CardContent>
+              </Card>
+              <Card className={permitRejected.length > 0 ? "border-valoa-orange/40 bg-valoa-orange/5" : ""}>
+                <CardContent className="p-3">
+                  <p className="text-xs text-muted-foreground">Failed / Rejected</p>
+                  <p className="text-2xl font-bold text-valoa-orange">{permitRejected.length}</p>
+                </CardContent>
+              </Card>
+            </div>
+          );
+        })()}
+
         <Tabs defaultValue="pipeline" className="space-y-4">
           <TabsList>
             <TabsTrigger value="pipeline">Pipeline by Status</TabsTrigger>

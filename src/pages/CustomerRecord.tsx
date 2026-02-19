@@ -61,11 +61,9 @@ import { PieChart, Pie, Cell, ResponsiveContainer } from "recharts";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 import { ConcentricStatusRings } from "@/components/customer/ConcentricStatusRings";
 import { CustomerPortalActions } from "@/components/customer/CustomerPortalActions";
-import { MilestoneRequirementsCard } from "@/components/customer/MilestoneRequirementsCard";
-import { useStatusEngine } from "@/hooks/useStatusEngine";
-import { getInitialFundingStatus, getFundingStatus, getFundingStatuses } from "@/lib/fundingWorkflow";
-import { mapLegacyInstallStatus, getInstallProgress, getInstallStatusLabel } from "@/lib/installWorkflow";
-import { getPermittingProgress, getPermittingStatusLabel } from "@/lib/permittingWorkflow";
+import { getFundingStatus, getFundingStatuses } from "@/lib/fundingWorkflow";
+import { getInstallProgress, getInstallStatusLabel, INSTALL_STATUS_KEYS } from "@/lib/installWorkflow";
+import { getPermittingProgress, getPermittingStatusLabel, PERMITTING_STATUS_KEYS } from "@/lib/permittingWorkflow";
 
 interface Customer {
   id: string;
@@ -299,6 +297,19 @@ export default function CustomerRecord() {
   const [submitting, setSubmitting] = useState(false);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   
+  // Status change dialog state
+  const [statusDialogOpen, setStatusDialogOpen] = useState(false);
+  const [statusDepartment, setStatusDepartment] = useState<'Install' | 'Permitting' | 'Funding'>('Install');
+  const [newStatusValue, setNewStatusValue] = useState("");
+  const [skipReason, setSkipReason] = useState("");
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+
+  // Assign Task dialog state
+  const [assignTaskOpen, setAssignTaskOpen] = useState(false);
+  const [taskTitle, setTaskTitle] = useState("");
+  const [taskDescription, setTaskDescription] = useState("");
+  const [taskAssigneeId, setTaskAssigneeId] = useState("");
+  const [submittingTask, setSubmittingTask] = useState(false);
 
   // OpenSolar URL edit dialog
   const [openSolarDialogOpen, setOpenSolarDialogOpen] = useState(false);
@@ -325,9 +336,6 @@ export default function CustomerRecord() {
   const [editAppointmentLocation, setEditAppointmentLocation] = useState("");
   const [editAppointmentNotes, setEditAppointmentNotes] = useState("");
 
-  // Status engine hook
-  const statusEngine = useStatusEngine(selectedProjectId);
-
   useEffect(() => {
     if (id) fetchData();
   }, [id]);
@@ -337,50 +345,6 @@ export default function CustomerRecord() {
       setSelectedProjectId(projects[0].id);
     }
   }, [projects, selectedProjectId]);
-
-  // Map legacy permitting status strings to new status keys
-  const mapLegacyPermittingStatus = (status: string): string => {
-    const map: Record<string, string> = {
-      'Verify Approved System Size': 'VERIFY_APPROVED_SYSTEM_SIZE',
-      'AHJ Discovery': 'AHJ_DISCOVERY',
-      'Pending Design': 'PENDING_DESIGN',
-      'Submit to Utility': 'SUBMIT_TO_UTILITY',
-      'Submit Permit Application': 'SUBMIT_PERMIT_APPLICATION',
-      'Permit Application Submitted': 'PERMIT_APPLICATION_SUBMITTED',
-      'Permit Approved': 'PERMIT_APPROVED',
-      'Schedule Shut-Off': 'SCHEDULE_SHUTOFF',
-      'Pending Install': 'PENDING_INSTALL',
-      'Verify/Schedule AHJ Inspection': 'VERIFY_SCHEDULE_AHJ_INSPECTION',
-      'Request Utility Inspection': 'REQUEST_UTILITY_INSPECTION',
-      'Utility Inspection Requested': 'UTILITY_INSPECTION_REQUESTED',
-      'Utility Inspection Failed': 'UTILITY_INSPECTION_FAILED',
-      'PTO Granted': 'PTO_GRANTED',
-    };
-    return map[status] || 'VERIFY_APPROVED_SYSTEM_SIZE';
-  };
-
-  // Initialize department statuses when project is selected and no statuses exist
-  useEffect(() => {
-    if (selectedProjectId && !statusEngine.loading && !loading) {
-      const selectedProj = projects.find(p => p.id === selectedProjectId);
-      if (selectedProj) {
-        // Initialize Install if not exists
-        if (!statusEngine.getDepartmentStatus('Install')) {
-          const installStatusKey = mapLegacyInstallStatus(selectedProj.install_status || 'PENDING WELCOME CALL');
-          statusEngine.initializeDepartment('Install', installStatusKey);
-        }
-        // Initialize Permitting if not exists
-        if (!statusEngine.getDepartmentStatus('Permitting')) {
-          const permStatusKey = mapLegacyPermittingStatus(selectedProj.permitting_status);
-          statusEngine.initializeDepartment('Permitting', permStatusKey);
-        }
-        // Initialize Funding if not exists and track is known
-        if (!statusEngine.getDepartmentStatus('Funding') && statusEngine.fundingTrack !== 'unknown') {
-          statusEngine.initializeDepartment('Funding', getInitialFundingStatus(statusEngine.fundingTrack));
-        }
-      }
-    }
-  }, [selectedProjectId, statusEngine.loading, loading, statusEngine.departmentStatuses.length, statusEngine.fundingTrack]);
 
   const fetchData = async () => {
     setLoading(true);
@@ -772,27 +736,36 @@ export default function CustomerRecord() {
   const isLead = customer?.is_lead !== false && projects.length === 0;
   const selectedProject = projects.find(p => p.id === selectedProjectId);
 
-  // Progress calculations — use status engine data when available
-  const installDeptStatus = statusEngine.getDepartmentStatus('Install');
-  const permittingDeptStatus = statusEngine.getDepartmentStatus('Permitting');
-  const fundingDeptStatus = statusEngine.getDepartmentStatus('Funding');
+  // Progress calculations from raw project data
+  const installStatusRaw = selectedProject?.install_status || '';
+  const permittingStatusRaw = selectedProject?.permitting_status || '';
+  const fundingMilestoneRaw = selectedProject?.funding_milestone || '';
+  const financeTypeRaw = selectedProject?.finance_type || 'lightreach';
 
-  const installStatusKey = installDeptStatus?.current_status_key || '';
-  const permittingStatusKey = permittingDeptStatus?.current_status_key || '';
-  const fundingStatusKey = fundingDeptStatus?.current_status_key || '';
+  const getInstallProgressFromRaw = (raw: string): number => {
+    const idx = INSTALL_STATUS_KEYS.indexOf(raw as any);
+    if (idx >= 0) return Math.round(((idx + 1) / INSTALL_STATUS_KEYS.length) * 100);
+    return 0;
+  };
 
-  const installProgress = installStatusKey ? getInstallProgress(installStatusKey) : 0;
-  const permittingProgress = permittingStatusKey ? getPermittingProgress(permittingStatusKey) : 0;
+  const getPermittingProgressFromRaw = (raw: string): number => {
+    const idx = PERMITTING_STATUS_KEYS.indexOf(raw as any);
+    if (idx >= 0) return Math.round(((idx + 1) / PERMITTING_STATUS_KEYS.length) * 100);
+    return 0;
+  };
 
-  const fundingProgress = (() => {
-    if (!fundingStatusKey) return 0;
-    const statusDef = getFundingStatus(statusEngine.fundingTrack, fundingStatusKey);
-    if (!statusDef) return 0;
-    const statuses = getFundingStatuses(statusEngine.fundingTrack);
+  const getFundingProgressFromRaw = (track: string, milestone: string): number => {
+    const statuses = getFundingStatuses(track as any);
     if (!statuses) return 0;
-    const totalKeys = Object.keys(statuses).length;
-    return Math.round((statusDef.order / totalKeys) * 100);
-  })();
+    const keys = Object.keys(statuses);
+    const idx = keys.findIndex(k => statuses[k].label === milestone || k === milestone);
+    if (idx < 0) return 0;
+    return Math.round(((idx + 1) / keys.length) * 100);
+  };
+
+  const installProgress = getInstallProgressFromRaw(installStatusRaw);
+  const permittingProgress = getPermittingProgressFromRaw(permittingStatusRaw);
+  const fundingProgress = getFundingProgressFromRaw(financeTypeRaw, fundingMilestoneRaw);
 
   if (loading) {
     return (
@@ -903,7 +876,7 @@ export default function CustomerRecord() {
           </div>
         </div>
 
-        {/* Project Status + Milestone Requirements Side by Side */}
+        {/* Project Status */}
         {selectedProject && (
           <div className="grid lg:grid-cols-2 gap-6">
             {/* Status Rings Card */}
@@ -916,30 +889,123 @@ export default function CustomerRecord() {
                   installProgress={installProgress}
                   permittingProgress={permittingProgress}
                   fundingProgress={fundingProgress}
-                  installStatus={installStatusKey ? getInstallStatusLabel(installStatusKey) : 'Not Started'}
-                  permittingStatus={permittingStatusKey ? getPermittingStatusLabel(permittingStatusKey) : 'Not Started'}
-                  fundingStatus={fundingStatusKey ? (getFundingStatus(statusEngine.fundingTrack, fundingStatusKey)?.label || 'Not Started') : 'Not Started'}
+                  installStatus={installStatusRaw || 'Not Started'}
+                  permittingStatus={permittingStatusRaw || 'Not Started'}
+                  fundingStatus={fundingMilestoneRaw || 'Not Started'}
                   compact
                 />
               </CardContent>
             </Card>
 
-            {/* Milestone Requirements Card */}
-            <MilestoneRequirementsCard
-              department={statusEngine.selectedDepartment}
-              statusKey={statusEngine.getDepartmentStatus(statusEngine.selectedDepartment)?.current_status_key}
-              requirements={statusEngine.getDepartmentRequirements(
-                statusEngine.selectedDepartment,
-                statusEngine.getDepartmentStatus(statusEngine.selectedDepartment)?.current_status_key || ''
-              )}
-              canEdit={statusEngine.canEdit(statusEngine.selectedDepartment)}
-              transitioning={statusEngine.transitioning}
-              onUpdateRequirement={statusEngine.updateRequirement}
-              onComplete={() => statusEngine.completeAndAdvance(statusEngine.selectedDepartment)}
-              onDepartmentChange={statusEngine.setSelectedDepartment}
-              ahjRecords={ahjRecords}
-              fundingTrack={statusEngine.fundingTrack}
-            />
+            {/* Status Change Card */}
+            <Card className="h-fit">
+              <CardHeader className="pb-2 pt-3 px-4">
+                <CardTitle className="text-base font-semibold flex items-center gap-2">
+                  <Edit className="w-4 h-4" />
+                  Update Status
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="px-4 pb-4 space-y-3">
+                {/* Department tabs */}
+                <div className="flex gap-1">
+                  {(['Install', 'Permitting', 'Funding'] as const).map(dept => (
+                    <button
+                      key={dept}
+                      onClick={() => {
+                        setStatusDepartment(dept);
+                        setNewStatusValue(
+                          dept === 'Install' ? (selectedProject.install_status || '') :
+                          dept === 'Permitting' ? (selectedProject.permitting_status || '') :
+                          (selectedProject.funding_milestone || '')
+                        );
+                      }}
+                      className={`flex-1 text-xs py-1.5 px-2 rounded-md font-medium transition-colors ${
+                        statusDepartment === dept
+                          ? 'bg-primary text-primary-foreground'
+                          : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                      }`}
+                    >
+                      {dept}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Current status */}
+                <div className="text-xs text-muted-foreground">
+                  Current: <span className="font-medium text-foreground">
+                    {statusDepartment === 'Install' ? installStatusRaw :
+                     statusDepartment === 'Permitting' ? permittingStatusRaw :
+                     fundingMilestoneRaw || 'Not set'}
+                  </span>
+                </div>
+
+                {/* Status selector */}
+                <Select value={newStatusValue} onValueChange={setNewStatusValue}>
+                  <SelectTrigger className="text-sm">
+                    <SelectValue placeholder="Select new status..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {statusDepartment === 'Install' && INSTALL_STATUSES.map(s => (
+                      <SelectItem key={s} value={s}>{s}</SelectItem>
+                    ))}
+                    {statusDepartment === 'Permitting' && PERMITTING_STATUSES.map(s => (
+                      <SelectItem key={s} value={s}>{s}</SelectItem>
+                    ))}
+                    {statusDepartment === 'Funding' && (() => {
+                      const milestones = FUNDING_MILESTONES[financeTypeRaw] || FUNDING_MILESTONES.lightreach;
+                      return milestones.map(s => (
+                        <SelectItem key={s} value={s}>{s}</SelectItem>
+                      ));
+                    })()}
+                  </SelectContent>
+                </Select>
+
+                {/* Optional skip reason */}
+                <Input
+                  placeholder="Reason / notes (optional)"
+                  value={skipReason}
+                  onChange={e => setSkipReason(e.target.value)}
+                  className="text-sm"
+                />
+
+                <Button
+                  className="w-full gradient-valoa text-primary-foreground"
+                  disabled={!newStatusValue || updatingStatus}
+                  onClick={async () => {
+                    if (!selectedProjectId || !newStatusValue) return;
+                    setUpdatingStatus(true);
+                    try {
+                      const field = statusDepartment === 'Install' ? 'install_status'
+                        : statusDepartment === 'Permitting' ? 'permitting_status'
+                        : 'funding_milestone';
+                      const { error } = await supabase.from('projects').update({
+                        [field]: newStatusValue,
+                        last_status_change: new Date().toISOString(),
+                      }).eq('id', selectedProjectId);
+                      if (error) throw error;
+                      // Log activity
+                      await supabase.from('activities').insert({
+                        customer_id: id,
+                        project_id: selectedProjectId,
+                        user_id: user?.id,
+                        activity_type: 'status_change',
+                        content: `${statusDepartment} status updated to "${newStatusValue}"${skipReason ? ` — ${skipReason}` : ''}`,
+                      });
+                      toast({ title: "Status updated" });
+                      setSkipReason("");
+                      fetchData();
+                    } catch (err: any) {
+                      toast({ title: "Error updating status", description: err.message, variant: "destructive" });
+                    } finally {
+                      setUpdatingStatus(false);
+                    }
+                  }}
+                >
+                  {updatingStatus ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+                  Apply Status Change
+                </Button>
+              </CardContent>
+            </Card>
           </div>
         )}
 
@@ -1569,10 +1635,26 @@ export default function CustomerRecord() {
             {/* Activity Feed */}
             <Card className="h-fit">
               <CardHeader className="pb-2 pt-3 px-4">
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <MessageSquare className="w-4 h-4" />
-                  Activity Feed
-                </CardTitle>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <MessageSquare className="w-4 h-4" />
+                    Activity Feed
+                  </CardTitle>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-7 text-xs gap-1"
+                    onClick={() => {
+                      setTaskTitle("");
+                      setTaskDescription("");
+                      setTaskAssigneeId("");
+                      setAssignTaskOpen(true);
+                    }}
+                  >
+                    <Plus className="w-3 h-3" />
+                    Assign Task
+                  </Button>
+                </div>
               </CardHeader>
               <CardContent className="space-y-3 px-4 pb-3">
                 <div className="space-y-2">
@@ -1827,6 +1909,83 @@ export default function CustomerRecord() {
         description={`Are you sure you want to cancel this ${selectedEventToCancel?.event_type.replace('_', ' ')} event? This will also remove any associated subcontractor proposals. This action cannot be undone.`}
         loading={cancelingEvent}
       />
+
+      {/* Assign Task Dialog */}
+      <Dialog open={assignTaskOpen} onOpenChange={setAssignTaskOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Assign Task</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Task Name *</Label>
+              <Input
+                placeholder="e.g. Call customer about permit"
+                value={taskTitle}
+                onChange={e => setTaskTitle(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Description (optional)</Label>
+              <Textarea
+                placeholder="Additional details..."
+                value={taskDescription}
+                onChange={e => setTaskDescription(e.target.value)}
+                rows={3}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Assign To *</Label>
+              <Select value={taskAssigneeId} onValueChange={setTaskAssigneeId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select user..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {allProfiles.map(p => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.first_name} {p.last_name} — {p.email}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex justify-end gap-3">
+              <Button variant="outline" onClick={() => setAssignTaskOpen(false)}>Cancel</Button>
+              <Button
+                className="gradient-valoa text-primary-foreground"
+                disabled={!taskTitle.trim() || !taskAssigneeId || submittingTask}
+                onClick={async () => {
+                  if (!taskTitle.trim() || !taskAssigneeId) return;
+                  setSubmittingTask(true);
+                  try {
+                    const { error } = await supabase.from('project_tasks').insert({
+                      project_id: selectedProjectId,
+                      customer_id: id,
+                      assigned_to_id: taskAssigneeId,
+                      created_by_id: user?.id,
+                      title: taskTitle.trim(),
+                      description: taskDescription.trim() || null,
+                    });
+                    if (error) throw error;
+                    toast({ title: "Task assigned successfully" });
+                    setAssignTaskOpen(false);
+                    setTaskTitle("");
+                    setTaskDescription("");
+                    setTaskAssigneeId("");
+                  } catch (err: any) {
+                    toast({ title: "Error assigning task", description: err.message, variant: "destructive" });
+                  } finally {
+                    setSubmittingTask(false);
+                  }
+                }}
+              >
+                {submittingTask ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+                Assign Task
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </MainLayout>
   );
 }

@@ -285,6 +285,10 @@ export default function Funding() {
     );
   }
 
+  const pendingDesignApproval = projects.filter(p => ['Pending Install'].includes(p.funding_milestone));
+  const readyToSubmitFunding = projects.filter(p => ['Ready for NTP Submission','Submit Install Package (M2)','Submit Activation Package (M3)','Ready for M1','Ready for M2','Ready for M3'].includes(p.funding_milestone));
+  const pendingPTO = projects.filter(p => ['Pending PTO'].includes(p.funding_milestone));
+
   return (
     <MainLayout title="Funding">
       <div className="space-y-6">
@@ -296,62 +300,30 @@ export default function Funding() {
           </p>
         </div>
 
-        {/* Summary Cards with Aging Highlight */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card>
-            <CardContent className="p-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-valoa-teal/20">
-                  <TrendingUp className="w-5 h-5 text-valoa-teal" />
-                </div>
-                <div>
-                  <p className="text-xl lg:text-2xl font-bold">{lightreachProjects.length}</p>
-                  <p className="text-xs text-muted-foreground">Lightreach</p>
-                </div>
-              </div>
+        {/* Priority Cards */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <Card className={agingProjects.length > 0 ? "border-destructive/40 bg-destructive/5" : ""}>
+            <CardContent className="p-3">
+              <p className="text-xs text-muted-foreground">Needs Attention</p>
+              <p className="text-2xl font-bold text-destructive">{agingProjects.length}</p>
             </CardContent>
           </Card>
-
-          <Card>
-            <CardContent className="p-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-valoa-mint/20">
-                  <Clock className="w-5 h-5 text-valoa-mint" />
-                </div>
-                <div>
-                  <p className="text-xl lg:text-2xl font-bold">{enfinProjects.length}</p>
-                  <p className="text-xs text-muted-foreground">EnFin</p>
-                </div>
-              </div>
+          <Card className={readyToSubmitFunding.length > 0 ? "border-valoa-teal/40 bg-valoa-teal/5" : ""}>
+            <CardContent className="p-3">
+              <p className="text-xs text-muted-foreground">Ready to Submit</p>
+              <p className="text-2xl font-bold text-valoa-teal">{readyToSubmitFunding.length}</p>
             </CardContent>
           </Card>
-
           <Card>
-            <CardContent className="p-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-valoa-gold/20">
-                  <CheckCircle2 className="w-5 h-5 text-valoa-gold" />
-                </div>
-                <div>
-                  <p className="text-xl lg:text-2xl font-bold">{cashProjects.length}</p>
-                  <p className="text-xs text-muted-foreground">Cash</p>
-                </div>
-              </div>
+            <CardContent className="p-3">
+              <p className="text-xs text-muted-foreground">Pending Install</p>
+              <p className="text-2xl font-bold">{pendingDesignApproval.length}</p>
             </CardContent>
           </Card>
-
-          {/* Aging Projects Highlight Card */}
-          <Card className={agingProjects.length > 0 ? "border-valoa-orange/50 bg-valoa-orange/5" : ""}>
-            <CardContent className="p-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-valoa-orange/20">
-                  <AlertTriangle className="w-5 h-5 text-valoa-orange" />
-                </div>
-                <div>
-                  <p className="text-xl lg:text-2xl font-bold">{agingProjects.length}</p>
-                  <p className="text-xs text-muted-foreground">Needs Attention</p>
-                </div>
-              </div>
+          <Card className={pendingPTO.length > 0 ? "border-valoa-gold/40 bg-valoa-gold/5" : ""}>
+            <CardContent className="p-3">
+              <p className="text-xs text-muted-foreground">Pending PTO</p>
+              <p className="text-2xl font-bold text-valoa-gold">{pendingPTO.length}</p>
             </CardContent>
           </Card>
         </div>
