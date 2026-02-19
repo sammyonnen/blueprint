@@ -26,18 +26,20 @@ Deno.serve(async (req) => {
     const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY')!
     const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 
+    const token = authHeader.replace('Bearer ', '')
     const anonClient = createClient(supabaseUrl, supabaseAnonKey, {
       global: { headers: { Authorization: authHeader } }
     })
 
-    // Verify the calling user exists and is an admin
-    const { data: { user: callingUser }, error: authError } = await anonClient.auth.getUser()
-    if (authError || !callingUser) {
+    // Verify the calling user via JWT claims (no live session lookup required)
+    const { data: claimsData, error: claimsError } = await anonClient.auth.getClaims(token)
+    if (claimsError || !claimsData?.claims) {
       return new Response(JSON.stringify({ error: 'Unauthorized' }), {
         status: 401,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }
       })
     }
+    const callingUserId = claimsData.claims.sub
 
     // Check if calling user is admin using service role client
     const adminClient = createClient(supabaseUrl, supabaseServiceKey)
@@ -45,7 +47,7 @@ Deno.serve(async (req) => {
     const { data: roleData, error: roleError } = await adminClient
       .from('user_roles')
       .select('role')
-      .eq('user_id', callingUser.id)
+      .eq('user_id', callingUserId)
       .eq('role', 'admin')
       .maybeSingle()
 
