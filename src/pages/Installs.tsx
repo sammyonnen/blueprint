@@ -304,6 +304,17 @@ export default function Installs() {
     );
   }
 
+  // Priority card data
+  const overdueProjects = projects.filter(p => {
+    const days = calculateDaysInStatus(p.last_status_change, p.days_in_status);
+    return days > 7;
+  });
+  const readyToSchedule = projects.filter(p => ['READY FOR SITE SURVEY', 'ASSIGN & SCHEDULE INSTALL'].includes(p.install_status || ''));
+  const designApproval = projects.filter(p => ['PENDING CUSTOMER APPROVAL', 'DESIGN_PENDING_CUSTOMER_APPROVAL'].includes(p.install_status || ''));
+  const pendingPermit = projects.filter(p => p.install_status === 'PENDING PERMIT' || p.install_status === 'PENDING_PERMIT');
+  const inProgress = projects.filter(p => p.install_status === 'INSTALL IN PROGRESS' || p.install_status === 'INSTALL_IN_PROGRESS');
+  const failedInspections = projects.filter(p => ['AHJ INSPECTION FAILED', 'UTILITY INSPECTION FAILED', 'AHJ_INSPECTION_FAILED', 'UTILITY_INSPECTION_FAILED'].includes(p.install_status || ''));
+
   return (
     <MainLayout>
       <div className="p-4 md:p-8 space-y-6">
@@ -337,22 +348,45 @@ export default function Installs() {
           </div>
         </div>
 
-        {/* Aging Projects Alert Card */}
-        {agingProjects.length > 0 && (
-          <Card className="border-valoa-orange/50 bg-valoa-orange/5">
-            <CardContent className="p-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-valoa-orange/20">
-                  <AlertTriangle className="w-5 h-5 text-valoa-orange" />
-                </div>
-                <div>
-                  <p className="font-medium">{agingProjects.length} projects sitting in status for 7+ days</p>
-                  <p className="text-sm text-muted-foreground">These projects may need attention</p>
-                </div>
-              </div>
+        {/* Priority Cards */}
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+          <Card className={overdueProjects.length > 0 ? "border-destructive/40 bg-destructive/5" : ""}>
+            <CardContent className="p-3">
+              <p className="text-xs text-muted-foreground">Overdue (7d+)</p>
+              <p className="text-2xl font-bold text-destructive">{overdueProjects.length}</p>
             </CardContent>
           </Card>
-        )}
+          <Card className={inProgress.length > 0 ? "border-valoa-teal/40 bg-valoa-teal/5" : ""}>
+            <CardContent className="p-3">
+              <p className="text-xs text-muted-foreground">In Progress</p>
+              <p className="text-2xl font-bold">{inProgress.length}</p>
+            </CardContent>
+          </Card>
+          <Card className={readyToSchedule.length > 0 ? "border-valoa-gold/40 bg-valoa-gold/5" : ""}>
+            <CardContent className="p-3">
+              <p className="text-xs text-muted-foreground">Ready to Schedule</p>
+              <p className="text-2xl font-bold text-valoa-gold">{readyToSchedule.length}</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-3">
+              <p className="text-xs text-muted-foreground">Pending Design Approval</p>
+              <p className="text-2xl font-bold">{designApproval.length}</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-3">
+              <p className="text-xs text-muted-foreground">Pending Permit</p>
+              <p className="text-2xl font-bold">{pendingPermit.length}</p>
+            </CardContent>
+          </Card>
+          <Card className={failedInspections.length > 0 ? "border-valoa-orange/40 bg-valoa-orange/5" : ""}>
+            <CardContent className="p-3">
+              <p className="text-xs text-muted-foreground">Failed Inspections</p>
+              <p className="text-2xl font-bold text-valoa-orange">{failedInspections.length}</p>
+            </CardContent>
+          </Card>
+        </div>
 
         {/* Search */}
         <div className="flex items-center gap-4">
