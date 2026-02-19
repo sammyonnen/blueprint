@@ -124,7 +124,8 @@ export default function Permitting() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [ahjRecords, setAhjRecords] = useState<AHJRecord[]>([]);
   const [loading, setLoading] = useState(true);
-  const [myTasks, setMyTasks] = useState<any[]>([]);
+  const [personalTasks, setPersonalTasks] = useState<any[]>([]);
+  const [deptTasks, setDeptTasks] = useState<any[]>([]);
   
   // Status update dialog state
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
@@ -136,43 +137,28 @@ export default function Permitting() {
   const [newAhjDialogOpen, setNewAhjDialogOpen] = useState(false);
   const [existingCounties, setExistingCounties] = useState<string[]>([]);
   const [newAhjForm, setNewAhjForm] = useState({
-    city: '',
-    county: '',
-    state: 'IL',
-    contact_name: '',
-    contact_phone: '',
-    contact_email: '',
-    inspection_requirements: '',
-    licensing_rules: '',
-    average_permit_days: '',
-    notes: ''
+    city: '', county: '', state: 'IL', contact_name: '', contact_phone: '',
+    contact_email: '', inspection_requirements: '', licensing_rules: '', average_permit_days: '', notes: ''
   });
 
   useEffect(() => {
     fetchData();
-    fetchMyTasks();
+    fetchTasks();
   }, [user]);
 
-  const fetchMyTasks = async () => {
+  const fetchTasks = async () => {
     if (!user) return;
-    const { data } = await supabase
-      .from('project_tasks')
-      .select(`
-        id, title, description, status, department, created_at,
-        customer:customers(id, first_name, last_name)
-      `)
-      .eq('assigned_to_id', user.id)
-      .eq('status', 'open')
-      .order('created_at', { ascending: false });
-    setMyTasks(data || []);
+    const [personalRes, deptRes] = await Promise.all([
+      supabase.from('project_tasks').select(`id, title, status, created_at, customer:customers(id, first_name, last_name)`).eq('assigned_to_id', user.id).eq('status', 'open').order('created_at', { ascending: false }),
+      supabase.from('project_tasks').select(`id, title, status, assigned_department, created_at, customer:customers(id, first_name, last_name)`).eq('assigned_department', 'permitting').eq('status', 'open').order('created_at', { ascending: false })
+    ]);
+    setPersonalTasks(personalRes.data || []);
+    setDeptTasks(deptRes.data || []);
   };
 
   const handleCompleteTask = async (taskId: string) => {
-    await supabase.from('project_tasks').update({ 
-      status: 'completed', 
-      completed_at: new Date().toISOString() 
-    }).eq('id', taskId);
-    fetchMyTasks();
+    await supabase.from('project_tasks').update({ status: 'completed', completed_at: new Date().toISOString() }).eq('id', taskId);
+    fetchTasks();
     toast({ title: 'Task marked complete' });
   };
 
@@ -431,92 +417,44 @@ export default function Permitting() {
           </p>
         </div>
 
-        {/* Priority Cards */}
+        {/* Priority Cards - 3 across with project lists */}
         {(() => {
-          const overdue = projects.filter(p => {
-            const days = p.days_in_status || 0;
-            return days > 7;
-          });
+          const overdue = projects.filter(p => (p.days_in_status || 0) > 7);
           const pendingDesign = projects.filter(p => p.permitting_status === 'Pending Design');
           const readyToSubmit = projects.filter(p => ['Submit Permit Application', 'Submit to Utility'].includes(p.permitting_status || ''));
           const pendingInstall = projects.filter(p => p.permitting_status === 'Pending Install');
           const readyForInspection = projects.filter(p => p.permitting_status === 'Verify/Schedule AHJ Inspection');
           const permitRejected = projects.filter(p => p.permitting_status === 'Utility Inspection Failed');
+          const renderList = (list: Project[]) => list.length === 0 ? <p className="text-xs text-muted-foreground">None</p> : list.map(p => (
+            <button key={p.id} onClick={() => navigate(`/customers/${p.customer_id}`)} className="block w-full text-left text-xs hover:text-primary transition-colors py-0.5 truncate">
+              {p.customer?.first_name} {p.customer?.last_name}
+              <span className="text-muted-foreground ml-1">{p.address || ''}</span>
+            </button>
+          ));
           return (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-              <Card className={overdue.length > 0 ? "border-destructive/40 bg-destructive/5" : ""}>
-                <CardContent className="p-3">
-                  <p className="text-xs text-muted-foreground">Overdue</p>
-                  <p className="text-2xl font-bold text-destructive">{overdue.length}</p>
-                </CardContent>
-              </Card>
-              <Card className={pendingDesign.length > 0 ? "border-valoa-gold/40 bg-valoa-gold/5" : ""}>
-                <CardContent className="p-3">
-                  <p className="text-xs text-muted-foreground">Pending Design</p>
-                  <p className="text-2xl font-bold">{pendingDesign.length}</p>
-                </CardContent>
-              </Card>
-              <Card className={readyToSubmit.length > 0 ? "border-valoa-teal/40 bg-valoa-teal/5" : ""}>
-                <CardContent className="p-3">
-                  <p className="text-xs text-muted-foreground">Ready to Submit</p>
-                  <p className="text-2xl font-bold text-valoa-teal">{readyToSubmit.length}</p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-3">
-                  <p className="text-xs text-muted-foreground">Pending Install</p>
-                  <p className="text-2xl font-bold">{pendingInstall.length}</p>
-                </CardContent>
-              </Card>
-              <Card className={readyForInspection.length > 0 ? "border-valoa-mint/40 bg-valoa-mint/5" : ""}>
-                <CardContent className="p-3">
-                  <p className="text-xs text-muted-foreground">Ready for Inspection</p>
-                  <p className="text-2xl font-bold">{readyForInspection.length}</p>
-                </CardContent>
-              </Card>
-              <Card className={permitRejected.length > 0 ? "border-valoa-orange/40 bg-valoa-orange/5" : ""}>
-                <CardContent className="p-3">
-                  <p className="text-xs text-muted-foreground">Failed / Rejected</p>
-                  <p className="text-2xl font-bold text-valoa-orange">{permitRejected.length}</p>
-                </CardContent>
-              </Card>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <Card className={overdue.length > 0 ? "border-destructive/40 bg-destructive/5" : ""}><CardHeader className="pb-2 pt-3 px-4"><CardTitle className="text-sm font-semibold flex items-center justify-between"><span className="text-destructive">Overdue</span><Badge variant="destructive">{overdue.length}</Badge></CardTitle></CardHeader><CardContent className="px-4 pb-3"><div className="max-h-40 overflow-y-auto space-y-0.5">{renderList(overdue)}</div></CardContent></Card>
+              <Card className={pendingDesign.length > 0 ? "border-valoa-gold/40 bg-valoa-gold/5" : ""}><CardHeader className="pb-2 pt-3 px-4"><CardTitle className="text-sm font-semibold flex items-center justify-between"><span>Pending Design</span><Badge variant="secondary">{pendingDesign.length}</Badge></CardTitle></CardHeader><CardContent className="px-4 pb-3"><div className="max-h-40 overflow-y-auto space-y-0.5">{renderList(pendingDesign)}</div></CardContent></Card>
+              <Card className={readyToSubmit.length > 0 ? "border-valoa-teal/40 bg-valoa-teal/5" : ""}><CardHeader className="pb-2 pt-3 px-4"><CardTitle className="text-sm font-semibold flex items-center justify-between"><span className="text-valoa-teal">Ready to Submit</span><Badge variant="secondary">{readyToSubmit.length}</Badge></CardTitle></CardHeader><CardContent className="px-4 pb-3"><div className="max-h-40 overflow-y-auto space-y-0.5">{renderList(readyToSubmit)}</div></CardContent></Card>
+              <Card><CardHeader className="pb-2 pt-3 px-4"><CardTitle className="text-sm font-semibold flex items-center justify-between"><span>Pending Install</span><Badge variant="secondary">{pendingInstall.length}</Badge></CardTitle></CardHeader><CardContent className="px-4 pb-3"><div className="max-h-40 overflow-y-auto space-y-0.5">{renderList(pendingInstall)}</div></CardContent></Card>
+              <Card className={readyForInspection.length > 0 ? "border-primary/40 bg-primary/5" : ""}><CardHeader className="pb-2 pt-3 px-4"><CardTitle className="text-sm font-semibold flex items-center justify-between"><span>Ready for Inspection</span><Badge variant="secondary">{readyForInspection.length}</Badge></CardTitle></CardHeader><CardContent className="px-4 pb-3"><div className="max-h-40 overflow-y-auto space-y-0.5">{renderList(readyForInspection)}</div></CardContent></Card>
+              <Card className={permitRejected.length > 0 ? "border-valoa-orange/40 bg-valoa-orange/5" : ""}><CardHeader className="pb-2 pt-3 px-4"><CardTitle className="text-sm font-semibold flex items-center justify-between"><span className="text-valoa-orange">Failed / Rejected</span><Badge variant="outline" className="border-valoa-orange/50 text-valoa-orange">{permitRejected.length}</Badge></CardTitle></CardHeader><CardContent className="px-4 pb-3"><div className="max-h-40 overflow-y-auto space-y-0.5">{renderList(permitRejected)}</div></CardContent></Card>
             </div>
           );
         })()}
 
-        {/* My Tasks Panel */}
-        {myTasks.length > 0 && (
+        {/* Assigned Tasks Card */}
+        {(personalTasks.length > 0 || deptTasks.length > 0) && (
           <Card className="border-primary/20 bg-primary/5">
-            <CardHeader className="pb-2 pt-3 px-4">
-              <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                <ClipboardList className="w-4 h-4 text-primary" />
-                My Tasks ({myTasks.length})
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="px-4 pb-3">
-              <div className="space-y-2">
-                {myTasks.map(task => {
-                  const cust = task.customer as any;
-                  return (
-                    <div key={task.id} className="flex items-center justify-between p-2 rounded-md bg-background/60 border gap-3">
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium truncate">{task.title}</p>
-                        {cust && (
-                          <p className="text-xs text-muted-foreground">{cust.first_name} {cust.last_name}</p>
-                        )}
-                      </div>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7 text-green-500 hover:text-green-600 hover:bg-green-500/10 shrink-0"
-                        onClick={() => handleCompleteTask(task.id)}
-                        title="Mark complete"
-                      >
-                        <CheckCircle2 className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  );
-                })}
+            <CardHeader className="pb-2 pt-3 px-4"><CardTitle className="text-sm font-semibold flex items-center gap-2"><ClipboardList className="w-4 h-4 text-primary" />Assigned Tasks</CardTitle></CardHeader>
+            <CardContent className="px-4 pb-3 grid md:grid-cols-2 gap-4">
+              <div>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Department Tasks (Permitting)</p>
+                <div className="space-y-1">{deptTasks.length === 0 ? <p className="text-xs text-muted-foreground">No department tasks</p> : deptTasks.map(task => { const cust = task.customer as any; return (<div key={task.id} className="flex items-center justify-between p-2 rounded-md bg-background/60 border gap-2"><div className="flex-1 min-w-0"><p className="text-xs font-medium truncate">{task.title}</p>{cust && <p className="text-xs text-muted-foreground">{cust.first_name} {cust.last_name}</p>}</div><Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => handleCompleteTask(task.id)}><CheckCircle2 className="w-3.5 h-3.5 text-green-500" /></Button></div>); })}</div>
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">My Personal Tasks</p>
+                <div className="space-y-1">{personalTasks.length === 0 ? <p className="text-xs text-muted-foreground">No personal tasks</p> : personalTasks.map(task => { const cust = task.customer as any; return (<div key={task.id} className="flex items-center justify-between p-2 rounded-md bg-background/60 border gap-2"><div className="flex-1 min-w-0"><p className="text-xs font-medium truncate">{task.title}</p>{cust && <p className="text-xs text-muted-foreground">{cust.first_name} {cust.last_name}</p>}</div><Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => handleCompleteTask(task.id)}><CheckCircle2 className="w-3.5 h-3.5 text-green-500" /></Button></div>); })}</div>
               </div>
             </CardContent>
           </Card>

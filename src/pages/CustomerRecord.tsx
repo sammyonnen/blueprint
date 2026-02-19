@@ -62,7 +62,7 @@ import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 import { ConcentricStatusRings } from "@/components/customer/ConcentricStatusRings";
 import { CustomerPortalActions } from "@/components/customer/CustomerPortalActions";
 import { getFundingStatus, getFundingStatuses } from "@/lib/fundingWorkflow";
-import { getInstallProgress, getInstallStatusLabel, INSTALL_STATUS_KEYS } from "@/lib/installWorkflow";
+import { getInstallProgress, getInstallStatusLabel, INSTALL_STATUS_KEYS, mapLegacyInstallStatus } from "@/lib/installWorkflow";
 import { getPermittingProgress, getPermittingStatusLabel, PERMITTING_STATUS_KEYS } from "@/lib/permittingWorkflow";
 
 interface Customer {
@@ -274,7 +274,7 @@ export default function CustomerRecord() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const initialTab = searchParams.get("tab") || "overview";
-  const { user, isAdmin, roles } = useAuth();
+  const { user, isAdmin, roles, hasRole } = useAuth();
   const { toast } = useToast();
 
   const [customer, setCustomer] = useState<Customer | null>(null);
@@ -308,7 +308,9 @@ export default function CustomerRecord() {
   const [assignTaskOpen, setAssignTaskOpen] = useState(false);
   const [taskTitle, setTaskTitle] = useState("");
   const [taskDescription, setTaskDescription] = useState("");
+  const [taskAssignType, setTaskAssignType] = useState<'person' | 'department'>('person');
   const [taskAssigneeId, setTaskAssigneeId] = useState("");
+  const [taskAssignedDept, setTaskAssignedDept] = useState("");
   const [submittingTask, setSubmittingTask] = useState(false);
 
   // OpenSolar URL edit dialog
@@ -743,23 +745,51 @@ export default function CustomerRecord() {
   const financeTypeRaw = selectedProject?.finance_type || 'lightreach';
 
   const getInstallProgressFromRaw = (raw: string): number => {
-    const idx = INSTALL_STATUS_KEYS.indexOf(raw as any);
+    if (!raw) return 0;
+    // Try direct match first (new-style key)
+    let idx = INSTALL_STATUS_KEYS.indexOf(raw as any);
+    // Fall back: try mapping from legacy label to key
+    if (idx < 0) {
+      const mapped = mapLegacyInstallStatus(raw);
+      idx = INSTALL_STATUS_KEYS.indexOf(mapped as any);
+    }
     if (idx >= 0) return Math.round(((idx + 1) / INSTALL_STATUS_KEYS.length) * 100);
+    // Last fallback: match by label in INSTALL_STATUSES
+    const matchByLabel = INSTALL_STATUSES.indexOf(raw);
+    if (matchByLabel >= 0) return Math.round(((matchByLabel + 1) / INSTALL_STATUSES.length) * 100);
     return 0;
   };
 
   const getPermittingProgressFromRaw = (raw: string): number => {
-    const idx = PERMITTING_STATUS_KEYS.indexOf(raw as any);
+    if (!raw) return 0;
+    let idx = PERMITTING_STATUS_KEYS.indexOf(raw as any);
+    if (idx < 0) {
+      // Match by label in PERMITTING_STATUSES
+      idx = PERMITTING_STATUSES.indexOf(raw);
+      if (idx >= 0) return Math.round(((idx + 1) / PERMITTING_STATUSES.length) * 100);
+    }
     if (idx >= 0) return Math.round(((idx + 1) / PERMITTING_STATUS_KEYS.length) * 100);
     return 0;
   };
 
   const getFundingProgressFromRaw = (track: string, milestone: string): number => {
     const statuses = getFundingStatuses(track as any);
-    if (!statuses) return 0;
+    if (!statuses) {
+      // Direct list fallback
+      const milestones = FUNDING_MILESTONES[track] || FUNDING_MILESTONES.lightreach;
+      const idx = milestones.indexOf(milestone);
+      if (idx >= 0) return Math.round(((idx + 1) / milestones.length) * 100);
+      return 0;
+    }
     const keys = Object.keys(statuses);
     const idx = keys.findIndex(k => statuses[k].label === milestone || k === milestone);
-    if (idx < 0) return 0;
+    if (idx < 0) {
+      // Fallback: match by label in flat list
+      const milestones = FUNDING_MILESTONES[track] || FUNDING_MILESTONES.lightreach;
+      const flatIdx = milestones.indexOf(milestone);
+      if (flatIdx >= 0) return Math.round(((flatIdx + 1) / milestones.length) * 100);
+      return 0;
+    }
     return Math.round(((idx + 1) / keys.length) * 100);
   };
 
@@ -897,7 +927,18 @@ export default function CustomerRecord() {
               </CardContent>
             </Card>
 
-            {/* Status Change Card */}
+            {/* Status Change Card - role restricted */}
+            {(() => {
+              const canSeeInstall = isAdmin() || hasRole('field_ops');
+              const canSeePermitting = isAdmin() || hasRole('permitting');
+              const canSeeFunding = isAdmin() || hasRole('funding');
+              const allowedDepts = ((['Install', 'Permitting', 'Funding'] as const).filter(d =>
+                d === 'Install' ? canSeeInstall :
+                d === 'Permitting' ? canSeePermitting :
+                canSeeFunding
+              ));
+              if (allowedDepts.length === 0) return null;
+              return (
             <Card className="h-fit">
               <CardHeader className="pb-2 pt-3 px-4">
                 <CardTitle className="text-base font-semibold flex items-center gap-2">
@@ -908,7 +949,7 @@ export default function CustomerRecord() {
               <CardContent className="px-4 pb-4 space-y-3">
                 {/* Department tabs */}
                 <div className="flex gap-1">
-                  {(['Install', 'Permitting', 'Funding'] as const).map(dept => (
+                  {allowedDepts.map(dept => (
                     <button
                       key={dept}
                       onClick={() => {
@@ -1006,6 +1047,8 @@ export default function CustomerRecord() {
                 </Button>
               </CardContent>
             </Card>
+              );
+            })()}
           </div>
         )}
 
@@ -1931,40 +1974,80 @@ export default function CustomerRecord() {
                 placeholder="Additional details..."
                 value={taskDescription}
                 onChange={e => setTaskDescription(e.target.value)}
-                rows={3}
+                rows={2}
               />
             </div>
+            {/* Assign to type */}
             <div className="space-y-2">
-              <Label>Assign To *</Label>
-              <Select value={taskAssigneeId} onValueChange={setTaskAssigneeId}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select user..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {allProfiles.map(p => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {p.first_name} {p.last_name} — {p.email}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Label>Assign To Type *</Label>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => { setTaskAssignType('person'); setTaskAssignedDept(""); }}
+                  className={`flex-1 text-sm py-2 px-3 rounded-md border font-medium transition-colors ${taskAssignType === 'person' ? 'bg-primary text-primary-foreground border-primary' : 'bg-muted text-muted-foreground border-transparent hover:bg-muted/80'}`}
+                >
+                  Person
+                </button>
+                <button
+                  onClick={() => { setTaskAssignType('department'); setTaskAssigneeId(""); }}
+                  className={`flex-1 text-sm py-2 px-3 rounded-md border font-medium transition-colors ${taskAssignType === 'department' ? 'bg-primary text-primary-foreground border-primary' : 'bg-muted text-muted-foreground border-transparent hover:bg-muted/80'}`}
+                >
+                  Department
+                </button>
+              </div>
             </div>
+            {taskAssignType === 'person' ? (
+              <div className="space-y-2">
+                <Label>Assign To User *</Label>
+                <Select value={taskAssigneeId} onValueChange={setTaskAssigneeId}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select user..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {allProfiles.map(p => (
+                      <SelectItem key={p.id} value={p.id}>
+                        {p.first_name} {p.last_name} — {p.email}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <Label>Assign To Department *</Label>
+                <Select value={taskAssignedDept} onValueChange={setTaskAssignedDept}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select department..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="field_ops">Field Ops (Installs)</SelectItem>
+                    <SelectItem value="permitting">Permitting</SelectItem>
+                    <SelectItem value="funding">Funding</SelectItem>
+                    <SelectItem value="customer_service">Customer Service</SelectItem>
+                    <SelectItem value="sales_admin">Sales Admin</SelectItem>
+                    <SelectItem value="accounting">Accounting</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
             <div className="flex justify-end gap-3">
               <Button variant="outline" onClick={() => setAssignTaskOpen(false)}>Cancel</Button>
               <Button
                 className="gradient-valoa text-primary-foreground"
-                disabled={!taskTitle.trim() || !taskAssigneeId || submittingTask}
+                disabled={!taskTitle.trim() || (taskAssignType === 'person' ? !taskAssigneeId : !taskAssignedDept) || submittingTask}
                 onClick={async () => {
-                  if (!taskTitle.trim() || !taskAssigneeId) return;
+                  const isValid = taskTitle.trim() && (taskAssignType === 'person' ? taskAssigneeId : taskAssignedDept);
+                  if (!isValid) return;
                   setSubmittingTask(true);
                   try {
                     const { error } = await supabase.from('project_tasks').insert({
                       project_id: selectedProjectId,
                       customer_id: id,
-                      assigned_to_id: taskAssigneeId,
+                      assigned_to_id: taskAssignType === 'person' ? taskAssigneeId : null,
+                      assigned_department: taskAssignType === 'department' ? taskAssignedDept : null,
                       created_by_id: user?.id,
                       title: taskTitle.trim(),
                       description: taskDescription.trim() || null,
+                      department: taskAssignType === 'department' ? taskAssignedDept : null,
                     });
                     if (error) throw error;
                     toast({ title: "Task assigned successfully" });
@@ -1972,6 +2055,8 @@ export default function CustomerRecord() {
                     setTaskTitle("");
                     setTaskDescription("");
                     setTaskAssigneeId("");
+                    setTaskAssignedDept("");
+                    setTaskAssignType('person');
                   } catch (err: any) {
                     toast({ title: "Error assigning task", description: err.message, variant: "destructive" });
                   } finally {

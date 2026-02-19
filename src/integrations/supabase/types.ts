@@ -1118,6 +1118,7 @@ export type Database = {
       }
       project_tasks: {
         Row: {
+          assigned_department: string | null
           assigned_to_id: string | null
           completed_at: string | null
           created_at: string
@@ -1132,6 +1133,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          assigned_department?: string | null
           assigned_to_id?: string | null
           completed_at?: string | null
           created_at?: string
@@ -1146,6 +1148,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          assigned_department?: string | null
           assigned_to_id?: string | null
           completed_at?: string | null
           created_at?: string

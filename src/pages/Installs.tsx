@@ -110,25 +110,32 @@ export default function Installs() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [subcontractors, setSubcontractors] = useState<Subcontractor[]>([]);
-  const [myTasks, setMyTasks] = useState<any[]>([]);
+  const [personalTasks, setPersonalTasks] = useState<any[]>([]);
+  const [deptTasks, setDeptTasks] = useState<any[]>([]);
 
   useEffect(() => {
     fetchData();
-    fetchMyTasks();
+    fetchTasks();
   }, [user]);
 
-  const fetchMyTasks = async () => {
+  const fetchTasks = async () => {
     if (!user) return;
-    const { data } = await supabase
-      .from('project_tasks')
-      .select(`
-        id, title, description, status, department, created_at,
-        customer:customers(id, first_name, last_name)
-      `)
-      .eq('assigned_to_id', user.id)
-      .eq('status', 'open')
-      .order('created_at', { ascending: false });
-    setMyTasks(data || []);
+    const [personalRes, deptRes] = await Promise.all([
+      supabase
+        .from('project_tasks')
+        .select(`id, title, description, status, department, created_at, customer:customers(id, first_name, last_name)`)
+        .eq('assigned_to_id', user.id)
+        .eq('status', 'open')
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('project_tasks')
+        .select(`id, title, description, status, department, assigned_department, created_at, customer:customers(id, first_name, last_name)`)
+        .eq('assigned_department', 'field_ops')
+        .eq('status', 'open')
+        .order('created_at', { ascending: false })
+    ]);
+    setPersonalTasks(personalRes.data || []);
+    setDeptTasks(deptRes.data || []);
   };
 
   const handleCompleteTask = async (taskId: string) => {
@@ -136,7 +143,7 @@ export default function Installs() {
       status: 'completed', 
       completed_at: new Date().toISOString() 
     }).eq('id', taskId);
-    fetchMyTasks();
+    fetchTasks();
     toast.success('Task marked complete');
   };
 
@@ -369,79 +376,173 @@ export default function Installs() {
           </div>
         </div>
 
-        {/* Priority Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+        {/* Priority Cards - 3 across with scrollable project lists */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {/* Overdue */}
           <Card className={overdueProjects.length > 0 ? "border-destructive/40 bg-destructive/5" : ""}>
-            <CardContent className="p-3">
-              <p className="text-xs text-muted-foreground">Overdue (7d+)</p>
-              <p className="text-2xl font-bold text-destructive">{overdueProjects.length}</p>
+            <CardHeader className="pb-2 pt-3 px-4">
+              <CardTitle className="text-sm font-semibold flex items-center justify-between">
+                <span className="text-destructive">Overdue (7d+)</span>
+                <Badge variant="destructive">{overdueProjects.length}</Badge>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="px-4 pb-3">
+              <div className="space-y-1 max-h-40 overflow-y-auto">
+                {overdueProjects.length === 0 ? <p className="text-xs text-muted-foreground">None</p> : overdueProjects.map(p => (
+                  <Link key={p.id} to={`/customers/${p.customer?.id || p.customer_id}`} className="block text-xs hover:text-primary transition-colors py-0.5 truncate">
+                    {p.customer ? `${p.customer.first_name} ${p.customer.last_name}` : '—'}
+                    <span className="text-muted-foreground ml-1">{p.address || ''}</span>
+                  </Link>
+                ))}
+              </div>
             </CardContent>
           </Card>
+          {/* In Progress */}
           <Card className={inProgress.length > 0 ? "border-valoa-teal/40 bg-valoa-teal/5" : ""}>
-            <CardContent className="p-3">
-              <p className="text-xs text-muted-foreground">In Progress</p>
-              <p className="text-2xl font-bold">{inProgress.length}</p>
+            <CardHeader className="pb-2 pt-3 px-4">
+              <CardTitle className="text-sm font-semibold flex items-center justify-between">
+                <span>In Progress</span>
+                <Badge variant="secondary">{inProgress.length}</Badge>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="px-4 pb-3">
+              <div className="space-y-1 max-h-40 overflow-y-auto">
+                {inProgress.length === 0 ? <p className="text-xs text-muted-foreground">None</p> : inProgress.map(p => (
+                  <Link key={p.id} to={`/customers/${p.customer?.id || p.customer_id}`} className="block text-xs hover:text-primary transition-colors py-0.5 truncate">
+                    {p.customer ? `${p.customer.first_name} ${p.customer.last_name}` : '—'}
+                    <span className="text-muted-foreground ml-1">{p.address || ''}</span>
+                  </Link>
+                ))}
+              </div>
             </CardContent>
           </Card>
+          {/* Ready to Schedule */}
           <Card className={readyToSchedule.length > 0 ? "border-valoa-gold/40 bg-valoa-gold/5" : ""}>
-            <CardContent className="p-3">
-              <p className="text-xs text-muted-foreground">Ready to Schedule</p>
-              <p className="text-2xl font-bold text-valoa-gold">{readyToSchedule.length}</p>
+            <CardHeader className="pb-2 pt-3 px-4">
+              <CardTitle className="text-sm font-semibold flex items-center justify-between">
+                <span className="text-valoa-gold">Ready to Schedule</span>
+                <Badge variant="outline" className="border-valoa-gold/50 text-valoa-gold">{readyToSchedule.length}</Badge>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="px-4 pb-3">
+              <div className="space-y-1 max-h-40 overflow-y-auto">
+                {readyToSchedule.length === 0 ? <p className="text-xs text-muted-foreground">None</p> : readyToSchedule.map(p => (
+                  <Link key={p.id} to={`/customers/${p.customer?.id || p.customer_id}`} className="block text-xs hover:text-primary transition-colors py-0.5 truncate">
+                    {p.customer ? `${p.customer.first_name} ${p.customer.last_name}` : '—'}
+                    <span className="text-muted-foreground ml-1">{p.address || ''}</span>
+                  </Link>
+                ))}
+              </div>
             </CardContent>
           </Card>
+          {/* Pending Design Approval */}
           <Card>
-            <CardContent className="p-3">
-              <p className="text-xs text-muted-foreground">Pending Design Approval</p>
-              <p className="text-2xl font-bold">{designApproval.length}</p>
+            <CardHeader className="pb-2 pt-3 px-4">
+              <CardTitle className="text-sm font-semibold flex items-center justify-between">
+                <span>Pending Design Approval</span>
+                <Badge variant="secondary">{designApproval.length}</Badge>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="px-4 pb-3">
+              <div className="space-y-1 max-h-40 overflow-y-auto">
+                {designApproval.length === 0 ? <p className="text-xs text-muted-foreground">None</p> : designApproval.map(p => (
+                  <Link key={p.id} to={`/customers/${p.customer?.id || p.customer_id}`} className="block text-xs hover:text-primary transition-colors py-0.5 truncate">
+                    {p.customer ? `${p.customer.first_name} ${p.customer.last_name}` : '—'}
+                    <span className="text-muted-foreground ml-1">{p.address || ''}</span>
+                  </Link>
+                ))}
+              </div>
             </CardContent>
           </Card>
+          {/* Pending Permit */}
           <Card>
-            <CardContent className="p-3">
-              <p className="text-xs text-muted-foreground">Pending Permit</p>
-              <p className="text-2xl font-bold">{pendingPermit.length}</p>
+            <CardHeader className="pb-2 pt-3 px-4">
+              <CardTitle className="text-sm font-semibold flex items-center justify-between">
+                <span>Pending Permit</span>
+                <Badge variant="secondary">{pendingPermit.length}</Badge>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="px-4 pb-3">
+              <div className="space-y-1 max-h-40 overflow-y-auto">
+                {pendingPermit.length === 0 ? <p className="text-xs text-muted-foreground">None</p> : pendingPermit.map(p => (
+                  <Link key={p.id} to={`/customers/${p.customer?.id || p.customer_id}`} className="block text-xs hover:text-primary transition-colors py-0.5 truncate">
+                    {p.customer ? `${p.customer.first_name} ${p.customer.last_name}` : '—'}
+                    <span className="text-muted-foreground ml-1">{p.address || ''}</span>
+                  </Link>
+                ))}
+              </div>
             </CardContent>
           </Card>
+          {/* Failed Inspections */}
           <Card className={failedInspections.length > 0 ? "border-valoa-orange/40 bg-valoa-orange/5" : ""}>
-            <CardContent className="p-3">
-              <p className="text-xs text-muted-foreground">Failed Inspections</p>
-              <p className="text-2xl font-bold text-valoa-orange">{failedInspections.length}</p>
+            <CardHeader className="pb-2 pt-3 px-4">
+              <CardTitle className="text-sm font-semibold flex items-center justify-between">
+                <span className="text-valoa-orange">Failed Inspections</span>
+                <Badge variant="outline" className="border-valoa-orange/50 text-valoa-orange">{failedInspections.length}</Badge>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="px-4 pb-3">
+              <div className="space-y-1 max-h-40 overflow-y-auto">
+                {failedInspections.length === 0 ? <p className="text-xs text-muted-foreground">None</p> : failedInspections.map(p => (
+                  <Link key={p.id} to={`/customers/${p.customer?.id || p.customer_id}`} className="block text-xs hover:text-primary transition-colors py-0.5 truncate">
+                    {p.customer ? `${p.customer.first_name} ${p.customer.last_name}` : '—'}
+                    <span className="text-muted-foreground ml-1">{p.address || ''}</span>
+                  </Link>
+                ))}
+              </div>
             </CardContent>
           </Card>
         </div>
 
-        {/* My Tasks Panel */}
-        {myTasks.length > 0 && (
+        {/* Assigned Tasks Card */}
+        {(personalTasks.length > 0 || deptTasks.length > 0) && (
           <Card className="border-primary/20 bg-primary/5">
             <CardHeader className="pb-2 pt-3 px-4">
               <CardTitle className="text-sm font-semibold flex items-center gap-2">
                 <ClipboardList className="w-4 h-4 text-primary" />
-                My Tasks ({myTasks.length})
+                Assigned Tasks
               </CardTitle>
             </CardHeader>
-            <CardContent className="px-4 pb-3">
-              <div className="space-y-2">
-                {myTasks.map(task => {
-                  const cust = task.customer as any;
-                  return (
-                    <div key={task.id} className="flex items-center justify-between p-2 rounded-md bg-background/60 border gap-3">
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium truncate">{task.title}</p>
-                        {cust && (
-                          <p className="text-xs text-muted-foreground">{cust.first_name} {cust.last_name}</p>
-                        )}
+            <CardContent className="px-4 pb-3 grid md:grid-cols-2 gap-4">
+              {/* Department Tasks */}
+              <div>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Department Tasks (Field Ops)</p>
+                <div className="space-y-1">
+                  {deptTasks.length === 0 ? <p className="text-xs text-muted-foreground">No department tasks</p> : deptTasks.map(task => {
+                    const cust = task.customer as any;
+                    return (
+                      <div key={task.id} className="flex items-center justify-between p-2 rounded-md bg-background/60 border gap-2">
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-medium truncate">{task.title}</p>
+                          {cust && <p className="text-xs text-muted-foreground">{cust.first_name} {cust.last_name}</p>}
+                        </div>
+                        <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => handleCompleteTask(task.id)} title="Mark complete">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-green-500" />
+                        </Button>
                       </div>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7 text-green-500 hover:text-green-600 hover:bg-green-500/10 shrink-0"
-                        onClick={() => handleCompleteTask(task.id)}
-                        title="Mark complete"
-                      >
-                        <CheckCircle2 className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
+              </div>
+              {/* Personal Tasks */}
+              <div>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">My Personal Tasks</p>
+                <div className="space-y-1">
+                  {personalTasks.length === 0 ? <p className="text-xs text-muted-foreground">No personal tasks</p> : personalTasks.map(task => {
+                    const cust = task.customer as any;
+                    return (
+                      <div key={task.id} className="flex items-center justify-between p-2 rounded-md bg-background/60 border gap-2">
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-medium truncate">{task.title}</p>
+                          {cust && <p className="text-xs text-muted-foreground">{cust.first_name} {cust.last_name}</p>}
+                        </div>
+                        <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => handleCompleteTask(task.id)} title="Mark complete">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-green-500" />
+                        </Button>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             </CardContent>
           </Card>
