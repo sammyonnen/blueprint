@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CheckCircle2, ClipboardList, Search, Calendar, Loader2, Plus, AlertTriangle } from "lucide-react";
+import { TaskDetailDialog } from "@/components/shared/TaskDetailDialog";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import {
@@ -112,6 +113,7 @@ export default function Installs() {
   const [subcontractors, setSubcontractors] = useState<Subcontractor[]>([]);
   const [personalTasks, setPersonalTasks] = useState<any[]>([]);
   const [deptTasks, setDeptTasks] = useState<any[]>([]);
+  const [selectedTask, setSelectedTask] = useState<any | null>(null);
 
   useEffect(() => {
     fetchData();
@@ -509,12 +511,12 @@ export default function Installs() {
                 {deptTasks.length === 0 ? <p className="text-xs text-muted-foreground">No department tasks</p> : deptTasks.map(task => {
                   const cust = task.customer as any;
                   return (
-                    <div key={task.id} className="flex items-center justify-between p-2 rounded-md bg-background/60 border gap-2">
+                    <div key={task.id} className="flex items-center justify-between p-2 rounded-md bg-background/60 border gap-2 cursor-pointer hover:bg-muted/60 transition-colors" onClick={() => setSelectedTask(task)}>
                       <div className="flex-1 min-w-0">
                         <p className="text-xs font-medium truncate">{task.title}</p>
                         {cust && <p className="text-xs text-muted-foreground">{cust.first_name} {cust.last_name}</p>}
                       </div>
-                      <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => handleCompleteTask(task.id)} title="Mark complete">
+                      <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={(e) => { e.stopPropagation(); handleCompleteTask(task.id); }} title="Mark complete">
                         <CheckCircle2 className="w-3.5 h-3.5 text-green-500" />
                       </Button>
                     </div>
@@ -529,12 +531,12 @@ export default function Installs() {
                 {personalTasks.length === 0 ? <p className="text-xs text-muted-foreground">No personal tasks</p> : personalTasks.map(task => {
                   const cust = task.customer as any;
                   return (
-                    <div key={task.id} className="flex items-center justify-between p-2 rounded-md bg-background/60 border gap-2">
+                    <div key={task.id} className="flex items-center justify-between p-2 rounded-md bg-background/60 border gap-2 cursor-pointer hover:bg-muted/60 transition-colors" onClick={() => setSelectedTask(task)}>
                       <div className="flex-1 min-w-0">
                         <p className="text-xs font-medium truncate">{task.title}</p>
                         {cust && <p className="text-xs text-muted-foreground">{cust.first_name} {cust.last_name}</p>}
                       </div>
-                      <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => handleCompleteTask(task.id)} title="Mark complete">
+                      <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={(e) => { e.stopPropagation(); handleCompleteTask(task.id); }} title="Mark complete">
                         <CheckCircle2 className="w-3.5 h-3.5 text-green-500" />
                       </Button>
                     </div>
@@ -544,6 +546,13 @@ export default function Installs() {
             </div>
           </CardContent>
         </Card>
+
+        <TaskDetailDialog
+          task={selectedTask}
+          open={!!selectedTask}
+          onOpenChange={(open) => { if (!open) setSelectedTask(null); }}
+          onComplete={handleCompleteTask}
+        />
 
         {/* Search */}
         <div className="flex items-center gap-4">

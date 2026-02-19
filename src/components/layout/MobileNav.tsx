@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { NavLink } from "@/components/NavLink";
 import { 
   LayoutDashboard,
@@ -21,35 +21,58 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
 
-// Internal navigation for regular staff
 const internalNavigation = [
-  { name: "Dashboard", path: "/", icon: LayoutDashboard },
-  { name: "Sales", path: "/sales", icon: TrendingUp },
-  { name: "Installs", path: "/installs", icon: Wrench },
-  { name: "Permitting", path: "/permitting", icon: FileText },
-  { name: "Funding", path: "/funding", icon: DollarSign },
-  { name: "CX", path: "/cx", icon: Headphones },
-  { name: "Subcontractors", path: "/subcontractors", icon: Users },
-  { name: "Marketing", path: "/marketing-report", icon: BarChart3 },
-  { name: "Admin", path: "/admin", icon: Settings },
+  { name: "Dashboard", path: "/", icon: LayoutDashboard, pageKey: null },
+  { name: "Sales", path: "/sales", icon: TrendingUp, pageKey: "sales" },
+  { name: "Installs", path: "/installs", icon: Wrench, pageKey: "installs" },
+  { name: "Calendar", path: "/calendar", icon: Calendar, pageKey: "calendar" },
+  { name: "Permitting", path: "/permitting", icon: FileText, pageKey: "permitting" },
+  { name: "Funding", path: "/funding", icon: DollarSign, pageKey: "funding" },
+  { name: "CX", path: "/cx", icon: Headphones, pageKey: "cx" },
+  { name: "Subcontractors", path: "/subcontractors", icon: Users, pageKey: "subcontractors" },
+  { name: "Marketing", path: "/marketing-report", icon: BarChart3, pageKey: "marketing" },
+  { name: "Admin", path: "/admin", icon: Settings, pageKey: "admin" },
 ];
 
 // Subcontractor portal navigation
 const subcontractorNavigation = [
-  { name: "Dashboard", path: "/portal/subcontractor", icon: LayoutDashboard },
-  { name: "Projects", path: "/portal/subcontractor?tab=projects", icon: FolderOpen },
-  { name: "Calendar", path: "/portal/subcontractor?tab=calendar", icon: Calendar },
-  { name: "Proposals", path: "/portal/subcontractor?tab=proposals", icon: FileCheck },
+  { name: "Dashboard", path: "/portal/subcontractor", icon: LayoutDashboard, pageKey: null },
+  { name: "Projects", path: "/portal/subcontractor?tab=projects", icon: FolderOpen, pageKey: null },
+  { name: "Calendar", path: "/portal/subcontractor?tab=calendar", icon: Calendar, pageKey: null },
+  { name: "Proposals", path: "/portal/subcontractor?tab=proposals", icon: FileCheck, pageKey: null },
 ];
 
 export function MobileNav() {
   const [open, setOpen] = useState(false);
-  const { hasRole, isAdmin, signOut, profile } = useAuth();
+  const { hasRole, isAdmin, signOut, profile, roles } = useAuth();
+  const [permittedPageKeys, setPermittedPageKeys] = useState<string[] | null>(null);
 
   // Check if user is a subcontractor (and not also an admin)
   const isSubcontractor = hasRole('subcontractor') && !isAdmin();
-  const navigation = isSubcontractor ? subcontractorNavigation : internalNavigation;
+
+  useEffect(() => {
+    if (isSubcontractor || isAdmin() || roles.length === 0) return;
+    supabase
+      .from('role_permissions')
+      .select('page_key, can_access, role')
+      .in('role', roles)
+      .then(({ data }) => {
+        if (!data) return;
+        const allowed = data.filter(p => p.can_access).map(p => p.page_key);
+        setPermittedPageKeys(allowed);
+      });
+  }, [roles, isSubcontractor]);
+
+  const visibleNav = isSubcontractor
+    ? subcontractorNavigation
+    : internalNavigation.filter(item => {
+        if (!item.pageKey) return true; // Dashboard always shown
+        if (isAdmin()) return true;
+        if (permittedPageKeys === null) return true;
+        return permittedPageKeys.includes(item.pageKey);
+      });
 
   return (
     <div className="lg:hidden">
@@ -88,7 +111,7 @@ export function MobileNav() {
             </div>
 
             <nav className="p-4 space-y-1">
-              {navigation.map((item) => (
+              {visibleNav.map((item) => (
                 <NavLink
                   key={item.path}
                   to={item.path}

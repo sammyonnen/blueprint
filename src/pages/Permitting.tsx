@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CheckCircle2, ClipboardList, Search, Building2, Phone, Mail, Clock, Plus, Edit } from "lucide-react";
+import { TaskDetailDialog } from "@/components/shared/TaskDetailDialog";
 import { useAuth } from "@/hooks/useAuth";
 import {
   Table,
@@ -126,6 +127,7 @@ export default function Permitting() {
   const [loading, setLoading] = useState(true);
   const [personalTasks, setPersonalTasks] = useState<any[]>([]);
   const [deptTasks, setDeptTasks] = useState<any[]>([]);
+  const [selectedTask, setSelectedTask] = useState<any | null>(null);
   
   // Status update dialog state
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
@@ -449,14 +451,21 @@ export default function Permitting() {
           <CardContent className="px-4 pb-3 grid md:grid-cols-2 gap-4">
             <div>
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Department Tasks (Permitting)</p>
-              <div className="space-y-1">{deptTasks.length === 0 ? <p className="text-xs text-muted-foreground">No department tasks</p> : deptTasks.map(task => { const cust = task.customer as any; return (<div key={task.id} className="flex items-center justify-between p-2 rounded-md bg-background/60 border gap-2"><div className="flex-1 min-w-0"><p className="text-xs font-medium truncate">{task.title}</p>{cust && <p className="text-xs text-muted-foreground">{cust.first_name} {cust.last_name}</p>}</div><Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => handleCompleteTask(task.id)}><CheckCircle2 className="w-3.5 h-3.5 text-green-500" /></Button></div>); })}</div>
+              <div className="space-y-1">{deptTasks.length === 0 ? <p className="text-xs text-muted-foreground">No department tasks</p> : deptTasks.map(task => { const cust = task.customer as any; return (<div key={task.id} className="flex items-center justify-between p-2 rounded-md bg-background/60 border gap-2 cursor-pointer hover:bg-muted/60 transition-colors" onClick={() => setSelectedTask(task)}><div className="flex-1 min-w-0"><p className="text-xs font-medium truncate">{task.title}</p>{cust && <p className="text-xs text-muted-foreground">{cust.first_name} {cust.last_name}</p>}</div><Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={(e) => { e.stopPropagation(); handleCompleteTask(task.id); }}><CheckCircle2 className="w-3.5 h-3.5 text-green-500" /></Button></div>); })}</div>
             </div>
             <div>
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">My Personal Tasks</p>
-              <div className="space-y-1">{personalTasks.length === 0 ? <p className="text-xs text-muted-foreground">No personal tasks</p> : personalTasks.map(task => { const cust = task.customer as any; return (<div key={task.id} className="flex items-center justify-between p-2 rounded-md bg-background/60 border gap-2"><div className="flex-1 min-w-0"><p className="text-xs font-medium truncate">{task.title}</p>{cust && <p className="text-xs text-muted-foreground">{cust.first_name} {cust.last_name}</p>}</div><Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => handleCompleteTask(task.id)}><CheckCircle2 className="w-3.5 h-3.5 text-green-500" /></Button></div>); })}</div>
+              <div className="space-y-1">{personalTasks.length === 0 ? <p className="text-xs text-muted-foreground">No personal tasks</p> : personalTasks.map(task => { const cust = task.customer as any; return (<div key={task.id} className="flex items-center justify-between p-2 rounded-md bg-background/60 border gap-2 cursor-pointer hover:bg-muted/60 transition-colors" onClick={() => setSelectedTask(task)}><div className="flex-1 min-w-0"><p className="text-xs font-medium truncate">{task.title}</p>{cust && <p className="text-xs text-muted-foreground">{cust.first_name} {cust.last_name}</p>}</div><Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={(e) => { e.stopPropagation(); handleCompleteTask(task.id); }}><CheckCircle2 className="w-3.5 h-3.5 text-green-500" /></Button></div>); })}</div>
             </div>
           </CardContent>
         </Card>
+
+        <TaskDetailDialog
+          task={selectedTask}
+          open={!!selectedTask}
+          onOpenChange={(open) => { if (!open) setSelectedTask(null); }}
+          onComplete={handleCompleteTask}
+        />
 
         <Tabs defaultValue="pipeline" className="space-y-4">
           <TabsList>
