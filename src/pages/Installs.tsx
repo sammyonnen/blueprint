@@ -231,9 +231,11 @@ export default function Installs() {
   const partnerProjects = projects.filter(p => p.type === 'subcontract');
   const serviceProjects = projects.filter(p => p.type === 'service');
 
-  // Projects sitting in status for 7+ days
+  // Projects sitting in status for 7+ days — always use date diff for accuracy
   const agingProjects = projects.filter(p => {
-    const days = calculateDaysInStatus(p.last_status_change, p.days_in_status);
+    const days = p.last_status_change
+      ? differenceInDays(new Date(), new Date(p.last_status_change))
+      : (p.days_in_status || 0);
     return days > 7;
   });
 
@@ -332,15 +334,12 @@ export default function Installs() {
     );
   }
 
-  // Priority card data
-  const overdueProjects = projects.filter(p => {
-    const days = calculateDaysInStatus(p.last_status_change, p.days_in_status);
-    return days > 7;
-  });
-  const readyToSchedule = projects.filter(p => ['READY FOR SITE SURVEY', 'ASSIGN & SCHEDULE INSTALL'].includes(p.install_status || ''));
+  // Priority card data — use last_status_change date diff for accuracy
+  const overdueProjects = agingProjects;
+  const readyToSchedule = projects.filter(p => ['READY FOR SITE SURVEY', 'ASSIGN & SCHEDULE INSTALL', 'READY_FOR_SITE_SURVEY', 'ASSIGN_SCHEDULE_INSTALL'].includes(p.install_status || ''));
   const designApproval = projects.filter(p => ['PENDING CUSTOMER APPROVAL', 'DESIGN_PENDING_CUSTOMER_APPROVAL'].includes(p.install_status || ''));
-  const pendingPermit = projects.filter(p => p.install_status === 'PENDING PERMIT' || p.install_status === 'PENDING_PERMIT');
-  const inProgress = projects.filter(p => p.install_status === 'INSTALL IN PROGRESS' || p.install_status === 'INSTALL_IN_PROGRESS');
+  const pendingPermit = projects.filter(p => ['PENDING PERMIT', 'PENDING_PERMIT'].includes(p.install_status || ''));
+  const inProgress = projects.filter(p => ['INSTALL IN PROGRESS', 'INSTALL_IN_PROGRESS'].includes(p.install_status || ''));
   const failedInspections = projects.filter(p => ['AHJ INSPECTION FAILED', 'UTILITY INSPECTION FAILED', 'AHJ_INSPECTION_FAILED', 'UTILITY_INSPECTION_FAILED'].includes(p.install_status || ''));
 
   return (
@@ -494,59 +493,57 @@ export default function Installs() {
           </Card>
         </div>
 
-        {/* Assigned Tasks Card */}
-        {(personalTasks.length > 0 || deptTasks.length > 0) && (
-          <Card className="border-primary/20 bg-primary/5">
-            <CardHeader className="pb-2 pt-3 px-4">
-              <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                <ClipboardList className="w-4 h-4 text-primary" />
-                Assigned Tasks
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="px-4 pb-3 grid md:grid-cols-2 gap-4">
-              {/* Department Tasks */}
-              <div>
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Department Tasks (Field Ops)</p>
-                <div className="space-y-1">
-                  {deptTasks.length === 0 ? <p className="text-xs text-muted-foreground">No department tasks</p> : deptTasks.map(task => {
-                    const cust = task.customer as any;
-                    return (
-                      <div key={task.id} className="flex items-center justify-between p-2 rounded-md bg-background/60 border gap-2">
-                        <div className="flex-1 min-w-0">
-                          <p className="text-xs font-medium truncate">{task.title}</p>
-                          {cust && <p className="text-xs text-muted-foreground">{cust.first_name} {cust.last_name}</p>}
-                        </div>
-                        <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => handleCompleteTask(task.id)} title="Mark complete">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-green-500" />
-                        </Button>
+        {/* Assigned Tasks Card - always visible */}
+        <Card className="border-primary/20 bg-primary/5">
+          <CardHeader className="pb-2 pt-3 px-4">
+            <CardTitle className="text-sm font-semibold flex items-center gap-2">
+              <ClipboardList className="w-4 h-4 text-primary" />
+              Assigned Tasks
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="px-4 pb-3 grid md:grid-cols-2 gap-4">
+            {/* Department Tasks */}
+            <div>
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Department Tasks (Field Ops)</p>
+              <div className="space-y-1">
+                {deptTasks.length === 0 ? <p className="text-xs text-muted-foreground">No department tasks</p> : deptTasks.map(task => {
+                  const cust = task.customer as any;
+                  return (
+                    <div key={task.id} className="flex items-center justify-between p-2 rounded-md bg-background/60 border gap-2">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-medium truncate">{task.title}</p>
+                        {cust && <p className="text-xs text-muted-foreground">{cust.first_name} {cust.last_name}</p>}
                       </div>
-                    );
-                  })}
-                </div>
+                      <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => handleCompleteTask(task.id)} title="Mark complete">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-green-500" />
+                      </Button>
+                    </div>
+                  );
+                })}
               </div>
-              {/* Personal Tasks */}
-              <div>
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">My Personal Tasks</p>
-                <div className="space-y-1">
-                  {personalTasks.length === 0 ? <p className="text-xs text-muted-foreground">No personal tasks</p> : personalTasks.map(task => {
-                    const cust = task.customer as any;
-                    return (
-                      <div key={task.id} className="flex items-center justify-between p-2 rounded-md bg-background/60 border gap-2">
-                        <div className="flex-1 min-w-0">
-                          <p className="text-xs font-medium truncate">{task.title}</p>
-                          {cust && <p className="text-xs text-muted-foreground">{cust.first_name} {cust.last_name}</p>}
-                        </div>
-                        <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => handleCompleteTask(task.id)} title="Mark complete">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-green-500" />
-                        </Button>
+            </div>
+            {/* Personal Tasks */}
+            <div>
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">My Personal Tasks</p>
+              <div className="space-y-1">
+                {personalTasks.length === 0 ? <p className="text-xs text-muted-foreground">No personal tasks</p> : personalTasks.map(task => {
+                  const cust = task.customer as any;
+                  return (
+                    <div key={task.id} className="flex items-center justify-between p-2 rounded-md bg-background/60 border gap-2">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-medium truncate">{task.title}</p>
+                        {cust && <p className="text-xs text-muted-foreground">{cust.first_name} {cust.last_name}</p>}
                       </div>
-                    );
-                  })}
-                </div>
+                      <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => handleCompleteTask(task.id)} title="Mark complete">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-green-500" />
+                      </Button>
+                    </div>
+                  );
+                })}
               </div>
-            </CardContent>
-          </Card>
-        )}
+            </div>
+          </CardContent>
+        </Card>
 
         {/* Search */}
         <div className="flex items-center gap-4">
