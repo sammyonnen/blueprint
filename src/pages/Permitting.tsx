@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CheckCircle2, ClipboardList, Search, Building2, Phone, Mail, Clock, Plus, Edit } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
 import {
   Table,
   TableBody,
@@ -31,15 +33,6 @@ import {
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { 
-  Search, 
-  Building2, 
-  Phone, 
-  Mail, 
-  Clock,
-  Plus,
-  Edit
-} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { isActiveProject, ACTIVE_PROJECT_CUTOFF_DATE } from "@/lib/projectFilters";
@@ -123,6 +116,7 @@ interface AHJRecord {
 export default function Permitting() {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { user } = useAuth();
   const isMobile = useIsMobile();
   const [search, setSearch] = useState("");
   const [ahjSearch, setAhjSearch] = useState("");
@@ -130,6 +124,7 @@ export default function Permitting() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [ahjRecords, setAhjRecords] = useState<AHJRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [myTasks, setMyTasks] = useState<any[]>([]);
   
   // Status update dialog state
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
@@ -155,7 +150,31 @@ export default function Permitting() {
 
   useEffect(() => {
     fetchData();
-  }, []);
+    fetchMyTasks();
+  }, [user]);
+
+  const fetchMyTasks = async () => {
+    if (!user) return;
+    const { data } = await supabase
+      .from('project_tasks')
+      .select(`
+        id, title, description, status, department, created_at,
+        customer:customers(id, first_name, last_name)
+      `)
+      .eq('assigned_to_id', user.id)
+      .eq('status', 'open')
+      .order('created_at', { ascending: false });
+    setMyTasks(data || []);
+  };
+
+  const handleCompleteTask = async (taskId: string) => {
+    await supabase.from('project_tasks').update({ 
+      status: 'completed', 
+      completed_at: new Date().toISOString() 
+    }).eq('id', taskId);
+    fetchMyTasks();
+    toast({ title: 'Task marked complete' });
+  };
 
   const fetchData = async () => {
     setLoading(true);
@@ -464,6 +483,44 @@ export default function Permitting() {
             </div>
           );
         })()}
+
+        {/* My Tasks Panel */}
+        {myTasks.length > 0 && (
+          <Card className="border-primary/20 bg-primary/5">
+            <CardHeader className="pb-2 pt-3 px-4">
+              <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                <ClipboardList className="w-4 h-4 text-primary" />
+                My Tasks ({myTasks.length})
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="px-4 pb-3">
+              <div className="space-y-2">
+                {myTasks.map(task => {
+                  const cust = task.customer as any;
+                  return (
+                    <div key={task.id} className="flex items-center justify-between p-2 rounded-md bg-background/60 border gap-3">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium truncate">{task.title}</p>
+                        {cust && (
+                          <p className="text-xs text-muted-foreground">{cust.first_name} {cust.last_name}</p>
+                        )}
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 text-green-500 hover:text-green-600 hover:bg-green-500/10 shrink-0"
+                        onClick={() => handleCompleteTask(task.id)}
+                        title="Mark complete"
+                      >
+                        <CheckCircle2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         <Tabs defaultValue="pipeline" className="space-y-4">
           <TabsList>

@@ -5,6 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CheckCircle2, ClipboardList, Search, Calendar, Loader2, Plus, AlertTriangle } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
 import {
   Table,
   TableBody,
@@ -17,17 +20,9 @@ import { ProjectProgress } from "@/components/projects/ProjectProgress";
 import { AddInstallDialog } from "@/components/installs/AddInstallDialog";
 import { ScheduleEventDialog } from "@/components/installs/ScheduleEventDialog";
 import { CollapsibleSection } from "@/components/shared/CollapsibleSection";
-import { 
-  Search, 
-  Calendar, 
-  Loader2,
-  Plus,
-  AlertTriangle
-} from "lucide-react";
 import { format, differenceInDays } from "date-fns";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
 import { ACTIVE_PROJECT_CUTOFF_DATE } from "@/lib/projectFilters";
 import type { Json } from "@/integrations/supabase/types";
 
@@ -105,6 +100,7 @@ interface Subcontractor {
 }
 
 export default function Installs() {
+  const { user } = useAuth();
   const [search, setSearch] = useState("");
   const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false);
   const [addInstallOpen, setAddInstallOpen] = useState(false);
@@ -114,10 +110,35 @@ export default function Installs() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [subcontractors, setSubcontractors] = useState<Subcontractor[]>([]);
+  const [myTasks, setMyTasks] = useState<any[]>([]);
 
   useEffect(() => {
     fetchData();
-  }, []);
+    fetchMyTasks();
+  }, [user]);
+
+  const fetchMyTasks = async () => {
+    if (!user) return;
+    const { data } = await supabase
+      .from('project_tasks')
+      .select(`
+        id, title, description, status, department, created_at,
+        customer:customers(id, first_name, last_name)
+      `)
+      .eq('assigned_to_id', user.id)
+      .eq('status', 'open')
+      .order('created_at', { ascending: false });
+    setMyTasks(data || []);
+  };
+
+  const handleCompleteTask = async (taskId: string) => {
+    await supabase.from('project_tasks').update({ 
+      status: 'completed', 
+      completed_at: new Date().toISOString() 
+    }).eq('id', taskId);
+    fetchMyTasks();
+    toast.success('Task marked complete');
+  };
 
   const fetchData = async () => {
     setLoading(true);
@@ -387,6 +408,44 @@ export default function Installs() {
             </CardContent>
           </Card>
         </div>
+
+        {/* My Tasks Panel */}
+        {myTasks.length > 0 && (
+          <Card className="border-primary/20 bg-primary/5">
+            <CardHeader className="pb-2 pt-3 px-4">
+              <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                <ClipboardList className="w-4 h-4 text-primary" />
+                My Tasks ({myTasks.length})
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="px-4 pb-3">
+              <div className="space-y-2">
+                {myTasks.map(task => {
+                  const cust = task.customer as any;
+                  return (
+                    <div key={task.id} className="flex items-center justify-between p-2 rounded-md bg-background/60 border gap-3">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium truncate">{task.title}</p>
+                        {cust && (
+                          <p className="text-xs text-muted-foreground">{cust.first_name} {cust.last_name}</p>
+                        )}
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 text-green-500 hover:text-green-600 hover:bg-green-500/10 shrink-0"
+                        onClick={() => handleCompleteTask(task.id)}
+                        title="Mark complete"
+                      >
+                        <CheckCircle2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Search */}
         <div className="flex items-center gap-4">
