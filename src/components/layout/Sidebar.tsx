@@ -1,4 +1,5 @@
 import { NavLink } from "@/components/NavLink";
+import { useState, useEffect } from "react";
 import { 
   LayoutDashboard,
   TrendingUp,
@@ -19,20 +20,21 @@ import {
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
 
-// Internal navigation for regular staff
+// page_key values must match what's stored in role_permissions table
 const internalNavigation = [
-  { name: "Dashboard", path: "/", icon: LayoutDashboard, roles: null },
-  { name: "Sales", path: "/sales", icon: TrendingUp, roles: null },
-  { name: "Installs", path: "/installs", icon: Wrench, roles: null },
-  { name: "Calendar", path: "/calendar", icon: Calendar, roles: null },
-  { name: "Permitting", path: "/permitting", icon: FileText, roles: null },
-  { name: "Funding", path: "/funding", icon: DollarSign, roles: null },
-  { name: "CX", path: "/cx", icon: Headphones, roles: null },
-  { name: "Subcontractors", path: "/subcontractors", icon: Users, roles: null },
-  { name: "Marketing", path: "/marketing-report", icon: BarChart3, roles: null },
-  { name: "Accounting", path: "/accounting", icon: Calculator, roles: ['accounting', 'admin'] as const },
-  { name: "Admin", path: "/admin", icon: Settings, roles: ['admin'] as const },
+  { name: "Dashboard", path: "/", icon: LayoutDashboard, roles: null, pageKey: null },
+  { name: "Sales", path: "/sales", icon: TrendingUp, roles: null, pageKey: "sales" },
+  { name: "Installs", path: "/installs", icon: Wrench, roles: null, pageKey: "installs" },
+  { name: "Calendar", path: "/calendar", icon: Calendar, roles: null, pageKey: "calendar" },
+  { name: "Permitting", path: "/permitting", icon: FileText, roles: null, pageKey: "permitting" },
+  { name: "Funding", path: "/funding", icon: DollarSign, roles: null, pageKey: "funding" },
+  { name: "CX", path: "/cx", icon: Headphones, roles: null, pageKey: "cx" },
+  { name: "Subcontractors", path: "/subcontractors", icon: Users, roles: null, pageKey: "subcontractors" },
+  { name: "Marketing", path: "/marketing-report", icon: BarChart3, roles: null, pageKey: "marketing" },
+  { name: "Accounting", path: "/accounting", icon: Calculator, roles: ['accounting', 'admin'] as const, pageKey: "accounting" },
+  { name: "Admin", path: "/admin", icon: Settings, roles: ['admin'] as const, pageKey: "admin" },
 ];
 
 // Subcontractor portal navigation
@@ -44,19 +46,42 @@ const subcontractorNavigation = [
 ];
 
 export function Sidebar() {
-  const { hasRole, hasAnyRole, isAdmin, signOut, profile } = useAuth();
+  const { hasRole, hasAnyRole, isAdmin, signOut, profile, roles } = useAuth();
+  const [permittedPageKeys, setPermittedPageKeys] = useState<string[] | null>(null);
 
   // Check if user is a subcontractor (and not also an admin)
   const isSubcontractor = hasRole('subcontractor') && !isAdmin();
 
-  // Use appropriate navigation based on user type
-  const navigation = isSubcontractor ? subcontractorNavigation : internalNavigation;
+  useEffect(() => {
+    if (isSubcontractor || isAdmin() || roles.length === 0) return;
+    // Fetch role_permissions for all of the user's roles
+    supabase
+      .from('role_permissions')
+      .select('page_key, can_access, role')
+      .in('role', roles)
+      .then(({ data }) => {
+        if (!data) return;
+        // A page is permitted if ANY of the user's roles have can_access=true
+        const allowed = data.filter(p => p.can_access).map(p => p.page_key);
+        setPermittedPageKeys(allowed);
+      });
+  }, [roles, isSubcontractor]);
 
+  // Use appropriate navigation based on user type
   const visibleNav = isSubcontractor 
     ? subcontractorNavigation 
     : internalNavigation.filter(item => {
-        if (!item.roles) return true;
-        return isAdmin() || hasAnyRole(item.roles as any);
+        // Hard role-based gates (accounting, admin)
+        if (item.roles) {
+          return isAdmin() || hasAnyRole(item.roles as any);
+        }
+        // Dashboard always visible
+        if (!item.pageKey) return true;
+        // Admins see everything
+        if (isAdmin()) return true;
+        // If permissions not yet loaded, show all (graceful degradation)
+        if (permittedPageKeys === null) return true;
+        return permittedPageKeys.includes(item.pageKey);
       });
 
   return (
