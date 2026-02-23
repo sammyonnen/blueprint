@@ -88,7 +88,9 @@ function extractPreviousStatus(event: Record<string, unknown>): string | null {
 
 function parseTimeString(timeStr: string): string | null {
   if (!timeStr) return null;
-  const normalized = timeStr.toLowerCase().replace(/\s+/g, "").trim();
+  // Handle duplicate values like "3:00pm, 3:00pm" - take the first one
+  const firstValue = timeStr.split(",")[0].trim();
+  const normalized = firstValue.toLowerCase().replace(/\s+/g, "").trim();
   if (!normalized) return null;
 
   const match = normalized.match(/^(\d{1,4}):?(\d{2})?\s*(am|pm)?$/i);
