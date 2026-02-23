@@ -22,16 +22,19 @@ Deno.serve(async (req) => {
     const payload = await req.json();
     console.log("SubcontractorHub webhook received:", JSON.stringify(payload));
 
-    const eventType = payload.event || null;
-    const data = payload.data || {};
-    const subhubId = String(data.id || "");
-    const subhubUuid = data.uuid || null;
+    // Support both wrapped { event, data } and flat payload formats
+    const isWrapped = payload.event && payload.data;
+    const data = isWrapped ? payload.data : payload;
+    const eventType = isWrapped ? payload.event : "project.created";
 
-    // Extract customer name from the homeowner object
-    const homeowner = data.homeowner || {};
-    const customerName = [homeowner.first_name, homeowner.last_name]
-      .filter(Boolean)
-      .join(" ") || null;
+    const subhubId = String(data.subhub_id || data.id || "");
+    const subhubUuid = data.subhub_uuid || data.uuid || null;
+
+    // Extract customer name - flat format has first_name/last_name at top level
+    const customerName = [
+      data.first_name || data.homeowner?.first_name,
+      data.last_name || data.homeowner?.last_name,
+    ].filter(Boolean).join(" ") || null;
 
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,
