@@ -118,6 +118,15 @@ interface Project {
   sales_rep_email: string | null;
   sales_company: string | null;
   design_document_url: string | null;
+  lender: string | null;
+  panel_name: string | null;
+  panel_count: number | null;
+  inverter_name: string | null;
+  inverter_count: number | null;
+  monthly_payment_initial: number | null;
+  term: number | null;
+  tpo_rate: number | null;
+  tpo_escalator: number | null;
 }
 
 interface ProjectEvent {
@@ -313,7 +322,7 @@ export default function CustomerRecord() {
   const [taskAssignedDept, setTaskAssignedDept] = useState("");
   const [submittingTask, setSubmittingTask] = useState(false);
 
-  // OpenSolar URL edit dialog
+  // Subcontractor Hub URL edit dialog
   const [openSolarDialogOpen, setOpenSolarDialogOpen] = useState(false);
   const [openSolarUrl, setOpenSolarUrl] = useState("");
 
@@ -516,12 +525,12 @@ export default function CustomerRecord() {
 
       if (error) throw error;
 
-      toast({ title: "OpenSolar URL updated" });
+      toast({ title: "Subcontractor Hub URL updated" });
       setOpenSolarDialogOpen(false);
       fetchData();
     } catch (error) {
-      console.error('Error updating OpenSolar URL:', error);
-      toast({ title: "Error updating OpenSolar URL", variant: "destructive" });
+      console.error('Error updating Subcontractor Hub URL:', error);
+      toast({ title: "Error updating Subcontractor Hub URL", variant: "destructive" });
     }
   };
 
@@ -874,7 +883,7 @@ export default function CustomerRecord() {
                 className="inline-flex items-center gap-2 text-primary hover:underline"
               >
                 <ExternalLink className="w-4 h-4" />
-                View in OpenSolar
+                View in Subcontractor Hub
               </a>
             )}
             
@@ -1127,8 +1136,16 @@ export default function CustomerRecord() {
                           <p className="font-medium capitalize">{selectedProject.finance_type}</p>
                         </div>
                         <div>
+                          <p className="text-sm text-muted-foreground">Lender</p>
+                          <p className="font-medium">{selectedProject.lender || '-'}</p>
+                        </div>
+                        <div>
                           <p className="text-sm text-muted-foreground">System Size</p>
-                          <p className="font-medium">{selectedProject.system_size} kW</p>
+                          <p className="font-medium">{selectedProject.system_size ? `${selectedProject.system_size} kW` : '-'}</p>
+                        </div>
+                        <div>
+                          <p className="text-sm text-muted-foreground">System Type</p>
+                          <p className="font-medium">{(selectedProject.equipment as Record<string, unknown>)?.panel_manufacturer as string || '-'}</p>
                         </div>
                         <div className="sm:col-span-3">
                           <p className="text-sm text-muted-foreground">Assigned Subcontractor</p>
@@ -1137,13 +1154,13 @@ export default function CustomerRecord() {
                       </CardContent>
                     </Card>
 
-                    {/* OpenSolar Link */}
+                    {/* Subcontractor Hub Link */}
                     <Card>
                       <CardHeader className="pb-3">
                         <CardTitle className="flex items-center justify-between text-lg">
                           <span className="flex items-center gap-2">
                             <ExternalLink className="w-5 h-5" />
-                            OpenSolar Project
+                            Subcontractor Hub Project
                           </span>
                           <Button variant="outline" size="sm" onClick={() => {
                             setOpenSolarUrl(selectedProject.opensolar_url || '');
@@ -1162,10 +1179,10 @@ export default function CustomerRecord() {
                             className="inline-flex items-center gap-2 text-primary hover:underline"
                           >
                             <ExternalLink className="w-4 h-4" />
-                            View in OpenSolar
+                            View in Subcontractor Hub
                           </a>
                         ) : (
-                          <p className="text-muted-foreground text-sm">No OpenSolar link added</p>
+                          <p className="text-muted-foreground text-sm">No Subcontractor Hub link added</p>
                         )}
                       </CardContent>
                     </Card>
@@ -1286,6 +1303,8 @@ export default function CustomerRecord() {
                         </AccordionTrigger>
                         <AccordionContent className="space-y-3 pt-2">
                           <div className="grid grid-cols-2 gap-3 text-sm">
+                            <div className="flex justify-between"><span className="text-muted-foreground">Net PPW</span><span className="font-medium">{selectedProject.net_ppw ? `$${selectedProject.net_ppw.toFixed(2)}` : '-'}</span></div>
+                            <div className="flex justify-between"><span className="text-muted-foreground">Contract Amount</span><span className="font-medium">{selectedProject.contract_value ? `$${selectedProject.contract_value.toLocaleString()}` : '-'}</span></div>
                             <div className="flex justify-between"><span className="text-muted-foreground">Gross Cost</span><span className="font-medium">{selectedProject.gross_cost ? `$${selectedProject.gross_cost.toLocaleString()}` : '-'}</span></div>
                             <div className="flex justify-between"><span className="text-muted-foreground">Gross PPW</span><span className="font-medium">{selectedProject.gross_ppw ? `$${selectedProject.gross_ppw.toFixed(2)}` : '-'}</span></div>
                             <div className="flex justify-between"><span className="text-muted-foreground">Discounts</span><span className="font-medium">{selectedProject.discounts !== null ? `$${selectedProject.discounts.toLocaleString()}` : '$0'}</span></div>
@@ -1293,7 +1312,6 @@ export default function CustomerRecord() {
                             <div className="flex justify-between"><span className="text-muted-foreground">Net Cost with Adders</span><span className="font-medium">{selectedProject.net_cost_with_adders ? `$${selectedProject.net_cost_with_adders.toLocaleString()}` : '-'}</span></div>
                             <div className="flex justify-between"><span className="text-muted-foreground">Adders Total</span><span className="font-medium text-valoa-teal">{selectedProject.adders_total ? `-$${Math.abs(selectedProject.adders_total).toLocaleString()}` : '-'}</span></div>
                             <div className="flex justify-between font-semibold border-t pt-2"><span>Net Cost</span><span>{selectedProject.net_cost ? `$${selectedProject.net_cost.toLocaleString()}` : '-'}</span></div>
-                            <div className="flex justify-between font-semibold border-t pt-2"><span>Net PPW</span><span>{selectedProject.net_ppw ? `$${selectedProject.net_ppw.toFixed(2)}` : '-'}</span></div>
                           </div>
                         </AccordionContent>
                       </AccordionItem>
@@ -1307,54 +1325,66 @@ export default function CustomerRecord() {
                           </div>
                         </AccordionTrigger>
                         <AccordionContent className="space-y-4 pt-2 text-sm">
-                          {selectedProject.equipment && typeof selectedProject.equipment === 'object' ? (
-                            <>
-                              {/* Panels Section */}
-                              {(selectedProject.equipment as Record<string, unknown>).panel && (
-                                <div className="space-y-1">
-                                  <p className="font-medium text-muted-foreground">Panels</p>
-                                  <div className="pl-2 space-y-1">
-                                    <div className="flex justify-between"><span className="text-muted-foreground">Model</span><span className="font-medium">{String((selectedProject.equipment as Record<string, unknown>).panel)}</span></div>
-                                    {(selectedProject.equipment as Record<string, unknown>).panel_count && <div className="flex justify-between"><span className="text-muted-foreground">Count</span><span className="font-medium">{String((selectedProject.equipment as Record<string, unknown>).panel_count)}</span></div>}
-                                    {(selectedProject.equipment as Record<string, unknown>).panel_wattage && <div className="flex justify-between"><span className="text-muted-foreground">Wattage</span><span className="font-medium">{String((selectedProject.equipment as Record<string, unknown>).panel_wattage)}W</span></div>}
+                          {(() => {
+                            const eq = selectedProject.equipment as Record<string, unknown> | null;
+                            const panelName = eq?.panel as string || selectedProject.panel_name || null;
+                            const panelCount = eq?.panel_count as number || selectedProject.panel_count || null;
+                            const panelWattage = eq?.panel_wattage as number || null;
+                            const panelManufacturer = eq?.panel_manufacturer as string || null;
+                            const inverterName = eq?.inverter as string || selectedProject.inverter_name || null;
+                            const inverterCount = eq?.inverter_count as number || selectedProject.inverter_count || null;
+                            const inverterManufacturer = eq?.inverter_manufacturer as string || null;
+                            const batteryName = eq?.battery as string || null;
+                            const batteryManufacturer = eq?.battery_manufacturer as string || null;
+                            const batteryCount = eq?.battery_count as number || null;
+                            const batteryCapacity = eq?.battery_capacity as number || null;
+                            const batteryPrice = eq?.battery_price as number || null;
+                            const hasPanel = panelName || panelCount;
+                            const hasInverter = inverterName || inverterCount;
+                            const hasBattery = batteryName || batteryCount;
+
+                            if (!hasPanel && !hasInverter && !hasBattery) {
+                              return <p className="text-muted-foreground">No equipment data</p>;
+                            }
+
+                            return (
+                              <>
+                                {hasPanel && (
+                                  <div className="space-y-1">
+                                    <p className="font-medium text-muted-foreground">Panels</p>
+                                    <div className="pl-2 space-y-1">
+                                      {panelName && <div className="flex justify-between"><span className="text-muted-foreground">Model</span><span className="font-medium">{panelName}</span></div>}
+                                      {panelManufacturer && <div className="flex justify-between"><span className="text-muted-foreground">Manufacturer</span><span className="font-medium">{panelManufacturer}</span></div>}
+                                      {panelWattage != null && <div className="flex justify-between"><span className="text-muted-foreground">Wattage</span><span className="font-medium">{panelWattage}W</span></div>}
+                                      {panelCount != null && <div className="flex justify-between"><span className="text-muted-foreground">Count</span><span className="font-medium">{panelCount}</span></div>}
+                                    </div>
                                   </div>
-                                </div>
-                              )}
-                              
-                              {/* Inverter Section */}
-                              {(selectedProject.equipment as Record<string, unknown>).inverter && (
-                                <div className="space-y-1">
-                                  <p className="font-medium text-muted-foreground">Inverter</p>
-                                  <div className="pl-2 space-y-1">
-                                    <div className="flex justify-between"><span className="text-muted-foreground">Model</span><span className="font-medium">{String((selectedProject.equipment as Record<string, unknown>).inverter)}</span></div>
-                                    {(selectedProject.equipment as Record<string, unknown>).inverter_count && <div className="flex justify-between"><span className="text-muted-foreground">Count</span><span className="font-medium">{String((selectedProject.equipment as Record<string, unknown>).inverter_count)}</span></div>}
+                                )}
+                                {hasInverter && (
+                                  <div className="space-y-1">
+                                    <p className="font-medium text-muted-foreground">Inverter</p>
+                                    <div className="pl-2 space-y-1">
+                                      {inverterName && <div className="flex justify-between"><span className="text-muted-foreground">Model</span><span className="font-medium">{inverterName}</span></div>}
+                                      {inverterManufacturer && <div className="flex justify-between"><span className="text-muted-foreground">Manufacturer</span><span className="font-medium">{inverterManufacturer}</span></div>}
+                                      {inverterCount != null && <div className="flex justify-between"><span className="text-muted-foreground">Count</span><span className="font-medium">{inverterCount}</span></div>}
+                                    </div>
                                   </div>
-                                </div>
-                              )}
-                              
-                              {/* Battery Section */}
-                              {(selectedProject.equipment as Record<string, unknown>).battery && (
-                                <div className="space-y-1">
-                                  <p className="font-medium text-muted-foreground">Battery Storage</p>
-                                  <div className="pl-2 space-y-1">
-                                    <div className="flex justify-between"><span className="text-muted-foreground">Model</span><span className="font-medium">{String((selectedProject.equipment as Record<string, unknown>).battery)}</span></div>
-                                    {(selectedProject.equipment as Record<string, unknown>).battery_count && <div className="flex justify-between"><span className="text-muted-foreground">Count</span><span className="font-medium">{String((selectedProject.equipment as Record<string, unknown>).battery_count)}</span></div>}
-                                    {(selectedProject.equipment as Record<string, unknown>).battery_capacity && <div className="flex justify-between"><span className="text-muted-foreground">Capacity</span><span className="font-medium">{String((selectedProject.equipment as Record<string, unknown>).battery_capacity)} kWh</span></div>}
-                                    {(selectedProject.equipment as Record<string, unknown>).battery_manufacturer && <div className="flex justify-between"><span className="text-muted-foreground">Manufacturer</span><span className="font-medium">{String((selectedProject.equipment as Record<string, unknown>).battery_manufacturer)}</span></div>}
+                                )}
+                                {hasBattery && (
+                                  <div className="space-y-1">
+                                    <p className="font-medium text-muted-foreground">Battery Storage</p>
+                                    <div className="pl-2 space-y-1">
+                                      {batteryName && <div className="flex justify-between"><span className="text-muted-foreground">Model</span><span className="font-medium">{batteryName}</span></div>}
+                                      {batteryManufacturer && <div className="flex justify-between"><span className="text-muted-foreground">Manufacturer</span><span className="font-medium">{batteryManufacturer}</span></div>}
+                                      {batteryCount != null && <div className="flex justify-between"><span className="text-muted-foreground">Count</span><span className="font-medium">{batteryCount}</span></div>}
+                                      {batteryCapacity != null && <div className="flex justify-between"><span className="text-muted-foreground">Capacity</span><span className="font-medium">{batteryCapacity} kWh</span></div>}
+                                      {batteryPrice != null && <div className="flex justify-between"><span className="text-muted-foreground">Price</span><span className="font-medium">${batteryPrice.toLocaleString()}</span></div>}
+                                    </div>
                                   </div>
-                                </div>
-                              )}
-                              
-                              {/* Show message if no equipment */}
-                              {!(selectedProject.equipment as Record<string, unknown>).panel && 
-                               !(selectedProject.equipment as Record<string, unknown>).inverter && 
-                               !(selectedProject.equipment as Record<string, unknown>).battery && (
-                                <p className="text-muted-foreground">No equipment data</p>
-                              )}
-                            </>
-                          ) : (
-                            <p className="text-muted-foreground">No equipment data</p>
-                          )}
+                                )}
+                              </>
+                            );
+                          })()}
                         </AccordionContent>
                       </AccordionItem>
 
@@ -1390,15 +1420,33 @@ export default function CustomerRecord() {
                           </div>
                         </AccordionTrigger>
                         <AccordionContent className="space-y-2 pt-2 text-sm">
-                          {selectedProject.financing && typeof selectedProject.financing === 'object' ? (
-                            <>
-                              {(selectedProject.financing as Record<string, unknown>).lender && <div className="flex justify-between"><span className="text-muted-foreground">Lender</span><span className="font-medium">{String((selectedProject.financing as Record<string, unknown>).lender)}</span></div>}
-                              {(selectedProject.financing as Record<string, unknown>).term && <div className="flex justify-between"><span className="text-muted-foreground">Term</span><span className="font-medium">{String((selectedProject.financing as Record<string, unknown>).term)}</span></div>}
-                              {(selectedProject.financing as Record<string, unknown>).rate && <div className="flex justify-between"><span className="text-muted-foreground">Rate</span><span className="font-medium">{String((selectedProject.financing as Record<string, unknown>).rate)}</span></div>}
-                            </>
-                          ) : (
-                            <p className="text-muted-foreground">No financing data</p>
-                          )}
+                          {(() => {
+                            const fin = selectedProject.financing as Record<string, unknown> | null;
+                            const lender = fin?.lender as string || selectedProject.lender || null;
+                            const finType = fin?.finance_type as string || selectedProject.finance_type || null;
+                            const contractType = fin?.contract_type as string || null;
+                            const term = fin?.term as number || selectedProject.term || null;
+                            const rate = fin?.rate as number || selectedProject.tpo_rate || null;
+                            const escalator = fin?.escalator as number || selectedProject.tpo_escalator || null;
+                            const ppw = fin?.ppw as number || null;
+                            const monthlyPayment = fin?.monthly_payment as number || selectedProject.monthly_payment_initial || null;
+                            const hasData = lender || term || rate || monthlyPayment;
+
+                            if (!hasData) return <p className="text-muted-foreground">No financing data</p>;
+
+                            return (
+                              <>
+                                {finType && <div className="flex justify-between"><span className="text-muted-foreground">Finance Type</span><span className="font-medium">{finType}</span></div>}
+                                {contractType && <div className="flex justify-between"><span className="text-muted-foreground">Contract Type</span><span className="font-medium">{contractType}</span></div>}
+                                {lender && <div className="flex justify-between"><span className="text-muted-foreground">Finance Partner</span><span className="font-medium">{lender}</span></div>}
+                                {term != null && <div className="flex justify-between"><span className="text-muted-foreground">Term (Years)</span><span className="font-medium">{term}</span></div>}
+                                {rate != null && <div className="flex justify-between"><span className="text-muted-foreground">Rate</span><span className="font-medium">{rate}%</span></div>}
+                                {escalator != null && <div className="flex justify-between"><span className="text-muted-foreground">Escalator Rate</span><span className="font-medium">{escalator}%</span></div>}
+                                {ppw != null && <div className="flex justify-between"><span className="text-muted-foreground">PPW</span><span className="font-medium">${ppw}</span></div>}
+                                {monthlyPayment != null && <div className="flex justify-between"><span className="text-muted-foreground">Monthly Payment</span><span className="font-medium">${monthlyPayment.toLocaleString()}</span></div>}
+                              </>
+                            );
+                          })()}
                         </AccordionContent>
                       </AccordionItem>
 
@@ -1786,17 +1834,17 @@ export default function CustomerRecord() {
       </div>
 
 
-      {/* OpenSolar URL Dialog */}
+      {/* Subcontractor Hub URL Dialog */}
       <Dialog open={openSolarDialogOpen} onOpenChange={setOpenSolarDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Edit OpenSolar URL</DialogTitle>
+            <DialogTitle>Edit Subcontractor Hub URL</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>OpenSolar Project URL</Label>
+              <Label>Subcontractor Hub Project URL</Label>
               <Input 
-                placeholder="https://app.opensolar.com/..."
+                placeholder="https://..."
                 value={openSolarUrl}
                 onChange={(e) => setOpenSolarUrl(e.target.value)}
               />

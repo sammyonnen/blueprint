@@ -183,6 +183,41 @@ Deno.serve(async (req) => {
     const financeType = mapFinanceType(data.finance_type);
     const lender = data.finance_partner || null;
 
+    // Build equipment JSONB
+    const equipmentData = {
+      panel: data.module_name || null,
+      panel_count: data.module_total_panels || null,
+      panel_wattage: data.module_watts || null,
+      panel_manufacturer: data.module_manufacturer || null,
+      panel_description: data.module_description || null,
+      inverter: data.inverter_name || null,
+      inverter_count: data.inverter_quantity || null,
+      inverter_manufacturer: data.inverter_manufacturer || null,
+      battery: data.battery_name || null,
+      battery_manufacturer: data.battery_manufacturer || null,
+      battery_count: data.battery_quantity || null,
+      battery_capacity: data.battery_size_kwh || null,
+      battery_price: data.battery_price || null,
+    };
+
+    // Build financing JSONB
+    const financingData = {
+      lender: lender,
+      finance_type: data.finance_type || null,
+      contract_type: data.contract_type || "Finance",
+      term: data.finance_term_year || null,
+      rate: data.finance_rate || null,
+      escalator: data.finance_escalator_rate || null,
+      ppw: data.finance_ppw || null,
+      monthly_payment: data.finance_monthly_payment || null,
+    };
+
+    // Build rebates array
+    const rebatesData: Array<{ name: string; amount: number }> = [];
+    if (data.state_rebate !== undefined && data.state_rebate !== null) {
+      rebatesData.push({ name: "State Rebate", amount: data.state_rebate });
+    }
+
     const projectInsert = {
       customer_id: customerId,
       type: "subcontract",
@@ -224,6 +259,9 @@ Deno.serve(async (req) => {
       tpo_rate: data.finance_rate || null,
       tpo_escalator: data.finance_escalator_rate || null,
       project_type: "subcontract",
+      equipment: equipmentData,
+      financing: financingData,
+      rebates: rebatesData,
     };
 
     const { data: newProject, error: projError } = await supabase
