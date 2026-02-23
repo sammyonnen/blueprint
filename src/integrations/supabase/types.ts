@@ -1684,6 +1684,39 @@ export type Database = {
           },
         ]
       }
+      subcontractor_hub_webhooks: {
+        Row: {
+          created_at: string
+          customer_name: string | null
+          event_type: string | null
+          id: string
+          processed: boolean
+          raw_payload: Json
+          subhub_id: string | null
+          subhub_uuid: string | null
+        }
+        Insert: {
+          created_at?: string
+          customer_name?: string | null
+          event_type?: string | null
+          id?: string
+          processed?: boolean
+          raw_payload: Json
+          subhub_id?: string | null
+          subhub_uuid?: string | null
+        }
+        Update: {
+          created_at?: string
+          customer_name?: string | null
+          event_type?: string | null
+          id?: string
+          processed?: boolean
+          raw_payload?: Json
+          subhub_id?: string | null
+          subhub_uuid?: string | null
+        }
+        Relationships: []
+      }
       subcontractors: {
         Row: {
           adder_rates: Json | null
