@@ -11,3 +11,6 @@ verify_jwt = false
 
 [functions.customer-signup]
 verify_jwt = false
+
+[functions.sync-monday-leads]
+verify_jwt = false

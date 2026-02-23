@@ -91,6 +91,7 @@ export default function Marketing() {
   const isMobile = useIsMobile();
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
   const [reportData, setReportData] = useState<ReportData | null>(null);
   const [appointments, setAppointments] = useState<AppointmentRecord[]>([]);
   
@@ -467,6 +468,30 @@ export default function Marketing() {
             <Button onClick={() => setScheduleDialogOpen(true)} className="gradient-valoa text-primary-foreground">
               <Plus className="w-4 h-4 mr-2" />
               Schedule Appointment
+            </Button>
+            <Button
+              onClick={async () => {
+                setSyncing(true);
+                try {
+                  const { data, error } = await supabase.functions.invoke('sync-monday-leads');
+                  if (error) throw error;
+                  toast({
+                    title: "Sync Complete",
+                    description: `Fetched ${data.total_fetched} items: ${data.updated} updated, ${data.created} created${data.errors > 0 ? `, ${data.errors} errors` : ''}`,
+                  });
+                  fetchReport();
+                } catch (err) {
+                  console.error("Sync error:", err);
+                  toast({ title: "Sync Failed", description: String(err), variant: "destructive" });
+                } finally {
+                  setSyncing(false);
+                }
+              }}
+              variant="outline"
+              disabled={syncing}
+            >
+              <RefreshCw className={`w-4 h-4 mr-2 ${syncing ? 'animate-spin' : ''}`} />
+              {syncing ? "Syncing..." : "Sync Monday Leads"}
             </Button>
             <Button onClick={fetchReport} variant="outline" disabled={loading}>
               <RefreshCw className={`w-4 h-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
