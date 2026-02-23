@@ -7,9 +7,26 @@ const corsHeaders = {
 
 const MONDAY_BOARD_ID = "8984115879";
 
-// Column title → internal field mapping (we use column titles as law)
+// Column ID → internal field mapping (primary, most reliable)
+const ID_TO_FIELD: Record<string, string> = {
+  "contact_phone": "phone",
+  "email_mkpf20yc": "email",
+  "text_mknswza1": "address",
+  "text_mknssw29": "city",
+  "single_selectkcszspi": "state",
+  "text_mkz5nx1t": "zip",
+  "dropdown_mm00w2ba": "assigned_rep",
+  "dropdown_mm07cn4k": "appointment_time",
+  "date_mknsh53q": "appointment_date",
+  "color_mm0qq8vf": "appointment_type",
+  "color_mknstfrb": "appointment_outcome",
+  "text_mkzd5fkv": "call_center_notes",
+  "date3c93vips": "date_submitted",
+};
+
+// Column title → internal field mapping (fallback)
 const TITLE_TO_FIELD: Record<string, string> = {
-  "Status": "status",
+  "Appointment Outcome": "appointment_outcome",
   "Appointment Date": "appointment_date",
   "Appointment Time": "appointment_time",
   "Assigned Rep": "assigned_rep",
@@ -24,22 +41,19 @@ const TITLE_TO_FIELD: Record<string, string> = {
   "Date Submitted": "date_submitted",
   "Rep Notes": "rep_notes",
   "Lead Source": "lead_source",
+  "Appointment Type": "appointment_type",
+  "Status": "status_legacy",
 };
 
 function parseTimeString(timeStr: string): string | null {
   if (!timeStr) return null;
   const normalized = timeStr.toLowerCase().replace(/\s+/g, "").trim();
   if (!normalized) return null;
-  const match = normalized.match(/^(\d{1,4}):?(\d{2})?\s*(am|pm)?$/i);
+  const match = normalized.match(/^(\d{1,2}):?(\d{2})?\s*(am|pm)?$/i);
   if (!match) return null;
-  let hoursRaw = parseInt(match[1]);
-  let minutes = match[2] ? parseInt(match[2]) : 0;
+  let hours = parseInt(match[1]);
+  const minutes = match[2] ? parseInt(match[2]) : 0;
   const meridiem = match[3]?.toLowerCase();
-  let hours = hoursRaw;
-  if (hoursRaw >= 100 && hoursRaw < 2400) {
-    hours = Math.floor(hoursRaw / 100);
-    minutes = hoursRaw % 100;
-  }
   if (meridiem === "pm" && hours < 12) hours += 12;
   if (meridiem === "am" && hours === 12) hours = 0;
   if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) return null;
@@ -135,15 +149,23 @@ async function fetchAllMondayItems(apiKey: string): Promise<any[]> {
 
 function extractFieldsFromItem(item: any): Record<string, string | null> {
   const fields: Record<string, string | null> = {};
+  const seenFields = new Set<string>();
   
   for (const cv of item.column_values || []) {
+    const colId = cv.column?.id;
     const title = cv.column?.title;
     const text = cv.text;
     
-    if (!title) continue;
+    // Prefer column ID mapping (most reliable, avoids duplicate title issues)
+    let fieldKey: string | undefined;
+    if (colId && ID_TO_FIELD[colId]) {
+      fieldKey = ID_TO_FIELD[colId];
+    } else if (title && TITLE_TO_FIELD[title] && !seenFields.has(TITLE_TO_FIELD[title])) {
+      fieldKey = TITLE_TO_FIELD[title];
+    }
     
-    const fieldKey = TITLE_TO_FIELD[title];
-    if (fieldKey) {
+    if (fieldKey && !seenFields.has(fieldKey)) {
+      seenFields.add(fieldKey);
       fields[fieldKey] = text && text.trim() !== "" ? text.trim() : null;
     }
   }
@@ -194,6 +216,9 @@ Deno.serve(async (req) => {
         const itemName = item.name || "";
         const fields = extractFieldsFromItem(item);
 
+        // Log fields for debugging
+        console.log(`Item ${mondayItemId} (${itemName}): phone=${fields.phone}, email=${fields.email}, outcome=${fields.appointment_outcome}, time=${fields.appointment_time}`);
+
         // Parse time
         const parsedTime = fields.appointment_time ? parseTimeString(fields.appointment_time) : null;
 
@@ -228,6 +253,9 @@ Deno.serve(async (req) => {
           const parsed = new Date(fields.date_submitted);
           if (!isNaN(parsed.getTime())) createdAt = parsed.toISOString();
         }
+
+        // Use appointment_outcome as the primary status, fall back to status_legacy
+        const primaryStatus = fields.appointment_outcome || fields.status_legacy || "Scheduled";
 
         // Check if record already exists
         const { data: existingMonday } = await supabase
@@ -281,7 +309,7 @@ Deno.serve(async (req) => {
                 email: fields.email || null,
                 phone: fields.phone || null,
                 lead_source_id: leadSource?.id || null,
-                lead_status: fields.status || "Scheduled",
+                lead_status: primaryStatus,
                 is_lead: true,
               })
               .select("id")
@@ -291,6 +319,23 @@ Deno.serve(async (req) => {
               console.error(`Error creating customer for ${itemName}:`, customerError);
             } else {
               customerId = newCustomer?.id || null;
+            }
+          }
+        }
+
+        // Also update existing customer contact info if we have it now but they don't
+        if (customerId && (fields.phone || fields.email)) {
+          const { data: existCust } = await supabase
+            .from("customers")
+            .select("phone, email")
+            .eq("id", customerId)
+            .single();
+          if (existCust) {
+            const contactUpdates: Record<string, unknown> = {};
+            if (!existCust.phone && fields.phone) contactUpdates.phone = fields.phone;
+            if (!existCust.email && fields.email) contactUpdates.email = fields.email;
+            if (Object.keys(contactUpdates).length > 0) {
+              await supabase.from("customers").update(contactUpdates).eq("id", customerId);
             }
           }
         }
@@ -306,7 +351,7 @@ Deno.serve(async (req) => {
           monday_board_id: MONDAY_BOARD_ID,
           name: itemName || null,
           customer_id: customerId,
-          status: fields.status || "Scheduled",
+          status: primaryStatus,
           appointment_date: fields.appointment_date || null,
           appointment_time: parsedTime || null,
           assigned_rep: assignedRep || null,
@@ -318,13 +363,13 @@ Deno.serve(async (req) => {
         };
         if (createdAt) mondayPayload.created_at = createdAt;
 
-        // Build appointments payload
+        // Build appointments payload - use appointment_outcome as the status
         const apptPayload: Record<string, unknown> = {
           customer_id: customerId,
           monday_item_id: mondayItemId,
           monday_board_id: MONDAY_BOARD_ID,
           scheduled_at: scheduledAt || new Date().toISOString(),
-          status: fields.status || "Scheduled",
+          status: primaryStatus,
           assigned_rep: assignedRep || null,
           location: location || null,
           call_center_notes: fields.call_center_notes || null,
@@ -343,7 +388,6 @@ Deno.serve(async (req) => {
             .eq("monday_item_id", mondayItemId);
           if (mondayErr) console.error(`Error updating monday_appointments for ${mondayItemId}:`, mondayErr);
 
-          // Update appointments table too
           const { error: apptErr } = await supabase
             .from("appointments")
             .update(apptPayload)
@@ -367,10 +411,10 @@ Deno.serve(async (req) => {
         }
 
         // Update customer lead_status
-        if (fields.status) {
+        if (primaryStatus) {
           await supabase
             .from("customers")
-            .update({ lead_status: fields.status })
+            .update({ lead_status: primaryStatus })
             .eq("id", customerId);
         }
       } catch (itemError) {
