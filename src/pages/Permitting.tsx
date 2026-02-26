@@ -36,7 +36,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { isActiveProject, ACTIVE_PROJECT_CUTOFF_DATE } from "@/lib/projectFilters";
+import { isActiveProject, ACTIVE_PROJECT_CUTOFF_DATE, AUTHORITATIVE_SOURCES } from "@/lib/projectFilters";
 import { UTILITY_STATUS_OPTIONS } from "@/lib/constants";
 import { CollapsibleSection } from "@/components/shared/CollapsibleSection";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -182,10 +182,12 @@ export default function Permitting() {
           state,
           utility_company_name,
           ahj_id,
+          data_source,
           customer:customers(id, first_name, last_name, address, city, state),
           ahj:ahj_records(county)
         `)
-        .gte('sold_date', ACTIVE_PROJECT_CUTOFF_DATE);
+        .gte('sold_date', ACTIVE_PROJECT_CUTOFF_DATE)
+        .in('data_source', AUTHORITATIVE_SOURCES);
 
       if (projectsError) throw projectsError;
       

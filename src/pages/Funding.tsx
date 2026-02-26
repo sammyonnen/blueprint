@@ -21,7 +21,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { isActiveProject, ACTIVE_PROJECT_CUTOFF_DATE } from "@/lib/projectFilters";
+import { isActiveProject, ACTIVE_PROJECT_CUTOFF_DATE, AUTHORITATIVE_SOURCES } from "@/lib/projectFilters";
 import { differenceInDays } from "date-fns";
 import { CollapsibleSection } from "@/components/shared/CollapsibleSection";
 
@@ -144,9 +144,11 @@ export default function Funding() {
           sold_date,
           last_status_change,
           address,
+          data_source,
           customers!inner(id, first_name, last_name, city, address)
         `)
         .gte('sold_date', ACTIVE_PROJECT_CUTOFF_DATE)
+        .in('data_source', AUTHORITATIVE_SOURCES)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
