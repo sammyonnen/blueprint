@@ -24,7 +24,7 @@ import { CollapsibleSection } from "@/components/shared/CollapsibleSection";
 import { format, differenceInDays } from "date-fns";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { ACTIVE_PROJECT_CUTOFF_DATE } from "@/lib/projectFilters";
+import { ACTIVE_PROJECT_CUTOFF_DATE, AUTHORITATIVE_SOURCES } from "@/lib/projectFilters";
 import type { Json } from "@/integrations/supabase/types";
 
 const EVENT_TYPES = [
@@ -171,10 +171,12 @@ export default function Installs() {
           city,
           state,
           zip,
+          data_source,
           customer:customers(id, first_name, last_name, phone)
         `)
         .eq('deal_status', 'Active')
         .gte('sold_date', ACTIVE_PROJECT_CUTOFF_DATE)
+        .in('data_source', AUTHORITATIVE_SOURCES)
         .order('last_status_change', { ascending: false });
 
       if (projectsError) throw projectsError;

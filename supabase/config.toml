@@ -17,3 +17,6 @@ verify_jwt = false
 
 [functions.subcontractor-hub-webhook]
 verify_jwt = false
+
+[functions.import-clickup]
+verify_jwt = false

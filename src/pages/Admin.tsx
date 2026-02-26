@@ -36,6 +36,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { DataImportCard } from "@/components/admin/DataImportCard";
 import { AHJImportCard } from "@/components/admin/AHJImportCard";
 import { MondayAppointmentsImport } from "@/components/admin/MondayAppointmentsImport";
+import { ClickUpImportCard } from "@/components/admin/ClickUpImportCard";
 import { SalesRepManagement } from "@/components/admin/SalesRepManagement";
 import { SalesOrgManagement } from "@/components/admin/SalesOrgManagement";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
@@ -1306,6 +1307,7 @@ export default function Admin() {
 
           {/* Data Import Tab */}
           <TabsContent value="data-import" className="space-y-4">
+            <ClickUpImportCard />
             <div className="grid lg:grid-cols-2 gap-6">
               <DataImportCard />
               <AHJImportCard />

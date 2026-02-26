@@ -1202,6 +1202,7 @@ export type Database = {
           assigned_crew_id: string | null
           assigned_subcontractor_id: string | null
           city: string | null
+          clickup_task_id: string | null
           contract_value: number | null
           cost_ppw_base: number | null
           cost_ppw_full: number | null
@@ -1210,6 +1211,7 @@ export type Database = {
           created_at: string | null
           customer_estimated_completion: string | null
           customer_id: string
+          data_source: string | null
           days_in_status: number | null
           deal_status: string | null
           dealer_fee_percent: number | null
@@ -1274,6 +1276,7 @@ export type Database = {
           assigned_crew_id?: string | null
           assigned_subcontractor_id?: string | null
           city?: string | null
+          clickup_task_id?: string | null
           contract_value?: number | null
           cost_ppw_base?: number | null
           cost_ppw_full?: number | null
@@ -1282,6 +1285,7 @@ export type Database = {
           created_at?: string | null
           customer_estimated_completion?: string | null
           customer_id: string
+          data_source?: string | null
           days_in_status?: number | null
           deal_status?: string | null
           dealer_fee_percent?: number | null
@@ -1346,6 +1350,7 @@ export type Database = {
           assigned_crew_id?: string | null
           assigned_subcontractor_id?: string | null
           city?: string | null
+          clickup_task_id?: string | null
           contract_value?: number | null
           cost_ppw_base?: number | null
           cost_ppw_full?: number | null
@@ -1354,6 +1359,7 @@ export type Database = {
           created_at?: string | null
           customer_estimated_completion?: string | null
           customer_id?: string
+          data_source?: string | null
           days_in_status?: number | null
           deal_status?: string | null
           dealer_fee_percent?: number | null

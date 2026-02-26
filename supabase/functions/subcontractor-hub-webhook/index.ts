@@ -259,6 +259,7 @@ Deno.serve(async (req) => {
       tpo_rate: data.finance_rate || null,
       tpo_escalator: data.finance_escalator_rate || null,
       project_type: "subcontract",
+      data_source: "subcontractor_hub",
       equipment: equipmentData,
       financing: financingData,
       rebates: rebatesData,
