@@ -15,7 +15,8 @@ import {
   BarChart3,
   Calendar,
   FolderOpen,
-  FileCheck
+  FileCheck,
+  ClipboardCheck
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
@@ -31,6 +32,7 @@ const internalNavigation = [
   { name: "Permitting", path: "/permitting", icon: FileText, roles: null, pageKey: "permitting" },
   { name: "Funding", path: "/funding", icon: DollarSign, roles: null, pageKey: "funding" },
   { name: "CX", path: "/cx", icon: Headphones, roles: null, pageKey: "cx" },
+  { name: "Service Cases", path: "/service-cases", icon: ClipboardCheck, roles: null, pageKey: "service_cases" },
   { name: "Subcontractors", path: "/subcontractors", icon: Users, roles: null, pageKey: "subcontractors" },
   { name: "Marketing", path: "/marketing-report", icon: BarChart3, roles: null, pageKey: "marketing" },
   { name: "Accounting", path: "/accounting", icon: Calculator, roles: ['accounting', 'admin'] as const, pageKey: "accounting" },

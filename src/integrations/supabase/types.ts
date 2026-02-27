@@ -1589,12 +1589,16 @@ export type Database = {
         Row: {
           assigned_to_id: string | null
           case_type: string
+          completed_at: string | null
           created_at: string | null
+          created_by_user_id: string | null
           customer_id: string
           description: string
           id: string
+          last_status_changed_at: string
           priority: string | null
           project_id: string | null
+          requested_date: string
           resolution: string | null
           status: string | null
           updated_at: string | null
@@ -1602,12 +1606,16 @@ export type Database = {
         Insert: {
           assigned_to_id?: string | null
           case_type: string
+          completed_at?: string | null
           created_at?: string | null
+          created_by_user_id?: string | null
           customer_id: string
           description: string
           id?: string
+          last_status_changed_at?: string
           priority?: string | null
           project_id?: string | null
+          requested_date?: string
           resolution?: string | null
           status?: string | null
           updated_at?: string | null
@@ -1615,12 +1623,16 @@ export type Database = {
         Update: {
           assigned_to_id?: string | null
           case_type?: string
+          completed_at?: string | null
           created_at?: string | null
+          created_by_user_id?: string | null
           customer_id?: string
           description?: string
           id?: string
+          last_status_changed_at?: string
           priority?: string | null
           project_id?: string | null
+          requested_date?: string
           resolution?: string | null
           status?: string | null
           updated_at?: string | null
