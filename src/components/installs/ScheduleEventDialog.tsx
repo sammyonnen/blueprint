@@ -20,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Slider } from "@/components/ui/slider";
 import { Loader2, Search, Plus, Trash2, DollarSign } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -130,6 +131,9 @@ export function ScheduleEventDialog({
   const [newAdderName, setNewAdderName] = useState("");
   const [newAdderAmount, setNewAdderAmount] = useState("");
   
+  // Event-type-specific fixed pricing
+  const [fixedPrice, setFixedPrice] = useState<number | null>(null);
+  
   // Calculated payment
   const [lineItems, setLineItems] = useState<LineItem[]>([]);
   const [totalAmount, setTotalAmount] = useState(0);
@@ -170,13 +174,35 @@ export function ScheduleEventDialog({
 
   // Recalculate payment when relevant fields change
   useEffect(() => {
-    if (!isInternal && selectedSubcontractor && project) {
+    if (!isInternal && selectedSubcontractor && project && eventType === 'install') {
       calculatePayment();
+    } else if (!isInternal && fixedPrice !== null) {
+      // For fixed-price event types, just use fixedPrice + custom adders
+      const customTotal = customAdders.reduce((sum, a) => sum + a.amount, 0);
+      const items: LineItem[] = [
+        { name: `${EVENT_TYPES.find(t => t.value === eventType)?.label || eventType} Fee`, amount: fixedPrice, rateType: 'fixed' }
+      ];
+      for (const custom of customAdders) {
+        items.push({ name: custom.name, amount: custom.amount, rateType: 'custom' });
+      }
+      setLineItems(items);
+      setTotalAmount(fixedPrice + customTotal);
     } else {
       setLineItems([]);
       setTotalAmount(0);
     }
-  }, [isInternal, selectedSubcontractorId, selectedAdders, customAdders, project]);
+  }, [isInternal, selectedSubcontractorId, selectedAdders, customAdders, project, eventType, fixedPrice]);
+
+  // Set default fixed price when event type changes
+  useEffect(() => {
+    if (eventType === 'site_survey') {
+      setFixedPrice(200);
+    } else if (eventType === 'service') {
+      setFixedPrice(250);
+    } else {
+      setFixedPrice(null);
+    }
+  }, [eventType]);
 
   const fetchProject = async () => {
     setLoadingProject(true);
@@ -341,6 +367,7 @@ export function ScheduleEventDialog({
     setNewAdderAmount("");
     setLineItems([]);
     setTotalAmount(0);
+    setFixedPrice(null);
     setCustomerSearch("");
     setSelectedAssigneeId("");
     setSubUsers([]);
@@ -594,7 +621,52 @@ export function ScheduleEventDialog({
                       <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>
                     ))}
                   </SelectContent>
-                </Select>
+              </Select>
+
+              {/* Event-type-specific pricing */}
+              {eventType === 'site_survey' && !isInternal && selectedSubcontractorId && (
+                <div className="space-y-2 p-3 rounded-lg bg-muted">
+                  <Label className="text-sm font-medium">Site Survey Price</Label>
+                  <div className="flex gap-2">
+                    {[150, 200, 250].map(price => (
+                      <Button
+                        key={price}
+                        type="button"
+                        variant={fixedPrice === price ? "default" : "outline"}
+                        size="sm"
+                        onClick={() => setFixedPrice(price)}
+                        className={fixedPrice === price ? "gradient-valoa text-primary-foreground" : ""}
+                      >
+                        ${price}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {eventType === 'service' && !isInternal && selectedSubcontractorId && (
+                <div className="space-y-2 p-3 rounded-lg bg-muted">
+                  <Label className="text-sm font-medium">Service Price: ${fixedPrice ?? 250}</Label>
+                  <Slider
+                    value={[fixedPrice ?? 250]}
+                    onValueChange={([val]) => setFixedPrice(val)}
+                    min={150}
+                    max={500}
+                    step={25}
+                    className="w-full"
+                  />
+                  <div className="flex justify-between text-xs text-muted-foreground">
+                    <span>$150</span>
+                    <span>$500</span>
+                  </div>
+                </div>
+              )}
+
+              {(eventType === 'inspection' || eventType === 'correction') && !isInternal && selectedSubcontractorId && (
+                <div className="p-3 rounded-lg bg-muted">
+                  <p className="text-sm text-muted-foreground">No pricing for {EVENT_TYPES.find(t => t.value === eventType)?.label} events.</p>
+                </div>
+              )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -696,7 +768,7 @@ export function ScheduleEventDialog({
             </div>
 
             {/* Adders Section - Only for External */}
-            {!isInternal && selectedSubcontractorId && project && (
+            {!isInternal && selectedSubcontractorId && project && eventType === 'install' && (
               <div className="space-y-4 border rounded-lg p-4">
                 <Label className="text-base font-semibold">Adders & Pricing</Label>
                 
@@ -817,7 +889,28 @@ export function ScheduleEventDialog({
               </div>
             )}
 
-            {/* Notes */}
+            {/* Fixed-price Payment Summary for non-install external events */}
+            {!isInternal && selectedSubcontractorId && eventType !== 'install' && lineItems.length > 0 && (
+              <div className="space-y-2 border rounded-lg p-4">
+                <p className="text-sm font-medium flex items-center gap-2">
+                  <DollarSign className="w-4 h-4" />
+                  Expected Payout:
+                </p>
+                <div className="space-y-1 text-sm">
+                  {lineItems.map((item, idx) => (
+                    <div key={idx} className="flex justify-between">
+                      <span className="text-muted-foreground">{item.name}</span>
+                      <span>${item.amount.toFixed(2)}</span>
+                    </div>
+                  ))}
+                  <div className="flex justify-between font-bold pt-2 border-t">
+                    <span>Total</span>
+                    <span className="text-valoa-teal">${totalAmount.toFixed(2)}</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div className="space-y-2">
               <Label>Notes</Label>
               <Textarea
