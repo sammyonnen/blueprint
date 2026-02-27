@@ -82,15 +82,16 @@ export function ClickUpImportCard() {
           ClickUp Import
         </CardTitle>
         <CardDescription>
-          Import projects from ClickUp CSV export. ClickUp data takes precedence over existing Enerflo records.
+          Import projects from ClickUp CSV export. Updates department statuses only — existing project data (address, equipment, finance type) is preserved.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <Alert variant="default" className="border-amber-500/30 bg-amber-500/5">
           <AlertTriangle className="h-4 w-4 text-amber-500" />
           <AlertDescription className="text-sm">
-            This import will: merge duplicates (by name + address), override overlapping fields with ClickUp data, 
-            and set non-ClickUp "Active" projects to "Inactive". Terminal statuses (Cancelled, Voided) are preserved.
+            This import will: merge by customer name (+ address for multi-project customers), update department statuses 
+            (Permit Milestone, Utility Status, Funding Status, CX Status), and set non-ClickUp "Active" projects to "Inactive". 
+            Existing data (address, equipment, finance type) is never overwritten. Terminal statuses (Cancelled, Voided) are preserved.
           </AlertDescription>
         </Alert>
 
