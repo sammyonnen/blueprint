@@ -80,6 +80,7 @@ interface Project {
   install_status: string | null;
   deal_status: string | null;
   type: string | null;
+  project_type: string | null;
   scheduled_install_date: string | null;
   scheduled_survey_date: string | null;
   last_status_change: string | null;
@@ -161,6 +162,7 @@ export default function Installs() {
           install_status,
           deal_status,
           type,
+          project_type,
           scheduled_install_date,
           scheduled_survey_date,
           last_status_change,
@@ -176,6 +178,7 @@ export default function Installs() {
         `)
         .eq('deal_status', 'Active')
         .gte('sold_date', ACTIVE_PROJECT_CUTOFF_DATE)
+        .neq('install_status', 'Service')
         .order('last_status_change', { ascending: false });
 
       if (projectsError) throw projectsError;
@@ -229,10 +232,10 @@ export default function Installs() {
     });
   };
 
-  // Group by type - values stored as lowercase in database
-  const valoaProjects = projects.filter(p => p.type === 'valoa' || !p.type);
-  const partnerProjects = projects.filter(p => p.type === 'subcontract');
-  const serviceProjects = projects.filter(p => p.type === 'service');
+  // Group by project_type - Valoa vs Partner
+  const projectType = (p: Project) => (p as any).project_type?.toLowerCase() || p.type?.toLowerCase() || '';
+  const valoaProjects = projects.filter(p => projectType(p) === 'valoa' || projectType(p) === '' || (!p.type && !(p as any).project_type));
+  const partnerProjects = projects.filter(p => projectType(p) === 'partner' || projectType(p) === 'subcontract');
 
   // Projects sitting in status for 7+ days — always use date diff for accuracy
   const agingProjects = projects.filter(p => {
@@ -577,9 +580,6 @@ export default function Installs() {
             <TabsTrigger value="partner">
               Partner ({filterProjects(partnerProjects).length})
             </TabsTrigger>
-            <TabsTrigger value="service">
-              Service ({filterProjects(serviceProjects).length})
-            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="valoa">
@@ -619,27 +619,6 @@ export default function Installs() {
                 ))}
                 {filterProjects(partnerProjects).length === 0 && (
                   <p className="text-center text-muted-foreground py-8">No partner projects found</p>
-                )}
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="service">
-            <Card>
-              <CardHeader>
-                <CardTitle>Service Installs</CardTitle>
-                <CardDescription>Service and maintenance projects</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                {getExistingStatuses(serviceProjects).map(status => (
-                  <StatusTableSection 
-                    key={status} 
-                    status={status} 
-                    projectList={serviceProjects}
-                  />
-                ))}
-                {filterProjects(serviceProjects).length === 0 && (
-                  <p className="text-center text-muted-foreground py-8">No service projects found</p>
                 )}
               </CardContent>
             </Card>
