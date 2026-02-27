@@ -29,6 +29,8 @@ const ADDER_MAPPINGS: Record<string, { category: string; key: string; rateType: 
   'tesla powerwall 3': { category: 'batteries', key: 'tesla_full_backup', rateType: 'fixed' },
   'enphase battery': { category: 'batteries', key: 'enphase_full_backup', rateType: 'fixed' },
   'enphase iq battery': { category: 'batteries', key: 'enphase_full_backup', rateType: 'fixed' },
+  'enphase: iq battery': { category: 'batteries', key: 'enphase_full_backup', rateType: 'fixed' },
+  'iq battery': { category: 'batteries', key: 'enphase_full_backup', rateType: 'fixed' },
   'solaredge battery': { category: 'batteries', key: 'solaredge_full_backup', rateType: 'fixed' },
   // Contract often stores as "Battery (SolarEdge)" (order reversed)
   'battery (solaredge)': { category: 'batteries', key: 'solaredge_full_backup', rateType: 'fixed' },
