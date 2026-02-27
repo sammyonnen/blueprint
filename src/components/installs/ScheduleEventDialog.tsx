@@ -56,6 +56,7 @@ interface Project {
   city: string | null;
   state: string | null;
   zip: string | null;
+  equipment: Json | null;
 }
 
 interface SubcontractorUser {
@@ -194,7 +195,8 @@ export function ScheduleEventDialog({
           address,
           city,
           state,
-          zip
+          zip,
+          equipment
         `)
         .eq('customer_id', selectedCustomerId)
         .order('created_at', { ascending: false })
@@ -457,6 +459,10 @@ export function ScheduleEventDialog({
             end_datetime: endDateTime,
             inspection_required: inspectionRequired,
             notes: notes || '',
+            panel_type: project?.panel_name || '',
+            system_size: project?.system_size || '',
+            battery_count: (project?.equipment as any)?.battery_count || '',
+            adders: selectedAdders.join(', '),
             assignee_name: `${selectedAssignee.first_name || ''} ${selectedAssignee.last_name || ''}`.trim(),
             assignee_email: selectedAssignee.email,
           }),
