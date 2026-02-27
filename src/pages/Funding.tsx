@@ -141,13 +141,16 @@ export default function Funding() {
           system_size,
           customer_id,
           install_status,
+          deal_status,
           sold_date,
           last_status_change,
           address,
           data_source,
           customers!inner(id, first_name, last_name, city, address)
         `)
+        .eq('deal_status', 'Active')
         .gte('sold_date', ACTIVE_PROJECT_CUTOFF_DATE)
+        .neq('install_status', 'Service')
         .order('created_at', { ascending: false });
 
       if (error) throw error;

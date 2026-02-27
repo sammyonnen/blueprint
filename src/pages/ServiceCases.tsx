@@ -1,28 +1,38 @@
 import { useState, useEffect } from "react";
 import { MainLayout } from "@/components/layout/MainLayout";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Search, Loader2, AlertTriangle, Calendar, Clock } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Search, Loader2, Calendar, Plus, CheckCircle2, ClipboardList, AlertTriangle } from "lucide-react";
+import { TaskDetailDialog } from "@/components/shared/TaskDetailDialog";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
-import { toast } from "sonner";
-import { Link } from "react-router-dom";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { CollapsibleSection } from "@/components/shared/CollapsibleSection";
+import { ScheduleEventDialog } from "@/components/installs/ScheduleEventDialog";
 import { format, differenceInDays } from "date-fns";
+import { Link } from "react-router-dom";
+import { toast } from "sonner";
+import { ACTIVE_PROJECT_CUTOFF_DATE } from "@/lib/projectFilters";
+import type { Json } from "@/integrations/supabase/types";
 
-const SERVICE_STATUSES = [
-  "Request Received",
-  "Site Visit Scheduled",
-  "Order Materials",
-  "Materials Ordered",
-  "Service Scheduled",
-  "Complete",
+// Service-specific status milestones
+const SERVICE_STATUS_SEQUENCE = [
+  'Request Received',
+  'Site Visit Scheduled',
+  'Order Materials',
+  'Materials Ordered',
+  'Service Scheduled',
+  'Complete',
 ];
 
 interface Customer {
@@ -37,174 +47,232 @@ interface Customer {
   email: string | null;
 }
 
-interface ServiceCase {
+interface Project {
   id: string;
   customer_id: string;
-  status: string;
-  requested_date: string;
-  description: string;
-  last_status_changed_at: string;
-  completed_at: string | null;
-  created_at: string;
-  created_by_user_id: string | null;
+  install_status: string | null;
+  deal_status: string | null;
+  project_type: string | null;
+  scheduled_install_date: string | null;
+  last_status_change: string | null;
+  days_in_status: number | null;
+  assigned_subcontractor_id: string | null;
+  sold_date: string | null;
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  zip: string | null;
   customer?: Customer;
+}
+
+interface Subcontractor {
+  id: string;
+  company_name: string;
+  is_active: boolean | null;
+  adder_rates: Json | null;
 }
 
 export default function ServiceCases() {
   const { user } = useAuth();
-  const [loading, setLoading] = useState(true);
-  const [cases, setCases] = useState<ServiceCase[]>([]);
   const [search, setSearch] = useState("");
-  const [showCompleted, setShowCompleted] = useState(false);
-  const [selectedCase, setSelectedCase] = useState<ServiceCase | null>(null);
-  const [detailOpen, setDetailOpen] = useState(false);
-  const [newStatus, setNewStatus] = useState("");
-  const [updatingStatus, setUpdatingStatus] = useState(false);
-
-  // Schedule event dialog
-  const [scheduleOpen, setScheduleOpen] = useState(false);
-  const [scheduleCase, setScheduleCase] = useState<ServiceCase | null>(null);
-  const [eventDate, setEventDate] = useState("");
-  const [eventStartTime, setEventStartTime] = useState("09:00");
-  const [eventEndTime, setEventEndTime] = useState("11:00");
-  const [eventNotes, setEventNotes] = useState("");
-  const [schedulingEvent, setSchedulingEvent] = useState(false);
+  const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
+  
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [subcontractors, setSubcontractors] = useState<Subcontractor[]>([]);
+  const [personalTasks, setPersonalTasks] = useState<any[]>([]);
+  const [deptTasks, setDeptTasks] = useState<any[]>([]);
+  const [selectedTask, setSelectedTask] = useState<any | null>(null);
 
   useEffect(() => {
-    fetchCases();
-  }, []);
+    fetchData();
+    fetchTasks();
+  }, [user]);
 
-  const fetchCases = async () => {
+  const fetchTasks = async () => {
+    if (!user) return;
+    const [personalRes, deptRes] = await Promise.all([
+      supabase
+        .from('project_tasks')
+        .select(`id, title, description, status, department, created_at, customer:customers(id, first_name, last_name)`)
+        .eq('assigned_to_id', user.id)
+        .eq('status', 'open')
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('project_tasks')
+        .select(`id, title, description, status, department, assigned_department, created_at, customer:customers(id, first_name, last_name)`)
+        .in('assigned_department', ['field_ops', 'customer_service'])
+        .eq('status', 'open')
+        .order('created_at', { ascending: false })
+    ]);
+    setPersonalTasks(personalRes.data || []);
+    setDeptTasks(deptRes.data || []);
+  };
+
+  const handleCompleteTask = async (taskId: string) => {
+    await supabase.from('project_tasks').update({ 
+      status: 'completed', 
+      completed_at: new Date().toISOString() 
+    }).eq('id', taskId);
+    fetchTasks();
+    toast.success('Task marked complete');
+  };
+
+  const fetchData = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase
-        .from("service_cases")
+      // Fetch projects with install_status = 'Service' (case-insensitive via ilike or exact match)
+      const { data: projectsData, error: projectsError } = await supabase
+        .from('projects')
         .select(`
-          id, customer_id, status, requested_date, description,
-          last_status_changed_at, completed_at, created_at, created_by_user_id,
+          id,
+          customer_id,
+          install_status,
+          deal_status,
+          project_type,
+          scheduled_install_date,
+          last_status_change,
+          days_in_status,
+          assigned_subcontractor_id,
+          sold_date,
+          address,
+          city,
+          state,
+          zip,
+          data_source,
           customer:customers(id, first_name, last_name, address, city, state, zip, phone, email)
         `)
-        .order("created_at", { ascending: false });
+        .eq('deal_status', 'Active')
+        .eq('install_status', 'Service')
+        .order('last_status_change', { ascending: false });
 
-      if (error) throw error;
-      setCases((data as unknown as ServiceCase[]) || []);
-    } catch (err: any) {
-      toast.error("Error loading service cases: " + err.message);
+      if (projectsError) throw projectsError;
+      
+      setProjects((projectsData as unknown as Project[]) || []);
+
+      // Fetch all customers for schedule dialog
+      const { data: customersData } = await supabase
+        .from('customers')
+        .select('id, first_name, last_name, address, city, state, zip, phone, email')
+        .order('last_name');
+      setCustomers(customersData || []);
+
+      // Fetch subcontractors
+      const { data: subsData } = await supabase
+        .from('subcontractors')
+        .select('id, company_name, is_active, adder_rates')
+        .eq('is_active', true);
+      setSubcontractors(subsData || []);
+    } catch (error: any) {
+      toast.error('Error loading data: ' + error.message);
     } finally {
       setLoading(false);
     }
   };
 
-  const filterCases = (caseList: ServiceCase[]) => {
-    if (!search) return caseList;
-    const s = search.toLowerCase();
-    return caseList.filter((c) => {
-      const cust = c.customer;
-      if (!cust) return false;
+  const calculateDaysInStatus = (lastChange: string | null, daysStored: number | null): number => {
+    if (daysStored !== null) return daysStored;
+    if (!lastChange) return 0;
+    return differenceInDays(new Date(), new Date(lastChange));
+  };
+
+  const filterProjects = (projectList: Project[]) => {
+    if (!search) return projectList;
+    const searchLower = search.toLowerCase();
+    return projectList.filter(p => {
+      const customer = p.customer;
+      if (!customer) return false;
       return (
-        `${cust.first_name} ${cust.last_name}`.toLowerCase().includes(s) ||
-        (cust.address || "").toLowerCase().includes(s) ||
-        (c.description || "").toLowerCase().includes(s)
+        customer.first_name.toLowerCase().includes(searchLower) ||
+        customer.last_name.toLowerCase().includes(searchLower) ||
+        (p.address?.toLowerCase().includes(searchLower)) ||
+        (p.city?.toLowerCase().includes(searchLower))
       );
     });
   };
 
-  const isIdle = (sc: ServiceCase) => {
-    if (sc.status === "Complete") return false;
-    const days = differenceInDays(new Date(), new Date(sc.last_status_changed_at));
+  // Projects sitting in status for 4+ days
+  const agingProjects = projects.filter(p => {
+    const days = p.last_status_change
+      ? differenceInDays(new Date(), new Date(p.last_status_change))
+      : (p.days_in_status || 0);
     return days >= 4;
-  };
+  });
 
-  const idleDays = (sc: ServiceCase) => {
-    return differenceInDays(new Date(), new Date(sc.last_status_changed_at));
-  };
-
-  const handleOpenDetail = (sc: ServiceCase) => {
-    setSelectedCase(sc);
-    setNewStatus(sc.status);
-    setDetailOpen(true);
-  };
-
-  const handleUpdateStatus = async () => {
-    if (!selectedCase || newStatus === selectedCase.status) {
-      setDetailOpen(false);
-      return;
-    }
-    setUpdatingStatus(true);
-    try {
-      const updates: Record<string, unknown> = {
-        status: newStatus,
-        last_status_changed_at: new Date().toISOString(),
-      };
-      if (newStatus === "Complete") {
-        updates.completed_at = new Date().toISOString();
-      }
-      const { error } = await supabase
-        .from("service_cases")
-        .update(updates)
-        .eq("id", selectedCase.id);
-      if (error) throw error;
-      toast.success("Status updated");
-      setDetailOpen(false);
-      fetchCases();
-    } catch (err: any) {
-      toast.error("Error updating: " + err.message);
-    } finally {
-      setUpdatingStatus(false);
-    }
-  };
-
-  const handleScheduleEvent = async () => {
-    if (!scheduleCase || !eventDate) return;
-    setSchedulingEvent(true);
-    try {
-      const cust = scheduleCase.customer;
-      const scheduledStart = new Date(`${eventDate}T${eventStartTime}`).toISOString();
-      const scheduledEnd = new Date(`${eventDate}T${eventEndTime}`).toISOString();
-
-      // Find a project for this customer to attach event to
-      const { data: projects } = await supabase
-        .from("projects")
-        .select("id")
-        .eq("customer_id", scheduleCase.customer_id)
-        .limit(1);
-
-      const projectId = projects?.[0]?.id;
-      if (!projectId) {
-        toast.error("No project found for this customer to attach the event to.");
-        setSchedulingEvent(false);
-        return;
-      }
-
-      const { error } = await supabase.from("project_events").insert({
-        project_id: projectId,
-        event_type: "service",
-        scheduled_start: scheduledStart,
-        scheduled_end: scheduledEnd,
-        notes: eventNotes || `Service — ${cust?.first_name} ${cust?.last_name}`,
-        created_by_id: user?.id,
-      });
-      if (error) throw error;
-      toast.success("Service event scheduled");
-      setScheduleOpen(false);
-      setEventDate("");
-      setEventStartTime("09:00");
-      setEventEndTime("11:00");
-      setEventNotes("");
-    } catch (err: any) {
-      toast.error("Error scheduling: " + err.message);
-    } finally {
-      setSchedulingEvent(false);
-    }
-  };
-
-  const openScheduleForCase = (sc: ServiceCase) => {
-    setScheduleCase(sc);
-    const cust = sc.customer;
-    setEventNotes(
-      `Service — ${cust?.first_name || ""} ${cust?.last_name || ""}\n${sc.description || ""}`
+  // Status-based table section (mirrors Installs page)
+  const StatusTableSection = ({ 
+    status, 
+    projectList 
+  }: { 
+    status: string;
+    projectList: Project[];
+  }) => {
+    const statusProjects = filterProjects(projectList);
+    // For Service Cases, use a separate "service_status" concept
+    // Since these are all install_status='Service', we don't filter by install_status here
+    // Instead we show all service projects in a single list per the service status workflow
+    if (statusProjects.length === 0) return null;
+    
+    return (
+      <div className="overflow-x-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Customer</TableHead>
+              <TableHead className="hidden md:table-cell">Address</TableHead>
+              <TableHead className="hidden lg:table-cell">Type</TableHead>
+              <TableHead className="hidden md:table-cell">Last Updated</TableHead>
+              <TableHead className="text-right">Days</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {statusProjects.map((project) => {
+              const customer = project.customer;
+              if (!customer) return null;
+              const days = calculateDaysInStatus(project.last_status_change, project.days_in_status);
+              return (
+                <TableRow key={project.id}>
+                  <TableCell>
+                    <Link to={`/customers/${customer.id}`} className="block hover:text-valoa-teal transition-colors">
+                      <div className="font-medium">
+                        {customer.first_name} {customer.last_name}
+                      </div>
+                      <div className="text-xs text-muted-foreground md:hidden">
+                        {project.city || ''}{project.city && project.state ? ', ' : ''}{project.state || ''}
+                      </div>
+                    </Link>
+                  </TableCell>
+                  <TableCell className="hidden md:table-cell">
+                    <div>{project.address || '-'}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {project.city || ''}{project.city && project.state ? ', ' : ''}{project.state || ''} {project.zip || ''}
+                    </div>
+                  </TableCell>
+                  <TableCell className="hidden lg:table-cell">
+                    <Badge variant="outline" className="capitalize">
+                      {project.project_type || 'valoa'}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="hidden md:table-cell">
+                    {project.last_status_change 
+                      ? format(new Date(project.last_status_change), 'MMM d, yyyy')
+                      : '-'}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Badge 
+                      variant={days >= 4 ? "destructive" : "secondary"}
+                    >
+                      {days}
+                    </Badge>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </div>
     );
-    setScheduleOpen(true);
   };
 
   if (loading) {
@@ -217,8 +285,6 @@ export default function ServiceCases() {
     );
   }
 
-  const filtered = filterCases(cases);
-
   return (
     <MainLayout>
       <div className="p-4 md:p-8 space-y-6">
@@ -227,279 +293,149 @@ export default function ServiceCases() {
           <div>
             <h1 className="text-2xl md:text-3xl font-bold">Service Cases</h1>
             <p className="text-muted-foreground">
-              Manage service requests and maintenance cases
+              Manage service and maintenance projects
             </p>
           </div>
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2">
-              <Switch
-                id="show-completed"
-                checked={showCompleted}
-                onCheckedChange={setShowCompleted}
-              />
-              <Label htmlFor="show-completed" className="text-sm">
-                Show Completed
-              </Label>
-            </div>
+          <div className="flex flex-col sm:flex-row gap-3">
+            <Button variant="outline" onClick={() => setScheduleDialogOpen(true)}>
+              <Calendar className="w-4 h-4 mr-2" />
+              Schedule Event
+            </Button>
+            
+            <ScheduleEventDialog 
+              open={scheduleDialogOpen} 
+              onOpenChange={setScheduleDialogOpen} 
+              onSuccess={fetchData}
+              customers={customers}
+              subcontractors={subcontractors}
+            />
           </div>
         </div>
+
+        {/* Priority Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {/* Idle / Aging */}
+          <Card className={agingProjects.length > 0 ? "border-destructive/40 bg-destructive/5" : ""}>
+            <CardHeader className="pb-2 pt-3 px-4">
+              <CardTitle className="text-sm font-semibold flex items-center justify-between">
+                <span className="text-destructive">Idle (4d+)</span>
+                <Badge variant="destructive">{agingProjects.length}</Badge>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="px-4 pb-3">
+              <div className="space-y-1 max-h-40 overflow-y-auto">
+                {agingProjects.length === 0 ? <p className="text-xs text-muted-foreground">None</p> : agingProjects.map(p => (
+                  <Link key={p.id} to={`/customers/${p.customer?.id || p.customer_id}`} className="block text-xs hover:text-primary transition-colors py-0.5 truncate">
+                    {p.customer ? `${p.customer.first_name} ${p.customer.last_name}` : '—'}
+                    <span className="text-muted-foreground ml-1">{p.address || ''}</span>
+                  </Link>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+          {/* Total Active */}
+          <Card>
+            <CardHeader className="pb-2 pt-3 px-4">
+              <CardTitle className="text-sm font-semibold flex items-center justify-between">
+                <span>Total Service Cases</span>
+                <Badge variant="secondary">{projects.length}</Badge>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="px-4 pb-3">
+              <p className="text-xs text-muted-foreground">
+                Active projects with install status "Service"
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Assigned Tasks Card */}
+        <Card className="border-primary/20 bg-primary/5">
+          <CardHeader className="pb-2 pt-3 px-4">
+            <CardTitle className="text-sm font-semibold flex items-center gap-2">
+              <ClipboardList className="w-4 h-4 text-primary" />
+              Assigned Tasks
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="px-4 pb-3 grid md:grid-cols-2 gap-4">
+            <div>
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Department Tasks</p>
+              <div className="space-y-1">
+                {deptTasks.length === 0 ? <p className="text-xs text-muted-foreground">No department tasks</p> : deptTasks.map(task => {
+                  const cust = task.customer as any;
+                  return (
+                    <div key={task.id} className="flex items-center justify-between p-2 rounded-md bg-background/60 border gap-2 cursor-pointer hover:bg-muted/60 transition-colors" onClick={() => setSelectedTask(task)}>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-medium truncate">{task.title}</p>
+                        {cust && <p className="text-xs text-muted-foreground">{cust.first_name} {cust.last_name}</p>}
+                      </div>
+                      <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={(e) => { e.stopPropagation(); handleCompleteTask(task.id); }}>
+                        <CheckCircle2 className="w-3.5 h-3.5 text-green-500" />
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            <div>
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">My Personal Tasks</p>
+              <div className="space-y-1">
+                {personalTasks.length === 0 ? <p className="text-xs text-muted-foreground">No personal tasks</p> : personalTasks.map(task => {
+                  const cust = task.customer as any;
+                  return (
+                    <div key={task.id} className="flex items-center justify-between p-2 rounded-md bg-background/60 border gap-2 cursor-pointer hover:bg-muted/60 transition-colors" onClick={() => setSelectedTask(task)}>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-medium truncate">{task.title}</p>
+                        {cust && <p className="text-xs text-muted-foreground">{cust.first_name} {cust.last_name}</p>}
+                      </div>
+                      <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={(e) => { e.stopPropagation(); handleCompleteTask(task.id); }}>
+                        <CheckCircle2 className="w-3.5 h-3.5 text-green-500" />
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <TaskDetailDialog
+          task={selectedTask}
+          open={!!selectedTask}
+          onOpenChange={(open) => { if (!open) setSelectedTask(null); }}
+          onComplete={handleCompleteTask}
+        />
 
         {/* Search */}
-        <div className="relative max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input
-            placeholder="Search by name, address, or description..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-9"
-          />
-        </div>
-
-        {/* Kanban Board */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-          {SERVICE_STATUSES.filter(
-            (s) => s !== "Complete" || showCompleted
-          ).map((status) => {
-            const statusCases = filtered.filter((c) => c.status === status);
-            return (
-              <Card key={status} className="flex flex-col">
-                <CardHeader className="pb-2 pt-3 px-4">
-                  <CardTitle className="text-sm font-semibold flex items-center justify-between">
-                    <span className="truncate">{status}</span>
-                    <Badge variant="secondary" className="ml-1 shrink-0">
-                      {statusCases.length}
-                    </Badge>
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="px-3 pb-3 flex-1">
-                  <div className="space-y-2 max-h-[60vh] overflow-y-auto">
-                    {statusCases.length === 0 ? (
-                      <p className="text-xs text-muted-foreground text-center py-4">
-                        None
-                      </p>
-                    ) : (
-                      statusCases.map((sc) => {
-                        const cust = sc.customer;
-                        const idle = isIdle(sc);
-                        return (
-                          <div
-                            key={sc.id}
-                            className={`p-3 rounded-lg border cursor-pointer transition-colors hover:bg-muted/60 ${
-                              idle
-                                ? "border-destructive/40 bg-destructive/5"
-                                : "border-border bg-background/60"
-                            }`}
-                            onClick={() => handleOpenDetail(sc)}
-                          >
-                            <div className="flex items-start justify-between gap-1">
-                              <Link
-                                to={`/customers/${cust?.id || sc.customer_id}`}
-                                className="text-sm font-medium hover:text-primary transition-colors truncate"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                {cust
-                                  ? `${cust.first_name} ${cust.last_name}`
-                                  : "—"}
-                              </Link>
-                              {idle && (
-                                <Badge
-                                  variant="destructive"
-                                  className="text-[10px] px-1.5 py-0 shrink-0"
-                                >
-                                  <AlertTriangle className="w-3 h-3 mr-0.5" />
-                                  {idleDays(sc)}d
-                                </Badge>
-                              )}
-                            </div>
-                            <p className="text-xs text-muted-foreground mt-1">
-                              Requested:{" "}
-                              {format(new Date(sc.requested_date), "MMM d, yyyy")}
-                            </p>
-                            {sc.description && (
-                              <p className="text-xs text-muted-foreground mt-1 line-clamp-2">
-                                {sc.description}
-                              </p>
-                            )}
-                            <div className="flex items-center gap-2 mt-2">
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-6 px-2 text-xs"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  openScheduleForCase(sc);
-                                }}
-                              >
-                                <Calendar className="w-3 h-3 mr-1" />
-                                Schedule
-                              </Button>
-                            </div>
-                          </div>
-                        );
-                      })
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Case Detail / Status Change Dialog */}
-      <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Service Case</DialogTitle>
-          </DialogHeader>
-          {selectedCase && (
-            <div className="space-y-4">
-              <div>
-                <p className="text-sm font-medium">
-                  {selectedCase.customer
-                    ? `${selectedCase.customer.first_name} ${selectedCase.customer.last_name}`
-                    : "Unknown Customer"}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {selectedCase.customer?.address}
-                  {selectedCase.customer?.city &&
-                    `, ${selectedCase.customer.city}`}
-                  {selectedCase.customer?.state &&
-                    `, ${selectedCase.customer.state}`}
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 text-sm">
-                <div>
-                  <Label className="text-xs text-muted-foreground">
-                    Requested
-                  </Label>
-                  <p>
-                    {format(
-                      new Date(selectedCase.requested_date),
-                      "MMM d, yyyy"
-                    )}
-                  </p>
-                </div>
-                <div>
-                  <Label className="text-xs text-muted-foreground">
-                    Last Status Change
-                  </Label>
-                  <p>
-                    {format(
-                      new Date(selectedCase.last_status_changed_at),
-                      "MMM d, yyyy"
-                    )}
-                  </p>
-                </div>
-              </div>
-
-              <div>
-                <Label className="text-xs text-muted-foreground">
-                  Description
-                </Label>
-                <p className="text-sm whitespace-pre-wrap mt-1">
-                  {selectedCase.description || "—"}
-                </p>
-              </div>
-
-
-              <div>
-                <Label>Status</Label>
-                <Select value={newStatus} onValueChange={setNewStatus}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {SERVICE_STATUSES.map((s) => (
-                      <SelectItem key={s} value={s}>
-                        {s}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-          )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDetailOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              onClick={handleUpdateStatus}
-              disabled={updatingStatus}
-              className="gradient-valoa text-primary-foreground"
-            >
-              {updatingStatus ? (
-                <Loader2 className="w-4 h-4 animate-spin mr-2" />
-              ) : null}
-              Save
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Schedule Event Dialog */}
-      <Dialog open={scheduleOpen} onOpenChange={setScheduleOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Schedule Service Event</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <Label>Date</Label>
-              <Input
-                type="date"
-                value={eventDate}
-                onChange={(e) => setEventDate(e.target.value)}
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label>Start Time</Label>
-                <Input
-                  type="time"
-                  value={eventStartTime}
-                  onChange={(e) => setEventStartTime(e.target.value)}
-                />
-              </div>
-              <div>
-                <Label>End Time</Label>
-                <Input
-                  type="time"
-                  value={eventEndTime}
-                  onChange={(e) => setEventEndTime(e.target.value)}
-                />
-              </div>
-            </div>
-            <div>
-              <Label>Notes</Label>
-              <Textarea
-                value={eventNotes}
-                onChange={(e) => setEventNotes(e.target.value)}
-                rows={3}
-              />
-            </div>
+        <div className="flex items-center gap-4">
+          <div className="relative flex-1 max-w-md">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Input
+              placeholder="Search by name or address..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9"
+            />
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setScheduleOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              onClick={handleScheduleEvent}
-              disabled={schedulingEvent || !eventDate}
-              className="gradient-valoa text-primary-foreground"
-            >
-              {schedulingEvent ? (
-                <Loader2 className="w-4 h-4 animate-spin mr-2" />
-              ) : (
-                <Calendar className="w-4 h-4 mr-2" />
-              )}
-              Schedule
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        </div>
+
+        {/* Service Projects Table */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Service Projects</CardTitle>
+            <CardDescription>
+              Projects with install status "Service" — {filterProjects(projects).length} total
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {filterProjects(projects).length === 0 ? (
+              <p className="text-center text-muted-foreground py-8">No service projects found</p>
+            ) : (
+              <StatusTableSection status="Service" projectList={projects} />
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </MainLayout>
   );
 }

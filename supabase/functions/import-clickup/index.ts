@@ -286,6 +286,10 @@ Deno.serve(async (req) => {
           row["Finance Expiration Date"] ||
           row["finance_expiration_date"] ||
           "";
+        const projectType =
+          row["Project Type"] ||
+          row["project_type"] ||
+          "";
 
         // Also support legacy columns for backwards compatibility
         const address =
@@ -419,6 +423,7 @@ Deno.serve(async (req) => {
           };
 
           if (clickupTaskId) statusUpdate.clickup_task_id = clickupTaskId;
+          if (projectType) statusUpdate.project_type = projectType.toLowerCase();
           if (permitMilestone) statusUpdate.permitting_status = permitMilestone;
           if (liveFundingStatus) statusUpdate.funding_milestone = liveFundingStatus;
           if (cxStatus) statusUpdate.install_status = cxStatus;
@@ -475,6 +480,7 @@ Deno.serve(async (req) => {
             funding_milestone: liveFundingStatus || "Intake",
             data_source: "clickup",
             clickup_task_id: clickupTaskId || null,
+            project_type: projectType ? projectType.toLowerCase() : null,
           };
 
           if (utilityStatus) projectData.utility_company_name = utilityStatus;

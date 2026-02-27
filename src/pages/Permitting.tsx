@@ -175,6 +175,7 @@ export default function Permitting() {
           customer_id,
           permitting_status,
           install_status,
+          deal_status,
           days_in_status,
           sold_date,
           address,
@@ -186,7 +187,9 @@ export default function Permitting() {
           customer:customers(id, first_name, last_name, address, city, state),
           ahj:ahj_records(county)
         `)
-        .gte('sold_date', ACTIVE_PROJECT_CUTOFF_DATE);
+        .eq('deal_status', 'Active')
+        .gte('sold_date', ACTIVE_PROJECT_CUTOFF_DATE)
+        .neq('install_status', 'Service');
 
       if (projectsError) throw projectsError;
       
