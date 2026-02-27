@@ -295,6 +295,18 @@ export default function CustomerRecord() {
   const [allProfiles, setAllProfiles] = useState<Profile[]>([]);
   const [subcontractors, setSubcontractors] = useState<Subcontractor[]>([]);
   const [proposals, setProposals] = useState<any[]>([]);
+  const [serviceCases, setServiceCases] = useState<Array<{
+    id: string;
+    status: string;
+    requested_date: string;
+    description: string;
+    last_status_changed_at: string;
+    completed_at: string | null;
+  }>>([]);
+  const [serviceCaseDetailOpen, setServiceCaseDetailOpen] = useState(false);
+  const [selectedServiceCase, setSelectedServiceCase] = useState<any>(null);
+  const [serviceCaseStatus, setServiceCaseStatus] = useState("");
+  const [updatingServiceCase, setUpdatingServiceCase] = useState(false);
   const [ahjRecords, setAhjRecords] = useState<Array<{ id: string; city: string; county: string; state: string }>>([]);
   
   // Cancel event dialog
@@ -478,6 +490,14 @@ export default function CustomerRecord() {
         .select('id, city, county, state')
         .order('state', { ascending: true });
       setAhjRecords(ahjData || []);
+
+      // Fetch service cases for this customer
+      const { data: scData } = await supabase
+        .from('service_cases')
+        .select('id, status, requested_date, description, last_status_changed_at, completed_at')
+        .eq('customer_id', id)
+        .order('created_at', { ascending: false });
+      setServiceCases((scData as any) || []);
     } catch (error) {
       console.error('Error fetching data:', error);
       toast({ title: "Error loading customer", variant: "destructive" });
@@ -1288,6 +1308,50 @@ export default function CustomerRecord() {
                         )}
                       </CardContent>
                     </Card>
+
+                    {/* Service Cases */}
+                    {serviceCases.length > 0 && (
+                      <Card>
+                        <CardHeader className="pb-3">
+                          <CardTitle className="flex items-center gap-2 text-lg">
+                            <Wrench className="w-5 h-5" />
+                            Service Cases
+                          </CardTitle>
+                          <CardDescription>Active and completed service requests</CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-2">
+                          {serviceCases.map(sc => {
+                            const daysIdle = Math.floor((new Date().getTime() - new Date(sc.last_status_changed_at).getTime()) / (1000 * 60 * 60 * 24));
+                            const isIdle = daysIdle >= 4 && sc.status !== 'Complete';
+                            return (
+                              <div
+                                key={sc.id}
+                                className={`p-3 rounded-lg border cursor-pointer hover:bg-muted/60 transition-colors ${isIdle ? 'border-destructive/40 bg-destructive/5' : 'bg-muted/30'}`}
+                                onClick={() => {
+                                  setSelectedServiceCase(sc);
+                                  setServiceCaseStatus(sc.status);
+                                  setServiceCaseDetailOpen(true);
+                                }}
+                              >
+                                <div className="flex items-center justify-between">
+                                  <Badge variant="outline">{sc.status}</Badge>
+                                  {isIdle && <Badge variant="destructive" className="text-[10px]">{daysIdle}d idle</Badge>}
+                                </div>
+                                <p className="text-xs text-muted-foreground mt-1">
+                                  Requested: {format(new Date(sc.requested_date), 'MMM d, yyyy')}
+                                </p>
+                                {sc.description && (
+                                  <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{sc.description}</p>
+                                )}
+                                <p className="text-xs text-muted-foreground mt-1">
+                                  Last change: {format(new Date(sc.last_status_changed_at), 'MMM d, yyyy')}
+                                </p>
+                              </div>
+                            );
+                          })}
+                        </CardContent>
+                      </Card>
+                    )}
 
                     {/* Proposal status is now shown on project events instead of a separate card */}
 
@@ -2117,6 +2181,71 @@ export default function CustomerRecord() {
               </Button>
             </div>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Service Case Detail Dialog */}
+      <Dialog open={serviceCaseDetailOpen} onOpenChange={setServiceCaseDetailOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Service Case</DialogTitle>
+          </DialogHeader>
+          {selectedServiceCase && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div>
+                  <Label className="text-xs text-muted-foreground">Requested</Label>
+                  <p>{format(new Date(selectedServiceCase.requested_date), 'MMM d, yyyy')}</p>
+                </div>
+                <div>
+                  <Label className="text-xs text-muted-foreground">Last Status Change</Label>
+                  <p>{format(new Date(selectedServiceCase.last_status_changed_at), 'MMM d, yyyy')}</p>
+                </div>
+              </div>
+              <div>
+                <Label className="text-xs text-muted-foreground">Description</Label>
+                <p className="text-sm whitespace-pre-wrap mt-1">{selectedServiceCase.description || '—'}</p>
+              </div>
+              <div>
+                <Label>Status</Label>
+                <Select value={serviceCaseStatus} onValueChange={setServiceCaseStatus}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {['Request Received', 'Site Visit Scheduled', 'Order Materials', 'Materials Ordered', 'Service Scheduled', 'Complete'].map(s => (
+                      <SelectItem key={s} value={s}>{s}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button variant="outline" onClick={() => setServiceCaseDetailOpen(false)}>Cancel</Button>
+                <Button
+                  disabled={updatingServiceCase}
+                  onClick={async () => {
+                    setUpdatingServiceCase(true);
+                    try {
+                      const updates: Record<string, unknown> = {
+                        status: serviceCaseStatus,
+                        last_status_changed_at: new Date().toISOString(),
+                      };
+                      if (serviceCaseStatus === 'Complete') updates.completed_at = new Date().toISOString();
+                      await supabase.from('service_cases').update(updates).eq('id', selectedServiceCase.id);
+                      toast({ title: "Service case updated" });
+                      setServiceCaseDetailOpen(false);
+                      fetchData();
+                    } catch (err: any) {
+                      toast({ title: "Error", description: err.message, variant: "destructive" });
+                    } finally {
+                      setUpdatingServiceCase(false);
+                    }
+                  }}
+                >
+                  {updatingServiceCase && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
+                  Save
+                </Button>
+              </div>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </MainLayout>

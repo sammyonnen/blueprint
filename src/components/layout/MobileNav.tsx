@@ -15,7 +15,8 @@ import {
   Calendar,
   FolderOpen,
   FileCheck,
-  LogOut
+  LogOut,
+  ClipboardCheck
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -31,6 +32,7 @@ const internalNavigation = [
   { name: "Permitting", path: "/permitting", icon: FileText, pageKey: "permitting" },
   { name: "Funding", path: "/funding", icon: DollarSign, pageKey: "funding" },
   { name: "CX", path: "/cx", icon: Headphones, pageKey: "cx" },
+  { name: "Service Cases", path: "/service-cases", icon: ClipboardCheck, pageKey: "service_cases" },
   { name: "Subcontractors", path: "/subcontractors", icon: Users, pageKey: "subcontractors" },
   { name: "Marketing", path: "/marketing-report", icon: BarChart3, pageKey: "marketing" },
   { name: "Admin", path: "/admin", icon: Settings, pageKey: "admin" },
