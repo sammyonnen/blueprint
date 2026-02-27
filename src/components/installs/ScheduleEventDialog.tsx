@@ -457,6 +457,7 @@ export function ScheduleEventDialog({
             end_datetime: endDateTime,
             inspection_required: inspectionRequired,
             notes: notes || '',
+            assignee_name: `${selectedAssignee.first_name || ''} ${selectedAssignee.last_name || ''}`.trim(),
             assignee_email: selectedAssignee.email,
           }),
           mode: 'no-cors'
