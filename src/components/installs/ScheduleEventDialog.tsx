@@ -58,6 +58,14 @@ interface Project {
   zip: string | null;
 }
 
+interface SubcontractorUser {
+  id: string;
+  email: string;
+  first_name: string | null;
+  last_name: string | null;
+  subcontractor_company_id: string | null;
+}
+
 interface Subcontractor {
   id: string;
   company_name: string;
@@ -108,6 +116,8 @@ export function ScheduleEventDialog({
   const [selectedSubcontractorId, setSelectedSubcontractorId] = useState("");
   const [notes, setNotes] = useState("");
   const [inspectionRequired, setInspectionRequired] = useState(false);
+  const [selectedAssigneeId, setSelectedAssigneeId] = useState("");
+  const [subUsers, setSubUsers] = useState<SubcontractorUser[]>([]);
   
   // Project and proposal data
   const [project, setProject] = useState<Project | null>(null);
@@ -146,6 +156,16 @@ export function ScheduleEventDialog({
       setSelectedAdders([]);
     }
   }, [selectedCustomerId]);
+
+  // Fetch subcontractor users when subcontractor changes
+  useEffect(() => {
+    if (selectedSubcontractorId) {
+      fetchSubUsers(selectedSubcontractorId);
+    } else {
+      setSubUsers([]);
+      setSelectedAssigneeId("");
+    }
+  }, [selectedSubcontractorId]);
 
   // Recalculate payment when relevant fields change
   useEffect(() => {
@@ -199,6 +219,22 @@ export function ScheduleEventDialog({
       console.error('Error fetching project:', error);
     } finally {
       setLoadingProject(false);
+    }
+  };
+
+  const fetchSubUsers = async (companyId: string) => {
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('id, email, first_name, last_name, subcontractor_company_id')
+        .eq('subcontractor_company_id', companyId)
+        .eq('is_active', true);
+      if (error) throw error;
+      setSubUsers(data || []);
+      setSelectedAssigneeId("");
+    } catch (err) {
+      console.error('Error fetching sub users:', err);
+      setSubUsers([]);
     }
   };
 
@@ -304,6 +340,8 @@ export function ScheduleEventDialog({
     setLineItems([]);
     setTotalAmount(0);
     setCustomerSearch("");
+    setSelectedAssigneeId("");
+    setSubUsers([]);
   };
 
   const handleRemoveAdder = (adderName: string) => {
@@ -380,9 +418,11 @@ export function ScheduleEventDialog({
         }
       }
 
-      // Send to Zapier webhook
+      // Send to Zapier webhook (calendar)
       const webhookUrl = 'https://hooks.zapier.com/hooks/catch/20977365/uqzvg1p/';
       
+      const selectedAssignee = subUsers.find(u => u.id === selectedAssigneeId);
+
       await fetch(webhookUrl, {
         method: 'POST',
         body: JSON.stringify({
@@ -398,6 +438,26 @@ export function ScheduleEventDialog({
         }),
         mode: 'no-cors'
       });
+
+      // Send notification webhook for subcontractor assignee
+      if (!isInternal && selectedAssignee) {
+        const notifyWebhookUrl = 'https://hooks.zapier.com/hooks/catch/20977365/u09mdwt/';
+        await fetch(notifyWebhookUrl, {
+          method: 'POST',
+          body: JSON.stringify({
+            customer_name: `${selectedCustomer?.first_name} ${selectedCustomer?.last_name}`,
+            customer_phone: selectedCustomer?.phone || '',
+            customer_email: selectedCustomer?.email || '',
+            event_type: EVENT_TYPES.find(t => t.value === eventType)?.label || eventType,
+            start_datetime: startDateTime,
+            end_datetime: endDateTime,
+            inspection_required: inspectionRequired,
+            notes: notes || '',
+            assignee_email: selectedAssignee.email,
+          }),
+          mode: 'no-cors'
+        });
+      }
 
       toast.success("Event scheduled" + (!isInternal ? " and proposal created!" : "!"));
       resetForm();
@@ -586,20 +646,40 @@ export function ScheduleEventDialog({
               </div>
 
               {!isInternal && (
-                <div className="space-y-2">
-                  <Label>Select Subcontractor *</Label>
-                  <Select value={selectedSubcontractorId} onValueChange={setSelectedSubcontractorId}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select subcontractor..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {subcontractors.map(sub => (
-                        <SelectItem key={sub.id} value={sub.id}>
-                          {sub.company_name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <Label>Select Subcontractor *</Label>
+                    <Select value={selectedSubcontractorId} onValueChange={setSelectedSubcontractorId}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select subcontractor..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {subcontractors.map(sub => (
+                          <SelectItem key={sub.id} value={sub.id}>
+                            {sub.company_name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {selectedSubcontractorId && subUsers.length > 0 && (
+                    <div className="space-y-2">
+                      <Label>Notify Assignee</Label>
+                      <Select value={selectedAssigneeId} onValueChange={setSelectedAssigneeId}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select person to notify..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {subUsers.map(u => (
+                            <SelectItem key={u.id} value={u.id}>
+                              {u.first_name} {u.last_name} — {u.email}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
