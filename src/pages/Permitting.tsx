@@ -200,7 +200,7 @@ export default function Permitting() {
           ahj:ahj_records(county)
         `)
         .eq('deal_status', 'Active')
-        .gte('sold_date', ACTIVE_PROJECT_CUTOFF_DATE);
+        .or(`sold_date.gte.${ACTIVE_PROJECT_CUTOFF_DATE},sold_date.is.null`);
 
       if (projectsError) throw projectsError;
       

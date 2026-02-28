@@ -177,7 +177,7 @@ export default function Installs() {
           customer:customers(id, first_name, last_name, phone)
         `)
         .eq('deal_status', 'Active')
-        .gte('sold_date', ACTIVE_PROJECT_CUTOFF_DATE)
+        .or(`sold_date.gte.${ACTIVE_PROJECT_CUTOFF_DATE},sold_date.is.null`)
         .order('last_status_change', { ascending: false });
 
       if (projectsError) throw projectsError;
