@@ -182,7 +182,11 @@ export default function Installs() {
 
       if (projectsError) throw projectsError;
       
-      setProjects((projectsData as unknown as Project[]) || []);
+      // Exclude "Service" projects — those belong on Service Cases page only
+      const nonServiceProjects = ((projectsData as unknown as Project[]) || []).filter(
+        p => (p.install_status || '').toLowerCase() !== 'service'
+      );
+      setProjects(nonServiceProjects);
 
       // Fetch all customers for schedule dialog
       const { data: customersData, error: customersError } = await supabase
