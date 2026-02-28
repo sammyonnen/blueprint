@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -74,6 +74,8 @@ const PERMITTING_STATUS_SEQUENCE: PermittingStatus[] = [
   'PTO Granted',
 ];
 
+type SortField = 'name' | 'permitting_status' | 'utility_status' | 'updated';
+
 interface Project {
   id: string;
   customer_id: string;
@@ -86,6 +88,7 @@ interface Project {
   state: string | null;
   utility_company_name: string | null;
   utility_status?: string | null;
+  last_status_change: string | null;
   customer?: {
     id: string;
     first_name: string;
@@ -128,6 +131,14 @@ export default function Permitting() {
   const [personalTasks, setPersonalTasks] = useState<any[]>([]);
   const [deptTasks, setDeptTasks] = useState<any[]>([]);
   const [selectedTask, setSelectedTask] = useState<any | null>(null);
+  
+  // Master-detail state
+  const [selectedProjectForDetail, setSelectedProjectForDetail] = useState<Project | null>(null);
+  const [sortField, setSortField] = useState<SortField>('name');
+  const [sortAsc, setSortAsc] = useState(true);
+  
+  // Activity feed for selected project
+  const [activities, setActivities] = useState<any[]>([]);
   
   // Status update dialog state
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
@@ -184,12 +195,12 @@ export default function Permitting() {
           utility_company_name,
           ahj_id,
           data_source,
+          last_status_change,
           customer:customers(id, first_name, last_name, address, city, state),
           ahj:ahj_records(county)
         `)
         .eq('deal_status', 'Active')
-        .gte('sold_date', ACTIVE_PROJECT_CUTOFF_DATE)
-        .neq('install_status', 'Service');
+        .gte('sold_date', ACTIVE_PROJECT_CUTOFF_DATE);
 
       if (projectsError) throw projectsError;
       
@@ -311,12 +322,56 @@ export default function Permitting() {
     }
   };
 
+  const fetchActivities = async (projectId: string) => {
+    const { data } = await supabase
+      .from('activities')
+      .select('*')
+      .eq('project_id', projectId)
+      .order('created_at', { ascending: false })
+      .limit(10);
+    setActivities(data || []);
+  };
+
+  const handleSelectProjectForDetail = (project: Project) => {
+    setSelectedProjectForDetail(project);
+    fetchActivities(project.id);
+  };
+
   const openStatusDialog = (project: Project) => {
     setSelectedProject(project);
     setNewStatus(project.permitting_status || '');
     setNewUtilityStatus(project.utility_status || 'Ready to Submit');
     setStatusDialogOpen(true);
   };
+
+  // Sort projects
+  const sortedFilteredProjects = (() => {
+    let filtered = projects.filter(p => {
+      if (!search) return true;
+      const name = `${p.customer?.first_name} ${p.customer?.last_name}`.toLowerCase();
+      return name.includes(search.toLowerCase()) || (p.address || '').toLowerCase().includes(search.toLowerCase());
+    });
+    
+    filtered.sort((a, b) => {
+      let cmp = 0;
+      switch (sortField) {
+        case 'name':
+          cmp = `${a.customer?.first_name} ${a.customer?.last_name}`.localeCompare(`${b.customer?.first_name} ${b.customer?.last_name}`);
+          break;
+        case 'permitting_status':
+          cmp = PERMITTING_STATUS_SEQUENCE.indexOf(a.permitting_status as PermittingStatus) - PERMITTING_STATUS_SEQUENCE.indexOf(b.permitting_status as PermittingStatus);
+          break;
+        case 'utility_status':
+          cmp = (a.utility_company_name || '').localeCompare(b.utility_company_name || '');
+          break;
+        case 'updated':
+          cmp = new Date(b.last_status_change || 0).getTime() - new Date(a.last_status_change || 0).getTime();
+          break;
+      }
+      return sortAsc ? cmp : -cmp;
+    });
+    return filtered;
+  })();
 
   // Collapsible table section with customer name as first column
   const PermittingTableSection = ({ 
@@ -477,45 +532,177 @@ export default function Permitting() {
             <TabsTrigger value="ahj">AHJ Database</TabsTrigger>
           </TabsList>
 
-          {/* Pipeline View - Organized by Permitting Milestone */}
+          {/* Pipeline View - Master-Detail Layout */}
           <TabsContent value="pipeline" className="space-y-4">
-            <Card>
-              <CardHeader>
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div>
-                    <CardTitle>Permitting Pipeline</CardTitle>
+            <div className="grid lg:grid-cols-5 gap-6">
+              {/* Left Card - Customer List with Sort */}
+              <Card className="lg:col-span-2">
+                <CardHeader className="pb-3">
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-lg">Customers ({sortedFilteredProjects.length})</CardTitle>
+                  </div>
+                  <div className="flex flex-col gap-2 mt-2">
+                    <div className="relative">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                      <Input
+                        placeholder="Search..."
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        className="pl-9 h-8"
+                      />
+                    </div>
+                    <Select value={sortField} onValueChange={(v) => { setSortField(v as SortField); setSortAsc(true); }}>
+                      <SelectTrigger className="h-8 text-xs">
+                        <SelectValue placeholder="Sort by..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="name">Customer Name</SelectItem>
+                        <SelectItem value="permitting_status">Permitting Status</SelectItem>
+                        <SelectItem value="utility_status">Utility Status</SelectItem>
+                        <SelectItem value="updated">Date Last Updated</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <ScrollArea className="h-[600px]">
+                    <div className="space-y-1 p-3">
+                      {sortedFilteredProjects.map(project => (
+                        <button
+                          key={project.id}
+                          onClick={() => handleSelectProjectForDetail(project)}
+                          className={`w-full text-left px-3 py-2 rounded-lg transition-colors ${
+                            selectedProjectForDetail?.id === project.id
+                              ? 'bg-valoa-teal/20 text-valoa-teal'
+                              : 'hover:bg-muted'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <div className="min-w-0 flex-1">
+                              <p className="font-medium text-sm truncate">{project.customer?.first_name} {project.customer?.last_name}</p>
+                              <p className="text-xs text-muted-foreground truncate">{project.permitting_status || 'No Status'}</p>
+                            </div>
+                            <Badge variant="outline" className="text-[10px] shrink-0 ml-2">
+                              {project.utility_company_name || '—'}
+                            </Badge>
+                          </div>
+                        </button>
+                      ))}
+                      {sortedFilteredProjects.length === 0 && (
+                        <p className="text-center text-muted-foreground py-8">No projects found</p>
+                      )}
+                    </div>
+                  </ScrollArea>
+                </CardContent>
+              </Card>
+
+              {/* Right Card - Customer Preview */}
+              <Card className="lg:col-span-3">
+                <CardHeader>
+                  <CardTitle className="text-lg">
+                    {selectedProjectForDetail
+                      ? `${selectedProjectForDetail.customer?.first_name} ${selectedProjectForDetail.customer?.last_name}`
+                      : 'Select a Customer'}
+                  </CardTitle>
+                  {selectedProjectForDetail && (
                     <CardDescription>
-                      Projects organized by permitting milestone
+                      {[selectedProjectForDetail.address || selectedProjectForDetail.customer?.address,
+                        selectedProjectForDetail.city || selectedProjectForDetail.customer?.city,
+                        selectedProjectForDetail.state || selectedProjectForDetail.customer?.state
+                      ].filter(Boolean).join(', ')}
                     </CardDescription>
-                  </div>
-                  <div className="relative max-w-sm">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                    <Input
-                      placeholder="Search by customer name..."
-                      value={search}
-                      onChange={(e) => setSearch(e.target.value)}
-                      className="pl-9"
-                    />
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                {PERMITTING_STATUS_SEQUENCE.map(status => (
-                  <PermittingTableSection 
-                    key={status} 
-                    status={status} 
-                    projectList={projects.filter(p => {
-                      if (!search) return true;
-                      const name = `${p.customer?.first_name} ${p.customer?.last_name}`.toLowerCase();
-                      return name.includes(search.toLowerCase());
-                    })}
-                  />
-                ))}
-                {projects.length === 0 && (
-                  <p className="text-center text-muted-foreground py-8">No projects found</p>
-                )}
-              </CardContent>
-            </Card>
+                  )}
+                </CardHeader>
+                <CardContent>
+                  {selectedProjectForDetail ? (
+                    <div className="space-y-6">
+                      {/* Status Controls */}
+                      <div className="grid sm:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label className="text-sm font-medium text-muted-foreground">Permitting Status</Label>
+                          <Select
+                            value={selectedProjectForDetail.permitting_status || ''}
+                            onValueChange={async (v) => {
+                              await supabase.from('projects').update({ permitting_status: v }).eq('id', selectedProjectForDetail.id);
+                              toast({ title: "Permitting status updated" });
+                              fetchData();
+                              setSelectedProjectForDetail({ ...selectedProjectForDetail, permitting_status: v });
+                            }}
+                          >
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              {PERMITTING_STATUS_SEQUENCE.map(s => (
+                                <SelectItem key={s} value={s}>{s}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-2">
+                          <Label className="text-sm font-medium text-muted-foreground">Utility Status</Label>
+                          <Select
+                            value={selectedProjectForDetail.utility_company_name || ''}
+                            onValueChange={async (v) => {
+                              await supabase.from('projects').update({ utility_company_name: v }).eq('id', selectedProjectForDetail.id);
+                              toast({ title: "Utility status updated" });
+                              fetchData();
+                              setSelectedProjectForDetail({ ...selectedProjectForDetail, utility_company_name: v });
+                            }}
+                          >
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              {UTILITY_STATUS_OPTIONS.map(s => (
+                                <SelectItem key={s} value={s}>{s}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+
+                      {/* Info */}
+                      <div className="grid sm:grid-cols-2 gap-4">
+                        <div className="space-y-1">
+                          <p className="text-xs text-muted-foreground">County</p>
+                          <p className="text-sm font-medium">{selectedProjectForDetail.ahj?.county || '—'}</p>
+                        </div>
+                        <div className="space-y-1">
+                          <p className="text-xs text-muted-foreground">Install Milestone</p>
+                          <p className="text-sm font-medium">{selectedProjectForDetail.install_status || '—'}</p>
+                        </div>
+                      </div>
+
+                      {/* Activity Feed */}
+                      <div className="space-y-2">
+                        <h4 className="text-sm font-medium text-muted-foreground">Recent Activity</h4>
+                        <div className="space-y-2 max-h-48 overflow-y-auto">
+                          {activities.length === 0 ? (
+                            <p className="text-xs text-muted-foreground">No activity recorded</p>
+                          ) : activities.map(a => (
+                            <div key={a.id} className="text-xs p-2 rounded bg-muted/50 border">
+                              <p>{a.content}</p>
+                              <p className="text-muted-foreground mt-1">{new Date(a.created_at).toLocaleDateString()}</p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Link to full record */}
+                      <Button variant="outline" asChild>
+                        <Link to={`/customers/${selectedProjectForDetail.customer_id}`}>
+                          View Full Customer Record →
+                        </Link>
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-center h-64 text-muted-foreground">
+                      <div className="text-center">
+                        <Building2 className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                        <p>Select a customer from the list to view details</p>
+                      </div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
           </TabsContent>
 
           {/* AHJ Database - List on left, details on right */}

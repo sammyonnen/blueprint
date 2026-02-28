@@ -349,62 +349,6 @@ export default function ServiceCases() {
           </Card>
         </div>
 
-        {/* Assigned Tasks Card */}
-        <Card className="border-primary/20 bg-primary/5">
-          <CardHeader className="pb-2 pt-3 px-4">
-            <CardTitle className="text-sm font-semibold flex items-center gap-2">
-              <ClipboardList className="w-4 h-4 text-primary" />
-              Assigned Tasks
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="px-4 pb-3 grid md:grid-cols-2 gap-4">
-            <div>
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Department Tasks</p>
-              <div className="space-y-1">
-                {deptTasks.length === 0 ? <p className="text-xs text-muted-foreground">No department tasks</p> : deptTasks.map(task => {
-                  const cust = task.customer as any;
-                  return (
-                    <div key={task.id} className="flex items-center justify-between p-2 rounded-md bg-background/60 border gap-2 cursor-pointer hover:bg-muted/60 transition-colors" onClick={() => setSelectedTask(task)}>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs font-medium truncate">{task.title}</p>
-                        {cust && <p className="text-xs text-muted-foreground">{cust.first_name} {cust.last_name}</p>}
-                      </div>
-                      <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={(e) => { e.stopPropagation(); handleCompleteTask(task.id); }}>
-                        <CheckCircle2 className="w-3.5 h-3.5 text-green-500" />
-                      </Button>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-            <div>
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">My Personal Tasks</p>
-              <div className="space-y-1">
-                {personalTasks.length === 0 ? <p className="text-xs text-muted-foreground">No personal tasks</p> : personalTasks.map(task => {
-                  const cust = task.customer as any;
-                  return (
-                    <div key={task.id} className="flex items-center justify-between p-2 rounded-md bg-background/60 border gap-2 cursor-pointer hover:bg-muted/60 transition-colors" onClick={() => setSelectedTask(task)}>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs font-medium truncate">{task.title}</p>
-                        {cust && <p className="text-xs text-muted-foreground">{cust.first_name} {cust.last_name}</p>}
-                      </div>
-                      <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={(e) => { e.stopPropagation(); handleCompleteTask(task.id); }}>
-                        <CheckCircle2 className="w-3.5 h-3.5 text-green-500" />
-                      </Button>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <TaskDetailDialog
-          task={selectedTask}
-          open={!!selectedTask}
-          onOpenChange={(open) => { if (!open) setSelectedTask(null); }}
-          onComplete={handleCompleteTask}
-        />
 
         {/* Search */}
         <div className="flex items-center gap-4">

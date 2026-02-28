@@ -150,7 +150,6 @@ export default function Funding() {
         `)
         .eq('deal_status', 'Active')
         .gte('sold_date', ACTIVE_PROJECT_CUTOFF_DATE)
-        .neq('install_status', 'Service')
         .order('created_at', { ascending: false });
 
       if (error) throw error;

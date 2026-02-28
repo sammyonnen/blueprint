@@ -178,7 +178,6 @@ export default function Installs() {
         `)
         .eq('deal_status', 'Active')
         .gte('sold_date', ACTIVE_PROJECT_CUTOFF_DATE)
-        .neq('install_status', 'Service')
         .order('last_status_change', { ascending: false });
 
       if (projectsError) throw projectsError;
