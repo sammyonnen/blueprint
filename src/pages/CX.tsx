@@ -65,11 +65,13 @@ interface Customer {
   assigned_rep_id: string | null;
 }
 
-interface Project {
+export interface CXProject {
   id: string;
   customer_id: string;
   finance_type: string | null;
   system_size: number | null;
+  install_status: string | null;
+  customer?: Customer;
 }
 
 interface CallbackTask {
@@ -107,7 +109,7 @@ export default function CX() {
   
   // All Customers tab state
   const [customers, setCustomers] = useState<Customer[]>([]);
-  const [projects, setProjects] = useState<Project[]>([]);
+  const [projects, setProjects] = useState<CXProject[]>([]);
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(true);
   const [customerSearch, setCustomerSearch] = useState("");
@@ -159,23 +161,30 @@ export default function CX() {
           customer_id,
           finance_type,
           system_size,
+          install_status,
           customer:customers(
             id, first_name, last_name, email, phone, address, city, state,
             is_lead, next_call_needed, next_call_notes, last_contacted_at, assigned_rep_id
           )
         `)
+        .eq('deal_status', 'Active')
         .order('created_at', { ascending: false });
 
       if (projectsError) throw projectsError;
       
       // Extract unique customers from projects
       const projectsList = (projectsData || []) as any[];
-      setProjects(projectsList.map(p => ({
-        id: p.id,
-        customer_id: p.customer_id,
-        finance_type: p.finance_type,
-        system_size: p.system_size
-      })));
+      setProjects(projectsList.map(p => {
+        const cust = Array.isArray(p.customer) ? p.customer[0] : p.customer;
+        return {
+          id: p.id,
+          customer_id: p.customer_id,
+          finance_type: p.finance_type,
+          system_size: p.system_size,
+          install_status: p.install_status,
+          customer: cust,
+        };
+      }));
       
       // Build unique customer list from projects
       const customerMap = new Map<string, Customer>();
@@ -551,6 +560,59 @@ export default function CX() {
 
           {/* ALL CUSTOMERS TAB */}
           <TabsContent value="all-customers">
+            {/* CX Tasks - Auto-generated from CX Status */}
+            {(() => {
+              const cxTasks = projects
+                .filter(p => p.install_status && p.install_status !== 'COMPLETE' && p.install_status !== 'Service' && p.customer)
+                .map(p => ({
+                  id: p.id,
+                  customerName: `${p.customer?.first_name} ${p.customer?.last_name}`,
+                  customerId: p.customer_id,
+                  status: p.install_status!,
+                  phone: p.customer?.phone || null,
+                }));
+              
+              return cxTasks.length > 0 ? (
+                <Card className="mb-6 border-valoa-gold/30 bg-valoa-gold/5">
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2 text-lg">
+                      <ClipboardList className="w-5 h-5 text-valoa-gold" />
+                      CX Tasks
+                      <Badge variant="secondary">{cxTasks.length}</Badge>
+                    </CardTitle>
+                    <CardDescription>Action items based on CX Status — click to select customer</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-1 max-h-64 overflow-y-auto">
+                      {cxTasks.map(task => (
+                        <div
+                          key={task.id}
+                          className="flex items-center justify-between p-2 rounded-lg hover:bg-muted/60 transition-colors cursor-pointer border bg-background/60"
+                          onClick={() => {
+                            const cust = customers.find(c => c.id === task.customerId);
+                            if (cust) handleSelectCustomer(cust);
+                          }}
+                        >
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium truncate">{task.customerName}</p>
+                            <p className="text-xs text-muted-foreground">Action: {task.status}</p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {task.phone && (
+                              <a href={`tel:${task.phone}`} className="text-xs text-valoa-teal hover:underline" onClick={e => e.stopPropagation()}>
+                                {task.phone}
+                              </a>
+                            )}
+                            <Badge variant="outline" className="text-xs">{task.status}</Badge>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              ) : null;
+            })()}
+
             {/* Dashboard Cards */}
             <div className="grid md:grid-cols-2 gap-6 mb-6">
               {/* Overdue Contacts */}
@@ -1441,7 +1503,7 @@ export default function CX() {
 function WelcomeCallScript({ customer, agentName, project, salesRepName }: { 
   customer: Customer; 
   agentName: string;
-  project?: Project;
+  project?: CXProject;
   salesRepName: string;
 }) {
   return (
