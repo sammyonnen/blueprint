@@ -171,7 +171,8 @@ export default function Funding() {
           city: (p.customers as any).city,
           address: (p.customers as any).address
         }
-      })).filter(isActiveProject);
+      })).filter(isActiveProject)
+        .filter(p => (p.install_status || '').toLowerCase() !== 'service');
 
       setProjects(transformedData);
     } catch (error) {

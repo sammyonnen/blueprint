@@ -430,10 +430,11 @@ Deno.serve(async (req) => {
           if (projectType) statusUpdate.project_type = projectType.toLowerCase();
           if (permitMilestone) statusUpdate.permitting_status = permitMilestone;
           if (liveFundingStatus) statusUpdate.funding_milestone = liveFundingStatus;
-          // Use Install Status as primary, CX Status as fallback
-          const effectiveInstallStatus = installStatus
-            ? (installStatus.toLowerCase() === 'service' ? 'Service' : installStatus)
-            : (cxStatus || null);
+          // Use Install Status as primary, CX Status as fallback — always UPPERCASE
+          const rawInstallStatus = installStatus || cxStatus || null;
+          const effectiveInstallStatus = rawInstallStatus
+            ? (rawInstallStatus.toLowerCase() === 'service' ? 'Service' : rawInstallStatus.toUpperCase())
+            : null;
           if (effectiveInstallStatus) statusUpdate.install_status = effectiveInstallStatus;
           if (contractor) statusUpdate.assigned_crew_id = null; // clear, we'll handle contractor separately
 
@@ -484,8 +485,8 @@ Deno.serve(async (req) => {
             zip: zip || null,
             deal_status: "Active",
             install_status: installStatus
-              ? (installStatus.toLowerCase() === 'service' ? 'Service' : installStatus)
-              : (cxStatus || "PENDING WELCOME CALL"),
+              ? (installStatus.toLowerCase() === 'service' ? 'Service' : installStatus.toUpperCase())
+              : (cxStatus ? cxStatus.toUpperCase() : "PENDING WELCOME CALL"),
             permitting_status: permitMilestone || "Verify Approved System Size",
             funding_milestone: liveFundingStatus || "Intake",
             data_source: "clickup",
