@@ -149,7 +149,7 @@ export default function Funding() {
           customers!inner(id, first_name, last_name, city, address)
         `)
         .eq('deal_status', 'Active')
-        .gte('sold_date', ACTIVE_PROJECT_CUTOFF_DATE)
+        .or(`sold_date.gte.${ACTIVE_PROJECT_CUTOFF_DATE},sold_date.is.null`)
         .order('created_at', { ascending: false });
 
       if (error) throw error;

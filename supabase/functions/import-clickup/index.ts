@@ -286,6 +286,10 @@ Deno.serve(async (req) => {
           row["Finance Expiration Date"] ||
           row["finance_expiration_date"] ||
           "";
+        const installStatus =
+          row["Install Status"] ||
+          row["install_status"] ||
+          "";
         const projectType =
           row["Project Type"] ||
           row["project_type"] ||
@@ -426,7 +430,9 @@ Deno.serve(async (req) => {
           if (projectType) statusUpdate.project_type = projectType.toLowerCase();
           if (permitMilestone) statusUpdate.permitting_status = permitMilestone;
           if (liveFundingStatus) statusUpdate.funding_milestone = liveFundingStatus;
-          if (cxStatus) statusUpdate.install_status = cxStatus;
+          // If Install Status is "Service", use that; otherwise use CX Status
+          const effectiveInstallStatus = installStatus.toLowerCase() === 'service' ? 'Service' : (cxStatus || null);
+          if (effectiveInstallStatus) statusUpdate.install_status = effectiveInstallStatus;
           if (contractor) statusUpdate.assigned_crew_id = null; // clear, we'll handle contractor separately
 
           // Store utility status and finance expiration in equipment JSON or dedicated fields
@@ -475,7 +481,7 @@ Deno.serve(async (req) => {
             state: state || null,
             zip: zip || null,
             deal_status: "Active",
-            install_status: cxStatus || "PENDING WELCOME CALL",
+            install_status: installStatus.toLowerCase() === 'service' ? 'Service' : (cxStatus || "PENDING WELCOME CALL"),
             permitting_status: permitMilestone || "Verify Approved System Size",
             funding_milestone: liveFundingStatus || "Intake",
             data_source: "clickup",
