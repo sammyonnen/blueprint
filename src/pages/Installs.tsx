@@ -322,11 +322,14 @@ export default function Installs() {
     );
   };
 
-  // Get unique statuses that exist in the project list
+  // Get unique statuses that exist in the project list — show ALL statuses from data
   const getExistingStatuses = (projectList: Project[]) => {
     const filteredProjects = filterProjects(projectList);
     const existingStatuses = new Set(filteredProjects.map(p => p.install_status || 'PENDING WELCOME CALL'));
-    return INSTALL_STATUS_SEQUENCE.filter(status => existingStatuses.has(status));
+    // Show statuses from the known sequence first, then any extras alphabetically
+    const knownOrder = INSTALL_STATUS_SEQUENCE.filter(status => existingStatuses.has(status));
+    const extras = Array.from(existingStatuses).filter(s => !INSTALL_STATUS_SEQUENCE.includes(s)).sort();
+    return [...knownOrder, ...extras];
   };
 
   if (loading) {

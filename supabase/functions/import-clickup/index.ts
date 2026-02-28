@@ -430,8 +430,10 @@ Deno.serve(async (req) => {
           if (projectType) statusUpdate.project_type = projectType.toLowerCase();
           if (permitMilestone) statusUpdate.permitting_status = permitMilestone;
           if (liveFundingStatus) statusUpdate.funding_milestone = liveFundingStatus;
-          // If Install Status is "Service", use that; otherwise use CX Status
-          const effectiveInstallStatus = installStatus.toLowerCase() === 'service' ? 'Service' : (cxStatus || null);
+          // Use Install Status as primary, CX Status as fallback
+          const effectiveInstallStatus = installStatus
+            ? (installStatus.toLowerCase() === 'service' ? 'Service' : installStatus)
+            : (cxStatus || null);
           if (effectiveInstallStatus) statusUpdate.install_status = effectiveInstallStatus;
           if (contractor) statusUpdate.assigned_crew_id = null; // clear, we'll handle contractor separately
 
@@ -481,7 +483,9 @@ Deno.serve(async (req) => {
             state: state || null,
             zip: zip || null,
             deal_status: "Active",
-            install_status: installStatus.toLowerCase() === 'service' ? 'Service' : (cxStatus || "PENDING WELCOME CALL"),
+            install_status: installStatus
+              ? (installStatus.toLowerCase() === 'service' ? 'Service' : installStatus)
+              : (cxStatus || "PENDING WELCOME CALL"),
             permitting_status: permitMilestone || "Verify Approved System Size",
             funding_milestone: liveFundingStatus || "Intake",
             data_source: "clickup",
