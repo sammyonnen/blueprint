@@ -51,10 +51,14 @@ type PermittingStatus =
   | 'Permit Approved'
   | 'Schedule Shut-Off'
   | 'Pending Install'
-  | 'Verify/Schedule AHJ Inspection'
+  | 'Ready for AHJ Inspection'
+  | 'AHJ Inspection Scheduled'
+  | 'AHJ Inspection Failed'
+  | 'AHJ Re-Insp. Scheduled'
   | 'Request Utility Inspection'
   | 'Utility Inspection Requested'
   | 'Utility Inspection Failed'
+  | 'Utility Inspection Re-Requested'
   | 'PTO Granted';
 
 const PERMITTING_STATUS_SEQUENCE: PermittingStatus[] = [
@@ -67,10 +71,14 @@ const PERMITTING_STATUS_SEQUENCE: PermittingStatus[] = [
   'Permit Approved',
   'Schedule Shut-Off',
   'Pending Install',
-  'Verify/Schedule AHJ Inspection',
+  'Ready for AHJ Inspection',
+  'AHJ Inspection Scheduled',
+  'AHJ Inspection Failed',
+  'AHJ Re-Insp. Scheduled',
   'Request Utility Inspection',
   'Utility Inspection Requested',
   'Utility Inspection Failed',
+  'Utility Inspection Re-Requested',
   'PTO Granted',
 ];
 
@@ -209,7 +217,8 @@ export default function Permitting() {
         customer: Array.isArray(p.customer) ? p.customer[0] : p.customer,
         ahj: Array.isArray(p.ahj) ? p.ahj[0] : p.ahj,
         utility_status: 'Ready to Submit' // Default utility status
-      })).filter(isActiveProject);
+      })).filter(isActiveProject)
+        .filter(p => (p.install_status || '').toLowerCase() !== 'service');
       setProjects(transformedProjects);
 
       // Fetch AHJ records
