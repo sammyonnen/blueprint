@@ -434,3 +434,101 @@ export function getFundingStatusLabel(track: FundingTrack, key: string): string 
   const statusDef = getFundingStatus(track, key);
   return statusDef?.label || key.replace(/_/g, ' ');
 }
+
+/**
+ * Map legacy / imported funding_milestone DB values to the display labels
+ * used in the Funding page's milestone arrays.
+ * 
+ * The DB stores a mix of: workflow keys (SUBMIT_FOR_NTP), legacy labels
+ * (READY FOR M2), and custom values (conditionallyApproved, rejected).
+ * This function normalises them all to the display label form.
+ */
+const FUNDING_MILESTONE_MAP: Record<string, string> = {
+  // Lightreach workflow keys → display labels
+  'SUBMIT_FOR_NTP': 'Ready for NTP Submission',
+  'NTP_SUBMITTED': 'Submitted for NTP',
+  'NTP_REJECTED': 'Ready for NTP Submission',
+  'PENDING_INSTALL': 'Pending Install',
+  'SUBMIT_INSTALL_PACKAGE': 'Submit Install Package (M2)',
+  'INSTALL_PACKAGE_SUBMITTED': 'Install Package Submitted',
+  'INSTALL_PACKAGE_REJECTED': 'Submit Install Package (M2)',
+  'PENDING_PTO': 'Pending PTO',
+  'SUBMIT_ACTIVATION_PACKAGE': 'Submit Activation Package (M3)',
+  'ACTIVATION_PACKAGE_SUBMITTED': 'Activation Package Submitted',
+  'ACTIVATION_PACKAGE_REJECTED': 'Submit Activation Package (M3)',
+  'COMPLETE': 'Complete',
+  // EnFin workflow keys → display labels
+  'SUBMIT_CONTRACT': 'Submit Contract',
+  'PENDING_DESIGN': 'Submit Contract',
+  'READY_FOR_M1': 'Ready for M1',
+  'M1_SUBMITTED': 'M1 Submitted',
+  'M1_REJECTED': 'Ready for M1',
+  'READY_FOR_M2': 'Ready for M2',
+  'M2_SUBMITTED': 'M2 Submitted',
+  'M2_REJECTED': 'Ready for M2',
+  'READY_FOR_M3': 'Ready for M3',
+  'M3_SUBMITTED': 'M3 Submitted',
+  'M3_REJECTED': 'Ready for M3',
+  // Legacy / imported values (UPPERCASE with spaces)
+  'READY FOR M2': 'Submit Install Package (M2)',
+  'READY FOR M3': 'Submit Activation Package (M3)',
+  'M2 SUBMITTED': 'Install Package Submitted',
+  'M3 SUBMITTED': 'Activation Package Submitted',
+  // Custom / import artefacts
+  'conditionallyApproved': 'Submitted for NTP',
+  'rejected': 'Ready for NTP Submission',
+};
+
+export function normalizeFundingMilestone(raw: string | null): string {
+  if (!raw) return 'Intake';
+  // Direct match in map
+  if (FUNDING_MILESTONE_MAP[raw]) return FUNDING_MILESTONE_MAP[raw];
+  // Case-insensitive match
+  const lower = raw.toLowerCase();
+  for (const [key, val] of Object.entries(FUNDING_MILESTONE_MAP)) {
+    if (key.toLowerCase() === lower) return val;
+  }
+  // Already a display label (Intake, Complete, etc.)
+  return raw;
+}
+
+/**
+ * Map a funding milestone (raw DB value) to a workflow status key
+ * for progress calculation.
+ */
+export function mapFundingMilestoneToKey(raw: string | null, track: FundingTrack): string {
+  if (!raw) return track === 'lightreach' ? 'SUBMIT_FOR_NTP' : 'SUBMIT_CONTRACT';
+  // Check if it's already a valid key
+  const statuses = getFundingStatuses(track);
+  if (statuses[raw]) return raw;
+  // Reverse-map from display label
+  for (const [key, def] of Object.entries(statuses)) {
+    if (def.label === raw || def.label.toLowerCase() === raw.toLowerCase()) return key;
+  }
+  // Map via the normalization table then reverse-map
+  const normalized = normalizeFundingMilestone(raw);
+  for (const [key, def] of Object.entries(statuses)) {
+    if (def.label === normalized) return key;
+  }
+  // Legacy values that map across tracks
+  const legacyKeyMap: Record<string, Record<string, string>> = {
+    lightreach: {
+      'READY FOR M2': 'SUBMIT_INSTALL_PACKAGE',
+      'READY FOR M3': 'SUBMIT_ACTIVATION_PACKAGE',
+      'M2 SUBMITTED': 'INSTALL_PACKAGE_SUBMITTED',
+      'conditionallyApproved': 'NTP_SUBMITTED',
+      'rejected': 'NTP_REJECTED',
+      'Intake': 'SUBMIT_FOR_NTP',
+    },
+    enfin: {
+      'READY FOR M2': 'READY_FOR_M2',
+      'READY FOR M3': 'READY_FOR_M3',
+      'M2 SUBMITTED': 'M2_SUBMITTED',
+      'Intake': 'SUBMIT_CONTRACT',
+    },
+  };
+  const trackMap = legacyKeyMap[track] || {};
+  if (trackMap[raw]) return trackMap[raw];
+  // Default
+  return track === 'lightreach' ? 'SUBMIT_FOR_NTP' : 'SUBMIT_CONTRACT';
+}
