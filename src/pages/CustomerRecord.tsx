@@ -61,7 +61,7 @@ import { PieChart, Pie, Cell, ResponsiveContainer } from "recharts";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 import { ConcentricStatusRings } from "@/components/customer/ConcentricStatusRings";
 import { CustomerPortalActions } from "@/components/customer/CustomerPortalActions";
-import { getFundingStatus, getFundingStatuses } from "@/lib/fundingWorkflow";
+import { getFundingStatus, getFundingStatuses, mapFundingMilestoneToKey, getFundingProgress as getFundingProgressFromWorkflow, normalizeFundingMilestone } from "@/lib/fundingWorkflow";
 import { getInstallProgress, getInstallStatusLabel, INSTALL_STATUS_KEYS, mapLegacyInstallStatus } from "@/lib/installWorkflow";
 import { getPermittingProgress, getPermittingStatusLabel, PERMITTING_STATUS_KEYS } from "@/lib/permittingWorkflow";
 
@@ -802,24 +802,10 @@ export default function CustomerRecord() {
   };
 
   const getFundingProgressFromRaw = (track: string, milestone: string): number => {
-    const statuses = getFundingStatuses(track as any);
-    if (!statuses) {
-      // Direct list fallback
-      const milestones = FUNDING_MILESTONES[track] || FUNDING_MILESTONES.lightreach;
-      const idx = milestones.indexOf(milestone);
-      if (idx >= 0) return Math.round(((idx + 1) / milestones.length) * 100);
-      return 0;
-    }
-    const keys = Object.keys(statuses);
-    const idx = keys.findIndex(k => statuses[k].label === milestone || k === milestone);
-    if (idx < 0) {
-      // Fallback: match by label in flat list
-      const milestones = FUNDING_MILESTONES[track] || FUNDING_MILESTONES.lightreach;
-      const flatIdx = milestones.indexOf(milestone);
-      if (flatIdx >= 0) return Math.round(((flatIdx + 1) / milestones.length) * 100);
-      return 0;
-    }
-    return Math.round(((idx + 1) / keys.length) * 100);
+    if (!milestone) return 0;
+    const fundingTrack = (track || 'lightreach') as any;
+    const key = mapFundingMilestoneToKey(milestone, fundingTrack);
+    return getFundingProgressFromWorkflow(fundingTrack, key);
   };
 
   const installProgress = getInstallProgressFromRaw(installStatusRaw);
@@ -950,7 +936,7 @@ export default function CustomerRecord() {
                   fundingProgress={fundingProgress}
                   installStatus={installStatusRaw || 'Not Started'}
                   permittingStatus={permittingStatusRaw || 'Not Started'}
-                  fundingStatus={fundingMilestoneRaw || 'Not Started'}
+                  fundingStatus={normalizeFundingMilestone(fundingMilestoneRaw) || 'Not Started'}
                   compact
                 />
               </CardContent>

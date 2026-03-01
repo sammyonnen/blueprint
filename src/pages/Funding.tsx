@@ -24,6 +24,7 @@ import { useToast } from "@/hooks/use-toast";
 import { isActiveProject, ACTIVE_PROJECT_CUTOFF_DATE } from "@/lib/projectFilters";
 import { differenceInDays } from "date-fns";
 import { CollapsibleSection } from "@/components/shared/CollapsibleSection";
+import { normalizeFundingMilestone } from "@/lib/fundingWorkflow";
 
 // Funding milestone definitions
 const LIGHTREACH_MILESTONES = [
@@ -156,7 +157,7 @@ export default function Funding() {
 
       const transformedData: ProjectWithCustomer[] = (data || []).map(p => ({
         id: p.id,
-        funding_milestone: p.funding_milestone || 'Intake',
+        funding_milestone: normalizeFundingMilestone(p.funding_milestone),
         finance_type: p.finance_type || 'lightreach',
         system_size: p.system_size,
         customer_id: p.customer_id,
