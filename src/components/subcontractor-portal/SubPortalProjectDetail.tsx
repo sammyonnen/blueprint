@@ -174,12 +174,28 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
 
       const { data: messagesData, error: messagesError } = await supabase
         .from('project_messages')
-        .select(`*, profiles:author_id(first_name, last_name)`)
+        .select(`*`)
         .eq('project_id', projectId)
         .order('created_at', { ascending: true });
 
+      // Fetch author profiles separately
+      const authorIds = [...new Set((messagesData || []).map(m => m.author_id).filter(Boolean))];
+      let profilesMap: Record<string, any> = {};
+      if (authorIds.length > 0) {
+        const { data: profilesData } = await supabase
+          .from('profiles')
+          .select('id, first_name, last_name')
+          .in('id', authorIds);
+        for (const p of profilesData || []) {
+          profilesMap[p.id] = p;
+        }
+      }
+
       if (messagesError) throw messagesError;
-      setMessages(messagesData || []);
+      setMessages((messagesData || []).map(m => ({
+        ...m,
+        profiles: m.author_id ? profilesMap[m.author_id] || null : null
+      })));
     } catch (error) {
       console.error('Error fetching project:', error);
       toast({ title: "Error loading project", variant: "destructive" });
@@ -231,11 +247,19 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
           content: newMessage.trim(),
           is_visible_to_subcontractor: true
         })
-        .select(`*, profiles:author_id(first_name, last_name)`)
+        .select(`*`)
         .single();
 
       if (error) throw error;
-      setMessages(prev => [...prev, data]);
+      
+      // Fetch the sender's profile
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('first_name, last_name')
+        .eq('id', user.id)
+        .single();
+      
+      setMessages(prev => [...prev, { ...data, profiles: profile }]);
       setNewMessage("");
     } catch (error) {
       toast({ title: "Error sending message", variant: "destructive" });
