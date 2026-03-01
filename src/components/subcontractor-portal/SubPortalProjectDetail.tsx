@@ -1,10 +1,8 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { 
   ArrowLeft,
   MapPin,
@@ -13,18 +11,19 @@ import {
   Clock,
   CheckCircle2,
   AlertCircle,
-  Upload,
   Send,
   MessageSquare,
   Phone,
   Mail,
-  Calendar
+  Calendar,
+  ClipboardCheck
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { format, parseISO } from "date-fns";
 import type { Json } from "@/integrations/supabase/types";
+import { JobSiteCheckoutDialog } from "./JobSiteCheckoutDialog";
 
 interface SubPortalProjectDetailProps {
   projectId: string;
@@ -32,8 +31,6 @@ interface SubPortalProjectDetailProps {
   onBack: () => void;
 }
 
-const EVENT_STATUSES = ['Scheduled', 'In Progress', 'Ready for Inspection', 'Inspection Passed', 'Correction Required'];
-const INSPECTION_RESULTS = ['Pass', 'Fail'];
 
 const EVENT_TYPE_COLORS: Record<string, string> = {
   'Install': 'bg-valoa-teal text-white',
@@ -61,7 +58,7 @@ function normalizeEventType(type: string): string {
 
 // Progress bar component
 function EventProgressBar({ status }: { status: string }) {
-  const steps = ['Scheduled', 'In Progress', 'Ready for Inspection'];
+  const steps = ['Scheduled', 'In Progress', 'Ready for Inspection', 'Inspection Passed'];
   const isCorrectionRequired = status === 'Correction Required';
   const isInspectionPassed = status === 'Inspection Passed';
   
@@ -70,45 +67,42 @@ function EventProgressBar({ status }: { status: string }) {
   else if (status === 'In Progress') activeStep = 1;
   else if (status === 'Ready for Inspection') activeStep = 2;
   else if (status === 'Inspection Passed') activeStep = 3;
-  else if (status === 'Correction Required') activeStep = 1; // stuck at step 2
+  else if (status === 'Correction Required') activeStep = -1;
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center">
         {steps.map((step, i) => {
-          const isCompleted = i < activeStep || isInspectionPassed;
-          const isCurrent = i === activeStep && !isInspectionPassed;
-          const isCorrectionStep = isCorrectionRequired && i === 1;
+          const isCompleted = !isCorrectionRequired && (i < activeStep || (isInspectionPassed && i <= 3));
+          const isCurrent = !isCorrectionRequired && i === activeStep && !isInspectionPassed;
 
           return (
-            <div key={step} className="flex flex-col items-center flex-1">
-              <div className="flex items-center w-full">
-                {i > 0 && (
-                  <div className={`h-0.5 flex-1 ${isCompleted || (isInspectionPassed) ? 'bg-green-500' : 'bg-border'}`} />
-                )}
-                <div className={`w-6 h-6 rounded-full flex items-center justify-center border-2 flex-shrink-0 ${
-                  isCompleted ? 'bg-green-500 border-green-500' :
-                  isCorrectionStep ? 'border-red-500 bg-transparent' :
-                  isCurrent ? 'border-yellow-500 bg-transparent' :
-                  'border-border bg-transparent'
-                }`}>
-                  {isCompleted ? (
-                    <CheckCircle2 className="w-3.5 h-3.5 text-white" />
-                  ) : isCorrectionStep ? (
-                    <AlertCircle className="w-3.5 h-3.5 text-red-500" />
-                  ) : null}
-                </div>
-                {i < steps.length - 1 && (
-                  <div className={`h-0.5 flex-1 ${(i < activeStep - 1) || isInspectionPassed ? 'bg-green-500' : 'bg-border'}`} />
-                )}
+            <div key={step} className="flex items-center flex-1 last:flex-none">
+              <div className={`w-6 h-6 rounded-full flex items-center justify-center border-2 flex-shrink-0 ${
+                isCorrectionRequired ? 'border-red-500 bg-red-500/20' :
+                isCompleted ? 'bg-green-500 border-green-500' :
+                isCurrent ? 'border-yellow-500 bg-transparent' :
+                'border-border bg-transparent'
+              }`}>
+                {!isCorrectionRequired && isCompleted ? (
+                  <CheckCircle2 className="w-3.5 h-3.5 text-white" />
+                ) : isCorrectionRequired ? (
+                  <AlertCircle className="w-3 h-3 text-red-500" />
+                ) : null}
               </div>
+              {i < steps.length - 1 && (
+                <div className={`h-0.5 flex-1 mx-1 ${
+                  isCorrectionRequired ? 'bg-red-500' :
+                  (i < activeStep) ? 'bg-green-500' : 'bg-border'
+                }`} />
+              )}
             </div>
           );
         })}
       </div>
       <div className="flex justify-between">
-        {steps.map((step, i) => (
-          <p key={step} className="text-[10px] text-muted-foreground text-center flex-1">{step}</p>
+        {steps.map((step) => (
+          <p key={step} className={`text-[10px] text-center ${isCorrectionRequired ? 'text-red-500' : 'text-muted-foreground'}`} style={{ width: `${100/steps.length}%` }}>{step}</p>
         ))}
       </div>
       <p className={`text-center text-sm font-semibold ${
@@ -117,7 +111,7 @@ function EventProgressBar({ status }: { status: string }) {
         status === 'In Progress' ? 'text-yellow-500' :
         'text-foreground'
       }`}>
-        {status}
+        {isCorrectionRequired ? 'Correction Required' : status}
       </p>
     </div>
   );
@@ -126,7 +120,7 @@ function EventProgressBar({ status }: { status: string }) {
 export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBack }: SubPortalProjectDetailProps) {
   const { user } = useAuth();
   const { toast } = useToast();
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  
   
   const [loading, setLoading] = useState(true);
   const [project, setProject] = useState<any>(null);
@@ -134,8 +128,8 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
   const [messages, setMessages] = useState<any[]>([]);
   const [newMessage, setNewMessage] = useState("");
   const [sendingMessage, setSendingMessage] = useState(false);
-  const [uploadingFiles, setUploadingFiles] = useState(false);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
 
   useEffect(() => {
     fetchProjectData();
@@ -204,36 +198,6 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
     }
   };
 
-  const handleStatusUpdate = async (eventId: string, newStatus: string) => {
-    try {
-      const { error } = await supabase
-        .from('project_events')
-        .update({ status: newStatus, status_updated_at: new Date().toISOString() })
-        .eq('id', eventId);
-
-      if (error) throw error;
-      setEvents(prev => prev.map(e => e.id === eventId ? { ...e, status: newStatus, status_updated_at: new Date().toISOString() } : e));
-      toast({ title: "Status updated" });
-    } catch (error) {
-      toast({ title: "Error updating status", variant: "destructive" });
-    }
-  };
-
-  const handleInspectionResult = async (eventId: string, result: string) => {
-    try {
-      const { error } = await supabase
-        .from('project_events')
-        .update({ inspection_result: result })
-        .eq('id', eventId);
-
-      if (error) throw error;
-      setEvents(prev => prev.map(e => e.id === eventId ? { ...e, inspection_result: result } : e));
-      toast({ title: "Inspection result saved" });
-    } catch (error) {
-      toast({ title: "Error saving result", variant: "destructive" });
-    }
-  };
-
   const handleSendMessage = async () => {
     if (!newMessage.trim() || !user) return;
     setSendingMessage(true);
@@ -252,7 +216,6 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
 
       if (error) throw error;
       
-      // Fetch the sender's profile
       const { data: profile } = await supabase
         .from('profiles')
         .select('first_name, last_name')
@@ -265,34 +228,6 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
       toast({ title: "Error sending message", variant: "destructive" });
     } finally {
       setSendingMessage(false);
-    }
-  };
-
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0 || !selectedEventId) return;
-
-    setUploadingFiles(true);
-    try {
-      const formData = new FormData();
-      formData.append('event_id', selectedEventId);
-      formData.append('project_id', projectId);
-      formData.append('subcontractor_company_id', subcontractorCompanyId);
-      for (let i = 0; i < files.length; i++) {
-        formData.append('files', files[i]);
-      }
-
-      const response = await supabase.functions.invoke('subcontractor-file-upload', { body: formData });
-      if (response.error) throw response.error;
-
-      await supabase.from('project_events').update({ photos_uploaded_at: new Date().toISOString() }).eq('id', selectedEventId);
-      setEvents(prev => prev.map(e => e.id === selectedEventId ? { ...e, photos_uploaded_at: new Date().toISOString() } : e));
-      toast({ title: "Files uploaded successfully" });
-    } catch (error) {
-      toast({ title: "Error uploading files", variant: "destructive" });
-    } finally {
-      setUploadingFiles(false);
-      if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
 
@@ -373,8 +308,15 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
             <>
               {/* Status Progress Bar */}
               <Card>
-                <CardContent className="p-4">
+                <CardContent className="p-4 space-y-3">
                   <EventProgressBar status={selectedEvent.status} />
+                  <Button 
+                    className="w-full gradient-valoa" 
+                    onClick={() => setCheckoutOpen(true)}
+                  >
+                    <ClipboardCheck className="w-4 h-4 mr-2" />
+                    Job Site Checkout
+                  </Button>
                 </CardContent>
               </Card>
 
@@ -436,59 +378,9 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                 </CardContent>
               </Card>
 
-              {/* Event Actions */}
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm flex items-center gap-2">
-                    <Clock className="w-4 h-4" />
-                    Event: {normalizeEventType(selectedEvent.event_type)} — {format(parseISO(selectedEvent.scheduled_start), "MMM d, yyyy h:mm a")}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  {/* Status Update */}
-                  <div className="space-y-1">
-                    <Label className="text-xs">Update Status</Label>
-                    <Select value={selectedEvent.status} onValueChange={(v) => handleStatusUpdate(selectedEvent.id, v)}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        {EVENT_STATUSES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  {/* Inspection Result */}
-                  {selectedEvent.event_type.toLowerCase().includes('inspection') && 
-                   (selectedEvent.status === 'Ready for Inspection' || selectedEvent.status === 'Inspection Passed' || selectedEvent.status === 'Correction Required') && (
-                    <div className="space-y-1">
-                      <Label className="text-xs">Inspection Result</Label>
-                      <Select value={selectedEvent.inspection_result || ''} onValueChange={(v) => handleInspectionResult(selectedEvent.id, v)}>
-                        <SelectTrigger><SelectValue placeholder="Select result..." /></SelectTrigger>
-                        <SelectContent>
-                          {INSPECTION_RESULTS.map(r => <SelectItem key={r} value={r}>{r}</SelectItem>)}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  )}
-
-                  {/* File Upload */}
-                  <div>
-                    <input type="file" ref={fileInputRef} multiple accept="image/*,.pdf" className="hidden" onChange={handleFileUpload} />
-                    <Button variant="outline" size="sm" className="w-full" onClick={() => fileInputRef.current?.click()} disabled={uploadingFiles}>
-                      <Upload className="w-4 h-4 mr-2" />
-                      {uploadingFiles ? 'Uploading...' : 'Upload Photos/Docs'}
-                    </Button>
-                    {selectedEvent.photos_uploaded_at && (
-                      <p className="text-xs text-muted-foreground mt-1 text-center">
-                        Last upload: {format(parseISO(selectedEvent.photos_uploaded_at), "MMM d, h:mm a")}
-                      </p>
-                    )}
-                  </div>
-
-                  {selectedEvent.notes && (
-                    <p className="text-xs text-muted-foreground italic">Note: {selectedEvent.notes}</p>
-                  )}
-                </CardContent>
-              </Card>
+              {selectedEvent.notes && (
+                <p className="text-xs text-muted-foreground italic border rounded-lg p-3">Note: {selectedEvent.notes}</p>
+              )}
             </>
           ) : (
             <Card>
@@ -532,6 +424,14 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
           </Card>
         </div>
       </div>
+      <JobSiteCheckoutDialog
+        open={checkoutOpen}
+        onOpenChange={setCheckoutOpen}
+        events={events}
+        project={project}
+        subcontractorCompanyId={subcontractorCompanyId}
+        onComplete={fetchProjectData}
+      />
     </div>
   );
 }
