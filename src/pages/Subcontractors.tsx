@@ -159,13 +159,13 @@ export default function Subcontractors() {
     return matchesSearch && matchesMarket;
   });
 
-  const handleInviteSubmit = async (e: React.FormEvent) => {
+  const handleAddSubcontractor = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!inviteForm.companyName || !inviteForm.signeeName || !inviteForm.signeeEmail || !inviteForm.office) {
+    if (!inviteForm.companyName) {
       toast({
         title: "Missing fields",
-        description: "Please fill out all required fields",
+        description: "Company name is required",
         variant: "destructive"
       });
       return;
@@ -173,29 +173,33 @@ export default function Subcontractors() {
 
     setInviteSubmitting(true);
     try {
-      await fetch(ZAPIER_WEBHOOK_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        mode: 'no-cors',
-        body: JSON.stringify({
+      const { data, error } = await supabase
+        .from('subcontractors')
+        .insert({
           company_name: inviteForm.companyName,
-          signee_name: inviteForm.signeeName,
-          signee_email: inviteForm.signeeEmail,
-          office: inviteForm.office
+          contact_name: inviteForm.signeeName || null,
+          email: inviteForm.signeeEmail || null,
+          service_area: inviteForm.office || null,
+          subcontractor_type: 'subcontractor',
+          is_active: true
         })
-      });
+        .select()
+        .single();
 
+      if (error) throw error;
+
+      setSubcontractors(prev => [...prev, data]);
       toast({
-        title: "Invitation sent",
-        description: `Invite sent to ${inviteForm.signeeName} at ${inviteForm.companyName}`
+        title: "Subcontractor added",
+        description: `${inviteForm.companyName} has been created successfully`
       });
       
       setInviteForm({ companyName: '', signeeName: '', signeeEmail: '', office: '' });
       setIsAddDialogOpen(false);
     } catch (error) {
-      console.error('Error sending invite:', error);
+      console.error('Error adding subcontractor:', error);
       toast({
-        title: "Error sending invitation",
+        title: "Error adding subcontractor",
         description: "Please try again later",
         variant: "destructive"
       });
@@ -452,18 +456,18 @@ export default function Subcontractors() {
           <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
             <DialogTrigger asChild>
               <Button className="gradient-valoa text-primary-foreground font-semibold w-full md:w-auto">
-                <Send className="w-4 h-4 mr-2" />
-                Invite Sub
+                <Plus className="w-4 h-4 mr-2" />
+                Add Subcontractor
               </Button>
             </DialogTrigger>
             <DialogContent className="max-w-md">
               <DialogHeader>
-                <DialogTitle>Invite Subcontractor</DialogTitle>
+                <DialogTitle>Add Subcontractor</DialogTitle>
                 <DialogDescription>
-                  Send an invitation to a new subcontractor partner.
+                  Create a new subcontractor company. You can assign users to it later from the Admin panel.
                 </DialogDescription>
               </DialogHeader>
-              <form className="space-y-4" onSubmit={handleInviteSubmit}>
+              <form className="space-y-4" onSubmit={handleAddSubcontractor}>
                 <div className="space-y-2">
                   <Label htmlFor="companyName">Company Name *</Label>
                   <Input 
@@ -475,38 +479,36 @@ export default function Subcontractors() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="signeeName">Signee Name *</Label>
+                  <Label htmlFor="signeeName">Contact Name</Label>
                   <Input 
                     id="signeeName" 
-                    placeholder="Enter signee name"
+                    placeholder="Enter contact name"
                     value={inviteForm.signeeName}
                     onChange={(e) => setInviteForm(prev => ({ ...prev, signeeName: e.target.value }))}
-                    required
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="signeeEmail">Signee Email *</Label>
+                  <Label htmlFor="signeeEmail">Contact Email</Label>
                   <Input 
                     id="signeeEmail" 
                     type="email" 
                     placeholder="email@company.com"
                     value={inviteForm.signeeEmail}
                     onChange={(e) => setInviteForm(prev => ({ ...prev, signeeEmail: e.target.value }))}
-                    required
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="office">Office *</Label>
+                  <Label htmlFor="office">Market</Label>
                   <Select 
                     value={inviteForm.office} 
                     onValueChange={(value) => setInviteForm(prev => ({ ...prev, office: value }))}
                   >
                     <SelectTrigger>
-                      <SelectValue placeholder="Select office" />
+                      <SelectValue placeholder="Select market" />
                     </SelectTrigger>
                     <SelectContent>
-                      {OFFICES.map(office => (
-                        <SelectItem key={office} value={office}>{office}</SelectItem>
+                      {MARKETS.filter(m => m !== 'All Markets').map(market => (
+                        <SelectItem key={market} value={market}>{market}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -516,8 +518,8 @@ export default function Subcontractors() {
                     Cancel
                   </Button>
                   <Button type="submit" className="gradient-valoa text-primary-foreground" disabled={inviteSubmitting}>
-                    <Send className="w-4 h-4 mr-2" />
-                    {inviteSubmitting ? 'Sending...' : 'Send Invite'}
+                    <Plus className="w-4 h-4 mr-2" />
+                    {inviteSubmitting ? 'Creating...' : 'Create Company'}
                   </Button>
                 </div>
               </form>
