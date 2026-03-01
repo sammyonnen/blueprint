@@ -443,8 +443,7 @@ export function getFundingStatusLabel(track: FundingTrack, key: string): string 
  * (READY FOR M2), and custom values (conditionallyApproved, rejected).
  * This function normalises them all to the display label form.
  */
-const FUNDING_MILESTONE_MAP: Record<string, string> = {
-  // Lightreach workflow keys → display labels
+const LIGHTREACH_MILESTONE_MAP: Record<string, string> = {
   'SUBMIT_FOR_NTP': 'Ready for NTP Submission',
   'NTP_SUBMITTED': 'Submitted for NTP',
   'NTP_REJECTED': 'Ready for NTP Submission',
@@ -457,7 +456,16 @@ const FUNDING_MILESTONE_MAP: Record<string, string> = {
   'ACTIVATION_PACKAGE_SUBMITTED': 'Activation Package Submitted',
   'ACTIVATION_PACKAGE_REJECTED': 'Submit Activation Package (M3)',
   'COMPLETE': 'Complete',
-  // EnFin workflow keys → display labels
+  // Legacy imported values
+  'READY FOR M2': 'Submit Install Package (M2)',
+  'READY FOR M3': 'Submit Activation Package (M3)',
+  'M2 SUBMITTED': 'Install Package Submitted',
+  'M3 SUBMITTED': 'Activation Package Submitted',
+  'conditionallyApproved': 'Submitted for NTP',
+  'rejected': 'Ready for NTP Submission',
+};
+
+const ENFIN_MILESTONE_MAP: Record<string, string> = {
   'SUBMIT_CONTRACT': 'Submit Contract',
   'PENDING_DESIGN': 'Submit Contract',
   'READY_FOR_M1': 'Ready for M1',
@@ -469,26 +477,50 @@ const FUNDING_MILESTONE_MAP: Record<string, string> = {
   'READY_FOR_M3': 'Ready for M3',
   'M3_SUBMITTED': 'M3 Submitted',
   'M3_REJECTED': 'Ready for M3',
-  // Legacy / imported values (UPPERCASE with spaces)
-  'READY FOR M2': 'Submit Install Package (M2)',
-  'READY FOR M3': 'Submit Activation Package (M3)',
-  'M2 SUBMITTED': 'Install Package Submitted',
-  'M3 SUBMITTED': 'Activation Package Submitted',
-  // Custom / import artefacts
-  'conditionallyApproved': 'Submitted for NTP',
-  'rejected': 'Ready for NTP Submission',
+  'COMPLETE': 'M3 Complete',
+  // Legacy imported values (UPPERCASE with spaces)
+  'READY FOR M1': 'Ready for M1',
+  'READY FOR M2': 'Ready for M2',
+  'READY FOR M3': 'Ready for M3',
+  'M1 SUBMITTED': 'M1 Submitted',
+  'M2 SUBMITTED': 'M2 Submitted',
+  'M3 SUBMITTED': 'M3 Submitted',
+  'M3 COMPLETED': 'M3 Complete',
+  'M3 COMPLETE': 'M3 Complete',
 };
 
-export function normalizeFundingMilestone(raw: string | null): string {
-  if (!raw) return 'Intake';
-  // Direct match in map
-  if (FUNDING_MILESTONE_MAP[raw]) return FUNDING_MILESTONE_MAP[raw];
+const CASH_MILESTONE_MAP: Record<string, string> = {
+  'SUBMIT_FOR_NTP': '60% Due (Sale)',
+  'PENDING_INSTALL': 'Pending Install',
+  'READY_FOR_INSTALL': '30% Due (Ready for Install)',
+  'PENDING_PTO': 'Pending PTO',
+  'PTO_DUE': '10% Due (PTO)',
+  'COMPLETE': 'Complete',
+  // Legacy
+  'Intake': '60% Due (Sale)',
+  '70% Due': '60% Due (Sale)',
+  '20% Due': '30% Due (Ready for Install)',
+  '10% Due': '10% Due (PTO)',
+};
+
+export function normalizeFundingMilestone(raw: string | null, financeType?: string | null): string {
+  if (!raw) return financeType === 'cash' ? '60% Due (Sale)' : (financeType === 'enfin' ? 'Submit Contract' : 'Intake');
+  
+  // Pick the right map based on finance type
+  const map = financeType === 'enfin' ? ENFIN_MILESTONE_MAP 
+            : financeType === 'cash' ? CASH_MILESTONE_MAP 
+            : LIGHTREACH_MILESTONE_MAP;
+  
+  // Direct match
+  if (map[raw]) return map[raw];
+  
   // Case-insensitive match
   const lower = raw.toLowerCase();
-  for (const [key, val] of Object.entries(FUNDING_MILESTONE_MAP)) {
+  for (const [key, val] of Object.entries(map)) {
     if (key.toLowerCase() === lower) return val;
   }
-  // Already a display label (Intake, Complete, etc.)
+  
+  // Already a display label
   return raw;
 }
 
@@ -506,7 +538,7 @@ export function mapFundingMilestoneToKey(raw: string | null, track: FundingTrack
     if (def.label === raw || def.label.toLowerCase() === raw.toLowerCase()) return key;
   }
   // Map via the normalization table then reverse-map
-  const normalized = normalizeFundingMilestone(raw);
+  const normalized = normalizeFundingMilestone(raw, track);
   for (const [key, def] of Object.entries(statuses)) {
     if (def.label === normalized) return key;
   }
@@ -521,9 +553,14 @@ export function mapFundingMilestoneToKey(raw: string | null, track: FundingTrack
       'Intake': 'SUBMIT_FOR_NTP',
     },
     enfin: {
+      'READY FOR M1': 'READY_FOR_M1',
       'READY FOR M2': 'READY_FOR_M2',
       'READY FOR M3': 'READY_FOR_M3',
+      'M1 SUBMITTED': 'M1_SUBMITTED',
       'M2 SUBMITTED': 'M2_SUBMITTED',
+      'M3 SUBMITTED': 'M3_SUBMITTED',
+      'M3 COMPLETED': 'COMPLETE',
+      'M3 COMPLETE': 'COMPLETE',
       'Intake': 'SUBMIT_CONTRACT',
     },
   };

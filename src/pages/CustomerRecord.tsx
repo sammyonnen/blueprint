@@ -936,7 +936,7 @@ export default function CustomerRecord() {
                   fundingProgress={fundingProgress}
                   installStatus={installStatusRaw || 'Not Started'}
                   permittingStatus={permittingStatusRaw || 'Not Started'}
-                  fundingStatus={normalizeFundingMilestone(fundingMilestoneRaw) || 'Not Started'}
+                  fundingStatus={normalizeFundingMilestone(fundingMilestoneRaw, financeTypeRaw) || 'Not Started'}
                   compact
                 />
               </CardContent>

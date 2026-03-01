@@ -157,7 +157,7 @@ export default function Funding() {
 
       const transformedData: ProjectWithCustomer[] = (data || []).map(p => ({
         id: p.id,
-        funding_milestone: normalizeFundingMilestone(p.funding_milestone),
+        funding_milestone: normalizeFundingMilestone(p.funding_milestone, p.finance_type),
         finance_type: p.finance_type || 'lightreach',
         system_size: p.system_size,
         customer_id: p.customer_id,
