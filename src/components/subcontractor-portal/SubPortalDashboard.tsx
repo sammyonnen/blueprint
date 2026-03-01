@@ -12,7 +12,7 @@ import {
   MapPin
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { format, isAfter, subHours, parseISO } from "date-fns";
+import { format, isAfter, parseISO } from "date-fns";
 
 interface SubPortalDashboardProps {
   subcontractorCompanyId: string;
@@ -37,8 +37,6 @@ const EVENT_TYPE_COLORS: Record<string, string> = {
   'Inspection': 'bg-purple-500 text-white',
 };
 
-const PHOTOS_DEADLINE_HOURS = 48;
-const INSPECTION_RESULT_DEADLINE_HOURS = 24;
 
 export function SubPortalDashboard({ subcontractorCompanyId, setActiveTab }: SubPortalDashboardProps) {
   const [loading, setLoading] = useState(true);
@@ -121,12 +119,10 @@ export function SubPortalDashboard({ subcontractorCompanyId, setActiveTab }: Sub
           hasAction = true;
           reason = 'Status update required';
         }
-        if (isAfter(now, scheduledEnd) && !event.photos_uploaded_at) {
-          const deadline = subHours(now, PHOTOS_DEADLINE_HOURS);
-          if (isAfter(deadline, scheduledEnd)) {
-            hasAction = true;
-            reason = 'Photos required';
-          }
+        // Job Site Checkout required: event has ended but no checkout (photos/status update) completed
+        if (isAfter(now, scheduledEnd) && !event.photos_uploaded_at && event.status === 'Scheduled') {
+          hasAction = true;
+          reason = 'Job Site Checkout required';
         }
         if (eventType.toLowerCase().includes('inspection') && 
             (event.status === 'Completed' || event.status === 'Correction Required') &&
