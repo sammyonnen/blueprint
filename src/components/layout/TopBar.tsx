@@ -42,9 +42,6 @@ export function TopBar({ title }: TopBarProps) {
           {/* Notifications */}
           <Button variant="ghost" size="icon" className="relative" onClick={() => setNotifOpen(true)}>
             <Bell className="w-5 h-5" />
-            <span className="absolute -top-1 -right-1 w-4 h-4 bg-valoa-orange rounded-full text-[10px] flex items-center justify-center text-primary-foreground font-bold">
-              3
-            </span>
           </Button>
 
           {/* User Menu */}
