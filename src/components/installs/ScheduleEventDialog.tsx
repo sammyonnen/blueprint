@@ -58,6 +58,8 @@ interface Project {
   state: string | null;
   zip: string | null;
   equipment: Json | null;
+  sales_rep_name: string | null;
+  sales_rep_email: string | null;
 }
 
 interface SubcontractorUser {
@@ -224,7 +226,9 @@ export function ScheduleEventDialog({
           city,
           state,
           zip,
-          equipment
+          equipment,
+          sales_rep_name,
+          sales_rep_email
         `)
         .eq('customer_id', selectedCustomerId)
         .order('created_at', { ascending: false })
@@ -454,6 +458,29 @@ export function ScheduleEventDialog({
       
       const selectedAssignee = subUsers.find(u => u.id === selectedAssigneeId);
 
+      // Lookup sales rep manager
+      let managerName = '';
+      let managerEmail = '';
+      if (project.sales_rep_email) {
+        const { data: managerData } = await supabase
+          .from('rep_manager_assignments')
+          .select('manager_email')
+          .eq('rep_email', project.sales_rep_email)
+          .eq('active', true)
+          .maybeSingle();
+        if (managerData?.manager_email) {
+          managerEmail = managerData.manager_email;
+          const { data: managerProfile } = await supabase
+            .from('profiles')
+            .select('first_name, last_name')
+            .eq('email', managerData.manager_email)
+            .maybeSingle();
+          if (managerProfile) {
+            managerName = `${managerProfile.first_name || ''} ${managerProfile.last_name || ''}`.trim();
+          }
+        }
+      }
+
       await fetch(webhookUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -466,6 +493,11 @@ export function ScheduleEventDialog({
           scheduled_start: new Date(startDateTime).toISOString(),
           scheduled_end: new Date(endDateTime).toISOString(),
           subcontractor_email: isInternal ? '' : (selectedSubcontractor?.primary_email || selectedSubcontractor?.email || ''),
+          event_type: EVENT_TYPES.find(t => t.value === eventType)?.label || eventType,
+          sales_rep_name: project.sales_rep_name || '',
+          sales_rep_email: project.sales_rep_email || '',
+          sales_rep_manager_name: managerName,
+          sales_rep_manager_email: managerEmail,
         }),
         mode: 'no-cors'
       });
