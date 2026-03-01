@@ -70,6 +70,8 @@ interface Subcontractor {
   company_name: string;
   is_active: boolean | null;
   adder_rates: Json | null;
+  email: string | null;
+  primary_email: string | null;
 }
 
 export default function ServiceCases() {
@@ -161,7 +163,7 @@ export default function ServiceCases() {
       // Fetch subcontractors
       const { data: subsData } = await supabase
         .from('subcontractors')
-        .select('id, company_name, is_active, adder_rates')
+        .select('id, company_name, is_active, adder_rates, email, primary_email')
         .eq('is_active', true);
       setSubcontractors(subsData || []);
     } catch (error: any) {
