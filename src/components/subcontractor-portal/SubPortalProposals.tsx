@@ -50,6 +50,7 @@ interface Proposal {
     event_type: string;
     inspection_required: boolean | null;
     scheduled_start: string;
+    scheduled_end: string;
   } | null;
 }
 
@@ -93,7 +94,8 @@ export function SubPortalProposals({ subcontractorCompanyId }: SubPortalProposal
           event:project_events(
             event_type,
             inspection_required,
-            scheduled_start
+            scheduled_start,
+            scheduled_end
           )
         `)
         .eq('assigned_subcontractor_company_id', subcontractorCompanyId)
@@ -225,6 +227,12 @@ export function SubPortalProposals({ subcontractorCompanyId }: SubPortalProposal
                           ${proposal.proposed_amount.toLocaleString()}
                         </span>
                       </div>
+                      {proposal.event?.scheduled_start && (
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Scheduled: {format(parseISO(proposal.event.scheduled_start), "MMM d, yyyy h:mm a")}
+                          {proposal.event.scheduled_end && ` – ${format(parseISO(proposal.event.scheduled_end), "h:mm a")}`}
+                        </p>
+                      )}
                     </div>
                     <ChevronRight className="w-5 h-5 text-muted-foreground flex-shrink-0 mt-1" />
                   </div>
@@ -351,6 +359,17 @@ export function SubPortalProposals({ subcontractorCompanyId }: SubPortalProposal
                           </Badge>
                         ))}
                     </div>
+                  </div>
+                )}
+
+                {/* Scheduled Date/Time */}
+                {selectedProposal.event?.scheduled_start && (
+                  <div className="space-y-1">
+                    <p className="text-xs text-muted-foreground">Scheduled Date/Time</p>
+                    <p className="text-sm font-medium">
+                      {format(parseISO(selectedProposal.event.scheduled_start), "MMMM d, yyyy 'at' h:mm a")}
+                      {selectedProposal.event.scheduled_end && ` – ${format(parseISO(selectedProposal.event.scheduled_end), "h:mm a")}`}
+                    </p>
                   </div>
                 )}
 

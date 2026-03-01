@@ -37,7 +37,6 @@ const EVENT_TYPE_COLORS: Record<string, string> = {
   'Inspection': 'bg-purple-500 text-white',
 };
 
-// Configurable constant for photos deadline (hours)
 const PHOTOS_DEADLINE_HOURS = 48;
 const INSPECTION_RESULT_DEADLINE_HOURS = 24;
 
@@ -54,118 +53,104 @@ export function SubPortalDashboard({ subcontractorCompanyId, setActiveTab }: Sub
   const fetchDashboardData = async () => {
     setLoading(true);
     try {
-      // First get all accepted proposals for this subcontractor
-      const { data: acceptedProposals, error: proposalsError } = await supabase
-        .from('pay_proposals')
-        .select('project_id')
-        .eq('assigned_subcontractor_company_id', subcontractorCompanyId)
-        .eq('status', 'Accepted');
-
-      if (proposalsError) throw proposalsError;
-
-      const acceptedProjectIds = (acceptedProposals || []).map(p => p.project_id);
-      
-      if (acceptedProjectIds.length === 0) {
-        setProjectsAwaitingAction([]);
-        setUpcomingEvents([]);
-        setEventTypeCounts({});
-        setLoading(false);
-        return;
-      }
-
-      // Fetch projects with accepted proposals
-      const { data: projects, error: projectsError } = await supabase
-        .from('projects')
-        .select(`
-          id,
-          address,
-          city,
-          state,
-          customers!inner(first_name, last_name)
-        `)
-        .in('id', acceptedProjectIds);
-
-      if (projectsError) throw projectsError;
-
-      // Fetch events for these projects
-      const projectIds = projects?.map(p => p.id) || [];
-      const { data: events, error: eventsError } = await supabase
+      // Get events assigned to this subcontractor company directly
+      const { data: directEvents, error: directError } = await supabase
         .from('project_events')
-        .select('*')
-        .in('project_id', projectIds.length > 0 ? projectIds : ['00000000-0000-0000-0000-000000000000'])
+        .select(`
+          *,
+          project:projects!inner(
+            id, address, city, state,
+            customers!inner(first_name, last_name)
+          )
+        `)
+        .eq('assigned_subcontractor_company_id', subcontractorCompanyId)
         .order('scheduled_start', { ascending: true });
 
-      if (eventsError) throw eventsError;
+      if (directError) throw directError;
+
+      // Also get events from projects assigned to this subcontractor
+      const { data: projectEvents, error: projectError } = await supabase
+        .from('project_events')
+        .select(`
+          *,
+          project:projects!inner(
+            id, address, city, state, assigned_subcontractor_id,
+            customers!inner(first_name, last_name)
+          )
+        `)
+        .eq('project.assigned_subcontractor_id', subcontractorCompanyId)
+        .order('scheduled_start', { ascending: true });
+
+      // Merge and deduplicate
+      const allEvents = [...(directEvents || []), ...(projectError ? [] : projectEvents || [])];
+      const seen = new Set<string>();
+      const events: any[] = [];
+      for (const e of allEvents) {
+        if (seen.has(e.id)) continue;
+        seen.add(e.id);
+        const proj = Array.isArray(e.project) ? e.project[0] : e.project;
+        const cust = proj?.customers;
+        const custObj = Array.isArray(cust) ? cust[0] : cust;
+        events.push({ ...e, project: proj, customer_name: custObj ? `${custObj.first_name} ${custObj.last_name}` : 'Unknown' });
+      }
 
       const now = new Date();
-      
-      // Process projects for action needed
-      const projectsWithAction: ProjectWithEvents[] = [];
+      const projectMap: Record<string, ProjectWithEvents> = {};
       const typeCounts: Record<string, number> = {};
       const upcoming: any[] = [];
 
-      for (const project of projects || []) {
-        const projectEvents = (events || []).filter(e => e.project_id === project.id);
-        let hasActionNeeded = false;
-        let actionReason = '';
+      for (const event of events) {
+        const proj = event.project;
+        const eventType = event.event_type;
+        
+        // Normalize type for counting
+        const normalType = eventType.charAt(0).toUpperCase() + eventType.slice(1).replace('_', ' ');
+        typeCounts[normalType] = (typeCounts[normalType] || 0) + 1;
 
-        for (const event of projectEvents) {
-          // Count event types
-          typeCounts[event.event_type] = (typeCounts[event.event_type] || 0) + 1;
-
-          // Check for upcoming events
-          const scheduledStart = parseISO(event.scheduled_start);
-          if (isAfter(scheduledStart, now)) {
-            upcoming.push({
-              ...event,
-              project,
-              customer_name: `${project.customers.first_name} ${project.customers.last_name}`
-            });
-          }
-
-          // Check conditions for "awaiting action"
-          const scheduledEnd = parseISO(event.scheduled_end);
-          
-          // Condition 1: Event end passed and no status update
-          if (isAfter(now, scheduledEnd) && !event.status_updated_at && event.status === 'Scheduled') {
-            hasActionNeeded = true;
-            actionReason = 'Status update required';
-          }
-
-          // Condition 2: Photos not uploaded within deadline
-          if (isAfter(now, scheduledEnd) && !event.photos_uploaded_at) {
-            const deadline = subHours(now, PHOTOS_DEADLINE_HOURS);
-            if (isAfter(deadline, scheduledEnd)) {
-              hasActionNeeded = true;
-              actionReason = 'Photos required';
-            }
-          }
-
-          // Condition 3: Inspection result not posted
-          if (event.event_type === 'Inspection' && 
-              (event.status === 'Completed' || event.status === 'Correction Required') &&
-              !event.inspection_result) {
-            const resultDeadline = subHours(now, INSPECTION_RESULT_DEADLINE_HOURS);
-            if (isAfter(resultDeadline, scheduledEnd)) {
-              hasActionNeeded = true;
-              actionReason = 'Inspection result required';
-            }
-          }
+        const scheduledStart = parseISO(event.scheduled_start);
+        if (isAfter(scheduledStart, now)) {
+          upcoming.push(event);
         }
 
-        if (hasActionNeeded) {
-          projectsWithAction.push({
-            id: project.id,
-            customer_name: `${project.customers.first_name} ${project.customers.last_name}`,
-            address: `${project.address}, ${project.city}, ${project.state}`,
-            events: projectEvents,
-            hasActionNeeded: true,
-            actionReason
-          });
+        // Check action needed
+        const scheduledEnd = parseISO(event.scheduled_end);
+        let hasAction = false;
+        let reason = '';
+
+        if (isAfter(now, scheduledEnd) && !event.status_updated_at && event.status === 'Scheduled') {
+          hasAction = true;
+          reason = 'Status update required';
+        }
+        if (isAfter(now, scheduledEnd) && !event.photos_uploaded_at) {
+          const deadline = subHours(now, PHOTOS_DEADLINE_HOURS);
+          if (isAfter(deadline, scheduledEnd)) {
+            hasAction = true;
+            reason = 'Photos required';
+          }
+        }
+        if (eventType.toLowerCase().includes('inspection') && 
+            (event.status === 'Completed' || event.status === 'Correction Required') &&
+            !event.inspection_result) {
+          hasAction = true;
+          reason = 'Inspection result required';
+        }
+
+        if (hasAction && proj) {
+          if (!projectMap[proj.id]) {
+            projectMap[proj.id] = {
+              id: proj.id,
+              customer_name: event.customer_name,
+              address: `${proj.address || ''}, ${proj.city || ''}, ${proj.state || ''}`,
+              events: [],
+              hasActionNeeded: true,
+              actionReason: reason
+            };
+          }
+          projectMap[proj.id].events.push(event);
         }
       }
 
-      setProjectsAwaitingAction(projectsWithAction);
+      setProjectsAwaitingAction(Object.values(projectMap));
       setUpcomingEvents(upcoming.slice(0, 5));
       setEventTypeCounts(typeCounts);
     } catch (error) {
@@ -239,7 +224,7 @@ export function SubPortalDashboard({ subcontractorCompanyId, setActiveTab }: Sub
               </div>
               <div>
                 <p className="text-2xl font-bold">{Object.values(eventTypeCounts).reduce((a, b) => a + b, 0)}</p>
-                <p className="text-xs text-muted-foreground">Total Projects</p>
+                <p className="text-xs text-muted-foreground">Total Events</p>
               </div>
             </div>
           </CardContent>
@@ -249,15 +234,12 @@ export function SubPortalDashboard({ subcontractorCompanyId, setActiveTab }: Sub
       {/* Event Type Breakdown */}
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-lg">Projects by Event Type</CardTitle>
+          <CardTitle className="text-lg">Events by Type</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="flex flex-wrap gap-2">
             {EVENT_TYPES.map((type) => (
-              <Badge 
-                key={type} 
-                className={`${EVENT_TYPE_COLORS[type]} px-3 py-1`}
-              >
+              <Badge key={type} className={`${EVENT_TYPE_COLORS[type]} px-3 py-1`}>
                 {type}: {eventTypeCounts[type] || 0}
               </Badge>
             ))}
@@ -284,9 +266,7 @@ export function SubPortalDashboard({ subcontractorCompanyId, setActiveTab }: Sub
                 <div className="flex-1 min-w-0">
                   <p className="font-medium text-foreground truncate">{project.customer_name}</p>
                   <p className="text-sm text-muted-foreground truncate">{project.address}</p>
-                  <Badge variant="destructive" className="mt-1 text-xs">
-                    {project.actionReason}
-                  </Badge>
+                  <Badge variant="destructive" className="mt-1 text-xs">{project.actionReason}</Badge>
                 </div>
                 <ChevronRight className="w-5 h-5 text-muted-foreground flex-shrink-0" />
               </div>
@@ -308,15 +288,8 @@ export function SubPortalDashboard({ subcontractorCompanyId, setActiveTab }: Sub
             <p className="text-muted-foreground text-sm">No upcoming events scheduled.</p>
           ) : (
             upcomingEvents.map((event) => (
-              <div 
-                key={event.id}
-                className="flex items-center gap-4 p-3 bg-muted/50 rounded-lg"
-              >
-                <div className="flex-shrink-0">
-                  <Badge className={EVENT_TYPE_COLORS[event.event_type] || 'bg-muted'}>
-                    {event.event_type}
-                  </Badge>
-                </div>
+              <div key={event.id} className="flex items-center gap-4 p-3 bg-muted/50 rounded-lg">
+                <Badge className={EVENT_TYPE_COLORS[event.event_type] || 'bg-muted'}>{event.event_type}</Badge>
                 <div className="flex-1 min-w-0">
                   <p className="font-medium text-foreground truncate">{event.customer_name}</p>
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -328,11 +301,7 @@ export function SubPortalDashboard({ subcontractorCompanyId, setActiveTab }: Sub
             ))
           )}
           {upcomingEvents.length > 0 && (
-            <Button 
-              variant="ghost" 
-              className="w-full text-valoa-orange hover:text-valoa-orange/80"
-              onClick={() => setActiveTab('calendar')}
-            >
+            <Button variant="ghost" className="w-full text-valoa-orange hover:text-valoa-orange/80" onClick={() => setActiveTab('calendar')}>
               View Full Calendar
               <ChevronRight className="w-4 h-4 ml-2" />
             </Button>
