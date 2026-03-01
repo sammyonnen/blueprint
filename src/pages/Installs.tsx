@@ -99,6 +99,8 @@ interface Subcontractor {
   company_name: string;
   is_active: boolean | null;
   adder_rates: Json | null;
+  email: string | null;
+  primary_email: string | null;
 }
 
 export default function Installs() {
@@ -200,7 +202,7 @@ export default function Installs() {
       // Fetch subcontractors with adder_rates
       const { data: subsData, error: subsError } = await supabase
         .from('subcontractors')
-        .select('id, company_name, is_active, adder_rates')
+        .select('id, company_name, is_active, adder_rates, email, primary_email')
         .eq('is_active', true);
 
       if (subsError) throw subsError;

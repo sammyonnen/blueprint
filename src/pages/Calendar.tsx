@@ -72,6 +72,8 @@ interface Subcontractor {
   company_name: string;
   is_active: boolean | null;
   adder_rates: any;
+  email: string | null;
+  primary_email: string | null;
 }
 
 interface Customer {
@@ -140,7 +142,7 @@ export default function CalendarPage() {
       // Fetch subcontractors
       const { data: subsData, error: subsError } = await supabase
         .from('subcontractors')
-        .select('id, company_name, is_active, adder_rates')
+        .select('id, company_name, is_active, adder_rates, email, primary_email')
         .eq('is_active', true);
 
       if (subsError) throw subsError;

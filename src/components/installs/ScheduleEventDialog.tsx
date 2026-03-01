@@ -73,6 +73,8 @@ interface Subcontractor {
   company_name: string;
   is_active: boolean | null;
   adder_rates: Json | null;
+  email: string | null;
+  primary_email: string | null;
 }
 
 interface ScheduleEventDialogProps {
@@ -447,23 +449,23 @@ export function ScheduleEventDialog({
         }
       }
 
-      // Send to Zapier webhook (calendar)
-      const webhookUrl = 'https://hooks.zapier.com/hooks/catch/20977365/uqzvg1p/';
+      // Send to Zapier webhook (Google Calendar event)
+      const webhookUrl = 'https://hooks.zapier.com/hooks/catch/20977365/u08qgma/';
       
       const selectedAssignee = subUsers.find(u => u.id === selectedAssigneeId);
 
       await fetch(webhookUrl, {
         method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           customer_name: `${selectedCustomer?.first_name} ${selectedCustomer?.last_name}`,
           customer_address: `${project.address || selectedCustomer?.address}, ${project.city || selectedCustomer?.city}, ${project.state || selectedCustomer?.state} ${project.zip || selectedCustomer?.zip}`,
-          customer_phone: selectedCustomer?.phone,
-          event_type: eventType,
-          start_date: startDateTime,
-          end_date: endDateTime,
-          subcontractor: isInternal ? 'Valoa Crew (Internal)' : selectedSubcontractor?.company_name,
-          notes: notes,
-          proposal_amount: isInternal ? null : totalAmount
+          customer_phone: selectedCustomer?.phone || '',
+          customer_email: selectedCustomer?.email || '',
+          subcontractor: isInternal ? 'Valoa Crew (Internal)' : (selectedSubcontractor?.company_name || ''),
+          scheduled_start: new Date(startDateTime).toISOString(),
+          scheduled_end: new Date(endDateTime).toISOString(),
+          subcontractor_email: isInternal ? '' : (selectedSubcontractor?.primary_email || selectedSubcontractor?.email || ''),
         }),
         mode: 'no-cors'
       });
