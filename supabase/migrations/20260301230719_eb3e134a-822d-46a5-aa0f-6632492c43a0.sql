@@ -1,0 +1,28 @@
+
+-- Add individual fields to ahj_records for structured display
+ALTER TABLE public.ahj_records
+  ADD COLUMN IF NOT EXISTS ahj_name text,
+  ADD COLUMN IF NOT EXISTS ahj_type text,
+  ADD COLUMN IF NOT EXISTS portal text,
+  ADD COLUMN IF NOT EXISTS contact_department text,
+  ADD COLUMN IF NOT EXISTS contact_extension text,
+  ADD COLUMN IF NOT EXISTS biz_lic_required text,
+  ADD COLUMN IF NOT EXISTS active_biz_lic text,
+  ADD COLUMN IF NOT EXISTS biz_lic_exp_date text,
+  ADD COLUMN IF NOT EXISTS contractor_lic_required text,
+  ADD COLUMN IF NOT EXISTS active_contractor_lic text,
+  ADD COLUMN IF NOT EXISTS contractor_lic_exp_date text,
+  ADD COLUMN IF NOT EXISTS building_permit_required text,
+  ADD COLUMN IF NOT EXISTS electrical_permit_required text,
+  ADD COLUMN IF NOT EXISTS other_permit_requirements text,
+  ADD COLUMN IF NOT EXISTS ibc text,
+  ADD COLUMN IF NOT EXISTS nec text,
+  ADD COLUMN IF NOT EXISTS structural_stamp text,
+  ADD COLUMN IF NOT EXISTS electrical_stamp text,
+  ADD COLUMN IF NOT EXISTS plan_set_requirements text,
+  ADD COLUMN IF NOT EXISTS site_map_placard text,
+  ADD COLUMN IF NOT EXISTS inspection_contact text,
+  ADD COLUMN IF NOT EXISTS inspection_attendees text,
+  ADD COLUMN IF NOT EXISTS rough_inspection text,
+  ADD COLUMN IF NOT EXISTS final_inspection text,
+  ADD COLUMN IF NOT EXISTS timeline text;
