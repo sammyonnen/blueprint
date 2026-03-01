@@ -72,23 +72,43 @@ export function JobSiteCheckoutDialog({
   const sendFilesToZapier = async (webhookUrl: string) => {
     if (files.length === 0) return;
 
-    const formData = new FormData();
-    formData.append("customer_name", customerName);
-    formData.append("project_address", project?.address || "");
-    formData.append("event_type", selectedEvent ? normalizeEventType(selectedEvent.event_type) : "");
-    formData.append("event_id", selectedEventId);
-    formData.append("project_id", project?.id || "");
-    formData.append("subcontractor_company_id", subcontractorCompanyId);
-    formData.append("timestamp", new Date().toISOString());
+    const timestamp = Date.now();
+    const fileUrls: string[] = [];
 
-    files.forEach((file) => {
-      formData.append("file", file, file.name);
-    });
+    // Upload each file to storage bucket
+    for (const file of files) {
+      const filePath = `${project?.id}/${selectedEventId}/${timestamp}_${file.name}`;
+      const { error: uploadError } = await supabase.storage
+        .from("checkout-uploads")
+        .upload(filePath, file);
 
+      if (uploadError) {
+        console.error("Upload error:", uploadError);
+        throw new Error(`Failed to upload ${file.name}`);
+      }
+
+      const { data: urlData } = supabase.storage
+        .from("checkout-uploads")
+        .getPublicUrl(filePath);
+
+      fileUrls.push(urlData.publicUrl);
+    }
+
+    // Send URLs to Zapier
     await fetch(webhookUrl, {
       method: "POST",
+      headers: { "Content-Type": "application/json" },
       mode: "no-cors",
-      body: formData,
+      body: JSON.stringify({
+        customer_name: customerName,
+        project_address: project?.address || "",
+        event_type: selectedEvent ? normalizeEventType(selectedEvent.event_type) : "",
+        event_id: selectedEventId,
+        project_id: project?.id,
+        subcontractor_company_id: subcontractorCompanyId,
+        timestamp: new Date().toISOString(),
+        file_urls: fileUrls,
+      }),
     });
   };
 
