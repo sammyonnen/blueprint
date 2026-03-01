@@ -72,31 +72,24 @@ export function JobSiteCheckoutDialog({
   const sendFilesToZapier = async (webhookUrl: string) => {
     if (files.length === 0) return;
 
-    for (const file of files) {
-      const reader = new FileReader();
-      const base64 = await new Promise<string>((resolve) => {
-        reader.onload = () => resolve(reader.result as string);
-        reader.readAsDataURL(file);
-      });
+    const formData = new FormData();
+    formData.append("customer_name", customerName);
+    formData.append("project_address", project?.address || "");
+    formData.append("event_type", selectedEvent ? normalizeEventType(selectedEvent.event_type) : "");
+    formData.append("event_id", selectedEventId);
+    formData.append("project_id", project?.id || "");
+    formData.append("subcontractor_company_id", subcontractorCompanyId);
+    formData.append("timestamp", new Date().toISOString());
 
-      await fetch(webhookUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        mode: "no-cors",
-        body: JSON.stringify({
-          customer_name: customerName,
-          project_address: project?.address || "",
-          event_type: selectedEvent ? normalizeEventType(selectedEvent.event_type) : "",
-          event_id: selectedEventId,
-          project_id: project?.id,
-          subcontractor_company_id: subcontractorCompanyId,
-          file_name: file.name,
-          file_type: file.type,
-          file_data: base64,
-          timestamp: new Date().toISOString(),
-        }),
-      });
-    }
+    files.forEach((file) => {
+      formData.append("file", file, file.name);
+    });
+
+    await fetch(webhookUrl, {
+      method: "POST",
+      mode: "no-cors",
+      body: formData,
+    });
   };
 
   const handleSubmit = async () => {
