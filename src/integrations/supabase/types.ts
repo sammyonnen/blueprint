@@ -100,51 +100,126 @@ export type Database = {
       }
       ahj_records: {
         Row: {
+          active_biz_lic: string | null
+          active_contractor_lic: string | null
+          ahj_name: string | null
+          ahj_type: string | null
           average_permit_days: number | null
+          biz_lic_exp_date: string | null
+          biz_lic_required: string | null
+          building_permit_required: string | null
           city: string
           compliance_status: string | null
+          contact_department: string | null
           contact_email: string | null
+          contact_extension: string | null
           contact_name: string | null
           contact_phone: string | null
+          contractor_lic_exp_date: string | null
+          contractor_lic_required: string | null
           county: string
           created_at: string | null
+          electrical_permit_required: string | null
+          electrical_stamp: string | null
+          final_inspection: string | null
+          ibc: string | null
           id: string
+          inspection_attendees: string | null
+          inspection_contact: string | null
           inspection_requirements: string | null
           licensing_rules: string | null
+          nec: string | null
           notes: string | null
+          other_permit_requirements: string | null
+          plan_set_requirements: string | null
+          portal: string | null
+          rough_inspection: string | null
+          site_map_placard: string | null
           state: string
+          structural_stamp: string | null
+          timeline: string | null
           updated_at: string | null
         }
         Insert: {
+          active_biz_lic?: string | null
+          active_contractor_lic?: string | null
+          ahj_name?: string | null
+          ahj_type?: string | null
           average_permit_days?: number | null
+          biz_lic_exp_date?: string | null
+          biz_lic_required?: string | null
+          building_permit_required?: string | null
           city: string
           compliance_status?: string | null
+          contact_department?: string | null
           contact_email?: string | null
+          contact_extension?: string | null
           contact_name?: string | null
           contact_phone?: string | null
+          contractor_lic_exp_date?: string | null
+          contractor_lic_required?: string | null
           county: string
           created_at?: string | null
+          electrical_permit_required?: string | null
+          electrical_stamp?: string | null
+          final_inspection?: string | null
+          ibc?: string | null
           id?: string
+          inspection_attendees?: string | null
+          inspection_contact?: string | null
           inspection_requirements?: string | null
           licensing_rules?: string | null
+          nec?: string | null
           notes?: string | null
+          other_permit_requirements?: string | null
+          plan_set_requirements?: string | null
+          portal?: string | null
+          rough_inspection?: string | null
+          site_map_placard?: string | null
           state?: string
+          structural_stamp?: string | null
+          timeline?: string | null
           updated_at?: string | null
         }
         Update: {
+          active_biz_lic?: string | null
+          active_contractor_lic?: string | null
+          ahj_name?: string | null
+          ahj_type?: string | null
           average_permit_days?: number | null
+          biz_lic_exp_date?: string | null
+          biz_lic_required?: string | null
+          building_permit_required?: string | null
           city?: string
           compliance_status?: string | null
+          contact_department?: string | null
           contact_email?: string | null
+          contact_extension?: string | null
           contact_name?: string | null
           contact_phone?: string | null
+          contractor_lic_exp_date?: string | null
+          contractor_lic_required?: string | null
           county?: string
           created_at?: string | null
+          electrical_permit_required?: string | null
+          electrical_stamp?: string | null
+          final_inspection?: string | null
+          ibc?: string | null
           id?: string
+          inspection_attendees?: string | null
+          inspection_contact?: string | null
           inspection_requirements?: string | null
           licensing_rules?: string | null
+          nec?: string | null
           notes?: string | null
+          other_permit_requirements?: string | null
+          plan_set_requirements?: string | null
+          portal?: string | null
+          rough_inspection?: string | null
+          site_map_placard?: string | null
           state?: string
+          structural_stamp?: string | null
+          timeline?: string | null
           updated_at?: string | null
         }
         Relationships: []

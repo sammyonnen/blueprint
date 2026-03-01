@@ -53,8 +53,8 @@ export function AHJImportCard() {
   };
 
   const findCol = (headers: string[], names: string[]): number => {
-    const norm = headers.map(h => h.toLowerCase().replace(/[_\s()]+/g, ' ').trim());
-    const targets = names.map(n => n.toLowerCase().replace(/[_\s()]+/g, ' ').trim());
+    const norm = headers.map(h => h.toLowerCase().replace(/[_\s()]+/g, ' ').replace(/\?/g, '').trim());
+    const targets = names.map(n => n.toLowerCase().replace(/[_\s()]+/g, ' ').replace(/\?/g, '').trim());
     for (const t of targets) {
       const idx = norm.findIndex(h => h === t);
       if (idx !== -1) return idx;
@@ -83,37 +83,37 @@ export function AHJImportCard() {
       const lines = csvContent.split('\n').filter(l => l.trim());
       const headers = parseCSVLine(lines[0]);
 
-      // Map columns from ClickUp AHJ CSV
       const colMap = {
-        name: findCol(headers, ['AHJ Name', 'Task Name', 'city', 'name']),
+        taskName: findCol(headers, ['Task Name']),
+        ahjName: findCol(headers, ['AHJ Name', 'ahj name short text']),
         ahjType: findCol(headers, ['AHJ Type', 'ahj type drop down']),
         state: findCol(headers, ['State', 'State drop down']),
-        bizLicReq: findCol(headers, ['Business License Req', 'business license req. drop down']),
-        activeBizLic: findCol(headers, ['Active Business License', 'active business license drop down']),
-        bizLicExp: findCol(headers, ['Business License Exp. Date', 'business license exp. date']),
-        contractorLicReq: findCol(headers, ['Contractors License Req', 'contractors license req. drop down']),
-        activeContractorLic: findCol(headers, ['Active Contractors License', 'active contractors license drop down']),
-        contractorLicExp: findCol(headers, ['Contractors License Exp. Date', 'contractors license exp. date']),
-        buildingPermit: findCol(headers, ['Building Permit Required', 'building permit required short text']),
+        bizLicReq: findCol(headers, ['Business License Req', 'business license req. drop down', 'business license req']),
+        activeBizLic: findCol(headers, ['Active Business License', 'active business license drop down', 'active business license']),
+        bizLicExp: findCol(headers, ['Business License Exp. Date', 'business license exp. date', 'business license exp date']),
+        contractorLicReq: findCol(headers, ['Contractors License Req', 'contractors license req. drop down', 'contractors license req']),
+        activeContractorLic: findCol(headers, ['Active Contractors License', 'active contractors license drop down', 'active contractors license']),
+        contractorLicExp: findCol(headers, ['Contractors License Exp. Date', 'contractors license exp. date', 'contractors license exp date']),
+        buildingPermit: findCol(headers, ['Building Permit Required', 'building permit required short text', 'building permit required']),
         electricalPermit: findCol(headers, ['Electrical/Solar Permit Req', 'electrical solar permit req']),
-        siteMapPlacard: findCol(headers, ['Site map placard']),
-        roughInspection: findCol(headers, ['Rough inspection']),
-        finalInspection: findCol(headers, ['Final Inspection']),
-        otherPermitReqs: findCol(headers, ['Other Permit Requirements']),
-        structuralStamp: findCol(headers, ['Structural Stamp']),
-        electricalStamp: findCol(headers, ['Electrical Stamp']),
-        planSetReqs: findCol(headers, ['Plan Set Requirements']),
-        ibc: findCol(headers, ['IBC']),
-        nec: findCol(headers, ['NEC']),
-        portal: findCol(headers, ['Portal']),
-        timeline: findCol(headers, ['Timeline']),
-        contactDept: findCol(headers, ['Contact Department']),
-        contactPerson: findCol(headers, ['Contact Person']),
-        contactPhone: findCol(headers, ['Contact Phone']),
-        extension: findCol(headers, ['Extension']),
-        contactEmail: findCol(headers, ['Contact Email']),
-        inspectionContact: findCol(headers, ['Inspection Contact']),
-        inspectionAttendees: findCol(headers, ['Inspection Attendee']),
+        siteMapPlacard: findCol(headers, ['Site map placard', 'site map placard drop down']),
+        roughInspection: findCol(headers, ['Rough inspection', 'rough inspection drop down']),
+        finalInspection: findCol(headers, ['Final Inspection', 'final inspection drop down']),
+        otherPermitReqs: findCol(headers, ['Other Permit Requirements', 'other permit requirements short text']),
+        structuralStamp: findCol(headers, ['Structural Stamp', 'structural stamp drop down']),
+        electricalStamp: findCol(headers, ['Electrical Stamp', 'electrical stamp drop down']),
+        planSetReqs: findCol(headers, ['Plan Set Requirements', 'plan set requirements short text']),
+        ibc: findCol(headers, ['IBC', 'ibc short text']),
+        nec: findCol(headers, ['NEC', 'nec short text']),
+        portal: findCol(headers, ['Portal', 'portal url']),
+        timeline: findCol(headers, ['Timeline', 'timeline short text']),
+        contactDept: findCol(headers, ['Contact Department', 'contact department short text']),
+        contactPerson: findCol(headers, ['Contact Person', 'contact person short text']),
+        contactPhone: findCol(headers, ['Contact Phone', 'contact phone phone']),
+        extension: findCol(headers, ['Extension', 'extension short text']),
+        contactEmail: findCol(headers, ['Contact Email', 'contact email email']),
+        inspectionContact: findCol(headers, ['Inspection Contact', 'inspection contact short text']),
+        inspectionAttendees: findCol(headers, ['Inspection Attendee', 'inspection attendee s short text', 'inspection attendees']),
       };
 
       const getVal = (values: string[], col: number) => col >= 0 ? (values[col] || '').trim() : '';
@@ -130,81 +130,54 @@ export function AHJImportCard() {
         const values = parseCSVLine(lines[i]);
         if (values.length < 2) continue;
 
-        const name = getVal(values, colMap.name) || 'Unknown';
+        const taskName = getVal(values, colMap.taskName);
+        const ahjName = getVal(values, colMap.ahjName);
+        const name = taskName || ahjName || 'Unknown';
         const ahjType = getVal(values, colMap.ahjType);
         const state = getVal(values, colMap.state) || 'IL';
-
-        // Build inspection requirements from multiple columns
-        const inspParts: string[] = [];
-        const buildPermit = getVal(values, colMap.buildingPermit);
-        const elecPermit = getVal(values, colMap.electricalPermit);
-        const roughInsp = getVal(values, colMap.roughInspection);
-        const finalInsp = getVal(values, colMap.finalInspection);
-        const siteMap = getVal(values, colMap.siteMapPlacard);
-        const structStamp = getVal(values, colMap.structuralStamp);
-        const elecStamp = getVal(values, colMap.electricalStamp);
-        const otherReqs = getVal(values, colMap.otherPermitReqs);
-        const planSet = getVal(values, colMap.planSetReqs);
-        if (buildPermit) inspParts.push(`Building Permit: ${buildPermit}`);
-        if (elecPermit) inspParts.push(`Electrical/Solar Permit: ${elecPermit}`);
-        if (siteMap) inspParts.push(`Site Map Placard: ${siteMap}`);
-        if (roughInsp) inspParts.push(`Rough Inspection: ${roughInsp}`);
-        if (finalInsp) inspParts.push(`Final Inspection: ${finalInsp}`);
-        if (structStamp) inspParts.push(`Structural Stamp: ${structStamp}`);
-        if (elecStamp) inspParts.push(`Electrical Stamp: ${elecStamp}`);
-        if (planSet) inspParts.push(`Plan Set: ${planSet}`);
-        if (otherReqs) inspParts.push(`Other: ${otherReqs}`);
-
-        // Build licensing rules from license columns
-        const licParts: string[] = [];
-        const bizLicReq = getVal(values, colMap.bizLicReq);
-        const activeBiz = getVal(values, colMap.activeBizLic);
-        const bizExp = getVal(values, colMap.bizLicExp);
-        const conLicReq = getVal(values, colMap.contractorLicReq);
-        const activeCon = getVal(values, colMap.activeContractorLic);
-        const conExp = getVal(values, colMap.contractorLicExp);
-        if (bizLicReq) licParts.push(`Business License Req: ${bizLicReq}`);
-        if (activeBiz) licParts.push(`Active Business License: ${activeBiz}`);
-        if (bizExp) licParts.push(`Business License Exp: ${bizExp}`);
-        if (conLicReq) licParts.push(`Contractors License Req: ${conLicReq}`);
-        if (activeCon) licParts.push(`Active Contractors License: ${activeCon}`);
-        if (conExp) licParts.push(`Contractors License Exp: ${conExp}`);
-
-        // Build notes from remaining fields
-        const notesParts: string[] = [];
-        const ibc = getVal(values, colMap.ibc);
-        const nec = getVal(values, colMap.nec);
-        const portal = getVal(values, colMap.portal);
-        const inspContact = getVal(values, colMap.inspectionContact);
-        const inspAttendees = getVal(values, colMap.inspectionAttendees);
-        const contactDept = getVal(values, colMap.contactDept);
-        const ext = getVal(values, colMap.extension);
-        if (ibc) notesParts.push(`IBC: ${ibc}`);
-        if (nec) notesParts.push(`NEC: ${nec}`);
-        if (portal && portal !== 'http://Yes') notesParts.push(`Portal: ${portal}`);
-        if (contactDept) notesParts.push(`Dept: ${contactDept}`);
-        if (inspContact) notesParts.push(`Inspection Contact: ${inspContact}`);
-        if (inspAttendees) notesParts.push(`Inspection Attendees: ${inspAttendees}`);
-        if (ext && ext !== 'n/a') notesParts.push(`Ext: ${ext}`);
-
+        const phone = getVal(values, colMap.contactPhone).replace(/^\+1/, '');
         const timeline = getVal(values, colMap.timeline);
         const avgDays = timeline ? parseInt(timeline) : null;
 
-        const phone = getVal(values, colMap.contactPhone).replace(/^\+1/, '');
-
         try {
-          const { error } = await supabase.from('ahj_records').insert({
+          const { error } = await (supabase.from('ahj_records') as any).insert({
             city: name,
             county: ahjType || 'City',
             state,
+            ahj_name: ahjName || name,
+            ahj_type: ahjType || null,
+            portal: getVal(values, colMap.portal) || null,
+            contact_department: getVal(values, colMap.contactDept) || null,
             contact_name: getVal(values, colMap.contactPerson) || null,
             contact_phone: phone || null,
+            contact_extension: getVal(values, colMap.extension) || null,
             contact_email: getVal(values, colMap.contactEmail) || null,
-            inspection_requirements: inspParts.length > 0 ? inspParts.join('\n') : null,
-            licensing_rules: licParts.length > 0 ? licParts.join('\n') : null,
+            biz_lic_required: getVal(values, colMap.bizLicReq) || null,
+            active_biz_lic: getVal(values, colMap.activeBizLic) || null,
+            biz_lic_exp_date: getVal(values, colMap.bizLicExp) || null,
+            contractor_lic_required: getVal(values, colMap.contractorLicReq) || null,
+            active_contractor_lic: getVal(values, colMap.activeContractorLic) || null,
+            contractor_lic_exp_date: getVal(values, colMap.contractorLicExp) || null,
+            building_permit_required: getVal(values, colMap.buildingPermit) || null,
+            electrical_permit_required: getVal(values, colMap.electricalPermit) || null,
+            other_permit_requirements: getVal(values, colMap.otherPermitReqs) || null,
+            ibc: getVal(values, colMap.ibc) || null,
+            nec: getVal(values, colMap.nec) || null,
+            structural_stamp: getVal(values, colMap.structuralStamp) || null,
+            electrical_stamp: getVal(values, colMap.electricalStamp) || null,
+            plan_set_requirements: getVal(values, colMap.planSetReqs) || null,
+            site_map_placard: getVal(values, colMap.siteMapPlacard) || null,
+            inspection_contact: getVal(values, colMap.inspectionContact) || null,
+            inspection_attendees: getVal(values, colMap.inspectionAttendees) || null,
+            rough_inspection: getVal(values, colMap.roughInspection) || null,
+            final_inspection: getVal(values, colMap.finalInspection) || null,
+            timeline: timeline || null,
             average_permit_days: isNaN(avgDays as number) ? null : avgDays,
-            notes: notesParts.length > 0 ? notesParts.join('\n') : null,
-            compliance_status: 'pending'
+            compliance_status: 'pending',
+            // Keep legacy consolidated fields for backward compat
+            inspection_requirements: null,
+            licensing_rules: null,
+            notes: null,
           });
 
           if (error) throw error;
@@ -240,7 +213,7 @@ export function AHJImportCard() {
           AHJ Data Import
         </CardTitle>
         <CardDescription>
-          Import AHJ records from ClickUp CSV export. Supports columns: Task Name, AHJ Name, AHJ Type, State, Business/Contractors License fields, Building/Electrical Permit, Inspections, Contact info, Timeline, and more.
+          Import AHJ records from ClickUp CSV export. Supports all ClickUp AHJ columns including licensing, permits, inspections, and contact info.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -268,7 +241,7 @@ export function AHJImportCard() {
           <Textarea
             value={csvContent}
             onChange={(e) => setCsvContent(e.target.value)}
-            placeholder="city,county,state,contact_name,..."
+            placeholder="Task Name,AHJ Type,State,..."
             className="min-h-[150px] font-mono text-xs"
           />
         </div>

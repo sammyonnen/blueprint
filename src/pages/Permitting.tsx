@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CheckCircle2, ClipboardList, Search, Building2, Phone, Mail, Clock, Plus, Edit } from "lucide-react";
+import { AHJDetailPanel } from "@/components/permitting/AHJDetailPanel";
 import { TaskDetailDialog } from "@/components/shared/TaskDetailDialog";
 import { useAuth } from "@/hooks/useAuth";
 import {
@@ -123,6 +124,31 @@ interface AHJRecord {
   average_permit_days: number | null;
   compliance_status: string | null;
   notes: string | null;
+  ahj_name?: string | null;
+  ahj_type?: string | null;
+  portal?: string | null;
+  contact_department?: string | null;
+  contact_extension?: string | null;
+  biz_lic_required?: string | null;
+  active_biz_lic?: string | null;
+  biz_lic_exp_date?: string | null;
+  contractor_lic_required?: string | null;
+  active_contractor_lic?: string | null;
+  contractor_lic_exp_date?: string | null;
+  building_permit_required?: string | null;
+  electrical_permit_required?: string | null;
+  other_permit_requirements?: string | null;
+  ibc?: string | null;
+  nec?: string | null;
+  structural_stamp?: string | null;
+  electrical_stamp?: string | null;
+  plan_set_requirements?: string | null;
+  site_map_placard?: string | null;
+  inspection_contact?: string | null;
+  inspection_attendees?: string | null;
+  rough_inspection?: string | null;
+  final_inspection?: string | null;
+  timeline?: string | null;
 }
 
 export default function Permitting() {
@@ -913,90 +939,7 @@ export default function Permitting() {
               )}
 
               {/* Details Panel */}
-              <Card className="lg:col-span-2">
-                <CardHeader>
-                  <CardTitle className="text-lg">
-                    {selectedAHJ ? `${selectedAHJ.city}, ${selectedAHJ.state}` : 'Select a City'}
-                  </CardTitle>
-                  {selectedAHJ && (
-                    <CardDescription>{selectedAHJ.county} County</CardDescription>
-                  )}
-                </CardHeader>
-                <CardContent>
-                  {selectedAHJ ? (
-                    <div className="space-y-6">
-                      {/* Contact Info */}
-                      <div className="grid sm:grid-cols-2 gap-4">
-                        <div className="space-y-3">
-                          <h4 className="font-medium text-sm text-muted-foreground">Contact Information</h4>
-                          {selectedAHJ.contact_name && (
-                            <div className="flex items-center gap-2 text-sm">
-                              <Building2 className="w-4 h-4 text-muted-foreground" />
-                              <span>{selectedAHJ.contact_name}</span>
-                            </div>
-                          )}
-                          {selectedAHJ.contact_phone && (
-                            <div className="flex items-center gap-2 text-sm">
-                              <Phone className="w-4 h-4 text-muted-foreground" />
-                              <span>{selectedAHJ.contact_phone}</span>
-                            </div>
-                          )}
-                          {selectedAHJ.contact_email && (
-                            <div className="flex items-center gap-2 text-sm">
-                              <Mail className="w-4 h-4 text-muted-foreground" />
-                              <span>{selectedAHJ.contact_email}</span>
-                            </div>
-                          )}
-                          {!selectedAHJ.contact_name && !selectedAHJ.contact_phone && !selectedAHJ.contact_email && (
-                            <p className="text-sm text-muted-foreground">No contact information</p>
-                          )}
-                        </div>
-                        <div className="space-y-3">
-                          <h4 className="font-medium text-sm text-muted-foreground">Permit Details</h4>
-                          {selectedAHJ.average_permit_days && (
-                            <div className="flex items-center gap-2 text-sm">
-                              <Clock className="w-4 h-4 text-muted-foreground" />
-                              <span>Average {selectedAHJ.average_permit_days} days</span>
-                            </div>
-                          )}
-                          <Badge className={getComplianceColor(selectedAHJ.compliance_status)}>
-                            {selectedAHJ.compliance_status || 'unknown'}
-                          </Badge>
-                        </div>
-                      </div>
-
-                      {/* Requirements */}
-                      {selectedAHJ.inspection_requirements && (
-                        <div className="space-y-2">
-                          <h4 className="font-medium text-sm text-muted-foreground">Inspection Requirements</h4>
-                          <p className="text-sm bg-muted p-3 rounded-lg">{selectedAHJ.inspection_requirements}</p>
-                        </div>
-                      )}
-
-                      {selectedAHJ.licensing_rules && (
-                        <div className="space-y-2">
-                          <h4 className="font-medium text-sm text-muted-foreground">Licensing Rules</h4>
-                          <p className="text-sm bg-muted p-3 rounded-lg">{selectedAHJ.licensing_rules}</p>
-                        </div>
-                      )}
-
-                      {selectedAHJ.notes && (
-                        <div className="space-y-2">
-                          <h4 className="font-medium text-sm text-muted-foreground">Notes</h4>
-                          <p className="text-sm bg-muted p-3 rounded-lg">{selectedAHJ.notes}</p>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="flex items-center justify-center h-64 text-muted-foreground">
-                      <div className="text-center">
-                        <Building2 className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                        <p>Select a city from the list to view details</p>
-                      </div>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
+              <AHJDetailPanel ahj={selectedAHJ} />
             </div>
           </TabsContent>
         </Tabs>
