@@ -94,7 +94,7 @@ Deno.serve(async (req) => {
         })
       }
 
-      const { error: resetError } = await adminClient.auth.admin.generateLink({
+      const { data: linkData, error: resetError } = await adminClient.auth.admin.generateLink({
         type: 'recovery',
         email,
       })
@@ -106,7 +106,11 @@ Deno.serve(async (req) => {
         })
       }
 
-      return new Response(JSON.stringify({ success: true }), {
+      // Build the full recovery URL with the token hash
+      const siteUrl = Deno.env.get('SUPABASE_URL')!.replace('.supabase.co', '.supabase.co')
+      const actionLink = linkData?.properties?.action_link || ''
+
+      return new Response(JSON.stringify({ success: true, link: actionLink }), {
         status: 200,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }
       })
