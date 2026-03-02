@@ -94,11 +94,9 @@ Deno.serve(async (req) => {
         })
       }
 
-      const redirectTo = body.redirect_to ? `${body.redirect_to}/reset-password` : undefined
       const { data: linkData, error: resetError } = await adminClient.auth.admin.generateLink({
         type: 'recovery',
         email,
-        ...(redirectTo ? { options: { redirectTo } } : {}),
       })
 
       if (resetError) {
@@ -108,11 +106,17 @@ Deno.serve(async (req) => {
         })
       }
 
-      // Build the full recovery URL with the token hash
-      const siteUrl = Deno.env.get('SUPABASE_URL')!.replace('.supabase.co', '.supabase.co')
+      // Extract the token_hash and type from the Supabase action_link
+      // and build a link pointing to the app's /reset-password page instead
       const actionLink = linkData?.properties?.action_link || ''
+      const actionUrl = new URL(actionLink)
+      const tokenHash = actionUrl.searchParams.get('token_hash') || actionUrl.searchParams.get('token')
+      const type = actionUrl.searchParams.get('type') || 'recovery'
 
-      return new Response(JSON.stringify({ success: true, link: actionLink }), {
+      const appUrl = body.redirect_to || ''
+      const resetLink = `${appUrl}/reset-password?token_hash=${tokenHash}&type=${type}`
+
+      return new Response(JSON.stringify({ success: true, link: resetLink }), {
         status: 200,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }
       })

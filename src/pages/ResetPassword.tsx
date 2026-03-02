@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -12,25 +12,41 @@ export default function ResetPassword() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [sessionReady, setSessionReady] = useState(false);
+  const [verifying, setVerifying] = useState(true);
+  const [verified, setVerified] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const { toast } = useToast();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   useEffect(() => {
-    // Listen for the PASSWORD_RECOVERY event from the hash fragment
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "PASSWORD_RECOVERY") {
-        setSessionReady(true);
+    const verifyToken = async () => {
+      const tokenHash = searchParams.get("token_hash");
+      const type = searchParams.get("type") || "recovery";
+
+      if (!tokenHash) {
+        setErrorMsg("Invalid or missing reset link.");
+        setVerifying(false);
+        return;
       }
-    });
 
-    // Also check if we already have a session (link was already consumed)
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session) setSessionReady(true);
-    });
+      const { error } = await supabase.auth.verifyOtp({
+        token_hash: tokenHash,
+        type: type as "recovery",
+      });
 
-    return () => subscription.unsubscribe();
-  }, []);
+      if (error) {
+        setErrorMsg("This link is invalid or has expired. Please request a new one.");
+        setVerifying(false);
+        return;
+      }
+
+      setVerified(true);
+      setVerifying(false);
+    };
+
+    verifyToken();
+  }, [searchParams]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -69,12 +85,14 @@ export default function ResetPassword() {
           </div>
           <CardTitle>Set Your Password</CardTitle>
           <CardDescription>
-            {sessionReady
-              ? "Enter your new password below."
-              : "Verifying your link… please wait."}
+            {verifying
+              ? "Verifying your link… please wait."
+              : errorMsg
+                ? errorMsg
+                : "Enter your new password below."}
           </CardDescription>
         </CardHeader>
-        {sessionReady && (
+        {verified && (
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
@@ -101,6 +119,13 @@ export default function ResetPassword() {
                 {loading ? "Updating…" : "Set Password"}
               </Button>
             </form>
+          </CardContent>
+        )}
+        {!verifying && errorMsg && (
+          <CardContent>
+            <Button variant="outline" className="w-full" onClick={() => navigate("/auth")}>
+              Go to Login
+            </Button>
           </CardContent>
         )}
       </Card>
