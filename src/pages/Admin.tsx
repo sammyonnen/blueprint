@@ -583,7 +583,7 @@ export default function Admin() {
     setSendingPasswordLink(userEmail);
     try {
       const { data, error } = await supabase.functions.invoke('create-user', {
-        body: { action: 'send_password_link', email: userEmail }
+        body: { action: 'send_password_link', email: userEmail, redirect_to: window.location.origin }
       });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);

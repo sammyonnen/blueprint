@@ -94,9 +94,11 @@ Deno.serve(async (req) => {
         })
       }
 
+      const redirectTo = body.redirect_to ? `${body.redirect_to}/reset-password` : undefined
       const { data: linkData, error: resetError } = await adminClient.auth.admin.generateLink({
         type: 'recovery',
         email,
+        ...(redirectTo ? { options: { redirectTo } } : {}),
       })
 
       if (resetError) {
