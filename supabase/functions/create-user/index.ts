@@ -85,6 +85,33 @@ Deno.serve(async (req) => {
       })
     }
 
+    // Handle send password reset link action
+    if (action === 'send_password_link') {
+      if (!email) {
+        return new Response(JSON.stringify({ error: 'email is required' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        })
+      }
+
+      const { error: resetError } = await adminClient.auth.admin.generateLink({
+        type: 'recovery',
+        email,
+      })
+
+      if (resetError) {
+        return new Response(JSON.stringify({ error: resetError.message }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        })
+      }
+
+      return new Response(JSON.stringify({ success: true }), {
+        status: 200,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      })
+    }
+
     if (!email || !password) {
       return new Response(JSON.stringify({ error: 'Email and password are required' }), {
         status: 400,
