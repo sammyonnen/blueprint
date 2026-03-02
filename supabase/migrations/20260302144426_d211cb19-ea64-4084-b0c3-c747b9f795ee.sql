@@ -1,0 +1,1 @@
+ALTER TABLE public.projects ADD COLUMN utility_status text DEFAULT 'Ready to Submit';

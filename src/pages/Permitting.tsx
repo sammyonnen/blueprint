@@ -223,6 +223,7 @@ export default function Permitting() {
           city,
           state,
           utility_company_name,
+          utility_status,
           ahj_id,
           data_source,
           last_status_change,
@@ -238,7 +239,7 @@ export default function Permitting() {
         ...p,
         customer: Array.isArray(p.customer) ? p.customer[0] : p.customer,
         ahj: Array.isArray(p.ahj) ? p.ahj[0] : p.ahj,
-        utility_status: 'Ready to Submit' // Default utility status
+        utility_status: (p as any).utility_status || 'Ready to Submit'
       })).filter(isActiveProject)
         .filter(p => (p.install_status || '').toLowerCase() !== 'service');
       setProjects(transformedProjects);
@@ -848,9 +849,6 @@ export default function Permitting() {
                                 <p className="font-medium">{ahj.city}</p>
                                 <p className="text-xs text-muted-foreground">{ahj.county} County</p>
                               </div>
-                              <Badge className={`text-xs ${getComplianceColor(ahj.compliance_status)}`}>
-                                {ahj.compliance_status || 'unknown'}
-                              </Badge>
                             </div>
                           </button>
                         ))}
