@@ -352,6 +352,18 @@ export default function CustomerRecord() {
   const [deleteProjectOpen, setDeleteProjectOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
+  // Admin edit customer dialog
+  const [editCustomerOpen, setEditCustomerOpen] = useState(false);
+  const [editCustomerData, setEditCustomerData] = useState({
+    first_name: '', last_name: '', email: '', phone: '', address: '', city: '', state: '', zip: '', office: ''
+  });
+  const [savingCustomer, setSavingCustomer] = useState(false);
+
+  // Admin edit project dialog
+  const [editProjectOpen, setEditProjectOpen] = useState(false);
+  const [editProjectData, setEditProjectData] = useState<Record<string, any>>({});
+  const [savingProject, setSavingProject] = useState(false);
+
   // Appointment edit/delete dialogs
   const [editAppointmentDialogOpen, setEditAppointmentDialogOpen] = useState(false);
   const [deleteAppointmentDialogOpen, setDeleteAppointmentDialogOpen] = useState(false);
@@ -756,6 +768,117 @@ export default function CustomerRecord() {
       toast({ title: "Error deleting appointment", variant: "destructive" });
     } finally {
       setDeleting(false);
+    }
+  };
+
+  // Admin: open edit customer dialog
+  const openEditCustomerDialog = () => {
+    if (!customer) return;
+    setEditCustomerData({
+      first_name: customer.first_name || '',
+      last_name: customer.last_name || '',
+      email: customer.email || '',
+      phone: customer.phone || '',
+      address: customer.address || '',
+      city: customer.city || '',
+      state: customer.state || '',
+      zip: customer.zip || '',
+      office: customer.office || '',
+    });
+    setEditCustomerOpen(true);
+  };
+
+  const handleSaveCustomer = async () => {
+    if (!id) return;
+    setSavingCustomer(true);
+    try {
+      const { error } = await supabase.from('customers').update({
+        first_name: editCustomerData.first_name,
+        last_name: editCustomerData.last_name,
+        email: editCustomerData.email || null,
+        phone: editCustomerData.phone || null,
+        address: editCustomerData.address,
+        city: editCustomerData.city || null,
+        state: editCustomerData.state || null,
+        zip: editCustomerData.zip || null,
+        office: editCustomerData.office || null,
+      }).eq('id', id);
+      if (error) throw error;
+      toast({ title: "Customer updated" });
+      setEditCustomerOpen(false);
+      fetchData();
+    } catch (err: any) {
+      toast({ title: "Error updating customer", description: err.message, variant: "destructive" });
+    } finally {
+      setSavingCustomer(false);
+    }
+  };
+
+  // Admin: open edit project dialog
+  const openEditProjectDialog = () => {
+    if (!selectedProject) return;
+    const eq = selectedProject.equipment as Record<string, any> || {};
+    const fin = selectedProject.financing as Record<string, any> || {};
+    setEditProjectData({
+      address: selectedProject.address || '',
+      city: selectedProject.city || '',
+      state: selectedProject.state || '',
+      zip: selectedProject.zip || '',
+      system_size: selectedProject.system_size ?? '',
+      contract_value: selectedProject.contract_value ?? '',
+      finance_type: selectedProject.finance_type || '',
+      lender: selectedProject.lender || '',
+      term: selectedProject.term ?? '',
+      tpo_rate: selectedProject.tpo_rate ?? '',
+      tpo_escalator: selectedProject.tpo_escalator ?? '',
+      monthly_payment_initial: selectedProject.monthly_payment_initial ?? '',
+      panel_name: eq.panel || selectedProject.panel_name || '',
+      panel_count: eq.panel_count || (selectedProject.panel_count ?? ''),
+      inverter_name: eq.inverter || selectedProject.inverter_name || '',
+      inverter_count: eq.inverter_count || (selectedProject.inverter_count ?? ''),
+      sales_rep_name: selectedProject.sales_rep_name || '',
+      sales_rep_email: selectedProject.sales_rep_email || '',
+      sales_rep_phone: selectedProject.sales_rep_phone || '',
+      sales_company: selectedProject.sales_company || '',
+    });
+    setEditProjectOpen(true);
+  };
+
+  const handleSaveProject = async () => {
+    if (!selectedProjectId) return;
+    setSavingProject(true);
+    try {
+      const d = editProjectData;
+      const { error } = await supabase.from('projects').update({
+        address: d.address || null,
+        city: d.city || null,
+        state: d.state || null,
+        zip: d.zip || null,
+        system_size: d.system_size !== '' ? Number(d.system_size) : null,
+        contract_value: d.contract_value !== '' ? Number(d.contract_value) : null,
+        finance_type: d.finance_type || null,
+        lender: d.lender || null,
+        term: d.term !== '' ? Number(d.term) : null,
+        tpo_rate: d.tpo_rate !== '' ? Number(d.tpo_rate) : null,
+        tpo_escalator: d.tpo_escalator !== '' ? Number(d.tpo_escalator) : null,
+        monthly_payment_initial: d.monthly_payment_initial !== '' ? Number(d.monthly_payment_initial) : null,
+        panel_name: d.panel_name || null,
+        panel_count: d.panel_count !== '' ? Number(d.panel_count) : null,
+        inverter_name: d.inverter_name || null,
+        inverter_count: d.inverter_count !== '' ? Number(d.inverter_count) : null,
+        sales_rep_name: d.sales_rep_name || null,
+        sales_rep_email: d.sales_rep_email || null,
+        sales_rep_phone: d.sales_rep_phone || null,
+        sales_company: d.sales_company || null,
+      }).eq('id', selectedProjectId);
+      if (error) throw error;
+      toast({ title: "Project updated" });
+      setEditProjectOpen(false);
+      fetchData();
+    } catch (err: any) {
+      toast({ title: "Error updating project", description: err.message, variant: "destructive" });
+    } finally {
+      setSavingProject(false);
     }
   };
 
@@ -1393,6 +1516,15 @@ export default function CustomerRecord() {
 
                     {/* Proposal status is now shown on project events instead of a separate card */}
 
+                    {/* Admin Edit Project button */}
+                    {isAdmin() && (
+                      <div className="flex justify-end">
+                        <Button variant="outline" size="sm" onClick={openEditProjectDialog}>
+                          <Edit className="w-4 h-4 mr-1" /> Edit Project Info
+                        </Button>
+                      </div>
+                    )}
+
                     {/* Accordion for detailed project data */}
                     <Accordion type="multiple" className="space-y-2">
                       {/* Costs */}
@@ -1957,9 +2089,16 @@ export default function CustomerRecord() {
             {/* Contact Card */}
             <Card>
               <CardHeader className="pb-3">
-                <CardTitle className="flex items-center gap-2 text-lg">
-                  <User className="w-5 h-5" />
-                  Contact
+                <CardTitle className="flex items-center justify-between text-lg">
+                  <span className="flex items-center gap-2">
+                    <User className="w-5 h-5" />
+                    Contact
+                  </span>
+                  {isAdmin() && (
+                    <Button variant="outline" size="sm" onClick={openEditCustomerDialog}>
+                      <Edit className="w-4 h-4 mr-1" /> Edit
+                    </Button>
+                  )}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
@@ -2393,6 +2532,187 @@ export default function CustomerRecord() {
               </div>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Admin Edit Customer Dialog */}
+      <Dialog open={editCustomerOpen} onOpenChange={setEditCustomerOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit Customer Info</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 max-h-[70vh] overflow-y-auto pr-1">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label>First Name</Label>
+                <Input value={editCustomerData.first_name} onChange={e => setEditCustomerData(p => ({ ...p, first_name: e.target.value }))} />
+              </div>
+              <div className="space-y-2">
+                <Label>Last Name</Label>
+                <Input value={editCustomerData.last_name} onChange={e => setEditCustomerData(p => ({ ...p, last_name: e.target.value }))} />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Email</Label>
+              <Input type="email" value={editCustomerData.email} onChange={e => setEditCustomerData(p => ({ ...p, email: e.target.value }))} />
+            </div>
+            <div className="space-y-2">
+              <Label>Phone</Label>
+              <Input value={editCustomerData.phone} onChange={e => setEditCustomerData(p => ({ ...p, phone: e.target.value }))} />
+            </div>
+            <div className="space-y-2">
+              <Label>Address</Label>
+              <Input value={editCustomerData.address} onChange={e => setEditCustomerData(p => ({ ...p, address: e.target.value }))} />
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              <div className="space-y-2">
+                <Label>City</Label>
+                <Input value={editCustomerData.city} onChange={e => setEditCustomerData(p => ({ ...p, city: e.target.value }))} />
+              </div>
+              <div className="space-y-2">
+                <Label>State</Label>
+                <Input value={editCustomerData.state} onChange={e => setEditCustomerData(p => ({ ...p, state: e.target.value }))} />
+              </div>
+              <div className="space-y-2">
+                <Label>Zip</Label>
+                <Input value={editCustomerData.zip} onChange={e => setEditCustomerData(p => ({ ...p, zip: e.target.value }))} />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Office</Label>
+              <Select value={editCustomerData.office} onValueChange={v => setEditCustomerData(p => ({ ...p, office: v }))}>
+                <SelectTrigger><SelectValue placeholder="Select office..." /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Kansas City">Kansas City</SelectItem>
+                  <SelectItem value="STL">STL</SelectItem>
+                  <SelectItem value="Wichita">Wichita</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex justify-end gap-3 pt-2">
+              <Button variant="outline" onClick={() => setEditCustomerOpen(false)}>Cancel</Button>
+              <Button className="gradient-valoa text-primary-foreground" onClick={handleSaveCustomer} disabled={savingCustomer}>
+                {savingCustomer && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
+                Save
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Admin Edit Project Dialog */}
+      <Dialog open={editProjectOpen} onOpenChange={setEditProjectOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Edit Project Info</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 max-h-[70vh] overflow-y-auto pr-1">
+            <p className="text-sm font-medium text-muted-foreground">Address</p>
+            <div className="space-y-2">
+              <Input placeholder="Address" value={editProjectData.address || ''} onChange={e => setEditProjectData(p => ({ ...p, address: e.target.value }))} />
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              <Input placeholder="City" value={editProjectData.city || ''} onChange={e => setEditProjectData(p => ({ ...p, city: e.target.value }))} />
+              <Input placeholder="State" value={editProjectData.state || ''} onChange={e => setEditProjectData(p => ({ ...p, state: e.target.value }))} />
+              <Input placeholder="Zip" value={editProjectData.zip || ''} onChange={e => setEditProjectData(p => ({ ...p, zip: e.target.value }))} />
+            </div>
+
+            <Separator />
+            <p className="text-sm font-medium text-muted-foreground">Equipment</p>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label>Panel Model</Label>
+                <Input value={editProjectData.panel_name || ''} onChange={e => setEditProjectData(p => ({ ...p, panel_name: e.target.value }))} />
+              </div>
+              <div className="space-y-2">
+                <Label>Panel Count</Label>
+                <Input type="number" value={editProjectData.panel_count ?? ''} onChange={e => setEditProjectData(p => ({ ...p, panel_count: e.target.value }))} />
+              </div>
+              <div className="space-y-2">
+                <Label>Inverter Model</Label>
+                <Input value={editProjectData.inverter_name || ''} onChange={e => setEditProjectData(p => ({ ...p, inverter_name: e.target.value }))} />
+              </div>
+              <div className="space-y-2">
+                <Label>Inverter Count</Label>
+                <Input type="number" value={editProjectData.inverter_count ?? ''} onChange={e => setEditProjectData(p => ({ ...p, inverter_count: e.target.value }))} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label>System Size (kW)</Label>
+                <Input type="number" step="0.01" value={editProjectData.system_size ?? ''} onChange={e => setEditProjectData(p => ({ ...p, system_size: e.target.value }))} />
+              </div>
+              <div className="space-y-2">
+                <Label>Contract Value</Label>
+                <Input type="number" step="0.01" value={editProjectData.contract_value ?? ''} onChange={e => setEditProjectData(p => ({ ...p, contract_value: e.target.value }))} />
+              </div>
+            </div>
+
+            <Separator />
+            <p className="text-sm font-medium text-muted-foreground">Financing</p>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label>Finance Type</Label>
+                <Select value={editProjectData.finance_type || ''} onValueChange={v => setEditProjectData(p => ({ ...p, finance_type: v }))}>
+                  <SelectTrigger><SelectValue placeholder="Select..." /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="lightreach">Lightreach</SelectItem>
+                    <SelectItem value="enfin">EnFin</SelectItem>
+                    <SelectItem value="cash">Cash</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Lender</Label>
+                <Input value={editProjectData.lender || ''} onChange={e => setEditProjectData(p => ({ ...p, lender: e.target.value }))} />
+              </div>
+              <div className="space-y-2">
+                <Label>Term (Years)</Label>
+                <Input type="number" value={editProjectData.term ?? ''} onChange={e => setEditProjectData(p => ({ ...p, term: e.target.value }))} />
+              </div>
+              <div className="space-y-2">
+                <Label>Rate (%)</Label>
+                <Input type="number" step="0.01" value={editProjectData.tpo_rate ?? ''} onChange={e => setEditProjectData(p => ({ ...p, tpo_rate: e.target.value }))} />
+              </div>
+              <div className="space-y-2">
+                <Label>Escalator (%)</Label>
+                <Input type="number" step="0.01" value={editProjectData.tpo_escalator ?? ''} onChange={e => setEditProjectData(p => ({ ...p, tpo_escalator: e.target.value }))} />
+              </div>
+              <div className="space-y-2">
+                <Label>Monthly Payment</Label>
+                <Input type="number" step="0.01" value={editProjectData.monthly_payment_initial ?? ''} onChange={e => setEditProjectData(p => ({ ...p, monthly_payment_initial: e.target.value }))} />
+              </div>
+            </div>
+
+            <Separator />
+            <p className="text-sm font-medium text-muted-foreground">Sales Dealer Info</p>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label>Rep Name</Label>
+                <Input value={editProjectData.sales_rep_name || ''} onChange={e => setEditProjectData(p => ({ ...p, sales_rep_name: e.target.value }))} />
+              </div>
+              <div className="space-y-2">
+                <Label>Rep Email</Label>
+                <Input value={editProjectData.sales_rep_email || ''} onChange={e => setEditProjectData(p => ({ ...p, sales_rep_email: e.target.value }))} />
+              </div>
+              <div className="space-y-2">
+                <Label>Rep Phone</Label>
+                <Input value={editProjectData.sales_rep_phone || ''} onChange={e => setEditProjectData(p => ({ ...p, sales_rep_phone: e.target.value }))} />
+              </div>
+              <div className="space-y-2">
+                <Label>Sales Company</Label>
+                <Input value={editProjectData.sales_company || ''} onChange={e => setEditProjectData(p => ({ ...p, sales_company: e.target.value }))} />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-3 pt-2">
+              <Button variant="outline" onClick={() => setEditProjectOpen(false)}>Cancel</Button>
+              <Button className="gradient-valoa text-primary-foreground" onClick={handleSaveProject} disabled={savingProject}>
+                {savingProject && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
+                Save
+              </Button>
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
     </MainLayout>
