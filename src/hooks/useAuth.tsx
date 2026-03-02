@@ -22,6 +22,7 @@ interface Profile {
   first_name: string | null;
   last_name: string | null;
   office: string | null;
+  phone: string | null;
   is_active: boolean;
   subcontractor_company_id: string | null;
 }
