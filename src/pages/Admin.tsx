@@ -99,6 +99,8 @@ interface UserWithRoles {
   email: string;
   first_name: string | null;
   last_name: string | null;
+  phone: string | null;
+  office: string | null;
   is_active: boolean;
   created_at: string;
   roles: AppRole[];
@@ -154,11 +156,16 @@ export default function Admin() {
   const [selectedManagerEmail, setSelectedManagerEmail] = useState<string>("");
   const [loading, setLoading] = useState(true);
   
-  // Edit user roles dialog
+  // Edit user dialog
   const [editRolesOpen, setEditRolesOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<UserWithRoles | null>(null);
   const [selectedRoles, setSelectedRoles] = useState<AppRole[]>([]);
   const [selectedSubcontractorCompanyId, setSelectedSubcontractorCompanyId] = useState<string | null>(null);
+  const [editFirstName, setEditFirstName] = useState("");
+  const [editLastName, setEditLastName] = useState("");
+  const [editEmail, setEditEmail] = useState("");
+  const [editPhone, setEditPhone] = useState("");
+  const [editOffice, setEditOffice] = useState("");
   
   // Add lead source dialog
   const [addLeadSourceOpen, setAddLeadSourceOpen] = useState(false);
@@ -221,6 +228,8 @@ export default function Admin() {
         email: profile.email,
         first_name: profile.first_name,
         last_name: profile.last_name,
+        phone: (profile as any).phone || null,
+        office: profile.office,
         is_active: profile.is_active ?? true,
         created_at: profile.created_at || new Date().toISOString(),
         subcontractor_company_id: profile.subcontractor_company_id,
@@ -315,6 +324,11 @@ export default function Admin() {
     setSelectedUser(user);
     setSelectedRoles([...user.roles]);
     setSelectedSubcontractorCompanyId(user.subcontractor_company_id);
+    setEditFirstName(user.first_name || "");
+    setEditLastName(user.last_name || "");
+    setEditEmail(user.email);
+    setEditPhone(user.phone || "");
+    setEditOffice(user.office || "");
     const assignment = managerAssignments.find(a => a.rep_email.toLowerCase() === user.email.toLowerCase());
     setSelectedManagerEmail(assignment?.manager_email || "");
     setEditRolesOpen(true);
@@ -332,6 +346,20 @@ export default function Admin() {
     if (!selectedUser) return;
 
     try {
+      // Update profile fields
+      const { error: profileUpdateError } = await supabase
+        .from('profiles')
+        .update({
+          first_name: editFirstName.trim() || null,
+          last_name: editLastName.trim() || null,
+          email: editEmail.trim(),
+          phone: editPhone.trim() || null,
+          office: editOffice.trim() || null,
+        })
+        .eq('id', selectedUser.id);
+
+      if (profileUpdateError) throw profileUpdateError;
+
       // Delete existing roles
       const { error: deleteError } = await supabase
         .from('user_roles')
@@ -384,7 +412,7 @@ export default function Admin() {
           await supabase
             .from('rep_manager_assignments')
             .insert({
-              rep_email: selectedUser.email,
+              rep_email: editEmail.trim(),
               manager_email: selectedManagerEmail,
               active: true,
             });
@@ -398,8 +426,8 @@ export default function Admin() {
       setSelectedManagerEmail("");
       fetchData();
     } catch (error) {
-      console.error('Error updating roles:', error);
-      toast({ title: "Error updating roles", variant: "destructive" });
+      console.error('Error updating user:', error);
+      toast({ title: "Error updating user", variant: "destructive" });
     }
   };
 
@@ -638,21 +666,28 @@ export default function Admin() {
 
   const handleTogglePermission = async (role: string, pageKey: string, currentValue: boolean) => {
     try {
+      // Use upsert to handle missing rows
       const { error } = await supabase
         .from('role_permissions')
-        .update({ can_access: !currentValue, updated_at: new Date().toISOString() })
-        .eq('role', role)
-        .eq('page_key', pageKey);
+        .upsert(
+          { role, page_key: pageKey, can_access: !currentValue, updated_at: new Date().toISOString() },
+          { onConflict: 'role,page_key' }
+        );
 
       if (error) throw error;
       
-      setRolePermissions(prev => 
-        prev.map(p => 
-          p.role === role && p.page_key === pageKey 
-            ? { ...p, can_access: !currentValue } 
-            : p
-        )
-      );
+      // Update local state - add or update
+      setRolePermissions(prev => {
+        const existing = prev.find(p => p.role === role && p.page_key === pageKey);
+        if (existing) {
+          return prev.map(p => 
+            p.role === role && p.page_key === pageKey 
+              ? { ...p, can_access: !currentValue } 
+              : p
+          );
+        }
+        return [...prev, { id: crypto.randomUUID(), role, page_key: pageKey, can_access: !currentValue }];
+      });
     } catch (error) {
       console.error('Error updating permission:', error);
       toast({ title: "Error updating permission", variant: "destructive" });
@@ -1360,16 +1395,59 @@ export default function Admin() {
         </Tabs>
       </div>
 
-      {/* Edit Roles Dialog */}
+      {/* Edit User Dialog */}
       <Dialog open={editRolesOpen} onOpenChange={setEditRolesOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Edit User</DialogTitle>
             <DialogDescription>
-              {selectedUser?.first_name} {selectedUser?.last_name} ({selectedUser?.email})
+              {selectedUser?.email}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
+            {/* Profile Fields */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label>First Name</Label>
+                <Input
+                  value={editFirstName}
+                  onChange={(e) => setEditFirstName(e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Last Name</Label>
+                <Input
+                  value={editLastName}
+                  onChange={(e) => setEditLastName(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Email</Label>
+              <Input
+                type="email"
+                value={editEmail}
+                onChange={(e) => setEditEmail(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Phone</Label>
+              <Input
+                type="tel"
+                value={editPhone}
+                onChange={(e) => setEditPhone(e.target.value)}
+                placeholder="(555) 123-4567"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Office</Label>
+              <Input
+                value={editOffice}
+                onChange={(e) => setEditOffice(e.target.value)}
+                placeholder="Kansas City"
+              />
+            </div>
+
             <div>
               <Label className="mb-2 block">Roles</Label>
               <div className="grid grid-cols-2 gap-3">
