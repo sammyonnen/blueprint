@@ -80,6 +80,8 @@ interface Customer {
   assigned_rep_id: string | null;
   lead_status: string | null;
   is_lead: boolean | null;
+  next_call_needed: string | null;
+  next_call_notes: string | null;
 }
 
 interface Project {
@@ -1702,37 +1704,94 @@ export default function CustomerRecord() {
 
               {/* Calls Tab */}
               <TabsContent value="calls">
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Call Logs</CardTitle>
-                    <CardDescription>Outbound and incoming call history</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    {callLogs.length === 0 ? (
-                      <div className="text-center py-8">
-                        <Phone className="w-12 h-12 mx-auto text-muted-foreground mb-2" />
-                        <p className="text-muted-foreground">No calls logged</p>
-                      </div>
-                    ) : (
-                      <div className="space-y-3">
-                        {callLogs.map(log => (
-                          <div key={log.id} className="flex items-start justify-between p-4 rounded-lg border">
-                            <div className="space-y-1">
-                              <div className="flex items-center gap-2">
-                                <Badge variant="outline" className="capitalize">{log.call_type}</Badge>
-                                {log.script_type && <Badge variant="secondary" className="capitalize">{log.script_type.replace('_', ' ')}</Badge>}
+                <div className="space-y-6">
+                  {/* Requested Calls */}
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <Clock className="w-5 h-5" />
+                        Requested
+                      </CardTitle>
+                      <CardDescription>Calls that are due or requested</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      {(() => {
+                        const requestedTasks = (activities || []).length === 0 ? [] : [];
+                        // We'll pull from project_tasks where assigned_department = 'customer_service' and status != 'completed'
+                        // For now, use customer's next_call_needed as a signal
+                        const hasNextCall = customer?.next_call_needed;
+                        
+                        return (
+                          <div className="space-y-3">
+                            {hasNextCall && (
+                              <div className="flex items-start justify-between p-4 rounded-lg border border-amber-500/30 bg-amber-500/5">
+                                <div className="space-y-1">
+                                  <div className="flex items-center gap-2">
+                                    <Badge variant="outline" className="bg-amber-500/10 text-amber-500 border-amber-500/30">
+                                      {customer.next_call_needed}
+                                    </Badge>
+                                    <Badge variant="secondary" className="text-xs">Pending</Badge>
+                                  </div>
+                                  {customer.next_call_notes && (
+                                    <p className="text-sm text-muted-foreground">{customer.next_call_notes}</p>
+                                  )}
+                                </div>
                               </div>
-                              {log.notes && <p className="text-sm">{log.notes}</p>}
-                            </div>
-                            <p className="text-sm text-muted-foreground">
-                              {log.called_at ? format(new Date(log.called_at), 'MMM d, yyyy h:mm a') : '-'}
-                            </p>
+                            )}
+                            {!hasNextCall && (
+                              <div className="text-center py-6">
+                                <CheckCircle2 className="w-8 h-8 mx-auto text-muted-foreground mb-2" />
+                                <p className="text-sm text-muted-foreground">No pending call requests</p>
+                              </div>
+                            )}
                           </div>
-                        ))}
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
+                        );
+                      })()}
+                    </CardContent>
+                  </Card>
+
+                  {/* Completed Calls */}
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <Phone className="w-5 h-5" />
+                        Completed
+                      </CardTitle>
+                      <CardDescription>Outbound and incoming call history</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      {callLogs.length === 0 ? (
+                        <div className="text-center py-8">
+                          <Phone className="w-12 h-12 mx-auto text-muted-foreground mb-2" />
+                          <p className="text-muted-foreground">No calls logged</p>
+                        </div>
+                      ) : (
+                        <div className="space-y-3">
+                          {callLogs.map(log => (
+                            <div key={log.id} className="flex items-start justify-between p-4 rounded-lg border">
+                              <div className="space-y-1">
+                                <div className="flex items-center gap-2">
+                                  <Badge variant="outline" className="capitalize">{log.call_type}</Badge>
+                                  {log.script_type && <Badge variant="secondary" className="capitalize">{log.script_type.replace('_', ' ')}</Badge>}
+                                </div>
+                                {log.notes && <p className="text-sm">{log.notes}</p>}
+                                <p className="text-xs text-muted-foreground">
+                                  Logged by: {log.called_by_id ? (() => {
+                                    const p = allProfiles.find(pr => pr.id === log.called_by_id);
+                                    return p ? `${p.first_name || ''} ${p.last_name || ''}`.trim() : 'Unknown';
+                                  })() : 'Unknown'}
+                                </p>
+                              </div>
+                              <p className="text-sm text-muted-foreground">
+                                {log.called_at ? format(new Date(log.called_at), 'MMM d, yyyy h:mm a') : '-'}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                </div>
               </TabsContent>
 
               {/* History Tab */}
@@ -2058,24 +2117,7 @@ export default function CustomerRecord() {
             <DialogTitle>Assign Task</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>Task Name *</Label>
-              <Input
-                placeholder="e.g. Call customer about permit"
-                value={taskTitle}
-                onChange={e => setTaskTitle(e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Description (optional)</Label>
-              <Textarea
-                placeholder="Additional details..."
-                value={taskDescription}
-                onChange={e => setTaskDescription(e.target.value)}
-                rows={2}
-              />
-            </div>
-            {/* Assign to type */}
+            {/* Assign to type - FIRST */}
             <div className="space-y-2">
               <Label>Assign To Type *</Label>
               <div className="flex gap-2">
@@ -2120,13 +2162,72 @@ export default function CustomerRecord() {
                     <SelectItem value="field_ops">Field Ops (Installs)</SelectItem>
                     <SelectItem value="permitting">Permitting</SelectItem>
                     <SelectItem value="funding">Funding</SelectItem>
-                    <SelectItem value="customer_service">Customer Service</SelectItem>
-                    <SelectItem value="sales_admin">Sales Admin</SelectItem>
-                    <SelectItem value="accounting">Accounting</SelectItem>
+                    <SelectItem value="customer_service">Customer Service (CX)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
             )}
+
+            {/* Show task fields only after assignment is selected */}
+            {(taskAssignType === 'person' ? taskAssigneeId : taskAssignedDept) && (
+              <>
+                {/* CX-specific: Call Type + Notes */}
+                {taskAssignedDept === 'customer_service' ? (
+                  <>
+                    <div className="space-y-2">
+                      <Label>Call Type *</Label>
+                      <Select value={taskTitle} onValueChange={setTaskTitle}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select call type..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="Welcome Call">Welcome Call</SelectItem>
+                          <SelectItem value="Schedule Site Survey">Schedule Site Survey</SelectItem>
+                          <SelectItem value="Request Design Approval">Request Design Approval</SelectItem>
+                          <SelectItem value="Schedule Install">Schedule Install</SelectItem>
+                          <SelectItem value="Mid-Install Update">Mid-Install Update</SelectItem>
+                          <SelectItem value="Post-Install Survey">Post-Install Survey</SelectItem>
+                          <SelectItem value="Inspection Notification">Inspection Notification</SelectItem>
+                          <SelectItem value="PTO">PTO</SelectItem>
+                          <SelectItem value="Callback">Callback</SelectItem>
+                          <SelectItem value="Other">Other</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Notes</Label>
+                      <Textarea
+                        placeholder="Additional notes for the CX agent..."
+                        value={taskDescription}
+                        onChange={e => setTaskDescription(e.target.value)}
+                        rows={2}
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="space-y-2">
+                      <Label>Task Name *</Label>
+                      <Input
+                        placeholder="e.g. Call customer about permit"
+                        value={taskTitle}
+                        onChange={e => setTaskTitle(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Description (optional)</Label>
+                      <Textarea
+                        placeholder="Additional details..."
+                        value={taskDescription}
+                        onChange={e => setTaskDescription(e.target.value)}
+                        rows={2}
+                      />
+                    </div>
+                  </>
+                )}
+              </>
+            )}
+
             <div className="flex justify-end gap-3">
               <Button variant="outline" onClick={() => setAssignTaskOpen(false)}>Cancel</Button>
               <Button
@@ -2137,6 +2238,16 @@ export default function CustomerRecord() {
                   if (!isValid) return;
                   setSubmittingTask(true);
                   try {
+                    const isCxTask = taskAssignedDept === 'customer_service';
+                    
+                    // If CX department task, also set next_call_needed on the customer
+                    if (isCxTask && id) {
+                      await supabase.from('customers').update({
+                        next_call_needed: taskTitle.trim(),
+                        next_call_notes: taskDescription.trim() || null,
+                      }).eq('id', id);
+                    }
+
                     const { error } = await supabase.from('project_tasks').insert({
                       project_id: selectedProjectId,
                       customer_id: id,
