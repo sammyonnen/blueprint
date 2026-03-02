@@ -59,6 +59,7 @@ import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { PieChart, Pie, Cell, ResponsiveContainer } from "recharts";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
+import { MentionTextarea } from "@/components/shared/MentionTextarea";
 import { ConcentricStatusRings } from "@/components/customer/ConcentricStatusRings";
 import { CustomerPortalActions } from "@/components/customer/CustomerPortalActions";
 import { getFundingStatus, getFundingStatuses, mapFundingMilestoneToKey, getFundingProgress as getFundingProgressFromWorkflow, normalizeFundingMilestone } from "@/lib/fundingWorkflow";
@@ -185,6 +186,7 @@ interface Profile {
   first_name: string | null;
   last_name: string | null;
   email: string;
+  phone: string | null;
 }
 
 interface Subcontractor {
@@ -435,7 +437,7 @@ export default function CustomerRecord() {
       // Fetch all profiles for tagging
       const { data: profilesData, error: profilesError } = await supabase
         .from('profiles')
-        .select('id, first_name, last_name, email')
+        .select('id, first_name, last_name, email, phone')
         .eq('is_active', true);
 
       if (profilesError) throw profilesError;
@@ -513,6 +515,7 @@ export default function CustomerRecord() {
 
     setSubmitting(true);
     try {
+      const noteContent = newNote.trim();
       const { error } = await supabase
         .from('activities')
         .insert({
@@ -520,10 +523,52 @@ export default function CustomerRecord() {
           project_id: selectedProjectId,
           user_id: user.id,
           activity_type: 'note',
-          content: newNote.trim()
+          content: noteContent
         });
 
       if (error) throw error;
+
+      // Check for mentions and send webhook
+      const mentionPattern = /@([^@\n]+?)(?=\s@|\s*$|\n)/g;
+      const mentions: string[] = [];
+      let match;
+      while ((match = mentionPattern.exec(noteContent)) !== null) {
+        mentions.push(match[1].trim());
+      }
+
+      if (mentions.length > 0 && customer) {
+        const commenterProfile = allProfiles.find(p => p.id === user.id);
+        const commenterName = commenterProfile 
+          ? `${commenterProfile.first_name || ''} ${commenterProfile.last_name || ''}`.trim() 
+          : user.email || '';
+
+        for (const mentionName of mentions) {
+          const mentionedUser = allProfiles.find(p => {
+            const fullName = `${p.first_name || ''} ${p.last_name || ''}`.trim();
+            return fullName.toLowerCase() === mentionName.toLowerCase() || p.email.toLowerCase() === mentionName.toLowerCase();
+          });
+
+          if (mentionedUser) {
+            // Fire and forget webhook
+            fetch('https://hooks.zapier.com/hooks/catch/20977365/u0kj05t/', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              mode: 'no-cors',
+              body: JSON.stringify({
+                customer_name: `${customer.first_name} ${customer.last_name}`,
+                mentioned_user_name: `${mentionedUser.first_name || ''} ${mentionedUser.last_name || ''}`.trim(),
+                mentioned_user_email: mentionedUser.email,
+                mentioned_user_phone: mentionedUser.phone || '',
+                commenter_name: commenterName,
+                commenter_email: commenterProfile?.email || user.email || '',
+                commenter_phone: commenterProfile?.phone || '',
+                message_text: noteContent,
+                sent_datetime: new Date().toISOString(),
+              }),
+            }).catch(err => console.error('Webhook error:', err));
+          }
+        }
+      }
 
       toast({ title: "Note added", description: "Your note has been saved" });
       setNewNote("");
@@ -1858,12 +1903,12 @@ export default function CustomerRecord() {
               </CardHeader>
               <CardContent className="space-y-3 px-4 pb-3">
                 <div className="space-y-2">
-                  <Textarea
+                  <MentionTextarea
                     id="add-note-input"
                     placeholder="Add a note... Use @name to mention"
                     value={newNote}
-                    onChange={(e) => setNewNote(e.target.value)}
-                    className="min-h-[60px] text-sm"
+                    onChange={setNewNote}
+                    users={allProfiles}
                   />
                   <Button 
                     className="w-full gradient-valoa text-primary-foreground h-8 text-sm"

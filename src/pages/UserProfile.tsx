@@ -16,6 +16,7 @@ import {
   Key,
   Users,
   Mail,
+  Phone,
   MessageSquare,
   Loader2,
   CheckCircle2
@@ -50,6 +51,29 @@ export default function UserProfile() {
   
   const [loading, setLoading] = useState(false);
   const [passwordLoading, setPasswordLoading] = useState(false);
+  const [phoneNumber, setPhoneNumber] = useState(profile?.phone || "");
+  const [savingPhone, setSavingPhone] = useState(false);
+
+  useEffect(() => {
+    if (profile?.phone) setPhoneNumber(profile.phone);
+  }, [profile?.phone]);
+
+  const handleSavePhone = async () => {
+    if (!user) return;
+    setSavingPhone(true);
+    try {
+      const { error } = await supabase
+        .from('profiles')
+        .update({ phone: phoneNumber || null })
+        .eq('id', user.id);
+      if (error) throw error;
+      toast({ title: "Phone number updated" });
+    } catch (error: any) {
+      toast({ title: "Error updating phone", description: error.message, variant: "destructive" });
+    } finally {
+      setSavingPhone(false);
+    }
+  };
   
   // Password change
   const [currentPassword, setCurrentPassword] = useState("");
@@ -259,53 +283,95 @@ export default function UserProfile() {
 
           {/* Security Tab */}
           <TabsContent value="security">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Key className="w-5 h-5" />
-                  Change Password
-                </CardTitle>
-                <CardDescription>
-                  Update your password to keep your account secure
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="new-password">New Password</Label>
-                  <Input 
-                    id="new-password"
-                    type="password"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Enter new password"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="confirm-password">Confirm New Password</Label>
-                  <Input 
-                    id="confirm-password"
-                    type="password"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Confirm new password"
-                  />
-                </div>
-                <Button 
-                  onClick={handlePasswordChange}
-                  disabled={passwordLoading}
-                  className="w-full gradient-valoa text-primary-foreground"
-                >
-                  {passwordLoading ? (
-                    <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      Updating...
-                    </>
-                  ) : (
-                    'Update Password'
-                  )}
-                </Button>
-              </CardContent>
-            </Card>
+            <div className="space-y-6">
+              {/* Phone Number */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Phone className="w-5 h-5" />
+                    Phone Number
+                  </CardTitle>
+                  <CardDescription>
+                    Your phone number for notification delivery
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="phone-number">Phone Number</Label>
+                    <Input
+                      id="phone-number"
+                      type="tel"
+                      value={phoneNumber}
+                      onChange={(e) => setPhoneNumber(e.target.value)}
+                      placeholder="(555) 123-4567"
+                    />
+                  </div>
+                  <Button
+                    onClick={handleSavePhone}
+                    disabled={savingPhone}
+                    className="w-full gradient-valoa text-primary-foreground"
+                  >
+                    {savingPhone ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Saving...
+                      </>
+                    ) : (
+                      'Save Phone Number'
+                    )}
+                  </Button>
+                </CardContent>
+              </Card>
+
+              {/* Change Password */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Key className="w-5 h-5" />
+                    Change Password
+                  </CardTitle>
+                  <CardDescription>
+                    Update your password to keep your account secure
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="new-password">New Password</Label>
+                    <Input 
+                      id="new-password"
+                      type="password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="Enter new password"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="confirm-password">Confirm New Password</Label>
+                    <Input 
+                      id="confirm-password"
+                      type="password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Confirm new password"
+                    />
+                  </div>
+                  <Button 
+                    onClick={handlePasswordChange}
+                    disabled={passwordLoading}
+                    className="w-full gradient-valoa text-primary-foreground"
+                  >
+                    {passwordLoading ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Updating...
+                      </>
+                    ) : (
+                      'Update Password'
+                    )}
+                  </Button>
+                </CardContent>
+              </Card>
+            </div>
           </TabsContent>
 
           {/* Notifications Tab */}

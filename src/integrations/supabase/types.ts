@@ -830,6 +830,7 @@ export type Database = {
           is_active: boolean | null
           last_name: string | null
           office: string | null
+          phone: string | null
           subcontractor_company_id: string | null
           updated_at: string | null
         }
@@ -841,6 +842,7 @@ export type Database = {
           is_active?: boolean | null
           last_name?: string | null
           office?: string | null
+          phone?: string | null
           subcontractor_company_id?: string | null
           updated_at?: string | null
         }
@@ -852,6 +854,7 @@ export type Database = {
           is_active?: boolean | null
           last_name?: string | null
           office?: string | null
+          phone?: string | null
           subcontractor_company_id?: string | null
           updated_at?: string | null
         }
