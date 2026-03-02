@@ -5,6 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import { Upload, ClipboardCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -48,6 +49,7 @@ export function JobSiteCheckoutDialog({
   const [newStatus, setNewStatus] = useState("");
   const [expectedReturnDate, setExpectedReturnDate] = useState("");
   const [customerUpdated, setCustomerUpdated] = useState(false);
+  const [customerUpdateMessage, setCustomerUpdateMessage] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
@@ -60,6 +62,7 @@ export function JobSiteCheckoutDialog({
     setNewStatus("");
     setExpectedReturnDate("");
     setCustomerUpdated(false);
+    setCustomerUpdateMessage("");
     setFiles([]);
   };
 
@@ -128,6 +131,12 @@ export function JobSiteCheckoutDialog({
       return;
     }
 
+    // If customer was NOT updated, require a message
+    if ((newStatus === "In Progress" || newStatus === "Ready for Inspection") && !customerUpdated && !customerUpdateMessage.trim()) {
+      toast({ title: "Please provide an update for our rep to give to the customer", variant: "destructive" });
+      return;
+    }
+
     setSubmitting(true);
     try {
       // Update event status
@@ -159,6 +168,14 @@ export function JobSiteCheckoutDialog({
 
       if (newStatus === "Inspection Passed" && files.length > 0) {
         await sendFilesToZapier(ZAPIER_INSPECTION_PASSED);
+      }
+
+      // If customer was NOT updated, send Mid-Install Update to CX
+      if (!customerUpdated && customerUpdateMessage.trim() && project?.customer_id) {
+        await supabase.from("customers").update({
+          next_call_needed: "Mid-Install Update",
+          next_call_notes: customerUpdateMessage.trim(),
+        }).eq("id", project.customer_id);
       }
 
       toast({ title: "Job Site Checkout completed" });
@@ -232,6 +249,17 @@ export function JobSiteCheckoutDialog({
                 <Label>Has the customer been updated?</Label>
                 <Switch checked={customerUpdated} onCheckedChange={setCustomerUpdated} />
               </div>
+              {!customerUpdated && (
+                <div className="space-y-1.5">
+                  <Label>Provide an update for our rep to give to the customer *</Label>
+                  <Textarea
+                    placeholder="Describe the current status and any info the customer should know..."
+                    value={customerUpdateMessage}
+                    onChange={(e) => setCustomerUpdateMessage(e.target.value)}
+                    rows={3}
+                  />
+                </div>
+              )}
             </div>
           )}
 
@@ -242,6 +270,17 @@ export function JobSiteCheckoutDialog({
                 <Label>Has the customer been updated?</Label>
                 <Switch checked={customerUpdated} onCheckedChange={setCustomerUpdated} />
               </div>
+              {!customerUpdated && (
+                <div className="space-y-1.5">
+                  <Label>Provide an update for our rep to give to the customer *</Label>
+                  <Textarea
+                    placeholder="Describe the current status and any info the customer should know..."
+                    value={customerUpdateMessage}
+                    onChange={(e) => setCustomerUpdateMessage(e.target.value)}
+                    rows={3}
+                  />
+                </div>
+              )}
               <div className="space-y-1.5">
                 <Label>Upload Photos *</Label>
                 <input type="file" ref={fileInputRef} multiple accept="image/*,.pdf" className="hidden" onChange={handleFileChange} />
