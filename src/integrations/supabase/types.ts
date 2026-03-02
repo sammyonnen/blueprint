@@ -1341,6 +1341,7 @@ export type Database = {
           updated_at: string | null
           utility_bill_pre: number | null
           utility_company_name: string | null
+          utility_status: string | null
           zip: string | null
         }
         Insert: {
@@ -1415,6 +1416,7 @@ export type Database = {
           updated_at?: string | null
           utility_bill_pre?: number | null
           utility_company_name?: string | null
+          utility_status?: string | null
           zip?: string | null
         }
         Update: {
@@ -1489,6 +1491,7 @@ export type Database = {
           updated_at?: string | null
           utility_bill_pre?: number | null
           utility_company_name?: string | null
+          utility_status?: string | null
           zip?: string | null
         }
         Relationships: [
