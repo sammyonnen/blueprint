@@ -529,11 +529,15 @@ export default function CustomerRecord() {
       if (error) throw error;
 
       // Check for mentions and send webhook
-      const mentionPattern = /@([^@\n]+?)(?=\s@|\s*$|\n)/g;
+      // Match @Name by finding all profiles whose full name appears after an @
       const mentions: string[] = [];
-      let match;
-      while ((match = mentionPattern.exec(noteContent)) !== null) {
-        mentions.push(match[1].trim());
+      for (const p of allProfiles) {
+        const fullName = `${p.first_name || ''} ${p.last_name || ''}`.trim();
+        if (fullName && noteContent.includes(`@${fullName}`)) {
+          mentions.push(fullName);
+        } else if (p.email && noteContent.includes(`@${p.email}`)) {
+          mentions.push(p.email);
+        }
       }
 
       if (mentions.length > 0 && customer) {
