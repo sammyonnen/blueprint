@@ -43,6 +43,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import type { Json } from "@/integrations/supabase/types";
+import { AdderRatesForm, EMPTY_RATES_FORM, ratesToJson, type AdderRatesFormData } from "@/components/subcontractors/AdderRatesForm";
 
 const OFFICES = ['KC', 'STL', 'Wichita'];
 const MARKETS = ['Kansas City', 'St. Louis', 'Wichita', 'Illinois', 'All Markets'];
@@ -97,6 +98,7 @@ export default function Subcontractors() {
     signeeEmail: '',
     office: ''
   });
+  const [inviteRates, setInviteRates] = useState<AdderRatesFormData>(JSON.parse(JSON.stringify(EMPTY_RATES_FORM)));
 
   // Add Partner dialog
   const [isAddPartnerOpen, setIsAddPartnerOpen] = useState(false);
@@ -173,6 +175,7 @@ export default function Subcontractors() {
 
     setInviteSubmitting(true);
     try {
+      const ratesJson = ratesToJson(inviteRates);
       const { data, error } = await supabase
         .from('subcontractors')
         .insert({
@@ -181,7 +184,8 @@ export default function Subcontractors() {
           email: inviteForm.signeeEmail || null,
           service_area: inviteForm.office || null,
           subcontractor_type: 'subcontractor',
-          is_active: true
+          is_active: true,
+          adder_rates: Object.keys(ratesJson).length > 0 ? ratesJson : {}
         })
         .select()
         .single();
@@ -195,6 +199,7 @@ export default function Subcontractors() {
       });
       
       setInviteForm({ companyName: '', signeeName: '', signeeEmail: '', office: '' });
+      setInviteRates(JSON.parse(JSON.stringify(EMPTY_RATES_FORM)));
       setIsAddDialogOpen(false);
     } catch (error) {
       console.error('Error adding subcontractor:', error);
@@ -460,7 +465,7 @@ export default function Subcontractors() {
                 Add Subcontractor
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-md">
+            <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>Add Subcontractor</DialogTitle>
                 <DialogDescription>
@@ -512,6 +517,10 @@ export default function Subcontractors() {
                       ))}
                     </SelectContent>
                   </Select>
+                </div>
+                <div className="border-t pt-4 mt-2">
+                  <Label className="text-sm font-semibold mb-2 block">Adder Rates (optional)</Label>
+                  <AdderRatesForm data={inviteRates} onChange={setInviteRates} />
                 </div>
                 <div className="flex justify-end gap-3 pt-4">
                   <Button type="button" variant="outline" onClick={() => setIsAddDialogOpen(false)}>
