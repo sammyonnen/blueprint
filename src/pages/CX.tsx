@@ -26,7 +26,8 @@ import {
   Clock,
   AlertCircle,
   Edit2,
-  History
+  History,
+  Plus
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -36,6 +37,20 @@ import { Link } from "react-router-dom";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { MobileCustomerSearch } from "@/components/cx/MobileCustomerSearch";
 
+// All CX call/task types
+const CX_CALL_TYPES: { key: string; label: string; statuses: string[] }[] = [
+  { key: "welcome", label: "Welcome Call", statuses: ["PENDING WELCOME CALL"] },
+  { key: "schedule-site-survey", label: "Schedule Site Survey", statuses: ["READY FOR SITE SURVEY"] },
+  { key: "design-approval", label: "Request Design Approval", statuses: ["PENDING CUSTOMER APPROVAL", "SUBMITTED TO DESIGN", "READY FOR DESIGN"] },
+  { key: "schedule-install", label: "Schedule Install", statuses: ["ASSIGN & SCHEDULE INSTALL"] },
+  { key: "mid-install", label: "Mid-Install Update", statuses: ["INSTALL IN PROGRESS"] },
+  { key: "post-install", label: "Post-Install Survey", statuses: ["READY FOR INSPECTION", "AHJ INSPECTION SCHEDULED"] },
+  { key: "inspection", label: "Inspection Notification", statuses: ["AHJ INSPECTION FAILED", "UTILITY INSPECTION FAILED", "AHJ RE-INSP. SCHEDULED", "UTILITY INSP. RE-REQUESTED"] },
+  { key: "pto", label: "PTO", statuses: ["PENDING PTO", "PENDING UTILITY SUBMISSION", "UTILITY INSP. REQUESTED"] },
+  { key: "callback", label: "Callbacks", statuses: [] },
+  { key: "other", label: "Other", statuses: [] },
+];
+
 // Next Call Needed options
 const NEXT_CALL_OPTIONS = [
   "Docs/Info Needed",
@@ -43,9 +58,11 @@ const NEXT_CALL_OPTIONS = [
   "Schedule Service",
   "Welcome Call",
   "Schedule Site Survey",
+  "Request Design Approval",
   "Schedule Install",
   "Mid-Install Update",
   "Post-Install Survey",
+  "Inspection Notification",
   "PTO Call"
 ];
 
@@ -102,6 +119,8 @@ interface Profile {
   last_name: string | null;
 }
 
+const ZAPIER_INCOMING_WEBHOOK = "https://hooks.zapier.com/hooks/catch/20977365/u0z6a56/";
+
 export default function CX() {
   const { user, profile } = useAuth();
   const isMobile = useIsMobile();
@@ -146,6 +165,16 @@ export default function CX() {
   const [serviceDescription, setServiceDescription] = useState("");
   const [serviceRequestedDate, setServiceRequestedDate] = useState(() => format(new Date(), 'yyyy-MM-dd'));
 
+  // Incoming call form fields
+  const [incomingNotes, setIncomingNotes] = useState("");
+
+  // Manual task/call creation dialog
+  const [createCallOpen, setCreateCallOpen] = useState(false);
+  const [manualCallType, setManualCallType] = useState("");
+  const [manualCustomerSearch, setManualCustomerSearch] = useState("");
+  const [manualSelectedCustomer, setManualSelectedCustomer] = useState<Customer | null>(null);
+  const [manualNotes, setManualNotes] = useState("");
+
   useEffect(() => {
     fetchData();
   }, []);
@@ -153,7 +182,6 @@ export default function CX() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      // Fetch all projects with customer data for CX (all customers with projects)
       const { data: projectsData, error: projectsError } = await supabase
         .from('projects')
         .select(`
@@ -172,7 +200,6 @@ export default function CX() {
 
       if (projectsError) throw projectsError;
       
-      // Extract unique customers from projects
       const projectsList = (projectsData || []) as any[];
       setProjects(projectsList.map(p => {
         const cust = Array.isArray(p.customer) ? p.customer[0] : p.customer;
@@ -186,7 +213,6 @@ export default function CX() {
         };
       }));
       
-      // Build unique customer list from projects
       const customerMap = new Map<string, Customer>();
       projectsList.forEach(p => {
         const cust = Array.isArray(p.customer) ? p.customer[0] : p.customer;
@@ -195,7 +221,6 @@ export default function CX() {
         }
       });
 
-      // Also fetch customers from monday_appointments (leads)
       const { data: leadCustomers, error: leadError } = await supabase
         .from('customers')
         .select('id, first_name, last_name, email, phone, address, city, state, is_lead, next_call_needed, next_call_notes, last_contacted_at, assigned_rep_id')
@@ -213,7 +238,6 @@ export default function CX() {
         (a.last_name || '').localeCompare(b.last_name || '')
       ));
 
-      // Fetch profiles for sales rep names
       const { data: profilesData, error: profilesError } = await supabase
         .from('profiles')
         .select('id, first_name, last_name');
@@ -221,7 +245,6 @@ export default function CX() {
       if (profilesError) throw profilesError;
       setProfiles(profilesData || []);
 
-      // Fetch callback tasks
       const { data: tasksData, error: tasksError } = await supabase
         .from('callback_tasks')
         .select('*')
@@ -230,7 +253,6 @@ export default function CX() {
       if (tasksError) throw tasksError;
       setCallbackTasks(tasksData || []);
 
-      // Fetch call logs
       const { data: logsData, error: logsError } = await supabase
         .from('call_logs')
         .select('*')
@@ -280,12 +302,6 @@ export default function CX() {
       (log.incoming_type || '').toLowerCase().includes(searchLower) ||
       (log.notes || '').toLowerCase().includes(searchLower)
     );
-  });
-
-  const overdueCustomers = customers.filter(c => {
-    if (!c.last_contacted_at) return true;
-    const daysSince = differenceInDays(new Date(), parseISO(c.last_contacted_at));
-    return daysSince >= overdueDays;
   });
 
   const openCallbackTasks = callbackTasks.filter(t => t.status === 'Open');
@@ -358,13 +374,11 @@ export default function CX() {
       
       if (callError) throw callError;
 
-      // Update last_contacted_at
       await supabase
         .from('customers')
         .update({ last_contacted_at: new Date().toISOString() })
         .eq('id', selectedCustomer.id);
 
-      // Create callback task if promised
       if (callbackPromised && callbackDueDate && callbackDueTime) {
         const dueAt = new Date(`${callbackDueDate}T${callbackDueTime}`);
         const { error: taskError } = await supabase
@@ -408,6 +422,7 @@ export default function CX() {
     if (!selectedCustomer) return;
 
     try {
+      const loggedAt = new Date().toISOString();
       const { data: callData, error: callError } = await supabase
         .from('call_logs')
         .insert({
@@ -415,17 +430,17 @@ export default function CX() {
           call_type: 'incoming',
           incoming_type: incomingCallType,
           called_by_id: user?.id,
-          called_at: new Date().toISOString()
+          called_at: loggedAt,
+          notes: incomingNotes || null
         })
         .select()
         .single();
       
       if (callError) throw callError;
 
-      // Update last_contacted_at
       await supabase
         .from('customers')
-        .update({ last_contacted_at: new Date().toISOString() })
+        .update({ last_contacted_at: loggedAt })
         .eq('id', selectedCustomer.id);
 
       if (callbackPromised && callbackDueDate && callbackDueTime) {
@@ -460,15 +475,42 @@ export default function CX() {
           status: 'Request Received',
           description: serviceDescription || 'Service request from incoming call',
           requested_date: serviceRequestedDate || new Date().toISOString().split('T')[0],
-          last_status_changed_at: new Date().toISOString(),
+          last_status_changed_at: loggedAt,
           created_by_user_id: user?.id,
         });
         toast.success("Service case auto-created");
       }
 
+      // Send to Zapier webhook
+      try {
+        await fetch(ZAPIER_INCOMING_WEBHOOK, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          mode: "no-cors",
+          body: JSON.stringify({
+            customer_full_name: `${selectedCustomer.first_name} ${selectedCustomer.last_name}`,
+            type_of_call: incomingCallType || 'unknown',
+            date_time_logged: loggedAt,
+            notes: incomingNotes || '',
+            call_category_details: incomingCallType === 'service' 
+              ? { service_description: serviceDescription, requested_date: serviceRequestedDate }
+              : {},
+            callback_required: callbackPromised ? 'Yes' : 'No',
+            callback_promised_by: callbackPromised && callbackDueDate && callbackDueTime 
+              ? `${callbackDueDate} ${callbackDueTime}` 
+              : '',
+            callback_notes: callbackNotes || '',
+            logged_by: agentName,
+          }),
+        });
+      } catch (zapError) {
+        console.error("Zapier webhook error:", zapError);
+      }
+
       toast.success("Incoming call logged successfully!");
       setSelectedCustomer(null);
       setIncomingCallType("");
+      setIncomingNotes("");
       setCallbackPromised(false);
       setCallbackDueDate("");
       setCallbackDueTime("");
@@ -482,57 +524,149 @@ export default function CX() {
     }
   };
 
+  const handleCreateManualCall = async () => {
+    if (!manualSelectedCustomer || !manualCallType) return;
+    try {
+      await supabase.from('customers').update({
+        next_call_needed: CX_CALL_TYPES.find(t => t.key === manualCallType)?.label || manualCallType,
+        next_call_notes: manualNotes || null,
+      }).eq('id', manualSelectedCustomer.id);
+
+      toast.success("Task created — customer flagged for call");
+      setCreateCallOpen(false);
+      setManualCallType("");
+      setManualSelectedCustomer(null);
+      setManualNotes("");
+      setManualCustomerSearch("");
+      fetchData();
+    } catch (error: any) {
+      toast.error('Error: ' + error.message);
+    }
+  };
+
   const agentName = profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : 'Agent';
+
+  // Build priority card data
+  const getCardProjects = (callType: typeof CX_CALL_TYPES[number]) => {
+    if (callType.key === 'callback') {
+      return openCallbackTasks.map(t => {
+        const c = getCustomerById(t.customer_id);
+        return c ? { customerId: c.id, name: `${c.first_name} ${c.last_name}`, address: c.address } : null;
+      }).filter(Boolean) as { customerId: string; name: string; address: string }[];
+    }
+    if (callType.key === 'other') {
+      // Customers with next_call_needed set to something not matching standard types
+      const standardLabels = CX_CALL_TYPES.filter(t => t.key !== 'other').map(t => t.label);
+      return customers
+        .filter(c => c.next_call_needed && !standardLabels.includes(c.next_call_needed))
+        .map(c => ({ customerId: c.id, name: `${c.first_name} ${c.last_name}`, address: c.address }));
+    }
+    // Match by install_status
+    return projects
+      .filter(p => p.install_status && callType.statuses.includes(p.install_status) && p.customer)
+      .map(p => ({
+        customerId: p.customer!.id,
+        name: `${p.customer!.first_name} ${p.customer!.last_name}`,
+        address: p.customer!.address,
+      }));
+  };
+
+  // Card color config per type
+  const cardColors: Record<string, { border: string; bg: string; text: string }> = {
+    welcome: { border: "border-valoa-gold/40", bg: "bg-valoa-gold/5", text: "text-valoa-gold" },
+    "schedule-site-survey": { border: "border-valoa-teal/40", bg: "bg-valoa-teal/5", text: "" },
+    "design-approval": { border: "border-valoa-orange/40", bg: "bg-valoa-orange/5", text: "text-valoa-orange" },
+    "schedule-install": { border: "border-valoa-teal/40", bg: "bg-valoa-teal/5", text: "text-valoa-teal" },
+    "mid-install": { border: "border-valoa-mint/40", bg: "bg-valoa-mint/5", text: "" },
+    "post-install": { border: "border-valoa-teal/40", bg: "bg-valoa-teal/5", text: "" },
+    inspection: { border: "border-destructive/40", bg: "bg-destructive/5", text: "text-destructive" },
+    pto: { border: "border-valoa-mint/40", bg: "bg-valoa-mint/5", text: "text-valoa-mint" },
+    callback: { border: "border-valoa-orange/40", bg: "bg-valoa-orange/5", text: "text-valoa-orange" },
+    other: { border: "", bg: "", text: "" },
+  };
+
+  const manualFilteredCustomers = customers.filter(c => {
+    if (!manualCustomerSearch) return false;
+    const s = manualCustomerSearch.toLowerCase();
+    return `${c.first_name} ${c.last_name}`.toLowerCase().includes(s) || c.address.toLowerCase().includes(s);
+  });
 
   return (
     <MainLayout>
-      <div className="p-4 md:p-8">
+      <div className="p-4 md:p-8 space-y-6">
         {/* Header */}
-        <div className="mb-6 md:mb-8">
-          <div className="flex items-center gap-3 mb-2">
-            <div className="w-10 h-10 rounded-lg bg-valoa-gold/20 flex items-center justify-center">
-              <Phone className="w-5 h-5 text-valoa-gold" />
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-3 mb-1">
+              <div className="w-10 h-10 rounded-lg bg-valoa-gold/20 flex items-center justify-center">
+                <Phone className="w-5 h-5 text-valoa-gold" />
+              </div>
+              <h1 className="text-2xl md:text-3xl font-bold text-foreground">CX</h1>
             </div>
-            <h1 className="text-2xl md:text-3xl font-bold text-foreground">CX</h1>
+            <p className="text-muted-foreground">
+              Customer experience management and call logging
+            </p>
           </div>
-          <p className="text-muted-foreground">
-            Customer experience management and call logging
-          </p>
+          <Button onClick={() => setCreateCallOpen(true)} className="gradient-valoa text-primary-foreground">
+            <Plus className="w-4 h-4 mr-2" />
+            Create Task / Call
+          </Button>
         </div>
 
+        {/* Priority Cards - Grid like Installs page */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+          {CX_CALL_TYPES.map(callType => {
+            const items = getCardProjects(callType);
+            const colors = cardColors[callType.key] || { border: "", bg: "", text: "" };
+            const hasItems = items.length > 0;
+            return (
+              <Card key={callType.key} className={hasItems ? `${colors.border} ${colors.bg}` : ""}>
+                <CardHeader className="pb-2 pt-3 px-4">
+                  <CardTitle className="text-sm font-semibold flex items-center justify-between">
+                    <span className={colors.text}>{callType.label}</span>
+                    <Badge variant={hasItems ? "destructive" : "secondary"} className="ml-1">{items.length}</Badge>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="px-4 pb-3">
+                  <div className="space-y-1 max-h-40 overflow-y-auto">
+                    {items.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">None</p>
+                    ) : (
+                      items.map((item, i) => (
+                        <Link
+                          key={`${item.customerId}-${i}`}
+                          to={`/customers/${item.customerId}`}
+                          className="block text-xs hover:text-primary transition-colors py-0.5 truncate"
+                        >
+                          {item.name}
+                          <span className="text-muted-foreground ml-1">{item.address}</span>
+                        </Link>
+                      ))
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+
+        {/* Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          {/* Mobile: Stacked card-style tabs, Desktop: Grid tabs */}
           {isMobile ? (
             <div className="grid grid-cols-2 gap-2">
-              <Button
-                variant={activeTab === "all-customers" ? "default" : "outline"}
-                onClick={() => setActiveTab("all-customers")}
-                className="flex items-center gap-2 h-auto py-3"
-              >
+              <Button variant={activeTab === "all-customers" ? "default" : "outline"} onClick={() => setActiveTab("all-customers")} className="flex items-center gap-2 h-auto py-3">
                 <Users className="w-4 h-4" />
                 <span className="text-xs">Customers</span>
               </Button>
-              <Button
-                variant={activeTab === "all-activity" ? "default" : "outline"}
-                onClick={() => setActiveTab("all-activity")}
-                className="flex items-center gap-2 h-auto py-3"
-              >
+              <Button variant={activeTab === "all-activity" ? "default" : "outline"} onClick={() => setActiveTab("all-activity")} className="flex items-center gap-2 h-auto py-3">
                 <History className="w-4 h-4" />
                 <span className="text-xs">Activity</span>
               </Button>
-              <Button
-                variant={activeTab === "outbound" ? "default" : "outline"}
-                onClick={() => setActiveTab("outbound")}
-                className="flex items-center gap-2 h-auto py-3"
-              >
+              <Button variant={activeTab === "outbound" ? "default" : "outline"} onClick={() => setActiveTab("outbound")} className="flex items-center gap-2 h-auto py-3">
                 <PhoneOutgoing className="w-4 h-4" />
                 <span className="text-xs">Outbound</span>
               </Button>
-              <Button
-                variant={activeTab === "incoming" ? "default" : "outline"}
-                onClick={() => setActiveTab("incoming")}
-                className="flex items-center gap-2 h-auto py-3"
-              >
+              <Button variant={activeTab === "incoming" ? "default" : "outline"} onClick={() => setActiveTab("incoming")} className="flex items-center gap-2 h-auto py-3">
                 <PhoneIncoming className="w-4 h-4" />
                 <span className="text-xs">Incoming</span>
               </Button>
@@ -560,164 +694,6 @@ export default function CX() {
 
           {/* ALL CUSTOMERS TAB */}
           <TabsContent value="all-customers">
-            {/* CX Tasks - Auto-generated from CX Status */}
-            {(() => {
-              const cxTasks = projects
-                .filter(p => p.install_status && p.install_status !== 'COMPLETE' && p.install_status !== 'Service' && p.customer)
-                .map(p => ({
-                  id: p.id,
-                  customerName: `${p.customer?.first_name} ${p.customer?.last_name}`,
-                  customerId: p.customer_id,
-                  status: p.install_status!,
-                  phone: p.customer?.phone || null,
-                }));
-              
-              return cxTasks.length > 0 ? (
-                <Card className="mb-6 border-valoa-gold/30 bg-valoa-gold/5">
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-lg">
-                      <ClipboardList className="w-5 h-5 text-valoa-gold" />
-                      CX Tasks
-                      <Badge variant="secondary">{cxTasks.length}</Badge>
-                    </CardTitle>
-                    <CardDescription>Action items based on CX Status — click to select customer</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-1 max-h-64 overflow-y-auto">
-                      {cxTasks.map(task => (
-                        <div
-                          key={task.id}
-                          className="flex items-center justify-between p-2 rounded-lg hover:bg-muted/60 transition-colors cursor-pointer border bg-background/60"
-                          onClick={() => {
-                            const cust = customers.find(c => c.id === task.customerId);
-                            if (cust) handleSelectCustomer(cust);
-                          }}
-                        >
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium truncate">{task.customerName}</p>
-                            <p className="text-xs text-muted-foreground">Action: {task.status}</p>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            {task.phone && (
-                              <a href={`tel:${task.phone}`} className="text-xs text-valoa-teal hover:underline" onClick={e => e.stopPropagation()}>
-                                {task.phone}
-                              </a>
-                            )}
-                            <Badge variant="outline" className="text-xs">{task.status}</Badge>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </CardContent>
-                </Card>
-              ) : null;
-            })()}
-
-            {/* Dashboard Cards */}
-            <div className="grid md:grid-cols-2 gap-6 mb-6">
-              {/* Overdue Contacts */}
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2 text-lg">
-                    <Clock className="w-5 h-5 text-valoa-orange" />
-                    Overdue Contacts
-                  </CardTitle>
-                  <CardDescription className="flex items-center gap-2">
-                    <span>Customers not contacted in</span>
-                    <Input
-                      type="number"
-                      value={overdueDays}
-                      onChange={(e) => setOverdueDays(parseInt(e.target.value) || 14)}
-                      className="w-16 h-8"
-                      min={1}
-                    />
-                    <span>days</span>
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-2 max-h-48 overflow-y-auto">
-                    {overdueCustomers.slice(0, 5).map(customer => {
-                      const daysSince = customer.last_contacted_at 
-                        ? differenceInDays(new Date(), parseISO(customer.last_contacted_at))
-                        : '∞';
-                      return (
-                        <div key={customer.id} className="flex items-center justify-between p-2 rounded-lg bg-muted/50">
-                          <div>
-                            <p className="font-medium text-sm">{customer.first_name} {customer.last_name}</p>
-                            <p className="text-xs text-muted-foreground">{daysSince} days since contact</p>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <a href={`tel:${customer.phone}`} className="text-valoa-teal hover:underline text-sm">
-                              {customer.phone || '—'}
-                            </a>
-                            <Button size="sm" variant="outline" onClick={() => handleSelectCustomer(customer)}>
-                              Select
-                            </Button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                    {overdueCustomers.length === 0 && (
-                      <p className="text-muted-foreground text-sm">No overdue contacts</p>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* Callbacks Needed */}
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2 text-lg">
-                    <AlertCircle className="w-5 h-5 text-valoa-teal" />
-                    Callbacks Needed
-                  </CardTitle>
-                  <CardDescription>Upcoming and past-due callbacks</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-2 max-h-48 overflow-y-auto">
-                    {openCallbackTasks.slice(0, 5).map(task => {
-                      const customer = getCustomerById(task.customer_id);
-                      const isPastDue = new Date(task.due_at) < new Date();
-                      const assignedAgent = profiles.find(p => p.id === task.assigned_to);
-                      return (
-                        <div key={task.id} className={`flex items-center justify-between p-2 rounded-lg ${isPastDue ? 'bg-destructive/10' : 'bg-muted/50'}`}>
-                          <div>
-                            <p className="font-medium text-sm">
-                              {customer ? `${customer.first_name} ${customer.last_name}` : 'Unknown'}
-                            </p>
-                            <p className={`text-xs ${isPastDue ? 'text-destructive' : 'text-muted-foreground'}`}>
-                              Due: {format(new Date(task.due_at), 'MMM d, h:mm a')}
-                              {assignedAgent && ` • ${assignedAgent.first_name}`}
-                            </p>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <Button 
-                              size="sm" 
-                              variant="outline" 
-                              onClick={() => customer && handleSelectCustomer(customer)}
-                            >
-                              Select
-                            </Button>
-                            <Button 
-                              size="sm" 
-                              variant="secondary"
-                              onClick={() => handleMarkCallbackComplete(task.id)}
-                            >
-                              <CheckCircle2 className="w-3 h-3" />
-                            </Button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                    {openCallbackTasks.length === 0 && (
-                      <p className="text-muted-foreground text-sm">No pending callbacks</p>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-
-            {/* All Customers - Mobile shows search bar, Desktop shows table */}
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-lg">
@@ -871,53 +847,38 @@ export default function CX() {
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead>Date/Time</TableHead>
                           <TableHead>Customer</TableHead>
-                          <TableHead>Direction</TableHead>
                           <TableHead>Type</TableHead>
+                          <TableHead>Category</TableHead>
                           <TableHead>Agent</TableHead>
+                          <TableHead>Date/Time</TableHead>
                           <TableHead>Notes</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {filteredCallLogs.map((log) => {
+                        {filteredCallLogs.slice(0, 100).map(log => {
                           const customer = getCustomerById(log.customer_id);
                           const agent = profiles.find(p => p.id === log.called_by_id);
                           return (
                             <TableRow key={log.id}>
-                              <TableCell className="whitespace-nowrap">
-                                {log.called_at 
-                                  ? format(parseISO(log.called_at), 'MMM d, yyyy h:mm a')
-                                  : '—'}
-                              </TableCell>
-                              <TableCell className="font-medium">
+                              <TableCell>
                                 {customer ? (
-                                  <Link 
-                                    to={`/customers/${customer.id}`}
-                                    className="text-valoa-teal hover:underline"
-                                  >
+                                  <Link to={`/customers/${customer.id}`} className="text-valoa-teal hover:underline">
                                     {customer.first_name} {customer.last_name}
                                   </Link>
                                 ) : '—'}
                               </TableCell>
                               <TableCell>
                                 <Badge variant={log.call_type === 'incoming' ? 'secondary' : 'outline'}>
-                                  {log.call_type === 'incoming' ? (
-                                    <><PhoneIncoming className="w-3 h-3 mr-1" /> Incoming</>
-                                  ) : (
-                                    <><PhoneOutgoing className="w-3 h-3 mr-1" /> Outbound</>
-                                  )}
+                                  {log.call_type === 'incoming' ? 'Incoming' : 'Outbound'}
                                 </Badge>
                               </TableCell>
+                              <TableCell>{log.script_type || log.incoming_type || '—'}</TableCell>
+                              <TableCell>{agent ? `${agent.first_name || ''} ${agent.last_name || ''}`.trim() : '—'}</TableCell>
                               <TableCell>
-                                {log.script_type || log.incoming_type || '—'}
+                                {log.called_at ? format(parseISO(log.called_at), 'MMM d, yyyy h:mm a') : '—'}
                               </TableCell>
-                              <TableCell>
-                                {agent ? `${agent.first_name || ''} ${agent.last_name || ''}`.trim() : '—'}
-                              </TableCell>
-                              <TableCell className="max-w-xs truncate">
-                                {log.notes || '—'}
-                              </TableCell>
+                              <TableCell className="max-w-xs truncate">{log.notes || '—'}</TableCell>
                             </TableRow>
                           );
                         })}
@@ -939,19 +900,18 @@ export default function CX() {
               <Card className="lg:col-span-1">
                 <CardHeader>
                   <CardTitle className="text-lg flex items-center gap-2">
-                    <Search className="w-4 h-4" />
-                    Customer Lookup
+                    <User className="w-4 h-4" />
+                    Select Customer
                   </CardTitle>
-                  <CardDescription>Search for the customer you're calling</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <Input
-                    placeholder="Search by name or address..."
+                    placeholder="Search customers..."
                     value={customerSearch}
                     onChange={(e) => setCustomerSearch(e.target.value)}
                   />
-                  <div className="space-y-2 max-h-64 overflow-y-auto">
-                    {filteredCustomers.slice(0, 10).map((customer) => (
+                  <div className="space-y-2 max-h-48 overflow-y-auto">
+                    {filteredCustomers.slice(0, 8).map((customer) => (
                       <div
                         key={customer.id}
                         onClick={() => setSelectedCustomer(customer)}
@@ -963,66 +923,51 @@ export default function CX() {
                       >
                         <p className="font-medium text-foreground">{customer.first_name} {customer.last_name}</p>
                         <p className="text-sm text-muted-foreground">{customer.address}</p>
-                        <p className="text-sm text-valoa-mint">{customer.phone}</p>
+                        {customer.next_call_needed && (
+                          <Badge variant="secondary" className="mt-1">{customer.next_call_needed}</Badge>
+                        )}
                       </div>
                     ))}
                   </div>
+                  {selectedCustomer && (
+                    <div className="p-3 rounded-lg bg-valoa-gold/10 border border-valoa-gold/30">
+                      <p className="text-sm font-semibold">Selected: {selectedCustomer.first_name} {selectedCustomer.last_name}</p>
+                      <p className="text-xs text-muted-foreground">{selectedCustomer.phone || 'No phone'}</p>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
 
-              {/* Call Form */}
+              {/* Call Script */}
               <Card className="lg:col-span-2">
                 <CardHeader>
                   <CardTitle className="text-lg flex items-center gap-2">
-                    <ClipboardList className="w-4 h-4" />
-                    Call Details
+                    <PhoneOutgoing className="w-4 h-4" />
+                    Outbound Call
                   </CardTitle>
-                  <CardDescription>
-                    {selectedCustomer 
-                      ? `Logging call for: ${selectedCustomer.first_name} ${selectedCustomer.last_name}` 
-                      : "Select a customer to begin"}
-                  </CardDescription>
+                  <CardDescription>Select a call type to view the guided script</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <form onSubmit={handleSubmitOutbound} className="space-y-6">
-                    {/* Call Type Selection */}
                     <div className="space-y-3">
                       <Label>Call Type</Label>
                       <RadioGroup value={outboundCallType} onValueChange={setOutboundCallType}>
-                        <div className="flex items-center space-x-2">
-                          <RadioGroupItem value="welcome" id="welcome" />
-                          <Label htmlFor="welcome" className="cursor-pointer">
-                            Welcome Call
-                          </Label>
-                        </div>
-                        <div className="flex items-center space-x-2">
-                          <RadioGroupItem value="design-approval" id="design-approval" />
-                          <Label htmlFor="design-approval" className="cursor-pointer">
-                            Design Approval
-                          </Label>
-                        </div>
-                        <div className="flex items-center space-x-2">
-                          <RadioGroupItem value="post-install" id="post-install" />
-                          <Label htmlFor="post-install" className="cursor-pointer">
-                            Post-Install Survey
-                          </Label>
-                        </div>
-                        <div className="flex items-center space-x-2">
-                          <RadioGroupItem value="pto" id="pto" />
-                          <Label htmlFor="pto" className="cursor-pointer">
-                            PTO (Permission to Operate)
-                          </Label>
-                        </div>
+                        {CX_CALL_TYPES.filter(t => t.key !== 'callback').map(t => (
+                          <div key={t.key} className="flex items-center space-x-2">
+                            <RadioGroupItem value={t.key} id={`out-${t.key}`} />
+                            <Label htmlFor={`out-${t.key}`} className="cursor-pointer">{t.label}</Label>
+                          </div>
+                        ))}
                       </RadioGroup>
                     </div>
-                    {/* Show message if no customer selected but call type is selected */}
+
                     {outboundCallType && !selectedCustomer && (
                       <div className="p-4 rounded-lg bg-valoa-orange/10 border border-valoa-orange/30 text-center">
                         <p className="text-valoa-orange font-medium">Please select a customer to view the call script</p>
                       </div>
                     )}
 
-                    {/* WELCOME CALL SCRIPT */}
+                    {/* SCRIPTS */}
                     {outboundCallType === "welcome" && selectedCustomer && (
                       <WelcomeCallScript 
                         customer={selectedCustomer} 
@@ -1031,84 +976,63 @@ export default function CX() {
                         salesRepName={getRepName(selectedCustomer.assigned_rep_id)}
                       />
                     )}
-
-                    {/* DESIGN APPROVAL CALL SCRIPT */}
-                    {outboundCallType === "design-approval" && selectedCustomer && (
-                      <DesignApprovalScript 
-                        customer={selectedCustomer}
-                        agentName={agentName}
-                      />
+                    {outboundCallType === "schedule-site-survey" && selectedCustomer && (
+                      <PlaceholderScript title="Schedule Site Survey" color="teal" agentName={agentName} customer={selectedCustomer} />
                     )}
-
-                    {/* POST-INSTALL SURVEY SCRIPT */}
+                    {outboundCallType === "design-approval" && selectedCustomer && (
+                      <DesignApprovalScript customer={selectedCustomer} agentName={agentName} />
+                    )}
+                    {outboundCallType === "schedule-install" && selectedCustomer && (
+                      <PlaceholderScript title="Schedule Install" color="teal" agentName={agentName} customer={selectedCustomer} />
+                    )}
+                    {outboundCallType === "mid-install" && selectedCustomer && (
+                      <PlaceholderScript title="Mid-Install Update" color="mint" agentName={agentName} customer={selectedCustomer} />
+                    )}
                     {outboundCallType === "post-install" && selectedCustomer && (
                       <PostInstallSurveyScript agentName={agentName} />
                     )}
-
-                    {/* PTO CALL SCRIPT */}
+                    {outboundCallType === "inspection" && selectedCustomer && (
+                      <PlaceholderScript title="Inspection Notification" color="orange" agentName={agentName} customer={selectedCustomer} />
+                    )}
                     {outboundCallType === "pto" && selectedCustomer && (
-                      <PTOCallScript 
-                        customer={selectedCustomer} 
-                        agentName={agentName} 
-                      />
+                      <PTOCallScript customer={selectedCustomer} agentName={agentName} />
+                    )}
+                    {outboundCallType === "other" && selectedCustomer && (
+                      <PlaceholderScript title="Other Call" color="teal" agentName={agentName} customer={selectedCustomer} />
                     )}
 
-                    {/* Callback Section for Outbound Calls */}
+                    {/* Callback Section */}
                     {outboundCallType && selectedCustomer && (
                       <div className="space-y-4 p-4 rounded-lg bg-muted/50 border">
                         <h3 className="font-semibold">Callback</h3>
                         <div className="flex items-center space-x-2">
-                          <Switch 
-                            id="outbound-callback-promised"
-                            checked={callbackPromised}
-                            onCheckedChange={setCallbackPromised}
-                          />
+                          <Switch id="outbound-callback-promised" checked={callbackPromised} onCheckedChange={setCallbackPromised} />
                           <Label htmlFor="outbound-callback-promised">Callback promised?</Label>
                         </div>
-                        
                         {callbackPromised && (
                           <div className="space-y-4 mt-4">
                             <div className="grid grid-cols-2 gap-4">
                               <div className="space-y-2">
                                 <Label>Callback Due Date</Label>
-                                <Input 
-                                  type="date" 
-                                  value={callbackDueDate}
-                                  onChange={(e) => setCallbackDueDate(e.target.value)}
-                                  required
-                                />
+                                <Input type="date" value={callbackDueDate} onChange={(e) => setCallbackDueDate(e.target.value)} required />
                               </div>
                               <div className="space-y-2">
                                 <Label>Callback Due Time</Label>
-                                <Input 
-                                  type="time" 
-                                  value={callbackDueTime}
-                                  onChange={(e) => setCallbackDueTime(e.target.value)}
-                                  required
-                                />
+                                <Input type="time" value={callbackDueTime} onChange={(e) => setCallbackDueTime(e.target.value)} required />
                               </div>
                             </div>
                             <div className="space-y-2">
                               <Label>Callback Reason/Notes (optional)</Label>
-                              <Textarea 
-                                placeholder="Why is the callback needed..."
-                                value={callbackNotes}
-                                onChange={(e) => setCallbackNotes(e.target.value)}
-                              />
+                              <Textarea placeholder="Why is the callback needed..." value={callbackNotes} onChange={(e) => setCallbackNotes(e.target.value)} />
                             </div>
                           </div>
                         )}
                       </div>
                     )}
 
-                    {/* Clear Next Call option */}
                     {outboundCallType && selectedCustomer?.next_call_needed && (
                       <div className="flex items-center space-x-2 p-3 rounded-lg bg-muted/50">
-                        <Checkbox 
-                          id="clear-next-call" 
-                          checked={clearNextCallOnSave}
-                          onCheckedChange={(checked) => setClearNextCallOnSave(checked === true)}
-                        />
+                        <Checkbox id="clear-next-call" checked={clearNextCallOnSave} onCheckedChange={(checked) => setClearNextCallOnSave(checked === true)} />
                         <Label htmlFor="clear-next-call" className="cursor-pointer">
                           Mark "{selectedCustomer.next_call_needed}" as completed/clear
                         </Label>
@@ -1163,7 +1087,6 @@ export default function CX() {
                       </div>
                     ))}
                   </div>
-                  
                   <div className="border-t border-border pt-4">
                     <p className="text-sm text-muted-foreground mb-3">Or enter new caller:</p>
                     <div className="space-y-3">
@@ -1185,7 +1108,6 @@ export default function CX() {
                 </CardHeader>
                 <CardContent>
                   <form onSubmit={handleSubmitIncoming} className="space-y-6">
-                    {/* Call Category */}
                     <div className="space-y-3">
                       <Label>Call Category</Label>
                       <RadioGroup value={incomingCallType} onValueChange={setIncomingCallType}>
@@ -1205,6 +1127,14 @@ export default function CX() {
                           <RadioGroupItem value="marketing" id="marketing" />
                           <Label htmlFor="marketing" className="cursor-pointer">Marketing</Label>
                         </div>
+                        <div className="flex items-center space-x-2">
+                          <RadioGroupItem value="general" id="general" />
+                          <Label htmlFor="general" className="cursor-pointer">General Question</Label>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <RadioGroupItem value="other" id="in-other" />
+                          <Label htmlFor="in-other" className="cursor-pointer">Other</Label>
+                        </div>
                       </RadioGroup>
                     </div>
 
@@ -1216,9 +1146,7 @@ export default function CX() {
                           <div className="space-y-2">
                             <Label>Complaint Category</Label>
                             <Select>
-                              <SelectTrigger>
-                                <SelectValue placeholder="Select category" />
-                              </SelectTrigger>
+                              <SelectTrigger><SelectValue placeholder="Select category" /></SelectTrigger>
                               <SelectContent>
                                 <SelectItem value="installation">Installation Issue</SelectItem>
                                 <SelectItem value="billing">Billing/Payment</SelectItem>
@@ -1232,9 +1160,7 @@ export default function CX() {
                           <div className="space-y-2">
                             <Label>Urgency Level</Label>
                             <Select>
-                              <SelectTrigger>
-                                <SelectValue placeholder="Select urgency" />
-                              </SelectTrigger>
+                              <SelectTrigger><SelectValue placeholder="Select urgency" /></SelectTrigger>
                               <SelectContent>
                                 <SelectItem value="low">Low - Can wait</SelectItem>
                                 <SelectItem value="medium">Medium - Needs attention</SelectItem>
@@ -1244,12 +1170,8 @@ export default function CX() {
                             </Select>
                           </div>
                           <div className="space-y-2">
-                            <Label htmlFor="complaint-description">Complaint Description</Label>
-                            <Textarea 
-                              id="complaint-description"
-                              placeholder="Describe the complaint in detail..."
-                              rows={4}
-                            />
+                            <Label>Complaint Description</Label>
+                            <Textarea placeholder="Describe the complaint in detail..." rows={4} value={incomingNotes} onChange={e => setIncomingNotes(e.target.value)} />
                           </div>
                         </div>
                       </div>
@@ -1263,9 +1185,7 @@ export default function CX() {
                           <div className="space-y-2">
                             <Label>Service Type</Label>
                             <Select>
-                              <SelectTrigger>
-                                <SelectValue placeholder="Select service type" />
-                              </SelectTrigger>
+                              <SelectTrigger><SelectValue placeholder="Select service type" /></SelectTrigger>
                               <SelectContent>
                                 <SelectItem value="maintenance">Maintenance</SelectItem>
                                 <SelectItem value="repair">Repair</SelectItem>
@@ -1276,165 +1196,62 @@ export default function CX() {
                             </Select>
                           </div>
                           <div className="space-y-2">
-                            <Label htmlFor="service-requested-date">Requested Date</Label>
-                            <Input 
-                              id="service-requested-date"
-                              type="date"
-                              value={serviceRequestedDate}
-                              onChange={(e) => setServiceRequestedDate(e.target.value)}
-                            />
+                            <Label>Requested Date</Label>
+                            <Input type="date" value={serviceRequestedDate} onChange={(e) => setServiceRequestedDate(e.target.value)} />
                           </div>
                           <div className="space-y-2">
-                            <Label htmlFor="service-description">Service Description</Label>
-                            <Textarea 
-                              id="service-description"
-                              placeholder="Describe the service request..."
-                              rows={4}
-                              value={serviceDescription}
-                              onChange={(e) => setServiceDescription(e.target.value)}
-                            />
+                            <Label>Service Description</Label>
+                            <Textarea placeholder="Describe the service request..." rows={4} value={serviceDescription} onChange={(e) => setServiceDescription(e.target.value)} />
                           </div>
-                          <p className="text-xs text-muted-foreground">
-                            A Service Case will be auto-created when this call is saved.
-                          </p>
+                          <p className="text-xs text-muted-foreground">A Service Case will be auto-created when this call is saved.</p>
                         </div>
                       </div>
                     )}
 
-                    {/* Sales Inquiry Form */}
-                    {incomingCallType === "sales" && (
-                      <div className="space-y-4 p-4 rounded-lg bg-valoa-gold/10 border border-valoa-gold/30">
-                        <h3 className="font-semibold text-valoa-gold">Sales Inquiry Details</h3>
-                        <div className="space-y-4">
-                          <div className="space-y-2">
-                            <Label>Inquiry Type</Label>
-                            <Select>
-                              <SelectTrigger>
-                                <SelectValue placeholder="Select inquiry type" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="new-system">New System Quote</SelectItem>
-                                <SelectItem value="upgrade">System Upgrade</SelectItem>
-                                <SelectItem value="referral">Referral</SelectItem>
-                                <SelectItem value="pricing">Pricing Question</SelectItem>
-                                <SelectItem value="other">Other</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div className="space-y-2">
-                            <Label htmlFor="sales-notes">Notes</Label>
-                            <Textarea 
-                              id="sales-notes"
-                              placeholder="Capture details of the inquiry..."
-                              rows={4}
-                            />
-                          </div>
+                    {/* General notes for other types */}
+                    {incomingCallType && !["complaint", "service"].includes(incomingCallType) && (
+                      <div className="space-y-4 p-4 rounded-lg bg-muted/50 border">
+                        <h3 className="font-semibold capitalize">{incomingCallType} Details</h3>
+                        <div className="space-y-2">
+                          <Label>Notes</Label>
+                          <Textarea placeholder="Capture details of the call..." rows={4} value={incomingNotes} onChange={e => setIncomingNotes(e.target.value)} />
                         </div>
                       </div>
                     )}
 
-                    {/* Marketing Form */}
-                    {incomingCallType === "marketing" && (
-                      <div className="space-y-4 p-4 rounded-lg bg-valoa-mint/10 border border-valoa-mint/30">
-                        <h3 className="font-semibold text-valoa-mint">Marketing Inquiry Details</h3>
-                        <div className="space-y-4">
-                          <div className="space-y-2">
-                            <Label>Marketing Type</Label>
-                            <Select>
-                              <SelectTrigger>
-                                <SelectValue placeholder="Select marketing type" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="sponsorship">Sponsorship Request</SelectItem>
-                                <SelectItem value="media">Media/Press Inquiry</SelectItem>
-                                <SelectItem value="partnership">Partnership Opportunity</SelectItem>
-                                <SelectItem value="advertising">Advertising/Ad Sales</SelectItem>
-                                <SelectItem value="event">Event/Conference</SelectItem>
-                                <SelectItem value="other">Other</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div className="space-y-2">
-                            <Label>Caller Organization</Label>
-                            <Input placeholder="Company/Publication name..." />
-                          </div>
-                          <div className="space-y-2">
-                            <Label>Contact Email</Label>
-                            <Input type="email" placeholder="email@organization.com" />
-                          </div>
-                          <div className="space-y-2">
-                            <Label htmlFor="marketing-notes">Details/Notes</Label>
-                            <Textarea 
-                              id="marketing-notes"
-                              placeholder="What are they proposing? Sponsorship details, article topic, partnership idea..."
-                              rows={4}
-                            />
-                          </div>
-                          <div className="p-3 rounded bg-background/50 text-sm text-muted-foreground">
-                            <p className="font-medium mb-2">Standard Response:</p>
-                            <p className="italic">"Thank you for reaching out. I'll take down your information and have our marketing team review your inquiry. Someone will get back to you within 2-3 business days if there's interest."</p>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Callback Section - shown for all incoming call types */}
-                    {incomingCallType && (
+                    {/* Callback Section */}
+                    {incomingCallType && selectedCustomer && (
                       <div className="space-y-4 p-4 rounded-lg bg-muted/50 border">
                         <h3 className="font-semibold">Callback</h3>
                         <div className="flex items-center space-x-2">
-                          <Switch 
-                            id="callback-promised"
-                            checked={callbackPromised}
-                            onCheckedChange={setCallbackPromised}
-                          />
-                          <Label htmlFor="callback-promised">Callback promised?</Label>
+                          <Switch id="incoming-callback-promised" checked={callbackPromised} onCheckedChange={setCallbackPromised} />
+                          <Label htmlFor="incoming-callback-promised">Callback required?</Label>
                         </div>
-                        
                         {callbackPromised && (
                           <div className="space-y-4 mt-4">
                             <div className="grid grid-cols-2 gap-4">
                               <div className="space-y-2">
-                                <Label>Callback Due Date</Label>
-                                <Input 
-                                  type="date" 
-                                  value={callbackDueDate}
-                                  onChange={(e) => setCallbackDueDate(e.target.value)}
-                                  required
-                                />
+                                <Label>Callback Promised By (Date)</Label>
+                                <Input type="date" value={callbackDueDate} onChange={(e) => setCallbackDueDate(e.target.value)} required />
                               </div>
                               <div className="space-y-2">
-                                <Label>Callback Due Time</Label>
-                                <Input 
-                                  type="time" 
-                                  value={callbackDueTime}
-                                  onChange={(e) => setCallbackDueTime(e.target.value)}
-                                  required
-                                />
+                                <Label>Callback Promised By (Time)</Label>
+                                <Input type="time" value={callbackDueTime} onChange={(e) => setCallbackDueTime(e.target.value)} required />
                               </div>
                             </div>
                             <div className="space-y-2">
-                              <Label>Callback Reason/Notes (optional)</Label>
-                              <Textarea 
-                                placeholder="Why is the callback needed..."
-                                value={callbackNotes}
-                                onChange={(e) => setCallbackNotes(e.target.value)}
-                              />
+                              <Label>Callback Notes (optional)</Label>
+                              <Textarea placeholder="Why is the callback needed..." value={callbackNotes} onChange={(e) => setCallbackNotes(e.target.value)} />
                             </div>
                           </div>
                         )}
                       </div>
                     )}
 
-                    {/* Clear Next Call option */}
                     {incomingCallType && selectedCustomer?.next_call_needed && (
                       <div className="flex items-center space-x-2 p-3 rounded-lg bg-muted/50">
-                        <Checkbox 
-                          id="clear-next-call-incoming" 
-                          checked={clearNextCallOnSave}
-                          onCheckedChange={(checked) => setClearNextCallOnSave(checked === true)}
-                        />
-                        <Label htmlFor="clear-next-call-incoming" className="cursor-pointer">
+                        <Checkbox id="clear-next-call-in" checked={clearNextCallOnSave} onCheckedChange={(checked) => setClearNextCallOnSave(checked === true)} />
+                        <Label htmlFor="clear-next-call-in" className="cursor-pointer">
                           Mark "{selectedCustomer.next_call_needed}" as completed/clear
                         </Label>
                       </div>
@@ -1454,52 +1271,147 @@ export default function CX() {
             </div>
           </TabsContent>
         </Tabs>
-      </div>
 
-      {/* Edit Next Call Dialog */}
-      <Dialog open={editNextCallOpen} onOpenChange={setEditNextCallOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Edit Next Call Needed</DialogTitle>
-            <DialogDescription>
-              {editingCustomer && `${editingCustomer.first_name} ${editingCustomer.last_name}`}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>Next Call Needed</Label>
-              <Select value={nextCallValue} onValueChange={setNextCallValue}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select next call type" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="">None</SelectItem>
-                  {NEXT_CALL_OPTIONS.map(option => (
-                    <SelectItem key={option} value={option}>{option}</SelectItem>
+        {/* Edit Next Call Dialog */}
+        <Dialog open={editNextCallOpen} onOpenChange={setEditNextCallOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Edit Next Call Needed</DialogTitle>
+              <DialogDescription>
+                Update next call type for {editingCustomer?.first_name} {editingCustomer?.last_name}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label>Next Call Type</Label>
+                <Select value={nextCallValue} onValueChange={setNextCallValue}>
+                  <SelectTrigger><SelectValue placeholder="Select call type" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="">None</SelectItem>
+                    {NEXT_CALL_OPTIONS.map(opt => (
+                      <SelectItem key={opt} value={opt}>{opt}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Notes</Label>
+                <Textarea value={nextCallNotesValue} onChange={e => setNextCallNotesValue(e.target.value)} placeholder="Optional notes..." />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setEditNextCallOpen(false)}>Cancel</Button>
+              <Button onClick={handleSaveNextCall}>Save</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Create Task/Call Dialog */}
+        <Dialog open={createCallOpen} onOpenChange={setCreateCallOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Create Task / Call</DialogTitle>
+              <DialogDescription>Manually flag a customer for a specific call type</DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label>Call Type</Label>
+                <Select value={manualCallType} onValueChange={setManualCallType}>
+                  <SelectTrigger><SelectValue placeholder="Select call type" /></SelectTrigger>
+                  <SelectContent>
+                    {CX_CALL_TYPES.map(t => (
+                      <SelectItem key={t.key} value={t.key}>{t.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Customer</Label>
+                <Input placeholder="Search customers..." value={manualCustomerSearch} onChange={e => setManualCustomerSearch(e.target.value)} />
+                <div className="space-y-1 max-h-32 overflow-y-auto">
+                  {manualFilteredCustomers.slice(0, 5).map(c => (
+                    <div
+                      key={c.id}
+                      onClick={() => { setManualSelectedCustomer(c); setManualCustomerSearch(`${c.first_name} ${c.last_name}`); }}
+                      className={`p-2 rounded-lg border text-sm cursor-pointer transition-all ${
+                        manualSelectedCustomer?.id === c.id ? "border-valoa-gold bg-valoa-gold/10" : "hover:border-valoa-gold/50"
+                      }`}
+                    >
+                      {c.first_name} {c.last_name} — <span className="text-muted-foreground">{c.address}</span>
+                    </div>
                   ))}
-                </SelectContent>
-              </Select>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label>Notes (optional)</Label>
+                <Textarea value={manualNotes} onChange={e => setManualNotes(e.target.value)} placeholder="Additional context..." />
+              </div>
             </div>
-            <div className="space-y-2">
-              <Label>Notes</Label>
-              <Textarea 
-                placeholder="Additional context for the next call..."
-                value={nextCallNotesValue}
-                onChange={(e) => setNextCallNotesValue(e.target.value)}
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setEditNextCallOpen(false)}>Cancel</Button>
-            <Button onClick={handleSaveNextCall}>Save</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setCreateCallOpen(false)}>Cancel</Button>
+              <Button onClick={handleCreateManualCall} disabled={!manualSelectedCustomer || !manualCallType}>Create</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
     </MainLayout>
   );
 }
 
-// Welcome Call Script Component - Updated per PDF
+// =================== PLACEHOLDER SCRIPT COMPONENT ===================
+function PlaceholderScript({ title, color, agentName, customer }: { 
+  title: string; 
+  color: string; 
+  agentName: string; 
+  customer: Customer 
+}) {
+  const colorClasses: Record<string, string> = {
+    teal: "bg-valoa-teal/10 border-valoa-teal/30 text-valoa-teal",
+    mint: "bg-valoa-mint/10 border-valoa-mint/30 text-valoa-mint",
+    orange: "bg-valoa-orange/10 border-valoa-orange/30 text-valoa-orange",
+    gold: "bg-valoa-gold/10 border-valoa-gold/30 text-valoa-gold",
+  };
+  const cls = colorClasses[color] || colorClasses.teal;
+
+  return (
+    <div className={`space-y-6 p-4 rounded-lg border max-h-[60vh] overflow-y-auto ${cls.split(' ').slice(0, 2).join(' ')}`}>
+      <h3 className={`font-semibold text-lg ${cls.split(' ').slice(2).join(' ')}`}>{title} Script</h3>
+      
+      <div className="space-y-3">
+        <h4 className="font-medium text-foreground">Introduction</h4>
+        <div className="p-3 rounded bg-background/50 italic text-sm">
+          <p>Hello, this is <strong>{agentName}</strong> calling from Valoa Solar.</p>
+          <p className="mt-2">Am I speaking with <strong>{customer.first_name} {customer.last_name}</strong>?</p>
+          <p className="mt-2">[Placeholder: Customize this script for {title} calls]</p>
+        </div>
+      </div>
+
+      <div className="space-y-3">
+        <h4 className="font-medium text-foreground">Call Details</h4>
+        <div className="space-y-2">
+          <Label>Notes</Label>
+          <Textarea placeholder={`Capture details of the ${title.toLowerCase()} call...`} rows={4} />
+        </div>
+      </div>
+
+      <div className="space-y-3">
+        <h4 className="font-medium text-foreground">Closing</h4>
+        <div className="p-3 rounded bg-background/50 italic text-sm">
+          <p>Thank you for your time today. If you have any questions, you can reach us at <strong>816-857-2637</strong> or <strong>support@valoasolar.com</strong>.</p>
+          <p className="mt-2">Have a great day!</p>
+        </div>
+        <div className="space-y-2">
+          <Label>Additional notes</Label>
+          <Textarea placeholder="Any additional notes from the call..." />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// =================== EXISTING SCRIPT COMPONENTS ===================
+
+// Welcome Call Script Component
 function WelcomeCallScript({ customer, agentName, project, salesRepName }: { 
   customer: Customer; 
   agentName: string;
@@ -1510,7 +1422,6 @@ function WelcomeCallScript({ customer, agentName, project, salesRepName }: {
     <div className="space-y-6 p-4 rounded-lg bg-valoa-gold/10 border border-valoa-gold/30 max-h-[60vh] overflow-y-auto">
       <h3 className="font-semibold text-valoa-gold text-lg">Welcome Call Script</h3>
       
-      {/* Introduction */}
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Introduction</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
@@ -1521,7 +1432,6 @@ function WelcomeCallScript({ customer, agentName, project, salesRepName }: {
         </div>
       </div>
 
-      {/* Confirm Site Details */}
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Confirm Site Details</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
@@ -1530,14 +1440,8 @@ function WelcomeCallScript({ customer, agentName, project, salesRepName }: {
         <div className="space-y-2">
           <Label>Address correct?</Label>
           <RadioGroup>
-            <div className="flex items-center space-x-2">
-              <RadioGroupItem value="yes" id="addr-yes" />
-              <Label htmlFor="addr-yes">Yes</Label>
-            </div>
-            <div className="flex items-center space-x-2">
-              <RadioGroupItem value="no" id="addr-no" />
-              <Label htmlFor="addr-no">No</Label>
-            </div>
+            <div className="flex items-center space-x-2"><RadioGroupItem value="yes" id="addr-yes" /><Label htmlFor="addr-yes">Yes</Label></div>
+            <div className="flex items-center space-x-2"><RadioGroupItem value="no" id="addr-no" /><Label htmlFor="addr-no">No</Label></div>
           </RadioGroup>
           <Textarea placeholder="If No, correct address..." className="mt-2" />
         </div>
@@ -1547,20 +1451,13 @@ function WelcomeCallScript({ customer, agentName, project, salesRepName }: {
         <div className="space-y-2">
           <Label>On title?</Label>
           <RadioGroup>
-            <div className="flex items-center space-x-2">
-              <RadioGroupItem value="yes" id="title-yes" />
-              <Label htmlFor="title-yes">Yes</Label>
-            </div>
-            <div className="flex items-center space-x-2">
-              <RadioGroupItem value="no" id="title-no" />
-              <Label htmlFor="title-no">No</Label>
-            </div>
+            <div className="flex items-center space-x-2"><RadioGroupItem value="yes" id="title-yes" /><Label htmlFor="title-yes">Yes</Label></div>
+            <div className="flex items-center space-x-2"><RadioGroupItem value="no" id="title-no" /><Label htmlFor="title-no">No</Label></div>
           </RadioGroup>
           <Textarea placeholder="If No, explanation..." className="mt-2" />
         </div>
       </div>
 
-      {/* Confirm Finance Details */}
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Confirm Finance Details</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
@@ -1569,14 +1466,8 @@ function WelcomeCallScript({ customer, agentName, project, salesRepName }: {
         <div className="space-y-2">
           <Label>Finance documents received?</Label>
           <RadioGroup>
-            <div className="flex items-center space-x-2">
-              <RadioGroupItem value="yes" id="fin-yes" />
-              <Label htmlFor="fin-yes">Yes</Label>
-            </div>
-            <div className="flex items-center space-x-2">
-              <RadioGroupItem value="no" id="fin-no" />
-              <Label htmlFor="fin-no">No</Label>
-            </div>
+            <div className="flex items-center space-x-2"><RadioGroupItem value="yes" id="fin-yes" /><Label htmlFor="fin-yes">Yes</Label></div>
+            <div className="flex items-center space-x-2"><RadioGroupItem value="no" id="fin-no" /><Label htmlFor="fin-no">No</Label></div>
           </RadioGroup>
         </div>
         <div className="p-3 rounded bg-background/50 italic text-sm">
@@ -1590,19 +1481,12 @@ function WelcomeCallScript({ customer, agentName, project, salesRepName }: {
         <div className="space-y-2">
           <Label>Financing explanation understood?</Label>
           <RadioGroup>
-            <div className="flex items-center space-x-2">
-              <RadioGroupItem value="yes" id="finexp-yes" />
-              <Label htmlFor="finexp-yes">Yes</Label>
-            </div>
-            <div className="flex items-center space-x-2">
-              <RadioGroupItem value="no" id="finexp-no" />
-              <Label htmlFor="finexp-no">No</Label>
-            </div>
+            <div className="flex items-center space-x-2"><RadioGroupItem value="yes" id="finexp-yes" /><Label htmlFor="finexp-yes">Yes</Label></div>
+            <div className="flex items-center space-x-2"><RadioGroupItem value="no" id="finexp-no" /><Label htmlFor="finexp-no">No</Label></div>
           </RadioGroup>
         </div>
       </div>
 
-      {/* Utility Billing & Incentives */}
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Utility Billing & Incentives</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
@@ -1611,14 +1495,8 @@ function WelcomeCallScript({ customer, agentName, project, salesRepName }: {
         <div className="space-y-2">
           <Label>Familiar with net metering?</Label>
           <RadioGroup>
-            <div className="flex items-center space-x-2">
-              <RadioGroupItem value="yes" id="nm-yes" />
-              <Label htmlFor="nm-yes">Yes</Label>
-            </div>
-            <div className="flex items-center space-x-2">
-              <RadioGroupItem value="no" id="nm-no" />
-              <Label htmlFor="nm-no">No</Label>
-            </div>
+            <div className="flex items-center space-x-2"><RadioGroupItem value="yes" id="nm-yes" /><Label htmlFor="nm-yes">Yes</Label></div>
+            <div className="flex items-center space-x-2"><RadioGroupItem value="no" id="nm-no" /><Label htmlFor="nm-no">No</Label></div>
           </RadioGroup>
         </div>
         <div className="p-3 rounded bg-background/50 italic text-sm">
@@ -1629,17 +1507,10 @@ function WelcomeCallScript({ customer, agentName, project, salesRepName }: {
         <div className="space-y-2">
           <Label>Utility billing explanation understood?</Label>
           <RadioGroup>
-            <div className="flex items-center space-x-2">
-              <RadioGroupItem value="yes" id="util-yes" />
-              <Label htmlFor="util-yes">Yes</Label>
-            </div>
-            <div className="flex items-center space-x-2">
-              <RadioGroupItem value="no" id="util-no" />
-              <Label htmlFor="util-no">No</Label>
-            </div>
+            <div className="flex items-center space-x-2"><RadioGroupItem value="yes" id="util-yes" /><Label htmlFor="util-yes">Yes</Label></div>
+            <div className="flex items-center space-x-2"><RadioGroupItem value="no" id="util-no" /><Label htmlFor="util-no">No</Label></div>
           </RadioGroup>
         </div>
-        {/* Illinois conditional */}
         {customer.state?.toUpperCase() === 'IL' && (
           <div className="p-3 rounded bg-valoa-orange/10 border border-valoa-orange/30 italic text-sm">
             <p className="text-valoa-orange font-medium mb-1">(Illinois only)</p>
@@ -1648,7 +1519,6 @@ function WelcomeCallScript({ customer, agentName, project, salesRepName }: {
         )}
       </div>
 
-      {/* Review System Details */}
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Review System Details</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
@@ -1658,14 +1528,8 @@ function WelcomeCallScript({ customer, agentName, project, salesRepName }: {
         <div className="space-y-2">
           <Label>Sales rep confirmed?</Label>
           <RadioGroup>
-            <div className="flex items-center space-x-2">
-              <RadioGroupItem value="yes" id="rep-yes" />
-              <Label htmlFor="rep-yes">Yes</Label>
-            </div>
-            <div className="flex items-center space-x-2">
-              <RadioGroupItem value="no" id="rep-no" />
-              <Label htmlFor="rep-no">No</Label>
-            </div>
+            <div className="flex items-center space-x-2"><RadioGroupItem value="yes" id="rep-yes" /><Label htmlFor="rep-yes">Yes</Label></div>
+            <div className="flex items-center space-x-2"><RadioGroupItem value="no" id="rep-no" /><Label htmlFor="rep-no">No</Label></div>
           </RadioGroup>
         </div>
         <div className="p-3 rounded bg-background/50 italic text-sm">
@@ -1674,14 +1538,8 @@ function WelcomeCallScript({ customer, agentName, project, salesRepName }: {
         <div className="space-y-2">
           <Label>Layout reviewed?</Label>
           <RadioGroup>
-            <div className="flex items-center space-x-2">
-              <RadioGroupItem value="yes" id="layout-yes" />
-              <Label htmlFor="layout-yes">Yes</Label>
-            </div>
-            <div className="flex items-center space-x-2">
-              <RadioGroupItem value="no" id="layout-no" />
-              <Label htmlFor="layout-no">No</Label>
-            </div>
+            <div className="flex items-center space-x-2"><RadioGroupItem value="yes" id="layout-yes" /><Label htmlFor="layout-yes">Yes</Label></div>
+            <div className="flex items-center space-x-2"><RadioGroupItem value="no" id="layout-no" /><Label htmlFor="layout-no">No</Label></div>
           </RadioGroup>
         </div>
         <div className="p-3 rounded bg-background/50 italic text-sm">
@@ -1689,7 +1547,6 @@ function WelcomeCallScript({ customer, agentName, project, salesRepName }: {
         </div>
       </div>
 
-      {/* Sales Rep Promises */}
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Sales Rep Promises</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
@@ -1698,14 +1555,8 @@ function WelcomeCallScript({ customer, agentName, project, salesRepName }: {
         <div className="space-y-2">
           <Label>Agreement understood?</Label>
           <RadioGroup>
-            <div className="flex items-center space-x-2">
-              <RadioGroupItem value="yes" id="agree-yes" />
-              <Label htmlFor="agree-yes">Yes</Label>
-            </div>
-            <div className="flex items-center space-x-2">
-              <RadioGroupItem value="no" id="agree-no" />
-              <Label htmlFor="agree-no">No</Label>
-            </div>
+            <div className="flex items-center space-x-2"><RadioGroupItem value="yes" id="agree-yes" /><Label htmlFor="agree-yes">Yes</Label></div>
+            <div className="flex items-center space-x-2"><RadioGroupItem value="no" id="agree-no" /><Label htmlFor="agree-no">No</Label></div>
           </RadioGroup>
         </div>
         <div className="p-3 rounded bg-background/50 italic text-sm">
@@ -1714,14 +1565,8 @@ function WelcomeCallScript({ customer, agentName, project, salesRepName }: {
         <div className="space-y-2">
           <Label>Off-agreement promises?</Label>
           <RadioGroup>
-            <div className="flex items-center space-x-2">
-              <RadioGroupItem value="yes" id="promise-yes" />
-              <Label htmlFor="promise-yes">Yes</Label>
-            </div>
-            <div className="flex items-center space-x-2">
-              <RadioGroupItem value="no" id="promise-no" />
-              <Label htmlFor="promise-no">No</Label>
-            </div>
+            <div className="flex items-center space-x-2"><RadioGroupItem value="yes" id="promise-yes" /><Label htmlFor="promise-yes">Yes</Label></div>
+            <div className="flex items-center space-x-2"><RadioGroupItem value="no" id="promise-no" /><Label htmlFor="promise-no">No</Label></div>
           </RadioGroup>
         </div>
         <div className="space-y-2">
@@ -1730,7 +1575,6 @@ function WelcomeCallScript({ customer, agentName, project, salesRepName }: {
         </div>
       </div>
 
-      {/* Policy Acknowledgement */}
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Policy Acknowledgement</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
@@ -1741,19 +1585,12 @@ function WelcomeCallScript({ customer, agentName, project, salesRepName }: {
         <div className="space-y-2">
           <Label>Warranty explained and understood?</Label>
           <RadioGroup>
-            <div className="flex items-center space-x-2">
-              <RadioGroupItem value="yes" id="warranty-yes" />
-              <Label htmlFor="warranty-yes">Yes</Label>
-            </div>
-            <div className="flex items-center space-x-2">
-              <RadioGroupItem value="no" id="warranty-no" />
-              <Label htmlFor="warranty-no">No</Label>
-            </div>
+            <div className="flex items-center space-x-2"><RadioGroupItem value="yes" id="warranty-yes" /><Label htmlFor="warranty-yes">Yes</Label></div>
+            <div className="flex items-center space-x-2"><RadioGroupItem value="no" id="warranty-no" /><Label htmlFor="warranty-no">No</Label></div>
           </RadioGroup>
         </div>
       </div>
 
-      {/* Closing */}
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Closing</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
@@ -1770,13 +1607,12 @@ function WelcomeCallScript({ customer, agentName, project, salesRepName }: {
   );
 }
 
-// Post-Install Survey Script Component - Updated per PDF
+// Post-Install Survey Script Component
 function PostInstallSurveyScript({ agentName }: { agentName: string }) {
   return (
     <div className="space-y-6 p-4 rounded-lg bg-valoa-teal/10 border border-valoa-teal/30 max-h-[60vh] overflow-y-auto">
       <h3 className="font-semibold text-valoa-teal text-lg">Post-Install Survey Script</h3>
       
-      {/* Introduction */}
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Introduction</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
@@ -1786,74 +1622,27 @@ function PostInstallSurveyScript({ agentName }: { agentName: string }) {
         </div>
       </div>
 
-      {/* Survey Questions */}
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Survey Questions</h4>
-        
         <div className="space-y-4">
-          <div className="space-y-2">
-            <Label>1. Were our team members professional, courteous, and respectful?</Label>
-            <RadioGroup>
-              <div className="flex items-center space-x-2">
-                <RadioGroupItem value="yes" id="q1-yes" />
-                <Label htmlFor="q1-yes">Yes</Label>
-              </div>
-              <div className="flex items-center space-x-2">
-                <RadioGroupItem value="no" id="q1-no" />
-                <Label htmlFor="q1-no">No</Label>
-              </div>
-            </RadioGroup>
-            <Textarea placeholder="If No, comment..." className="mt-2" />
-          </div>
-
-          <div className="space-y-2">
-            <Label>2. Were you satisfied with how clean your home was left after installation?</Label>
-            <RadioGroup>
-              <div className="flex items-center space-x-2">
-                <RadioGroupItem value="yes" id="q2-yes" />
-                <Label htmlFor="q2-yes">Yes</Label>
-              </div>
-              <div className="flex items-center space-x-2">
-                <RadioGroupItem value="no" id="q2-no" />
-                <Label htmlFor="q2-no">No</Label>
-              </div>
-            </RadioGroup>
-            <Textarea placeholder="If No, comment..." className="mt-2" />
-          </div>
-
-          <div className="space-y-2">
-            <Label>3. Are you satisfied with the final appearance of your solar system?</Label>
-            <RadioGroup>
-              <div className="flex items-center space-x-2">
-                <RadioGroupItem value="yes" id="q3-yes" />
-                <Label htmlFor="q3-yes">Yes</Label>
-              </div>
-              <div className="flex items-center space-x-2">
-                <RadioGroupItem value="no" id="q3-no" />
-                <Label htmlFor="q3-no">No</Label>
-              </div>
-            </RadioGroup>
-            <Textarea placeholder="If No, comment..." className="mt-2" />
-          </div>
-
-          <div className="space-y-2">
-            <Label>4. Did the crew effectively communicate progress and status?</Label>
-            <RadioGroup>
-              <div className="flex items-center space-x-2">
-                <RadioGroupItem value="yes" id="q4-yes" />
-                <Label htmlFor="q4-yes">Yes</Label>
-              </div>
-              <div className="flex items-center space-x-2">
-                <RadioGroupItem value="no" id="q4-no" />
-                <Label htmlFor="q4-no">No</Label>
-              </div>
-            </RadioGroup>
-            <Textarea placeholder="If No, comment..." className="mt-2" />
-          </div>
+          {[
+            "1. Were our team members professional, courteous, and respectful?",
+            "2. Were you satisfied with how clean your home was left after installation?",
+            "3. Are you satisfied with the final appearance of your solar system?",
+            "4. Did the crew effectively communicate progress and status?",
+          ].map((q, i) => (
+            <div key={i} className="space-y-2">
+              <Label>{q}</Label>
+              <RadioGroup>
+                <div className="flex items-center space-x-2"><RadioGroupItem value="yes" id={`q${i+1}-yes`} /><Label htmlFor={`q${i+1}-yes`}>Yes</Label></div>
+                <div className="flex items-center space-x-2"><RadioGroupItem value="no" id={`q${i+1}-no`} /><Label htmlFor={`q${i+1}-no`}>No</Label></div>
+              </RadioGroup>
+              <Textarea placeholder="If No, comment..." className="mt-2" />
+            </div>
+          ))}
         </div>
       </div>
 
-      {/* Next Steps Explanation */}
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Next Steps Explanation</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
@@ -1862,14 +1651,8 @@ function PostInstallSurveyScript({ agentName }: { agentName: string }) {
         <div className="space-y-2">
           <Label>Next steps explained?</Label>
           <RadioGroup>
-            <div className="flex items-center space-x-2">
-              <RadioGroupItem value="yes" id="next-yes" />
-              <Label htmlFor="next-yes">Yes</Label>
-            </div>
-            <div className="flex items-center space-x-2">
-              <RadioGroupItem value="no" id="next-no" />
-              <Label htmlFor="next-no">No</Label>
-            </div>
+            <div className="flex items-center space-x-2"><RadioGroupItem value="yes" id="next-yes" /><Label htmlFor="next-yes">Yes</Label></div>
+            <div className="flex items-center space-x-2"><RadioGroupItem value="no" id="next-no" /><Label htmlFor="next-no">No</Label></div>
           </RadioGroup>
         </div>
         <div className="p-3 rounded bg-background/50 italic text-sm">
@@ -1880,7 +1663,6 @@ function PostInstallSurveyScript({ agentName }: { agentName: string }) {
         </div>
       </div>
 
-      {/* Closing */}
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Closing</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
@@ -1895,13 +1677,12 @@ function PostInstallSurveyScript({ agentName }: { agentName: string }) {
   );
 }
 
-// PTO Call Script Component - Updated per PDF
+// PTO Call Script Component
 function PTOCallScript({ customer, agentName }: { customer: Customer; agentName: string }) {
   return (
     <div className="space-y-6 p-4 rounded-lg bg-valoa-mint/10 border border-valoa-mint/30 max-h-[60vh] overflow-y-auto">
       <h3 className="font-semibold text-valoa-mint text-lg">PTO (Permission to Operate) Call Script</h3>
       
-      {/* Introduction */}
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Introduction</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
@@ -1911,7 +1692,6 @@ function PTOCallScript({ customer, agentName }: { customer: Customer; agentName:
         </div>
       </div>
 
-      {/* Monitoring App */}
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Monitoring App</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
@@ -1921,19 +1701,12 @@ function PTOCallScript({ customer, agentName }: { customer: Customer; agentName:
         <div className="space-y-2">
           <Label>Monitoring login needs resend?</Label>
           <RadioGroup>
-            <div className="flex items-center space-x-2">
-              <RadioGroupItem value="yes" id="mon-yes" />
-              <Label htmlFor="mon-yes">Yes</Label>
-            </div>
-            <div className="flex items-center space-x-2">
-              <RadioGroupItem value="no" id="mon-no" />
-              <Label htmlFor="mon-no">No</Label>
-            </div>
+            <div className="flex items-center space-x-2"><RadioGroupItem value="yes" id="mon-yes" /><Label htmlFor="mon-yes">Yes</Label></div>
+            <div className="flex items-center space-x-2"><RadioGroupItem value="no" id="mon-no" /><Label htmlFor="mon-no">No</Label></div>
           </RadioGroup>
         </div>
       </div>
 
-      {/* System Activation */}
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">System Activation</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
@@ -1943,14 +1716,8 @@ function PTOCallScript({ customer, agentName }: { customer: Customer; agentName:
         <div className="space-y-2">
           <Label>Activation assistance needed?</Label>
           <RadioGroup>
-            <div className="flex items-center space-x-2">
-              <RadioGroupItem value="yes" id="act-yes" />
-              <Label htmlFor="act-yes">Yes</Label>
-            </div>
-            <div className="flex items-center space-x-2">
-              <RadioGroupItem value="no" id="act-no" />
-              <Label htmlFor="act-no">No</Label>
-            </div>
+            <div className="flex items-center space-x-2"><RadioGroupItem value="yes" id="act-yes" /><Label htmlFor="act-yes">Yes</Label></div>
+            <div className="flex items-center space-x-2"><RadioGroupItem value="no" id="act-no" /><Label htmlFor="act-no">No</Label></div>
           </RadioGroup>
         </div>
         <div className="space-y-2">
@@ -1959,7 +1726,6 @@ function PTOCallScript({ customer, agentName }: { customer: Customer; agentName:
         </div>
       </div>
 
-      {/* Utility Reminder */}
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Utility Reminder</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
@@ -1967,7 +1733,6 @@ function PTOCallScript({ customer, agentName }: { customer: Customer; agentName:
         </div>
       </div>
 
-      {/* Closing */}
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Closing</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
@@ -1992,7 +1757,6 @@ function DesignApprovalScript({ customer, agentName }: {
     <div className="space-y-6 p-4 rounded-lg bg-valoa-teal/10 border border-valoa-teal/30 max-h-[60vh] overflow-y-auto">
       <h3 className="font-semibold text-valoa-teal text-lg">Design Approval Call Script</h3>
       
-      {/* Introduction */}
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Introduction</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
@@ -2002,7 +1766,6 @@ function DesignApprovalScript({ customer, agentName }: {
         </div>
       </div>
 
-      {/* Design Ready */}
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Design Explanation</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
@@ -2011,7 +1774,6 @@ function DesignApprovalScript({ customer, agentName }: {
         </div>
       </div>
 
-      {/* Customer Portal */}
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Customer Portal Access</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
@@ -2020,19 +1782,12 @@ function DesignApprovalScript({ customer, agentName }: {
         <div className="space-y-2">
           <Label>Has customer accessed portal?</Label>
           <RadioGroup>
-            <div className="flex items-center space-x-2">
-              <RadioGroupItem value="yes" id="portal-yes" />
-              <Label htmlFor="portal-yes">Yes</Label>
-            </div>
-            <div className="flex items-center space-x-2">
-              <RadioGroupItem value="no" id="portal-no" />
-              <Label htmlFor="portal-no">No - provide login instructions</Label>
-            </div>
+            <div className="flex items-center space-x-2"><RadioGroupItem value="yes" id="portal-yes" /><Label htmlFor="portal-yes">Yes</Label></div>
+            <div className="flex items-center space-x-2"><RadioGroupItem value="no" id="portal-no" /><Label htmlFor="portal-no">No - provide login instructions</Label></div>
           </RadioGroup>
         </div>
       </div>
 
-      {/* Next Steps */}
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Next Steps</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
@@ -2045,7 +1800,6 @@ function DesignApprovalScript({ customer, agentName }: {
         </div>
       </div>
 
-      {/* Questions */}
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Questions & Concerns</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
@@ -2057,7 +1811,6 @@ function DesignApprovalScript({ customer, agentName }: {
         </div>
       </div>
 
-      {/* Closing */}
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Closing</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
