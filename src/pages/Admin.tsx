@@ -30,7 +30,8 @@ import {
   X,
   Upload,
   Building2,
-  Trash2
+  Trash2,
+  Mail
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { DataImportCard } from "@/components/admin/DataImportCard";
@@ -183,6 +184,9 @@ export default function Admin() {
   const [deleteUserOpen, setDeleteUserOpen] = useState(false);
   const [deletingUser, setDeletingUser] = useState<UserWithRoles | null>(null);
   const [deletingUserLoading, setDeletingUserLoading] = useState(false);
+
+  // Send password link state
+  const [sendingPasswordLink, setSendingPasswordLink] = useState<string | null>(null);
 
   useEffect(() => {
     fetchData();
@@ -569,6 +573,23 @@ export default function Admin() {
       toast({ title: e.message || "Error deleting user", variant: "destructive" });
     } finally {
       setDeletingUserLoading(false);
+    }
+  };
+
+  const handleSendPasswordLink = async (userEmail: string) => {
+    setSendingPasswordLink(userEmail);
+    try {
+      const { data, error } = await supabase.functions.invoke('create-user', {
+        body: { action: 'send_password_link', email: userEmail }
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+
+      toast({ title: "Password reset link sent", description: `A password reset email has been sent to ${userEmail}.` });
+    } catch (e: any) {
+      toast({ title: e.message || "Error sending password link", variant: "destructive" });
+    } finally {
+      setSendingPasswordLink(null);
     }
   };
 
@@ -962,6 +983,15 @@ export default function Admin() {
                                 </TableCell>
                                 <TableCell className="text-right">
                                   <div className="flex items-center justify-end gap-1">
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      title="Send password reset link"
+                                      disabled={sendingPasswordLink === user.email}
+                                      onClick={() => handleSendPasswordLink(user.email)}
+                                    >
+                                      <Mail className="w-4 h-4" />
+                                    </Button>
                                     <Button variant="outline" size="sm" onClick={() => openEditRoles(user)}>
                                       <Edit className="w-4 h-4 mr-1" />
                                       Edit
