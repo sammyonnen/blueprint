@@ -4,9 +4,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Search, Loader2, Calendar, Plus, CheckCircle2, ClipboardList, AlertTriangle } from "lucide-react";
-import { TaskDetailDialog } from "@/components/shared/TaskDetailDialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Search, Loader2, Wrench } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import {
@@ -17,271 +16,139 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { CollapsibleSection } from "@/components/shared/CollapsibleSection";
-import { ScheduleEventDialog } from "@/components/installs/ScheduleEventDialog";
 import { format, differenceInDays } from "date-fns";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { ACTIVE_PROJECT_CUTOFF_DATE } from "@/lib/projectFilters";
-import type { Json } from "@/integrations/supabase/types";
+import { URGENCY_LEVELS } from "@/components/customer/CustomerPortalActions";
 
-// Service-specific status milestones
-const SERVICE_STATUS_SEQUENCE = [
-  'Request Received',
-  'Site Visit Scheduled',
-  'Order Materials',
-  'Materials Ordered',
-  'Service Scheduled',
-  'Complete',
-];
+const URGENCY_ORDER: Record<string, number> = {
+  Emergency: 0,
+  Priority: 1,
+  Standard: 2,
+  Routine: 3,
+};
 
-interface Customer {
-  id: string;
-  first_name: string;
-  last_name: string;
-  address: string;
-  city: string | null;
-  state: string | null;
-  zip: string | null;
-  phone: string | null;
-  email: string | null;
-}
-
-interface Project {
+interface ServiceCase {
   id: string;
   customer_id: string;
-  install_status: string | null;
-  deal_status: string | null;
-  project_type: string | null;
-  scheduled_install_date: string | null;
-  last_status_change: string | null;
-  days_in_status: number | null;
-  assigned_subcontractor_id: string | null;
-  sold_date: string | null;
-  address: string | null;
-  city: string | null;
-  state: string | null;
-  zip: string | null;
-  customer?: Customer;
+  project_id: string | null;
+  case_type: string;
+  priority: string | null;
+  status: string | null;
+  description: string;
+  last_status_changed_at: string;
+  completed_at: string | null;
+  created_at: string | null;
+  customer?: {
+    id: string;
+    first_name: string;
+    last_name: string;
+    address: string;
+    city: string | null;
+    state: string | null;
+    zip: string | null;
+  };
+  project?: {
+    id: string;
+    inverter_name: string | null;
+    adders: unknown;
+    address: string | null;
+    city: string | null;
+    state: string | null;
+    zip: string | null;
+  };
 }
 
-interface Subcontractor {
-  id: string;
-  company_name: string;
-  is_active: boolean | null;
-  adder_rates: Json | null;
-  email: string | null;
-  primary_email: string | null;
-}
+const urgencyColor = (urgency: string | null): string => {
+  switch (urgency) {
+    case "Emergency": return "destructive";
+    case "Priority": return "default";
+    case "Standard": return "secondary";
+    case "Routine": return "outline";
+    default: return "outline";
+  }
+};
 
 export default function ServiceCases() {
   const { user } = useAuth();
   const [search, setSearch] = useState("");
-  const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false);
   const [loading, setLoading] = useState(true);
-  
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [subcontractors, setSubcontractors] = useState<Subcontractor[]>([]);
-  const [personalTasks, setPersonalTasks] = useState<any[]>([]);
-  const [deptTasks, setDeptTasks] = useState<any[]>([]);
-  const [selectedTask, setSelectedTask] = useState<any | null>(null);
+  const [cases, setCases] = useState<ServiceCase[]>([]);
 
   useEffect(() => {
-    fetchData();
-    fetchTasks();
-  }, [user]);
+    fetchCases();
+  }, []);
 
-  const fetchTasks = async () => {
-    if (!user) return;
-    const [personalRes, deptRes] = await Promise.all([
-      supabase
-        .from('project_tasks')
-        .select(`id, title, description, status, department, created_at, customer:customers(id, first_name, last_name)`)
-        .eq('assigned_to_id', user.id)
-        .eq('status', 'open')
-        .order('created_at', { ascending: false }),
-      supabase
-        .from('project_tasks')
-        .select(`id, title, description, status, department, assigned_department, created_at, customer:customers(id, first_name, last_name)`)
-        .in('assigned_department', ['field_ops', 'customer_service'])
-        .eq('status', 'open')
-        .order('created_at', { ascending: false })
-    ]);
-    setPersonalTasks(personalRes.data || []);
-    setDeptTasks(deptRes.data || []);
-  };
-
-  const handleCompleteTask = async (taskId: string) => {
-    await supabase.from('project_tasks').update({ 
-      status: 'completed', 
-      completed_at: new Date().toISOString() 
-    }).eq('id', taskId);
-    fetchTasks();
-    toast.success('Task marked complete');
-  };
-
-  const fetchData = async () => {
+  const fetchCases = async () => {
     setLoading(true);
     try {
-      // Fetch projects with install_status = 'Service' (case-insensitive via ilike or exact match)
-      const { data: projectsData, error: projectsError } = await supabase
-        .from('projects')
+      const { data, error } = await supabase
+        .from("service_cases")
         .select(`
-          id,
-          customer_id,
-          install_status,
-          deal_status,
-          project_type,
-          scheduled_install_date,
-          last_status_change,
-          days_in_status,
-          assigned_subcontractor_id,
-          sold_date,
-          address,
-          city,
-          state,
-          zip,
-          data_source,
-          customer:customers(id, first_name, last_name, address, city, state, zip, phone, email)
+          id, customer_id, project_id, case_type, priority, status, description,
+          last_status_changed_at, completed_at, created_at,
+          customer:customers(id, first_name, last_name, address, city, state, zip),
+          project:projects(id, inverter_name, adders, address, city, state, zip)
         `)
-        .eq('deal_status', 'Active')
-        .eq('install_status', 'Service')
-        .order('last_status_change', { ascending: false });
+        .is("completed_at", null)
+        .order("last_status_changed_at", { ascending: false });
 
-      if (projectsError) throw projectsError;
-      
-      setProjects((projectsData as unknown as Project[]) || []);
-
-      // Fetch all customers for schedule dialog
-      const { data: customersData } = await supabase
-        .from('customers')
-        .select('id, first_name, last_name, address, city, state, zip, phone, email')
-        .order('last_name');
-      setCustomers(customersData || []);
-
-      // Fetch subcontractors
-      const { data: subsData } = await supabase
-        .from('subcontractors')
-        .select('id, company_name, is_active, adder_rates, email, primary_email')
-        .eq('is_active', true);
-      setSubcontractors(subsData || []);
+      if (error) throw error;
+      setCases((data as unknown as ServiceCase[]) || []);
     } catch (error: any) {
-      toast.error('Error loading data: ' + error.message);
+      toast.error("Error loading service cases: " + error.message);
     } finally {
       setLoading(false);
     }
   };
 
-  const calculateDaysInStatus = (lastChange: string | null, daysStored: number | null): number => {
-    if (daysStored !== null) return daysStored;
-    if (!lastChange) return 0;
-    return differenceInDays(new Date(), new Date(lastChange));
+  const handleUpdateUrgency = async (caseId: string, newUrgency: string) => {
+    const { error } = await supabase
+      .from("service_cases")
+      .update({ priority: newUrgency })
+      .eq("id", caseId);
+    if (error) {
+      toast.error("Error updating urgency");
+      return;
+    }
+    setCases(prev => prev.map(c => c.id === caseId ? { ...c, priority: newUrgency } : c));
+    toast.success("Urgency updated");
   };
 
-  const filterProjects = (projectList: Project[]) => {
-    if (!search) return projectList;
-    const searchLower = search.toLowerCase();
-    return projectList.filter(p => {
-      const customer = p.customer;
-      if (!customer) return false;
-      return (
-        customer.first_name.toLowerCase().includes(searchLower) ||
-        customer.last_name.toLowerCase().includes(searchLower) ||
-        (p.address?.toLowerCase().includes(searchLower)) ||
-        (p.city?.toLowerCase().includes(searchLower))
-      );
-    });
-  };
-
-  // Projects sitting in status for 4+ days
-  const agingProjects = projects.filter(p => {
-    const days = p.last_status_change
-      ? differenceInDays(new Date(), new Date(p.last_status_change))
-      : (p.days_in_status || 0);
-    return days >= 4;
+  const sortedCases = [...cases].sort((a, b) => {
+    const aOrder = URGENCY_ORDER[a.priority || ""] ?? 99;
+    const bOrder = URGENCY_ORDER[b.priority || ""] ?? 99;
+    return aOrder - bOrder;
   });
 
-  // Status-based table section (mirrors Installs page)
-  const StatusTableSection = ({ 
-    status, 
-    projectList 
-  }: { 
-    status: string;
-    projectList: Project[];
-  }) => {
-    const statusProjects = filterProjects(projectList);
-    // For Service Cases, use a separate "service_status" concept
-    // Since these are all install_status='Service', we don't filter by install_status here
-    // Instead we show all service projects in a single list per the service status workflow
-    if (statusProjects.length === 0) return null;
-    
+  const filteredCases = sortedCases.filter(sc => {
+    if (!search) return true;
+    const s = search.toLowerCase();
+    const c = sc.customer;
+    if (!c) return false;
     return (
-      <div className="overflow-x-auto">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Customer</TableHead>
-              <TableHead className="hidden md:table-cell">Address</TableHead>
-              <TableHead className="hidden lg:table-cell">Type</TableHead>
-              <TableHead className="hidden md:table-cell">Last Updated</TableHead>
-              <TableHead className="text-right">Days</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {statusProjects.map((project) => {
-              const customer = project.customer;
-              if (!customer) return null;
-              const days = calculateDaysInStatus(project.last_status_change, project.days_in_status);
-              return (
-                <TableRow key={project.id}>
-                  <TableCell>
-                    <Link to={`/customers/${customer.id}`} className="block hover:text-valoa-teal transition-colors">
-                      <div className="font-medium">
-                        {customer.first_name} {customer.last_name}
-                      </div>
-                      <div className="text-xs text-muted-foreground md:hidden">
-                        {project.city || ''}{project.city && project.state ? ', ' : ''}{project.state || ''}
-                      </div>
-                    </Link>
-                  </TableCell>
-                  <TableCell className="hidden md:table-cell">
-                    <div>{project.address || '-'}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {project.city || ''}{project.city && project.state ? ', ' : ''}{project.state || ''} {project.zip || ''}
-                    </div>
-                  </TableCell>
-                  <TableCell className="hidden lg:table-cell">
-                    <Badge variant="outline" className="capitalize">
-                      {project.project_type || 'valoa'}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="hidden md:table-cell">
-                    {project.last_status_change 
-                      ? format(new Date(project.last_status_change), 'MMM d, yyyy')
-                      : '-'}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Badge 
-                      variant={days >= 4 ? "destructive" : "secondary"}
-                    >
-                      {days}
-                    </Badge>
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </div>
+      `${c.first_name} ${c.last_name}`.toLowerCase().includes(s) ||
+      (c.address || "").toLowerCase().includes(s) ||
+      (sc.case_type || "").toLowerCase().includes(s)
     );
+  });
+
+  const formatAdders = (adders: unknown): string => {
+    if (!adders) return "—";
+    if (Array.isArray(adders)) {
+      return adders.map((a: any) => a.name || a.label || JSON.stringify(a)).join(", ") || "—";
+    }
+    if (typeof adders === "object") {
+      return Object.keys(adders as object).join(", ") || "—";
+    }
+    return String(adders);
   };
 
   if (loading) {
     return (
       <MainLayout>
         <div className="flex items-center justify-center h-screen">
-          <Loader2 className="w-8 h-8 animate-spin text-valoa-teal" />
+          <Loader2 className="w-8 h-8 animate-spin text-primary" />
         </div>
       </MainLayout>
     );
@@ -295,69 +162,17 @@ export default function ServiceCases() {
           <div>
             <h1 className="text-2xl md:text-3xl font-bold">Service Cases</h1>
             <p className="text-muted-foreground">
-              Manage service and maintenance projects
+              {filteredCases.length} open service case{filteredCases.length !== 1 ? "s" : ""}
             </p>
           </div>
-          <div className="flex flex-col sm:flex-row gap-3">
-            <Button variant="outline" onClick={() => setScheduleDialogOpen(true)}>
-              <Calendar className="w-4 h-4 mr-2" />
-              Schedule Event
-            </Button>
-            
-            <ScheduleEventDialog 
-              open={scheduleDialogOpen} 
-              onOpenChange={setScheduleDialogOpen} 
-              onSuccess={fetchData}
-              customers={customers}
-              subcontractors={subcontractors}
-            />
-          </div>
         </div>
-
-        {/* Priority Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {/* Idle / Aging */}
-          <Card className={agingProjects.length > 0 ? "border-destructive/40 bg-destructive/5" : ""}>
-            <CardHeader className="pb-2 pt-3 px-4">
-              <CardTitle className="text-sm font-semibold flex items-center justify-between">
-                <span className="text-destructive">Idle (4d+)</span>
-                <Badge variant="destructive">{agingProjects.length}</Badge>
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="px-4 pb-3">
-              <div className="space-y-1 max-h-40 overflow-y-auto">
-                {agingProjects.length === 0 ? <p className="text-xs text-muted-foreground">None</p> : agingProjects.map(p => (
-                  <Link key={p.id} to={`/customers/${p.customer?.id || p.customer_id}`} className="block text-xs hover:text-primary transition-colors py-0.5 truncate">
-                    {p.customer ? `${p.customer.first_name} ${p.customer.last_name}` : '—'}
-                    <span className="text-muted-foreground ml-1">{p.address || ''}</span>
-                  </Link>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-          {/* Total Active */}
-          <Card>
-            <CardHeader className="pb-2 pt-3 px-4">
-              <CardTitle className="text-sm font-semibold flex items-center justify-between">
-                <span>Total Service Cases</span>
-                <Badge variant="secondary">{projects.length}</Badge>
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="px-4 pb-3">
-              <p className="text-xs text-muted-foreground">
-                Active projects with install status "Service"
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-
 
         {/* Search */}
         <div className="flex items-center gap-4">
           <div className="relative flex-1 max-w-md">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
-              placeholder="Search by name or address..."
+              placeholder="Search by name, address, or type..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="pl-9"
@@ -365,19 +180,98 @@ export default function ServiceCases() {
           </div>
         </div>
 
-        {/* Service Projects Table */}
+        {/* Table */}
         <Card>
-          <CardHeader>
-            <CardTitle>Service Projects</CardTitle>
-            <CardDescription>
-              Projects with install status "Service" — {filterProjects(projects).length} total
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {filterProjects(projects).length === 0 ? (
-              <p className="text-center text-muted-foreground py-8">No service projects found</p>
+          <CardContent className="p-0">
+            {filteredCases.length === 0 ? (
+              <p className="text-center text-muted-foreground py-8">No open service cases</p>
             ) : (
-              <StatusTableSection status="Service" projectList={projects} />
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Urgency</TableHead>
+                      <TableHead>Customer</TableHead>
+                      <TableHead className="hidden md:table-cell">Address</TableHead>
+                      <TableHead>Service Type</TableHead>
+                      <TableHead className="hidden lg:table-cell">Inverter</TableHead>
+                      <TableHead className="hidden lg:table-cell">Adders</TableHead>
+                      <TableHead className="hidden md:table-cell">Last Updated</TableHead>
+                      <TableHead>Notes</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredCases.map((sc) => {
+                      const c = sc.customer;
+                      const p = sc.project;
+                      if (!c) return null;
+                      const days = differenceInDays(new Date(), new Date(sc.last_status_changed_at));
+                      const address = p?.address || c.address || "—";
+                      const cityState = [p?.city || c.city, p?.state || c.state].filter(Boolean).join(", ");
+
+                      return (
+                        <TableRow key={sc.id}>
+                          <TableCell>
+                            <Select
+                              value={sc.priority || ""}
+                              onValueChange={(val) => handleUpdateUrgency(sc.id, val)}
+                            >
+                              <SelectTrigger className="w-[120px] h-8 text-xs">
+                                <SelectValue placeholder="Set">
+                                  {sc.priority ? (
+                                    <Badge variant={urgencyColor(sc.priority) as any} className="text-xs">
+                                      {sc.priority}
+                                    </Badge>
+                                  ) : (
+                                    <span className="text-muted-foreground">Set</span>
+                                  )}
+                                </SelectValue>
+                              </SelectTrigger>
+                              <SelectContent>
+                                {URGENCY_LEVELS.map(u => (
+                                  <SelectItem key={u} value={u}>{u}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </TableCell>
+                          <TableCell>
+                            <Link to={`/customers/${c.id}`} className="block hover:text-primary transition-colors">
+                              <div className="font-medium">{c.first_name} {c.last_name}</div>
+                              <div className="text-xs text-muted-foreground md:hidden">{cityState}</div>
+                            </Link>
+                          </TableCell>
+                          <TableCell className="hidden md:table-cell">
+                            <div className="text-sm">{address}</div>
+                            <div className="text-xs text-muted-foreground">{cityState}</div>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="capitalize text-xs">
+                              {sc.case_type}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="hidden lg:table-cell text-sm">
+                            {p?.inverter_name || "—"}
+                          </TableCell>
+                          <TableCell className="hidden lg:table-cell text-sm max-w-[200px] truncate">
+                            {formatAdders(p?.adders)}
+                          </TableCell>
+                          <TableCell className="hidden md:table-cell">
+                            <div className="text-sm">
+                              {format(new Date(sc.last_status_changed_at), "MMM d, yyyy")}
+                            </div>
+                            {days >= 4 && (
+                              <Badge variant="destructive" className="text-xs mt-0.5">{days}d idle</Badge>
+                            )}
+                          </TableCell>
+                          <TableCell className="max-w-[250px]">
+                            <p className="text-sm text-muted-foreground truncate">{sc.description}</p>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
             )}
           </CardContent>
         </Card>

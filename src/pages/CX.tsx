@@ -164,6 +164,8 @@ export default function CX() {
   // Service request state (for auto-creating service case)
   const [serviceDescription, setServiceDescription] = useState("");
   const [serviceRequestedDate, setServiceRequestedDate] = useState(() => format(new Date(), 'yyyy-MM-dd'));
+  const [serviceType, setServiceType] = useState("");
+  const [serviceUrgency, setServiceUrgency] = useState("");
 
   // Incoming call form fields
   const [incomingNotes, setIncomingNotes] = useState("");
@@ -471,7 +473,8 @@ export default function CX() {
       if (incomingCallType === 'service' && selectedCustomer) {
         await supabase.from('service_cases').insert({
           customer_id: selectedCustomer.id,
-          case_type: 'service_request',
+          case_type: serviceType || 'Unknown',
+          priority: serviceUrgency || null,
           status: 'Request Received',
           description: serviceDescription || 'Service request from incoming call',
           requested_date: serviceRequestedDate || new Date().toISOString().split('T')[0],
@@ -517,6 +520,8 @@ export default function CX() {
       setCallbackNotes("");
       setClearNextCallOnSave(false);
       setServiceDescription("");
+      setServiceType("");
+      setServiceUrgency("");
       setServiceRequestedDate(format(new Date(), 'yyyy-MM-dd'));
       fetchData();
     } catch (error: any) {
@@ -1184,14 +1189,26 @@ export default function CX() {
                         <div className="space-y-4">
                           <div className="space-y-2">
                             <Label>Service Type</Label>
-                            <Select>
+                            <Select value={serviceType} onValueChange={setServiceType}>
                               <SelectTrigger><SelectValue placeholder="Select service type" /></SelectTrigger>
                               <SelectContent>
-                                <SelectItem value="maintenance">Maintenance</SelectItem>
-                                <SelectItem value="repair">Repair</SelectItem>
-                                <SelectItem value="inspection">Inspection</SelectItem>
-                                <SelectItem value="monitoring">Monitoring Issue</SelectItem>
-                                <SelectItem value="other">Other</SelectItem>
+                                <SelectItem value="Maintenance">Maintenance</SelectItem>
+                                <SelectItem value="Repair">Repair</SelectItem>
+                                <SelectItem value="Monitoring Issue">Monitoring Issue</SelectItem>
+                                <SelectItem value="Unknown">Unknown</SelectItem>
+                                <SelectItem value="Other">Other</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="space-y-2">
+                            <Label>Urgency</Label>
+                            <Select value={serviceUrgency} onValueChange={setServiceUrgency}>
+                              <SelectTrigger><SelectValue placeholder="Select urgency" /></SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="Emergency">Emergency</SelectItem>
+                                <SelectItem value="Priority">Priority</SelectItem>
+                                <SelectItem value="Standard">Standard</SelectItem>
+                                <SelectItem value="Routine">Routine</SelectItem>
                               </SelectContent>
                             </Select>
                           </div>
