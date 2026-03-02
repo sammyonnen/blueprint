@@ -187,6 +187,9 @@ export default function Admin() {
 
   // Send password link state
   const [sendingPasswordLink, setSendingPasswordLink] = useState<string | null>(null);
+  const [generatedPasswordLink, setGeneratedPasswordLink] = useState<string | null>(null);
+  const [passwordLinkDialogOpen, setPasswordLinkDialogOpen] = useState(false);
+  const [passwordLinkEmail, setPasswordLinkEmail] = useState("");
 
   useEffect(() => {
     fetchData();
@@ -585,9 +588,11 @@ export default function Admin() {
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
 
-      toast({ title: "Password reset link sent", description: `A password reset email has been sent to ${userEmail}.` });
+      setGeneratedPasswordLink(data.link);
+      setPasswordLinkEmail(userEmail);
+      setPasswordLinkDialogOpen(true);
     } catch (e: any) {
-      toast({ title: e.message || "Error sending password link", variant: "destructive" });
+      toast({ title: e.message || "Error generating password link", variant: "destructive" });
     } finally {
       setSendingPasswordLink(null);
     }
@@ -1515,6 +1520,39 @@ export default function Admin() {
         title="Delete User"
         description={`This will permanently delete the account for ${deletingUser?.first_name} ${deletingUser?.last_name} (${deletingUser?.email}). This action cannot be undone.`}
       />
+
+      {/* Password Link Dialog */}
+      <Dialog open={passwordLinkDialogOpen} onOpenChange={setPasswordLinkDialogOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Password Reset Link</DialogTitle>
+            <DialogDescription>
+              Copy the link below and send it to <span className="font-semibold">{passwordLinkEmail}</span>. They can use it to set or reset their password.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="flex gap-2">
+              <Input
+                readOnly
+                value={generatedPasswordLink || ''}
+                className="text-xs font-mono"
+              />
+              <Button
+                variant="outline"
+                onClick={() => {
+                  if (generatedPasswordLink) {
+                    navigator.clipboard.writeText(generatedPasswordLink);
+                    toast({ title: "Link copied to clipboard" });
+                  }
+                }}
+              >
+                Copy
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">This link will expire. Generate a new one if needed.</p>
+          </div>
+        </DialogContent>
+      </Dialog>
     </MainLayout>
   );
 }
