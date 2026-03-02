@@ -804,6 +804,13 @@ export default function CustomerRecord() {
         office: editCustomerData.office || null,
       }).eq('id', id);
       if (error) throw error;
+      // Sync address fields to all projects for this customer
+      await supabase.from('projects').update({
+        address: editCustomerData.address,
+        city: editCustomerData.city || null,
+        state: editCustomerData.state || null,
+        zip: editCustomerData.zip || null,
+      }).eq('customer_id', id);
       toast({ title: "Customer updated" });
       setEditCustomerOpen(false);
       fetchData();
