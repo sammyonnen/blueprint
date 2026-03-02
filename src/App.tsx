@@ -27,6 +27,7 @@ import Marketing from "./pages/MarketingReport";
 import AccountingDetail from "./pages/AccountingDetail";
 import CalendarPage from "./pages/Calendar";
 import ServiceCases from "./pages/ServiceCases";
+import ResetPassword from "./pages/ResetPassword";
 
 const queryClient = new QueryClient();
 
@@ -39,8 +40,9 @@ const App = () => (
             <Toaster />
             <Sonner />
             <Routes>
-              {/* Auth Route */}
+              {/* Auth Routes */}
               <Route path="/auth" element={<Auth />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
               
               {/* Internal App Routes - Protected */}
               <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
