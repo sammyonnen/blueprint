@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -9,9 +11,13 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { Link2, Upload, CheckCircle2, Copy, FileText, Loader2, Trash2 } from "lucide-react";
+import { Link2, Upload, CheckCircle2, Copy, FileText, Loader2, Trash2, Wrench } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
+
+const SERVICE_TYPES = ["Maintenance", "Repair", "Monitoring Issue", "Unknown", "Other"];
+const URGENCY_LEVELS = ["Emergency", "Priority", "Standard", "Routine"];
 
 interface CustomerPortalActionsProps {
   customerId: string;
@@ -22,6 +28,8 @@ interface CustomerPortalActionsProps {
   onRefresh: () => void;
 }
 
+export { SERVICE_TYPES, URGENCY_LEVELS };
+
 export function CustomerPortalActions({
   customerId,
   customerEmail,
@@ -31,6 +39,7 @@ export function CustomerPortalActions({
   onRefresh,
 }: CustomerPortalActionsProps) {
   const { toast } = useToast();
+  const { user } = useAuth();
 
   // Generate link state
   const [linkDialogOpen, setLinkDialogOpen] = useState(false);
@@ -42,6 +51,45 @@ export function CustomerPortalActions({
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+
+  // Service case dialog state
+  const [serviceCaseOpen, setServiceCaseOpen] = useState(false);
+  const [scServiceType, setScServiceType] = useState("");
+  const [scUrgency, setScUrgency] = useState("");
+  const [scNotes, setScNotes] = useState("");
+  const [submittingServiceCase, setSubmittingServiceCase] = useState(false);
+
+  const handleCreateServiceCase = async () => {
+    if (!scServiceType) {
+      toast({ title: "Service type is required", variant: "destructive" });
+      return;
+    }
+    setSubmittingServiceCase(true);
+    try {
+      const { error } = await supabase.from("service_cases").insert({
+        customer_id: customerId,
+        project_id: projectId || null,
+        case_type: scServiceType,
+        priority: scUrgency || null,
+        status: "Request Received",
+        description: scNotes || `${scServiceType} service case`,
+        requested_date: new Date().toISOString().split("T")[0],
+        last_status_changed_at: new Date().toISOString(),
+        created_by_user_id: user?.id,
+      });
+      if (error) throw error;
+      toast({ title: "Service case created!" });
+      setServiceCaseOpen(false);
+      setScServiceType("");
+      setScUrgency("");
+      setScNotes("");
+      onRefresh();
+    } catch (error: any) {
+      toast({ title: "Error creating service case", description: error.message, variant: "destructive" });
+    } finally {
+      setSubmittingServiceCase(false);
+    }
+  };
 
   const handleGenerateLink = async () => {
     const email = linkEmail.trim().toLowerCase();
@@ -184,6 +232,15 @@ export function CustomerPortalActions({
             )}
           </Button>
         )}
+
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setServiceCaseOpen(true)}
+        >
+          <Wrench className="w-4 h-4 mr-1" />
+          Create Service Case
+        </Button>
       </div>
 
       {/* Generate Portal Link Dialog */}
@@ -309,6 +366,63 @@ export function CustomerPortalActions({
                 <Upload className="w-4 h-4 mr-2" />
               )}
               {uploading ? "Uploading..." : "Upload Document"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Create Service Case Dialog */}
+      <Dialog open={serviceCaseOpen} onOpenChange={setServiceCaseOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Create Service Case</DialogTitle>
+            <DialogDescription>
+              Create a new service case for {customerName}.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Service Type *</Label>
+              <Select value={scServiceType} onValueChange={setScServiceType}>
+                <SelectTrigger><SelectValue placeholder="Select service type" /></SelectTrigger>
+                <SelectContent>
+                  {SERVICE_TYPES.map(t => (
+                    <SelectItem key={t} value={t}>{t}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Urgency</Label>
+              <Select value={scUrgency} onValueChange={setScUrgency}>
+                <SelectTrigger><SelectValue placeholder="Select urgency" /></SelectTrigger>
+                <SelectContent>
+                  {URGENCY_LEVELS.map(u => (
+                    <SelectItem key={u} value={u}>{u}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Notes</Label>
+              <Textarea
+                placeholder="Describe the service issue..."
+                rows={4}
+                value={scNotes}
+                onChange={(e) => setScNotes(e.target.value)}
+              />
+            </div>
+            <Button
+              className="w-full gradient-valoa text-primary-foreground"
+              onClick={handleCreateServiceCase}
+              disabled={submittingServiceCase || !scServiceType}
+            >
+              {submittingServiceCase ? (
+                <Loader2 className="w-4 h-4 animate-spin mr-2" />
+              ) : (
+                <Wrench className="w-4 h-4 mr-2" />
+              )}
+              Create Service Case
             </Button>
           </div>
         </DialogContent>
