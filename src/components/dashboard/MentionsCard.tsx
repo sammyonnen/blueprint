@@ -47,7 +47,7 @@ export function MentionsCard() {
             id, content, created_at, project_id, customer_id,
             customer:customers(id, first_name, last_name)
           `)
-          .eq("activity_type", "comment")
+          .in("activity_type", ["comment", "note"])
           .order("created_at", { ascending: false })
           .limit(50);
 
