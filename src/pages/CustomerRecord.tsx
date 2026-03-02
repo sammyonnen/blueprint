@@ -559,6 +559,7 @@ export default function CustomerRecord() {
               headers: { 'Content-Type': 'application/json' },
               mode: 'no-cors',
               body: JSON.stringify({
+                customer_id: customer.id,
                 customer_name: `${customer.first_name} ${customer.last_name}`,
                 mentioned_user_name: `${mentionedUser.first_name || ''} ${mentionedUser.last_name || ''}`.trim(),
                 mentioned_user_email: mentionedUser.email,
