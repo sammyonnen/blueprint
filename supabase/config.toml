@@ -20,3 +20,6 @@ verify_jwt = false
 
 [functions.import-clickup]
 verify_jwt = false
+
+[functions.import-clickup-comments]
+verify_jwt = false
