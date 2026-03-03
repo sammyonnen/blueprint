@@ -110,6 +110,7 @@ interface Activity {
   content: string;
   created_at: string;
   user_id: string | null;
+  metadata: any;
   user_name?: string;
 }
 
@@ -1453,7 +1454,7 @@ export default function AccountingDetail() {
                           <div className="flex-1 min-w-0">
                             <p className="text-sm">{activity.content}</p>
                             <p className="text-xs text-muted-foreground mt-1">
-                              {activity.user_name} • {format(new Date(activity.created_at), 'MMM d, h:mm a')}
+                              {(activity.metadata as any)?.commenter || activity.user_name || 'System'} • {format(new Date(activity.created_at), 'MMM d, h:mm a')}
                             </p>
                           </div>
                         </div>
