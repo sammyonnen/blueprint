@@ -46,7 +46,7 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    const { csvContent, csvUrl, storagePath } = await req.json();
+    const { csvContent, csvUrl, storagePath, forceMapping } = await req.json();
     let content = csvContent;
     if (!content && storagePath) {
       const { data: fileData, error: fileErr } = await supabase.storage
@@ -116,12 +116,19 @@ Deno.serve(async (req) => {
 
     if (projErr) throw projErr;
 
+    // Build lookup: clickup_task_id -> project (direct match)
+    const projectsByTaskId = new Map<string, { id: string; customer_id: string }>();
     // Build lookup: normalized customer name -> project(s)
     // For multi-project customers, the CSV name includes address like "Aaron Baril - 29 Ava Rd"
     const projectsByName = new Map<string, { id: string; customer_id: string; address: string | null }[]>();
     const projectsByNameAndAddr = new Map<string, { id: string; customer_id: string }>();
 
     for (const p of projects || []) {
+      // Index by clickup_task_id first (highest priority match)
+      if (p.clickup_task_id) {
+        projectsByTaskId.set(p.clickup_task_id, { id: p.id, customer_id: p.customer_id });
+      }
+
       const c = (p as any).customers;
       if (!c) continue;
       const fullName = normalizeStr(`${c.first_name} ${c.last_name}`);
@@ -151,9 +158,25 @@ Deno.serve(async (req) => {
     const unmatchedTasks: string[] = [];
 
     for (const [taskId, csvName] of taskToCustomer) {
-      // Check if name contains " - " indicating address disambiguation
       let matched = false;
-      if (csvName.includes(" - ")) {
+
+      // Priority 0: Force mapping provided in request
+      if (forceMapping && forceMapping[taskId]) {
+        taskToProject.set(taskId, forceMapping[taskId]);
+        matched = true;
+      }
+
+      // Priority 1: Match by clickup_task_id already set on a project
+      if (!matched) {
+        const directMatch = projectsByTaskId.get(taskId);
+        if (directMatch) {
+          taskToProject.set(taskId, directMatch);
+          matched = true;
+        }
+      }
+
+      // Priority 2: Check if name contains " - " indicating address disambiguation
+      if (!matched && csvName.includes(" - ")) {
         const parts = csvName.split(" - ");
         const name = parts[0].trim();
         const addr = parts.slice(1).join(" - ").trim();
