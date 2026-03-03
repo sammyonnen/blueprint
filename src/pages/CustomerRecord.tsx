@@ -2056,7 +2056,7 @@ export default function CustomerRecord() {
           {/* Sidebar: Activity Feed + Contact */}
           <div className="space-y-6">
             {/* Activity Feed */}
-            <Card className="h-fit">
+            <Card className="h-fit overflow-hidden">
               <CardHeader className="pb-2 pt-3 px-4">
                 <div className="flex items-center justify-between">
                   <CardTitle className="flex items-center gap-2 text-base">
@@ -2098,7 +2098,7 @@ export default function CustomerRecord() {
                   </Button>
                 </div>
 
-                <ScrollArea className="h-[200px] pr-2 border rounded-lg p-2">
+                <ScrollArea className="h-[400px] pr-2 border rounded-lg p-2">
                   {projectActivities.length === 0 ? (
                     <p className="text-center text-muted-foreground py-4">No activity yet</p>
                   ) : (
@@ -2115,7 +2115,7 @@ export default function CustomerRecord() {
                                 {format(new Date(activity.created_at), 'MMM d, h:mm a')}
                               </span>
                             </div>
-                            <p className="text-sm text-muted-foreground break-words">
+                            <p className="text-sm text-muted-foreground break-words whitespace-pre-wrap overflow-hidden">
                               {parseNoteContent(activity.content)}
                             </p>
                           </div>
