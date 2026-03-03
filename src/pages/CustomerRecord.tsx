@@ -2115,7 +2115,7 @@ export default function CustomerRecord() {
                                 {format(new Date(activity.created_at), 'MMM d, h:mm a')}
                               </span>
                             </div>
-                            <p className="text-sm text-muted-foreground whitespace-pre-wrap break-all">
+                            <p className="text-sm text-muted-foreground whitespace-pre-wrap break-words" style={{ overflowWrap: 'anywhere' }}>
                               {parseNoteContent(activity.content)}
                             </p>
                           </div>
