@@ -3,6 +3,7 @@ import { MainLayout } from "@/components/layout/MainLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CheckCircle2, ClipboardList, Search, Calendar, Loader2, Plus, AlertTriangle } from "lucide-react";
@@ -106,6 +107,7 @@ interface Subcontractor {
 export default function Installs() {
   const { user } = useAuth();
   const [search, setSearch] = useState("");
+  const [dealStatusFilter, setDealStatusFilter] = useState<string>("Active");
   const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false);
   const [addInstallOpen, setAddInstallOpen] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -121,7 +123,7 @@ export default function Installs() {
   useEffect(() => {
     fetchData();
     fetchTasks();
-  }, [user]);
+  }, [user, dealStatusFilter]);
 
   const fetchTasks = async () => {
     if (!user) return;
@@ -155,8 +157,8 @@ export default function Installs() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      // Fetch projects with customer data - filter for Active deal_status AND sold after Jan 1 2025
-      const { data: projectsData, error: projectsError } = await supabase
+      // Fetch projects with customer data - filter by deal_status AND sold after Jan 1 2025
+      let query = supabase
         .from('projects')
         .select(`
           id,
@@ -178,9 +180,14 @@ export default function Installs() {
           data_source,
           customer:customers(id, first_name, last_name, phone)
         `)
-        .eq('deal_status', 'Active')
         .or(`sold_date.gte.${ACTIVE_PROJECT_CUTOFF_DATE},sold_date.is.null`)
         .order('last_status_change', { ascending: false });
+
+      if (dealStatusFilter !== 'All') {
+        query = query.eq('deal_status', dealStatusFilter);
+      }
+
+      const { data: projectsData, error: projectsError } = await query;
 
       if (projectsError) throw projectsError;
       
@@ -367,7 +374,17 @@ export default function Installs() {
               Manage installations across all project types
             </p>
           </div>
-          <div className="flex flex-col sm:flex-row gap-3">
+          <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
+            <Select value={dealStatusFilter} onValueChange={setDealStatusFilter}>
+              <SelectTrigger className="w-[140px]">
+                <SelectValue placeholder="Status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="Active">Active</SelectItem>
+                <SelectItem value="Voided">Voided</SelectItem>
+                <SelectItem value="All">All</SelectItem>
+              </SelectContent>
+            </Select>
             <Button variant="outline" onClick={() => setScheduleDialogOpen(true)}>
               <Calendar className="w-4 h-4 mr-2" />
               Schedule Event
