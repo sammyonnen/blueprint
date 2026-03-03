@@ -1,7 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -14,7 +15,8 @@ import {
   CheckCircle2,
   Edit,
   AlertTriangle,
-  ClipboardList
+  ClipboardList,
+  Search
 } from "lucide-react";
 import { TaskDetailDialog } from "@/components/shared/TaskDetailDialog";
 import { useAuth } from "@/hooks/useAuth";
@@ -102,12 +104,26 @@ export default function Funding() {
   const { user } = useAuth();
   const [projects, setProjects] = useState<ProjectWithCustomer[]>([]);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
   const [selectedProject, setSelectedProject] = useState<ProjectWithCustomer | null>(null);
   const [newMilestone, setNewMilestone] = useState("");
   const [personalTasks, setPersonalTasks] = useState<any[]>([]);
   const [deptTasks, setDeptTasks] = useState<any[]>([]);
   const [selectedTask, setSelectedTask] = useState<any | null>(null);
+
+  // Filter projects by search
+  const filteredProjects = useMemo(() => {
+    if (!search) return projects;
+    const s = search.toLowerCase();
+    return projects.filter(p => 
+      p.customer.first_name.toLowerCase().includes(s) ||
+      p.customer.last_name.toLowerCase().includes(s) ||
+      (p.address?.toLowerCase().includes(s)) ||
+      (p.customer.city?.toLowerCase().includes(s)) ||
+      (p.funding_milestone?.toLowerCase().includes(s))
+    );
+  }, [projects, search]);
 
   useEffect(() => {
     fetchProjects();
@@ -184,12 +200,12 @@ export default function Funding() {
     }
   };
 
-  const lightreachProjects = projects.filter(p => p.finance_type === 'lightreach');
-  const enfinProjects = projects.filter(p => p.finance_type === 'enfin');
-  const cashProjects = projects.filter(p => p.finance_type === 'cash');
+  const lightreachProjects = filteredProjects.filter(p => p.finance_type === 'lightreach');
+  const enfinProjects = filteredProjects.filter(p => p.finance_type === 'enfin');
+  const cashProjects = filteredProjects.filter(p => p.finance_type === 'cash');
 
   // Get aging projects (projects that have been in their milestone too long)
-  const agingProjects = projects.filter(p => {
+  const agingProjects = filteredProjects.filter(p => {
     const days = getDaysInMilestone(p.last_status_change);
     return isAging(p.funding_milestone, days);
   });
@@ -314,9 +330,9 @@ export default function Funding() {
     );
   }
 
-  const pendingDesignApproval = projects.filter(p => ['Pending Install'].includes(p.funding_milestone));
-  const readyToSubmitFunding = projects.filter(p => ['Ready for NTP Submission','Submit Install Package (M2)','Submit Activation Package (M3)','Ready for M1','Ready for M2','Ready for M3'].includes(p.funding_milestone));
-  const pendingPTO = projects.filter(p => ['Pending PTO'].includes(p.funding_milestone));
+  const pendingDesignApproval = filteredProjects.filter(p => ['Pending Install'].includes(p.funding_milestone));
+  const readyToSubmitFunding = filteredProjects.filter(p => ['Ready for NTP Submission','Submit Install Package (M2)','Submit Activation Package (M3)','Ready for M1','Ready for M2','Ready for M3'].includes(p.funding_milestone));
+  const pendingPTO = filteredProjects.filter(p => ['Pending PTO'].includes(p.funding_milestone));
 
   const renderFundingList = (list: ProjectWithCustomer[]) => list.length === 0 ? <p className="text-xs text-muted-foreground">None</p> : list.map(p => (
     <Link key={p.id} to={`/customers/${p.customer.id}`} className="block text-xs hover:text-primary transition-colors py-0.5 truncate">
@@ -329,9 +345,20 @@ export default function Funding() {
     <MainLayout title="Funding">
       <div className="space-y-6">
         {/* Header */}
-        <div>
-          <h1 className="text-2xl font-bold">Funding</h1>
-          <p className="text-muted-foreground">Track funding milestones by finance type</p>
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold">Funding</h1>
+            <p className="text-muted-foreground">Track funding milestones by finance type</p>
+          </div>
+          <div className="relative w-full md:w-80">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
+            <Input
+              placeholder="Search customers, addresses..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-10"
+            />
+          </div>
         </div>
 
         {/* Priority Cards - 3 across with project lists */}
