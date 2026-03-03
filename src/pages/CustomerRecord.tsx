@@ -291,7 +291,7 @@ export default function CustomerRecord() {
   const { toast } = useToast();
 
   const [customer, setCustomer] = useState<Customer | null>(null);
-  const [projects, setProjects] = useState<Project[]>([]);
+  const [projects, setProjects] = useState<any[]>([]);
   const [events, setEvents] = useState<ProjectEvent[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [callLogs, setCallLogs] = useState<CallLog[]>([]);
@@ -1075,9 +1075,36 @@ export default function CustomerRecord() {
               </a>
             )}
             
-            {/* Admin-only delete buttons */}
+            {/* Admin-only deal status + delete buttons */}
             {isAdmin() && (
               <div className="flex items-center gap-2 ml-4">
+                {selectedProject && (
+                  <Select
+                    value={selectedProject.deal_status || 'Active'}
+                    onValueChange={async (value) => {
+                      const { error } = await supabase
+                        .from('projects')
+                        .update({ deal_status: value })
+                        .eq('id', selectedProject.id);
+                      if (error) {
+                        toast({ title: "Failed to update status", description: error.message, variant: "destructive" });
+                      } else {
+                        toast({ title: `Deal status changed to ${value}` });
+                        fetchData();
+                      }
+                    }}
+                  >
+                    <SelectTrigger className="w-[140px] h-8 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Active">Active</SelectItem>
+                      <SelectItem value="Voided">Voided</SelectItem>
+                      <SelectItem value="Cancelled">Cancelled</SelectItem>
+                      <SelectItem value="Complete">Complete</SelectItem>
+                    </SelectContent>
+                  </Select>
+                )}
                 {selectedProject && (
                   <Button 
                     variant="outline" 
