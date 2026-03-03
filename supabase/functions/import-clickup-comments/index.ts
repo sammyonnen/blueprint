@@ -111,8 +111,7 @@ Deno.serve(async (req) => {
     // Get all projects with customer info
     const { data: projects, error: projErr } = await supabase
       .from("projects")
-      .select("id, customer_id, clickup_task_id, address, customers!inner(first_name, last_name)")
-      .not("deal_status", "eq", "Voided");
+      .select("id, customer_id, clickup_task_id, address, customers!inner(first_name, last_name)");
 
     if (projErr) throw projErr;
 
