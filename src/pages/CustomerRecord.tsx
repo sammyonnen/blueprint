@@ -2098,24 +2098,24 @@ export default function CustomerRecord() {
                   </Button>
                 </div>
 
-                <ScrollArea className="h-[400px] pr-2 border rounded-lg p-2">
+                <ScrollArea className="h-[400px] pr-2 border rounded-lg p-2 overflow-hidden">
                   {projectActivities.length === 0 ? (
                     <p className="text-center text-muted-foreground py-4">No activity yet</p>
                   ) : (
                     <div className="space-y-4">
                       {projectActivities.map((activity) => (
-                        <div key={activity.id} className="flex gap-3">
+                        <div key={activity.id} className="flex gap-3 overflow-hidden">
                           <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${activityColors[activity.activity_type] || activityColors.system}`}>
                             {activityIcons[activity.activity_type] || activityIcons.system}
                           </div>
-                          <div className="flex-1 min-w-0">
+                          <div className="flex-1 min-w-0 overflow-hidden">
                             <div className="flex items-center gap-2 mb-1">
                               <span className="font-medium text-sm">{(activity.metadata as any)?.commenter || activity.user_name || 'System'}</span>
                               <span className="text-xs text-muted-foreground">
                                 {format(new Date(activity.created_at), 'MMM d, h:mm a')}
                               </span>
                             </div>
-                            <p className="text-sm text-muted-foreground break-words whitespace-pre-wrap overflow-hidden">
+                            <p className="text-sm text-muted-foreground whitespace-pre-wrap break-all">
                               {parseNoteContent(activity.content)}
                             </p>
                           </div>
