@@ -1,0 +1,2 @@
+ALTER TABLE public.activities DROP CONSTRAINT activities_activity_type_check;
+ALTER TABLE public.activities ADD CONSTRAINT activities_activity_type_check CHECK (activity_type = ANY (ARRAY['note'::text, 'status_change'::text, 'call'::text, 'email'::text, 'payment'::text, 'system'::text, 'clickup_comment'::text]));
