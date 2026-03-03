@@ -2076,7 +2076,7 @@ export default function CustomerRecord() {
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 mb-1">
-                              <span className="font-medium text-sm">{activity.user_name || 'System'}</span>
+                              <span className="font-medium text-sm">{(activity.metadata as any)?.commenter || activity.user_name || 'System'}</span>
                               <span className="text-xs text-muted-foreground">
                                 {format(new Date(activity.created_at), 'MMM d, h:mm a')}
                               </span>
