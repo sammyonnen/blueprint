@@ -556,56 +556,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
         </CardContent>
       </Card>
 
-      {/* SECTION 5 — Follow-Up Queue */}
-      {followUpLeads.length > 0 && (
-        <Card className="bg-card border-border">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base">
-              Follow-Up Queue
-              <Badge variant="secondary" className="ml-2">{followUpLeads.length}</Badge>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Lead Name</TableHead>
-                  <TableHead>Phone</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Last Contact</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {followUpLeads.map(lead => (
-                  <TableRow key={lead.id} className="cursor-pointer hover:bg-muted/50" onClick={() => openLeadDetail(lead)}>
-                    <TableCell className="font-medium">{lead.first_name} {lead.last_name}</TableCell>
-                    <TableCell className="text-sm">{lead.phone || "—"}</TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className={cn("text-xs", getStatusColor(lead.lead_status))}>
-                        {lead.lead_status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      {lead.last_contacted_at ? format(parseISO(lead.last_contacted_at), "MMM d, h:mm a") : "—"}
-                    </TableCell>
-                    <TableCell className="text-right" onClick={e => e.stopPropagation()}>
-                      <div className="flex items-center justify-end gap-1">
-                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleCall(lead)}>
-                          <Phone className="w-4 h-4" />
-                        </Button>
-                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleLogAttempt(lead)}>
-                          <PhoneCall className="w-4 h-4" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-      )}
+      {/* (Follow-Up Queue moved above Lead Queue) */}
 
       {/* SECTION 6 — Appointment Confirmation (inline form when booking) */}
       {bookingLead && (
