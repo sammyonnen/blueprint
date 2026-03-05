@@ -170,7 +170,7 @@ export function SetterDashboard({ userId, userEmail }: SetterDashboardProps) {
   const filteredLeads = useMemo(() => {
     let result = leads;
     if (assignedToMe) {
-      result = result.filter(l => (l as any).setter_id === userId);
+      result = result.filter(l => l.setter_id === userId);
     }
     if (statusFilter !== "all") {
       result = result.filter(l => l.lead_status === statusFilter);
