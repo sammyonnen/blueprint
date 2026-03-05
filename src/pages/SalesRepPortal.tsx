@@ -260,6 +260,15 @@ export default function SalesRepPortal() {
       setAppointments(myAppointments);
 
       // Filter leads to only customers linked to this rep's appointments (deduplicated by customer ID)
+      // Build a map of customer ID -> best appointment location for address fallback
+      const customerLocationMap = new Map<string, string>();
+      myAppointments.forEach(a => {
+        const custId = a.customer?.id;
+        if (custId && a.location && a.location !== 'TBD' && !customerLocationMap.has(custId)) {
+          customerLocationMap.set(custId, a.location);
+        }
+      });
+
       const repCustomerIds = new Set(myAppointments.map(a => a.customer?.id).filter(Boolean));
       if (repCustomerIds.size > 0) {
         const { data: leadsData } = await supabase
@@ -268,7 +277,17 @@ export default function SalesRepPortal() {
           .in('id', Array.from(repCustomerIds))
           .order('created_at', { ascending: false });
         
-        setLeads(leadsData || []);
+        // Enrich address: if customer address is TBD/empty, use appointment location
+        const enrichedLeads = (leadsData || []).map(lead => {
+          const isTbd = !lead.address || lead.address.trim().toUpperCase() === 'TBD';
+          const apptLocation = customerLocationMap.get(lead.id);
+          if (isTbd && apptLocation) {
+            return { ...lead, address: apptLocation };
+          }
+          return lead;
+        });
+        
+        setLeads(enrichedLeads);
       } else {
         setLeads([]);
       }
