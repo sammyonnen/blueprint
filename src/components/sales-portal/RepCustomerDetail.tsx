@@ -457,6 +457,16 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
           </Card>
         </TabsContent>
       </Tabs>
+
+      {selectedAppointmentId && (
+        <LogOutcomeDialog
+          open={outcomeDialogOpen}
+          onOpenChange={setOutcomeDialogOpen}
+          appointmentId={selectedAppointmentId}
+          customerId={customerId}
+          onSuccess={fetchData}
+        />
+      )}
     </div>
   );
 }
