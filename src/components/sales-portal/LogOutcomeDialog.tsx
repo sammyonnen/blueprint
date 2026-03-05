@@ -10,6 +10,19 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 
+const sendTaskWebhook = async (data: Record<string, any>) => {
+  try {
+    await fetch('https://hooks.zapier.com/hooks/catch/20977365/u0vmpkw/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+      mode: 'no-cors',
+    });
+  } catch (e) {
+    console.warn('Webhook send failed:', e);
+  }
+};
+
 const OUTCOME_OPTIONS = [
   "Canceled",
   "Credit Fail",
