@@ -336,6 +336,7 @@ export default function CustomerRecord() {
   const [taskAssignType, setTaskAssignType] = useState<'person' | 'department'>('person');
   const [taskAssigneeId, setTaskAssigneeId] = useState("");
   const [taskAssignedDept, setTaskAssignedDept] = useState("");
+  const [taskDueDate, setTaskDueDate] = useState("");
   const [submittingTask, setSubmittingTask] = useState(false);
 
   // Subcontractor Hub URL edit dialog
@@ -2455,6 +2456,10 @@ export default function CustomerRecord() {
                     </div>
                   </>
                 )}
+                <div className="space-y-2">
+                  <Label>Due Date (optional)</Label>
+                  <Input type="date" value={taskDueDate} onChange={e => setTaskDueDate(e.target.value)} />
+                </div>
               </>
             )}
 
@@ -2487,6 +2492,7 @@ export default function CustomerRecord() {
                       title: taskTitle.trim(),
                       description: taskDescription.trim() || null,
                       department: taskAssignType === 'department' ? taskAssignedDept : null,
+                      due_date: taskDueDate || null,
                     });
                     if (error) throw error;
                     toast({ title: "Task assigned successfully" });
@@ -2496,6 +2502,7 @@ export default function CustomerRecord() {
                     setTaskAssigneeId("");
                     setTaskAssignedDept("");
                     setTaskAssignType('person');
+                    setTaskDueDate("");
                   } catch (err: any) {
                     toast({ title: "Error assigning task", description: err.message, variant: "destructive" });
                   } finally {
