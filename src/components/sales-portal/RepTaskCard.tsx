@@ -79,28 +79,34 @@ export function RepTaskCard({ onAddTask }: RepTaskCardProps) {
         ) : tasks.length === 0 ? (
           <p className="text-sm text-muted-foreground text-center py-4">No open tasks</p>
         ) : (
-          tasks.map(task => (
-            <div key={task.id} className="flex items-start gap-3 p-3 rounded-lg bg-muted/30">
-              <Clock className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0" />
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium">{task.title}</p>
-                {task.description && (
-                  <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{task.description}</p>
-                )}
-                <p className="text-xs text-muted-foreground mt-1">
-                  {format(parseISO(task.created_at), 'MMM d, yyyy')}
-                </p>
+          tasks.map(task => {
+            const cust = task.customer as any;
+            return (
+              <div key={task.id} className="flex items-start gap-3 p-3 rounded-lg bg-muted/30">
+                <Clock className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium">{task.title}</p>
+                  {cust && (
+                    <p className="text-xs text-primary mt-0.5">{cust.first_name} {cust.last_name}</p>
+                  )}
+                  {task.description && (
+                    <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{task.description}</p>
+                  )}
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {task.due_date ? `Due: ${format(parseISO(task.due_date), 'MMM d, yyyy')}` : format(parseISO(task.created_at), 'MMM d, yyyy')}
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="flex-shrink-0 text-green-500 hover:text-green-600 hover:bg-green-500/10"
+                  onClick={() => resolveTask(task.id)}
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                </Button>
               </div>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="flex-shrink-0 text-green-500 hover:text-green-600 hover:bg-green-500/10"
-                onClick={() => resolveTask(task.id)}
-              >
-                <CheckCircle2 className="w-4 h-4" />
-              </Button>
-            </div>
-          ))
+            );
+          })
         )}
       </CardContent>
     </Card>

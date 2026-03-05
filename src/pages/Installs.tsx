@@ -136,19 +136,45 @@ export default function Installs() {
     const [personalRes, deptRes] = await Promise.all([
       supabase
         .from('project_tasks')
-        .select(`id, title, description, status, department, created_at, customer:customers(id, first_name, last_name)`)
+        .select(`id, title, description, status, department, created_at, due_date, customer:customers(id, first_name, last_name)`)
         .eq('assigned_to_id', user.id)
         .eq('status', 'open')
+        .order('due_date', { ascending: true, nullsFirst: false })
         .order('created_at', { ascending: false }),
       supabase
         .from('project_tasks')
-        .select(`id, title, description, status, department, assigned_department, created_at, customer:customers(id, first_name, last_name)`)
+        .select(`id, title, description, status, department, assigned_department, created_at, due_date, customer:customers(id, first_name, last_name)`)
         .eq('assigned_department', 'field_ops')
         .eq('status', 'open')
+        .order('due_date', { ascending: true, nullsFirst: false })
         .order('created_at', { ascending: false })
     ]);
     setPersonalTasks(personalRes.data || []);
     setDeptTasks(deptRes.data || []);
+  };
+
+  const handleCreateTask = async () => {
+    if (!newTaskTitle.trim() || !user) return;
+    setSavingTask(true);
+    const { error } = await supabase.from('project_tasks').insert({
+      title: newTaskTitle.trim(),
+      description: newTaskDesc.trim() || null,
+      due_date: newTaskDueDate || null,
+      customer_id: newTaskCustomerId || null,
+      assigned_department: 'field_ops',
+      department: 'field_ops',
+      created_by_id: user.id,
+      status: 'open',
+    });
+    setSavingTask(false);
+    if (error) {
+      toast.error('Failed to create task');
+    } else {
+      toast.success('Task created');
+      setAssignTaskOpen(false);
+      setNewTaskTitle(""); setNewTaskDesc(""); setNewTaskDueDate(""); setNewTaskCustomerId("");
+      fetchTasks();
+    }
   };
 
   const handleCompleteTask = async (taskId: string) => {
