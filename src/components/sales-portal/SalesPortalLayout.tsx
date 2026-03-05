@@ -225,7 +225,21 @@ export function SalesPortalLayout({
                 </Button>
               </div>
               <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
-                {isRep && repNavItems.map((item) => (
+                {isSetter && setterNavItems.map((item) => (
+                  <Button
+                    key={item.id}
+                    variant={activeTab === item.id ? "secondary" : "ghost"}
+                    className={cn(
+                      "w-full justify-start gap-3 text-lg py-6",
+                      activeTab === item.id && "bg-valoa-gold/10 text-valoa-gold"
+                    )}
+                    onClick={() => handleNavClick(item)}
+                  >
+                    <item.icon className="w-6 h-6" />
+                    {item.label}
+                  </Button>
+                ))}
+                {isRep && !isSetter && repNavItems.map((item) => (
                   <Button
                     key={item.id}
                     variant={activeTab === item.id ? "secondary" : "ghost"}
