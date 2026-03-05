@@ -150,30 +150,6 @@ export default function Installs() {
     setDeptTasks(deptRes.data || []);
   };
 
-  const handleCreateTask = async () => {
-    if (!newTaskTitle.trim() || !user) return;
-    setSavingTask(true);
-    const { error } = await supabase.from('project_tasks').insert({
-      title: newTaskTitle.trim(),
-      description: newTaskDesc.trim() || null,
-      due_date: newTaskDueDate || null,
-      customer_id: newTaskCustomerId || null,
-      assigned_department: 'field_ops',
-      department: 'field_ops',
-      created_by_id: user.id,
-      status: 'open',
-    });
-    setSavingTask(false);
-    if (error) {
-      toast.error('Failed to create task');
-    } else {
-      toast.success('Task created');
-      setAssignTaskOpen(false);
-      setNewTaskTitle(""); setNewTaskDesc(""); setNewTaskDueDate(""); setNewTaskCustomerId("");
-      fetchTasks();
-    }
-  };
-
   const handleCompleteTask = async (taskId: string) => {
     await supabase.from('project_tasks').update({ 
       status: 'completed', 
