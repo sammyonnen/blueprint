@@ -295,6 +295,7 @@ export default function CustomerRecord() {
   const [events, setEvents] = useState<ProjectEvent[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [callLogs, setCallLogs] = useState<CallLog[]>([]);
+  const [cxTasks, setCxTasks] = useState<any[]>([]);
   const [activities, setActivities] = useState<Activity[]>([]);
   const [allProfiles, setAllProfiles] = useState<Profile[]>([]);
   const [subcontractors, setSubcontractors] = useState<Subcontractor[]>([]);
