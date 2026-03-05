@@ -58,6 +58,7 @@ export function SalesPortalLayout({
   onSignOut,
   isManager = false,
   isRep = true,
+  isSetter = false,
 }: SalesPortalLayoutProps) {
   const { user } = useAuth();
   const [taskCount, setTaskCount] = useState(0);
