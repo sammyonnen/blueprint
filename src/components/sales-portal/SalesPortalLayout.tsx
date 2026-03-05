@@ -203,13 +203,18 @@ export function SalesPortalLayout({
                     key={item.id}
                     variant={activeTab === item.id ? "secondary" : "ghost"}
                     className={cn(
-                      "w-full justify-start gap-3 text-lg py-6",
+                      "w-full justify-start gap-3 text-lg py-6 relative",
                       activeTab === item.id && "bg-valoa-gold/10 text-valoa-gold"
                     )}
                     onClick={() => handleNavClick(item)}
                   >
                     <item.icon className="w-6 h-6" />
                     {item.label}
+                    {item.id === "dashboard" && taskCount > 0 && (
+                      <span className="absolute right-4 top-1/2 -translate-y-1/2 min-w-6 h-6 rounded-full bg-destructive text-destructive-foreground text-sm flex items-center justify-center px-1 font-semibold">
+                        {taskCount}
+                      </span>
+                    )}
                     {item.isExternal && <ExternalLink className="w-4 h-4 ml-auto opacity-50" />}
                   </Button>
                 ))}
