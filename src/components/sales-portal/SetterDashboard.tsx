@@ -32,10 +32,17 @@ const SETTER_STATUSES = [
   "Attempted",
   "Contacted",
   "Appointment Set",
+  "Confirmed Appointment",
+  "Needs to Reschedule",
   "Follow Up Later",
+  "Follow Up",
+  "Still Pitching",
+  "Left VM",
   "Not Interested",
   "Bad Number",
+  "Bad - Unqualified Lead",
   "Do Not Call",
+  "DNC - Didn't Req Info",
 ] as const;
 
 type SetterStatus = typeof SETTER_STATUSES[number];
