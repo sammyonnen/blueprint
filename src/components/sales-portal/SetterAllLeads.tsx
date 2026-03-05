@@ -257,11 +257,10 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
   };
 
   const handleBookAppointment = (lead: SetterLead) => {
-    // Open MS Bookings in new tab
-    window.open(MS_BOOKINGS_URL, "_blank");
-    // Show confirmation form
+    // Show internal appointment form (no external link)
     setBookingLead(lead);
     setApptDate(undefined);
+    setApptTime("");
     setApptRep("");
     setApptNotes("");
   };
