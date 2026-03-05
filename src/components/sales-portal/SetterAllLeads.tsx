@@ -80,7 +80,7 @@ interface SetterDashboardProps {
   userEmail: string;
 }
 
-export function SetterDashboard({ userId, userEmail }: SetterDashboardProps) {
+export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [leads, setLeads] = useState<SetterLead[]>([]);
