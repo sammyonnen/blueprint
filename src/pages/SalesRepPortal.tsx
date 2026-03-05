@@ -820,7 +820,9 @@ export default function SalesRepPortal() {
                             <TableRow key={lead.id} className="cursor-pointer hover:bg-muted/50" onClick={() => { setViewingCustomerId(lead.id); setViewingCustomerTab("overview"); }}>
                               <TableCell>
                                 <p className="font-semibold">{lead.first_name} {lead.last_name}</p>
-                                <p className="text-xs text-muted-foreground">{lead.address}</p>
+                                <p className="text-xs text-muted-foreground">
+                                  {lead.address}{lead.city ? `, ${lead.city}` : ''}{lead.state ? `, ${lead.state}` : ''} {lead.zip || ''}
+                                </p>
                               </TableCell>
                               <TableCell className="hidden md:table-cell">
                                 <Badge variant="outline" className="capitalize">{lead.lead_status?.replace('_', ' ') || 'New'}</Badge>
