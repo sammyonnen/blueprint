@@ -563,6 +563,16 @@ export default function CX() {
 
   const agentName = profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : 'Agent';
 
+  // Build a map of customer_id -> set of completed script_types from call logs
+  const completedCallsByCustomer = new Map<string, Set<string>>();
+  callLogs.forEach(log => {
+    if (!log.script_type) return;
+    if (!completedCallsByCustomer.has(log.customer_id)) {
+      completedCallsByCustomer.set(log.customer_id, new Set());
+    }
+    completedCallsByCustomer.get(log.customer_id)!.add(log.script_type.toLowerCase().replace(/ /g, '_'));
+  });
+
   // Build priority card data
   const getCardProjects = (callType: typeof CX_CALL_TYPES[number]) => {
     if (callType.key === 'callback') {
@@ -572,15 +582,19 @@ export default function CX() {
       }).filter(Boolean) as { customerId: string; name: string; address: string }[];
     }
     if (callType.key === 'other') {
-      // Customers with next_call_needed set to something not matching standard types
       const standardLabels = CX_CALL_TYPES.filter(t => t.key !== 'other').map(t => t.label);
       return customers
         .filter(c => c.next_call_needed && !standardLabels.includes(c.next_call_needed))
         .map(c => ({ customerId: c.id, name: `${c.first_name} ${c.last_name}`, address: c.address }));
     }
-    // Match by install_status
+    // Match by install_status, excluding customers with a completed call log for this type
+    const scriptKey = callType.label.toLowerCase().replace(/ /g, '_');
     return projects
-      .filter(p => p.install_status && callType.statuses.includes(p.install_status) && p.customer)
+      .filter(p => {
+        if (!p.install_status || !callType.statuses.includes(p.install_status) || !p.customer) return false;
+        const customerCompleted = completedCallsByCustomer.get(p.customer.id);
+        return !customerCompleted || !customerCompleted.has(scriptKey);
+      })
       .map(p => ({
         customerId: p.customer!.id,
         name: `${p.customer!.first_name} ${p.customer!.last_name}`,
