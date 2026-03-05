@@ -192,7 +192,7 @@ export function SetterDashboard({ userId, userEmail }: SetterDashboardProps) {
   // Follow-up queue
   const followUpLeads = useMemo(() => {
     return leads
-      .filter(l => (l as any).setter_id === userId)
+      .filter(l => l.setter_id === userId)
       .filter(l => l.lead_status === "Attempted" || l.lead_status === "Follow Up Later");
   }, [leads, userId]);
 
