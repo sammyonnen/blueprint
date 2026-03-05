@@ -30,6 +30,10 @@ interface SalesPortalLayoutProps {
   isSetter?: boolean;
 }
 
+const setterNavItems = [
+  { id: "setter-dashboard", label: "Setter Dashboard", icon: LayoutDashboard },
+];
+
 const repNavItems = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { id: "leads", label: "Leads", icon: Users },
