@@ -113,12 +113,7 @@ export default function Installs() {
   const [dealStatusFilter, setDealStatusFilter] = useState<string>("Active");
   const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false);
   const [addInstallOpen, setAddInstallOpen] = useState(false);
-  const [assignTaskOpen, setAssignTaskOpen] = useState(false);
-  const [newTaskTitle, setNewTaskTitle] = useState("");
-  const [newTaskDesc, setNewTaskDesc] = useState("");
-  const [newTaskDueDate, setNewTaskDueDate] = useState("");
-  const [newTaskCustomerId, setNewTaskCustomerId] = useState("");
-  const [savingTask, setSavingTask] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [loading, setLoading] = useState(true);
   
   // Data
