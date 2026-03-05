@@ -32,6 +32,7 @@ interface SalesPortalLayoutProps {
 
 const setterNavItems = [
   { id: "setter-dashboard", label: "Setter Dashboard", icon: LayoutDashboard },
+  { id: "all-leads", label: "All Leads", icon: Users },
   { id: "bookings", label: "Bookings", icon: ExternalLink, isExternal: true, externalUrl: "https://outlook.office.com/book/EnergyProgramConsultation1@valoasolar.com/" },
 ];
 
@@ -80,8 +81,13 @@ export function SalesPortalLayout({
   }, [user]);
 
   const handleNavClick = (item: { id: string; isExternal?: boolean; externalUrl?: string }) => {
-    if (item.isExternal) {
-      window.open(item.externalUrl || "https://app.subcontractorhub.com/valoa-solar-llc/home", "_blank");
+    if (item.isExternal && item.externalUrl) {
+      // Use a dynamically created anchor tag to ensure it opens in a new browser tab
+      const a = document.createElement("a");
+      a.href = item.externalUrl;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.click();
       return;
     }
     setActiveTab(item.id);

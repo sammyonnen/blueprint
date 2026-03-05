@@ -33,7 +33,8 @@ import { RepCustomerDetail } from "@/components/sales-portal/RepCustomerDetail";
 import { RepTaskCard } from "@/components/sales-portal/RepTaskCard";
 import { AddRepTaskDialog } from "@/components/sales-portal/AddRepTaskDialog";
 import { LogOutcomeDialog } from "@/components/sales-portal/LogOutcomeDialog";
-import { SetterDashboard } from "@/components/sales-portal/SetterDashboard";
+import { SetterAllLeads } from "@/components/sales-portal/SetterAllLeads";
+import { SetterDashboardPage } from "@/components/sales-portal/SetterDashboardPage";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { 
@@ -694,9 +695,11 @@ export default function SalesRepPortal() {
       isSetter={isSetter}
     >
       <div className="p-4 md:p-6 space-y-6 max-w-5xl mx-auto w-full overflow-x-hidden">
-        {/* Setter Dashboard — full takeover */}
+        {/* Setter Dashboard — productivity page */}
         {isSetter && activeTab === "setter-dashboard" ? (
-          <SetterDashboard userId={user?.id || ''} userEmail={user?.email || ''} />
+          <SetterDashboardPage userId={user?.id || ''} userEmail={user?.email || ''} />
+        ) : isSetter && activeTab === "all-leads" ? (
+          <SetterAllLeads userId={user?.id || ''} userEmail={user?.email || ''} />
         ) : viewingCustomerId ? (
           <RepCustomerDetail
             customerId={viewingCustomerId}

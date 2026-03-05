@@ -24,7 +24,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 
-// Microsoft Bookings URL — replace with actual URL
+// Bookings URL kept for reference but no longer used for auto-open
 const MS_BOOKINGS_URL = "https://outlook.office.com/book/EnergyProgramConsultation1@valoasolar.com/";
 
 const SETTER_STATUSES = [
@@ -80,7 +80,7 @@ interface SetterDashboardProps {
   userEmail: string;
 }
 
-export function SetterDashboard({ userId, userEmail }: SetterDashboardProps) {
+export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [leads, setLeads] = useState<SetterLead[]>([]);
@@ -102,6 +102,7 @@ export function SetterDashboard({ userId, userEmail }: SetterDashboardProps) {
   // Book appointment dialog state
   const [bookingLead, setBookingLead] = useState<SetterLead | null>(null);
   const [apptDate, setApptDate] = useState<Date | undefined>(undefined);
+  const [apptTime, setApptTime] = useState("");
   const [apptRep, setApptRep] = useState("");
   const [apptNotes, setApptNotes] = useState("");
   const [savingAppt, setSavingAppt] = useState(false);
@@ -257,34 +258,39 @@ export function SetterDashboard({ userId, userEmail }: SetterDashboardProps) {
   };
 
   const handleBookAppointment = (lead: SetterLead) => {
-    // Open MS Bookings in new tab
-    window.open(MS_BOOKINGS_URL, "_blank");
-    // Show confirmation form
+    // Show internal appointment form (no external link)
     setBookingLead(lead);
     setApptDate(undefined);
+    setApptTime("");
     setApptRep("");
     setApptNotes("");
   };
 
   const saveAppointment = async () => {
-    if (!bookingLead || !apptDate || !apptRep) {
+    if (!bookingLead || !apptDate || !apptRep || !apptTime) {
       toast({ title: "Please fill all required fields", variant: "destructive" });
       return;
     }
     setSavingAppt(true);
     try {
+      // Combine date and time
+      const [hours, minutes] = apptTime.split(":").map(Number);
+      const scheduledDate = new Date(apptDate);
+      scheduledDate.setHours(hours, minutes, 0, 0);
+
       // Create appointment record
       await supabase.from("appointments").insert({
         customer_id: bookingLead.id,
-        scheduled_at: apptDate.toISOString(),
+        scheduled_at: scheduledDate.toISOString(),
         assigned_rep: apptRep,
         status: "scheduled",
         type: "consultation",
         notes: apptNotes,
       });
-      // Update lead status
+      // Update lead — mark as no longer a lead
       await supabase.from("customers").update({
         lead_status: "Appointment Set",
+        is_lead: false,
         last_contacted_at: new Date().toISOString(),
       }).eq("id", bookingLead.id);
       // Log activity
@@ -292,7 +298,7 @@ export function SetterDashboard({ userId, userEmail }: SetterDashboardProps) {
         customer_id: bookingLead.id,
         user_id: userId,
         activity_type: "appointment_scheduled",
-        content: `Appointment scheduled with ${apptRep} for ${format(apptDate, "MMM d, yyyy")}`,
+        content: `Appointment scheduled with ${apptRep} for ${format(scheduledDate, "MMM d, yyyy 'at' h:mm a")}`,
       });
       toast({ title: "Appointment saved!" });
       setBookingLead(null);
@@ -377,66 +383,17 @@ export function SetterDashboard({ userId, userEmail }: SetterDashboardProps) {
   }
 
   return (
-    <div className="p-4 md:p-6 space-y-6">
-      {/* SECTION 1 — Performance Summary */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-        <Card className="bg-card border-border">
-          <CardContent className="pt-4 pb-3 px-4">
-            <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
-              <Users className="w-3.5 h-3.5" /> Leads Assigned
-            </div>
-            <p className="text-2xl font-bold text-foreground">{stats.leadsAssigned}</p>
-            <p className="text-[10px] text-muted-foreground">Today</p>
-          </CardContent>
-        </Card>
-        <Card className="bg-card border-border">
-          <CardContent className="pt-4 pb-3 px-4">
-            <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
-              <PhoneCall className="w-3.5 h-3.5" /> Calls Logged
-            </div>
-            <p className="text-2xl font-bold text-foreground">{stats.callsLogged}</p>
-            <p className="text-[10px] text-muted-foreground">Today</p>
-          </CardContent>
-        </Card>
-        <Card className="bg-card border-border">
-          <CardContent className="pt-4 pb-3 px-4">
-            <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
-              <CalendarIcon className="w-3.5 h-3.5" /> Appointments Set
-            </div>
-            <p className="text-2xl font-bold text-foreground">{stats.appointmentsSet}</p>
-            <p className="text-[10px] text-muted-foreground">Today</p>
-          </CardContent>
-        </Card>
-        <Card className="bg-card border-border">
-          <CardContent className="pt-4 pb-3 px-4">
-            <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
-              <TrendingUp className="w-3.5 h-3.5" /> Contact Rate
-            </div>
-            <p className="text-2xl font-bold text-foreground">{stats.contactRate}%</p>
-            <p className="text-[10px] text-muted-foreground">Contacts ÷ Attempts</p>
-          </CardContent>
-        </Card>
-        <Card className="bg-card border-border">
-          <CardContent className="pt-4 pb-3 px-4">
-            <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
-              <Target className="w-3.5 h-3.5" /> Set Rate
-            </div>
-            <p className="text-2xl font-bold text-foreground">{stats.setRate}%</p>
-            <p className="text-[10px] text-muted-foreground">Appts ÷ Contacts</p>
-          </CardContent>
-        </Card>
-      </div>
-
+    <div className="flex flex-col h-[calc(100vh-80px)] p-4 md:p-6 space-y-4 overflow-hidden">
       {/* Call Next Lead Button */}
       <Button
         size="lg"
-        className="w-full md:w-auto gradient-valoa text-primary-foreground font-semibold text-base gap-2"
+        className="w-full md:w-auto gradient-valoa text-primary-foreground font-semibold text-base gap-2 flex-shrink-0"
         onClick={callNextLead}
       >
         <ArrowRight className="w-5 h-5" /> Call Next Lead
       </Button>
 
-      {/* SECTION 2 — Filters */}
+      {/* Filters */}
       <div className="flex flex-wrap gap-3 items-center">
         <Select value={statusFilter} onValueChange={setStatusFilter}>
           <SelectTrigger className="w-[160px] h-9">
@@ -471,15 +428,66 @@ export function SetterDashboard({ userId, userEmail }: SetterDashboardProps) {
         </div>
       </div>
 
-      {/* SECTION 3 — Lead Queue */}
-      <Card className="bg-card border-border">
-        <CardHeader className="pb-3">
+      {/* Follow-Up Queue (above Lead Queue) */}
+      {followUpLeads.length > 0 && (
+        <Card className="bg-card border-border flex-shrink-0 max-h-[300px] flex flex-col">
+          <CardHeader className="pb-3 flex-shrink-0">
+            <CardTitle className="text-base">
+              Follow-Up Queue
+              <Badge variant="secondary" className="ml-2">{followUpLeads.length}</Badge>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-0 overflow-auto flex-1">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Lead Name</TableHead>
+                  <TableHead>Phone</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Last Contact</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {followUpLeads.map(lead => (
+                  <TableRow key={lead.id} className="cursor-pointer hover:bg-muted/50" onClick={() => openLeadDetail(lead)}>
+                    <TableCell className="font-medium">{lead.first_name} {lead.last_name}</TableCell>
+                    <TableCell className="text-sm">{lead.phone || "—"}</TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className={cn("text-xs", getStatusColor(lead.lead_status))}>
+                        {lead.lead_status}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-sm text-muted-foreground">
+                      {lead.last_contacted_at ? format(parseISO(lead.last_contacted_at), "MMM d, h:mm a") : "—"}
+                    </TableCell>
+                    <TableCell className="text-right" onClick={e => e.stopPropagation()}>
+                      <div className="flex items-center justify-end gap-1">
+                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleCall(lead)}>
+                          <Phone className="w-4 h-4" />
+                        </Button>
+                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleLogAttempt(lead)}>
+                          <PhoneCall className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Lead Queue — fixed height with scroll */}
+      <Card className="bg-card border-border flex-1 min-h-0 flex flex-col">
+        <CardHeader className="pb-3 flex-shrink-0">
           <CardTitle className="text-base">
             Lead Queue
             <Badge variant="secondary" className="ml-2">{filteredLeads.length}</Badge>
           </CardTitle>
         </CardHeader>
-        <CardContent className="p-0">
+        <CardContent className="p-0 overflow-auto flex-1">
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
@@ -554,56 +562,7 @@ export function SetterDashboard({ userId, userEmail }: SetterDashboardProps) {
         </CardContent>
       </Card>
 
-      {/* SECTION 5 — Follow-Up Queue */}
-      {followUpLeads.length > 0 && (
-        <Card className="bg-card border-border">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base">
-              Follow-Up Queue
-              <Badge variant="secondary" className="ml-2">{followUpLeads.length}</Badge>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Lead Name</TableHead>
-                  <TableHead>Phone</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Last Contact</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {followUpLeads.map(lead => (
-                  <TableRow key={lead.id} className="cursor-pointer hover:bg-muted/50" onClick={() => openLeadDetail(lead)}>
-                    <TableCell className="font-medium">{lead.first_name} {lead.last_name}</TableCell>
-                    <TableCell className="text-sm">{lead.phone || "—"}</TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className={cn("text-xs", getStatusColor(lead.lead_status))}>
-                        {lead.lead_status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      {lead.last_contacted_at ? format(parseISO(lead.last_contacted_at), "MMM d, h:mm a") : "—"}
-                    </TableCell>
-                    <TableCell className="text-right" onClick={e => e.stopPropagation()}>
-                      <div className="flex items-center justify-end gap-1">
-                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleCall(lead)}>
-                          <Phone className="w-4 h-4" />
-                        </Button>
-                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleLogAttempt(lead)}>
-                          <PhoneCall className="w-4 h-4" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-      )}
+      {/* (Follow-Up Queue moved above Lead Queue) */}
 
       {/* SECTION 6 — Appointment Confirmation (inline form when booking) */}
       {bookingLead && (
@@ -615,7 +574,7 @@ export function SetterDashboard({ userId, userEmail }: SetterDashboardProps) {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
                 <Label className="text-sm">Appointment Date *</Label>
                 <Popover>
@@ -631,7 +590,11 @@ export function SetterDashboard({ userId, userEmail }: SetterDashboardProps) {
                 </Popover>
               </div>
               <div>
-                <Label className="text-sm">Sales Rep Assigned *</Label>
+                <Label className="text-sm">Time *</Label>
+                <Input type="time" className="mt-1" value={apptTime} onChange={e => setApptTime(e.target.value)} />
+              </div>
+              <div>
+                <Label className="text-sm">Assign to Rep *</Label>
                 <Select value={apptRep} onValueChange={setApptRep}>
                   <SelectTrigger className="mt-1">
                     <SelectValue placeholder="Select rep" />
