@@ -295,6 +295,7 @@ export default function CustomerRecord() {
   const [events, setEvents] = useState<ProjectEvent[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [callLogs, setCallLogs] = useState<CallLog[]>([]);
+  const [cxTasks, setCxTasks] = useState<any[]>([]);
   const [activities, setActivities] = useState<Activity[]>([]);
   const [allProfiles, setAllProfiles] = useState<Profile[]>([]);
   const [subcontractors, setSubcontractors] = useState<Subcontractor[]>([]);
@@ -435,6 +436,18 @@ export default function CustomerRecord() {
 
         if (logsError) throw logsError;
         setCallLogs(logsData || []);
+
+        // Fetch CX tasks for this customer
+        const { data: cxTasksData } = await supabase
+          .from('project_tasks')
+          .select('*')
+          .eq('customer_id', id)
+          .or('assigned_department.eq.customer_service,assigned_department.eq.CX')
+          .neq('status', 'completed')
+          .order('due_date', { ascending: true, nullsFirst: false })
+          .order('created_at', { ascending: true });
+        
+        setCxTasks(cxTasksData || []);
       }
 
       // Fetch appointments for this customer
@@ -1940,13 +1953,26 @@ export default function CustomerRecord() {
                     </CardHeader>
                     <CardContent>
                       {(() => {
-                        const requestedTasks = (activities || []).length === 0 ? [] : [];
-                        // We'll pull from project_tasks where assigned_department = 'customer_service' and status != 'completed'
-                        // For now, use customer's next_call_needed as a signal
                         const hasNextCall = customer?.next_call_needed;
+                        const hasTasks = cxTasks.length > 0;
+                        const hasAnything = hasNextCall || hasTasks;
+                        
+                        const handleCompleteTask = async (taskId: string) => {
+                          await supabase.from('project_tasks').update({ status: 'completed', completed_at: new Date().toISOString() }).eq('id', taskId);
+                          toast({ title: 'Task completed' });
+                          setCxTasks(prev => prev.filter(t => t.id !== taskId));
+                        };
+
+                        const handleClearNextCall = async () => {
+                          if (!customer) return;
+                          await supabase.from('customers').update({ next_call_needed: null, next_call_notes: null }).eq('id', customer.id);
+                          toast({ title: 'Call request cleared' });
+                          setCustomer(prev => prev ? { ...prev, next_call_needed: null, next_call_notes: null } : prev);
+                        };
                         
                         return (
                           <div className="space-y-3">
+                            {/* Automated call request from install status / next_call_needed */}
                             {hasNextCall && (
                               <div className="flex items-start justify-between p-4 rounded-lg border border-amber-500/30 bg-amber-500/5">
                                 <div className="space-y-1">
@@ -1954,15 +1980,49 @@ export default function CustomerRecord() {
                                     <Badge variant="outline" className="bg-amber-500/10 text-amber-500 border-amber-500/30">
                                       {customer.next_call_needed}
                                     </Badge>
-                                    <Badge variant="secondary" className="text-xs">Pending</Badge>
+                                    <Badge variant="secondary" className="text-xs">Auto</Badge>
                                   </div>
                                   {customer.next_call_notes && (
                                     <p className="text-sm text-muted-foreground">{customer.next_call_notes}</p>
                                   )}
                                 </div>
+                                <Button size="sm" variant="ghost" onClick={handleClearNextCall}>
+                                  <CheckCircle2 className="w-4 h-4 text-green-500" />
+                                </Button>
                               </div>
                             )}
-                            {!hasNextCall && (
+
+                            {/* Manual CX tasks from project_tasks */}
+                            {cxTasks.map(task => (
+                              <div key={task.id} className="flex items-start justify-between p-4 rounded-lg border">
+                                <div className="space-y-1">
+                                  <div className="flex items-center gap-2">
+                                    <Badge variant="outline">{task.title}</Badge>
+                                    <Badge variant="secondary" className="text-xs">Task</Badge>
+                                  </div>
+                                  {task.description && (
+                                    <p className="text-sm text-muted-foreground">{task.description}</p>
+                                  )}
+                                  {task.due_date && (
+                                    <p className="text-xs text-muted-foreground">Due: {format(new Date(task.due_date + 'T00:00:00'), 'MMM d, yyyy')}</p>
+                                  )}
+                                  {task.created_at && (
+                                    <p className="text-xs text-muted-foreground">
+                                      Created: {format(new Date(task.created_at), 'MMM d, yyyy')}
+                                      {task.created_by_id && (() => {
+                                        const creator = allProfiles.find(p => p.id === task.created_by_id);
+                                        return creator ? ` by ${creator.first_name || ''} ${creator.last_name || ''}`.trim() : '';
+                                      })()}
+                                    </p>
+                                  )}
+                                </div>
+                                <Button size="sm" variant="ghost" onClick={() => handleCompleteTask(task.id)}>
+                                  <CheckCircle2 className="w-4 h-4 text-green-500" />
+                                </Button>
+                              </div>
+                            ))}
+
+                            {!hasAnything && (
                               <div className="text-center py-6">
                                 <CheckCircle2 className="w-8 h-8 mx-auto text-muted-foreground mb-2" />
                                 <p className="text-sm text-muted-foreground">No pending call requests</p>

@@ -137,6 +137,7 @@ export default function CX() {
   // Dashboard state
   const [overdueDays, setOverdueDays] = useState(14);
   const [callbackTasks, setCallbackTasks] = useState<CallbackTask[]>([]);
+  const [cxTasks, setCxTasks] = useState<any[]>([]);
   
   // Call logs for Activity tab
   const [callLogs, setCallLogs] = useState<CallLog[]>([]);
@@ -254,6 +255,17 @@ export default function CX() {
       
       if (tasksError) throw tasksError;
       setCallbackTasks(tasksData || []);
+
+      // Fetch CX department tasks and individually-assigned CX tasks
+      const { data: cxTasksData } = await supabase
+        .from('project_tasks')
+        .select('*, customer:customers(id, first_name, last_name)')
+        .or('assigned_department.eq.customer_service,assigned_department.eq.CX')
+        .neq('status', 'completed')
+        .order('due_date', { ascending: true, nullsFirst: false })
+        .order('created_at', { ascending: true });
+      
+      setCxTasks(cxTasksData || []);
 
       const { data: logsData, error: logsError } = await supabase
         .from('call_logs')
@@ -617,6 +629,60 @@ export default function CX() {
             Create Task / Call
           </Button>
         </div>
+
+        {/* Requested Calls / CX Tasks Card */}
+        {cxTasks.length > 0 && (
+          <Card className="border-valoa-teal/40 bg-valoa-teal/5">
+            <CardHeader className="pb-2 pt-3 px-4">
+              <CardTitle className="text-sm font-semibold flex items-center justify-between">
+                <span className="text-valoa-teal flex items-center gap-1.5">
+                  <ClipboardList className="w-4 h-4" />
+                  Requested Calls / Tasks
+                </span>
+                <Badge variant="destructive">{cxTasks.length}</Badge>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="px-4 pb-3">
+              <div className="space-y-2 max-h-60 overflow-y-auto">
+                {cxTasks.map(task => {
+                  const cust = Array.isArray(task.customer) ? task.customer[0] : task.customer;
+                  return (
+                    <div key={task.id} className="flex items-start justify-between gap-2 p-2 rounded-md border bg-card">
+                      <div className="flex-1 min-w-0">
+                        <Link
+                          to={cust ? `/customers/${cust.id}` : '#'}
+                          className="text-xs font-medium hover:text-primary transition-colors block truncate"
+                        >
+                          {cust ? `${cust.first_name} ${cust.last_name}` : 'No customer'}
+                        </Link>
+                        <p className="text-xs text-muted-foreground truncate">{task.title}</p>
+                        {task.due_date && (
+                          <p className="text-[10px] text-muted-foreground">Due: {format(new Date(task.due_date + 'T00:00:00'), 'MMM d')}</p>
+                        )}
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-6 w-6 p-0 shrink-0"
+                        onClick={async () => {
+                          await supabase.from('project_tasks').update({ status: 'completed', completed_at: new Date().toISOString() }).eq('id', task.id);
+                          // Also clear next_call_needed if applicable
+                          if (cust?.id) {
+                            await supabase.from('customers').update({ next_call_needed: null, next_call_notes: null }).eq('id', cust.id);
+                          }
+                          toast.success('Task completed');
+                          fetchData();
+                        }}
+                      >
+                        <CheckCircle2 className="w-4 h-4 text-green-500" />
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Priority Cards - Grid like Installs page */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
