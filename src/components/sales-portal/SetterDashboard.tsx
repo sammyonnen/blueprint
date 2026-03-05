@@ -431,13 +431,6 @@ export function SetterDashboard({ userId, userEmail }: SetterDashboardProps) {
 
       {/* SECTION 2 — Filters */}
       <div className="flex flex-wrap gap-3 items-center">
-        <Button
-          variant={assignedToMe ? "default" : "outline"}
-          size="sm"
-          onClick={() => setAssignedToMe(!assignedToMe)}
-        >
-          Assigned to Me
-        </Button>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
           <SelectTrigger className="w-[160px] h-9">
             <SelectValue placeholder="Status" />
