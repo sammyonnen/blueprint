@@ -511,62 +511,14 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
 
       {/* (Follow-Up Queue moved above Lead Queue) */}
 
-      {/* SECTION 6 — Appointment Confirmation (inline form when booking) */}
-      {bookingLead && (
-        <Card className="bg-card border-border border-2 border-primary/30">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base flex items-center gap-2">
-              <CheckCircle2 className="w-5 h-5 text-primary" />
-              Log Appointment — {bookingLead.first_name} {bookingLead.last_name}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div>
-                <Label className="text-sm">Appointment Date *</Label>
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <Button variant="outline" className="w-full justify-start text-left mt-1">
-                      <CalendarIcon className="mr-2 h-4 w-4" />
-                      {apptDate ? format(apptDate, "MMM d, yyyy") : "Select date"}
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0">
-                    <Calendar mode="single" selected={apptDate} onSelect={setApptDate} />
-                  </PopoverContent>
-                </Popover>
-              </div>
-              <div>
-                <Label className="text-sm">Time *</Label>
-                <Input type="time" className="mt-1" value={apptTime} onChange={e => setApptTime(e.target.value)} />
-              </div>
-              <div>
-                <Label className="text-sm">Assign to Rep *</Label>
-                <Select value={apptRep} onValueChange={setApptRep}>
-                  <SelectTrigger className="mt-1">
-                    <SelectValue placeholder="Select rep" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {salesReps.map(r => (
-                      <SelectItem key={r.id} value={r.name}>{r.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label className="text-sm">Notes</Label>
-                <Input className="mt-1" value={apptNotes} onChange={e => setApptNotes(e.target.value)} placeholder="Optional notes" />
-              </div>
-            </div>
-            <div className="flex gap-2">
-              <Button onClick={saveAppointment} disabled={savingAppt}>
-                {savingAppt ? "Saving..." : "Save Appointment"}
-              </Button>
-              <Button variant="ghost" onClick={() => setBookingLead(null)}>Cancel</Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+      {/* Book Appointment Dialog */}
+      <BookAppointmentDialog
+        open={bookingDialogOpen}
+        onOpenChange={(v) => { setBookingDialogOpen(v); if (!v) setBookingLead(null); }}
+        lead={bookingLead}
+        userId={userId}
+        onSuccess={fetchData}
+      />
 
       {/* SECTION 4 — Lead Detail Side Panel */}
       <Sheet open={panelOpen} onOpenChange={setPanelOpen}>

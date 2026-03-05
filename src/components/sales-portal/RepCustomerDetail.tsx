@@ -383,18 +383,29 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
                     {apt.location && <p className="text-xs text-muted-foreground mt-0.5">{apt.location}</p>}
                     {apt.call_center_notes && <p className="text-xs text-muted-foreground mt-1 italic">Notes: {apt.call_center_notes}</p>}
                     {apt.assigned_rep && <p className="text-xs text-muted-foreground mt-0.5">Rep: {apt.assigned_rep}</p>}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="mt-2"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedAppointmentId(apt.id);
-                        setOutcomeDialogOpen(true);
-                      }}
-                    >
-                      <FileText className="w-3 h-3 mr-1" /> Log Outcome
-                    </Button>
+                    <div className="flex gap-2 mt-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedAppointmentId(apt.id);
+                          setOutcomeDialogOpen(true);
+                        }}
+                      >
+                        <FileText className="w-3 h-3 mr-1" /> Log Outcome
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleRequestReschedule(apt.id);
+                        }}
+                      >
+                        <Clock className="w-3 h-3 mr-1" /> Request Reschedule
+                      </Button>
+                    </div>
                   </div>
                 </div>
               ))}
