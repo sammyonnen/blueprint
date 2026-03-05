@@ -613,47 +613,6 @@ export default function Installs() {
           onComplete={handleCompleteTask}
         />
 
-        {/* Assign Task Dialog */}
-        <Dialog open={assignTaskOpen} onOpenChange={(v) => { if (!v) { setNewTaskTitle(""); setNewTaskDesc(""); setNewTaskDueDate(""); setNewTaskCustomerId(""); } setAssignTaskOpen(v); }}>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle>Assign Task</DialogTitle>
-            </DialogHeader>
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <Label>Task Name</Label>
-                <Input value={newTaskTitle} onChange={e => setNewTaskTitle(e.target.value)} placeholder="Task name..." />
-              </div>
-              <div className="space-y-2">
-                <Label>Description</Label>
-                <Textarea value={newTaskDesc} onChange={e => setNewTaskDesc(e.target.value)} placeholder="Description..." rows={3} />
-              </div>
-              <div className="space-y-2">
-                <Label>Due Date</Label>
-                <Input type="date" value={newTaskDueDate} onChange={e => setNewTaskDueDate(e.target.value)} />
-              </div>
-              <div className="space-y-2">
-                <Label>Attach to Customer</Label>
-                <Select value={newTaskCustomerId} onValueChange={setNewTaskCustomerId}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select customer (optional)..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {customers.map(c => (
-                      <SelectItem key={c.id} value={c.id}>{c.first_name} {c.last_name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setAssignTaskOpen(false)}>Cancel</Button>
-              <Button onClick={handleCreateTask} disabled={savingTask || !newTaskTitle.trim()}>
-                {savingTask ? "Creating..." : "Create Task"}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
 
         {/* Search */}
         <div className="flex items-center gap-4">
