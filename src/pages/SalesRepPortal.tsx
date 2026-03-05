@@ -1051,6 +1051,14 @@ export default function SalesRepPortal() {
               />
             )}
 
+            {/* ============ MANAGER TEAM TASKS TAB ============ */}
+            {activeTab === "manager-tasks" && isManager && (
+              <ManagerTeamTasks
+                assignedRepEmails={assignedRepEmails}
+                repNames={repNameMap}
+              />
+            )}
+
             {/* ============ MANAGER REASSIGN TAB ============ */}
             {activeTab === "manager-reassign" && isManager && (
               <ManagerReassign
