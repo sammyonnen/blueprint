@@ -68,6 +68,7 @@ const roleColors: Record<string, string> = {
   sales_rep: 'bg-valoa-gold/20 text-valoa-gold border-valoa-gold/30',
   sales_admin: 'bg-valoa-orange/20 text-valoa-orange border-valoa-orange/30',
   sales_rep_manager: 'bg-amber-600/20 text-amber-400 border-amber-600/30',
+  setter: 'bg-yellow-600/20 text-yellow-400 border-yellow-600/30',
   customer_service: 'bg-blue-600/20 text-blue-400 border-blue-600/30',
   permitting: 'bg-purple-600/20 text-purple-400 border-purple-600/30',
   field_ops: 'bg-green-600/20 text-green-400 border-green-600/30',
