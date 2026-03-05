@@ -100,16 +100,25 @@ export function LogOutcomeDialog({ open, onOpenChange, appointmentId, customerId
         if (cbError) throw cbError;
 
         // Send webhook for the task
+        // Fetch customer info for webhook
+        const { data: custData } = await supabase
+          .from('customers')
+          .select('first_name, last_name, address')
+          .eq('id', customerId)
+          .single();
+
         await sendTaskWebhook({
           assigner_name: assignerName,
           assignee_name: assignerName,
           assignee_email: user.email || '',
           assignee_phone: '',
+          assignee_type: 'User',
           task_title: `Callback: ${outcome}`,
           task_description: notes || `Follow-up callback from appointment outcome: ${outcome}`,
           due_date: callbackDate,
           customer_attached: 'Yes',
-          customer_name: '', // Customer name not available here
+          customer_name: custData ? `${custData.first_name} ${custData.last_name}` : '',
+          customer_address: custData?.address || '',
         });
       }
 

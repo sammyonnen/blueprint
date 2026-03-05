@@ -136,12 +136,14 @@ export function AddRepTaskDialog({ open, onOpenChange, onSuccess, assignableReps
         assigner_name: assignerName,
         assignee_name: assigneeName,
         assignee_email: assigneeEmail,
-        assignee_phone: '', // Not readily available
+        assignee_phone: '',
+        assignee_type: assignableReps ? 'User' : 'User',
         task_title: taskName.trim(),
         task_description: description.trim() || '',
         due_date: dueDate || '',
         customer_attached: cust ? 'Yes' : 'No',
         customer_name: cust?.name || '',
+        customer_address: cust?.address || '',
       });
 
       toast({ title: "Task created" });
