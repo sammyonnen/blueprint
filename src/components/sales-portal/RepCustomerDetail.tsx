@@ -135,6 +135,25 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
     }
   };
 
+  const handleRequestReschedule = async (appointmentId: string) => {
+    if (!user) return;
+    try {
+      const { error } = await supabase.from("reschedule_requests").insert({
+        appointment_id: appointmentId,
+        customer_id: customerId,
+        requested_by: user.id,
+        requested_by_email: user.email || null,
+        reason: "Reschedule requested by sales rep",
+        status: "pending",
+      });
+      if (error) throw error;
+      toast({ title: "Reschedule request sent", description: "The setter team will be notified." });
+    } catch (err: any) {
+      console.error("Error creating reschedule request:", err);
+      toast({ title: "Failed to send request", description: err.message, variant: "destructive" });
+    }
+  
+
   if (loading) {
     return (
       <div className="space-y-4 p-4">
