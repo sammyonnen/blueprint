@@ -54,7 +54,23 @@ export function SalesPortalLayout({
   isManager = false,
   isRep = true,
 }: SalesPortalLayoutProps) {
+  const { user } = useAuth();
+  const [taskCount, setTaskCount] = useState(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Fetch open task count for notification badge
+  useEffect(() => {
+    if (!user) return;
+    const fetchTaskCount = async () => {
+      const { count } = await supabase
+        .from('project_tasks')
+        .select('id', { count: 'exact', head: true })
+        .eq('assigned_to_id', user.id)
+        .in('status', ['open', 'in_progress']);
+      setTaskCount(count || 0);
+    };
+    fetchTaskCount();
+  }, [user]);
 
   const handleNavClick = (item: { id: string; isExternal?: boolean; externalUrl?: string }) => {
     if (item.isExternal) {
