@@ -50,7 +50,9 @@ export function LogOutcomeDialog({ open, onOpenChange, appointmentId, customerId
   const [callbackDate, setCallbackDate] = useState("");
   const [saving, setSaving] = useState(false);
   const { toast } = useToast();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
+
+  const assignerName = profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : (user?.email || '');
 
   const handleSubmit = async () => {
     if (!outcome) {
