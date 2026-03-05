@@ -1965,13 +1965,12 @@ export default function CustomerRecord() {
                           { label: "PTO", statuses: ["PENDING PTO", "PENDING UTILITY SUBMISSION", "UTILITY INSP. REQUESTED"] },
                         ];
 
-                        // Check all projects for this customer against CX call types
                         const autoCallRequests = projects.flatMap(proj => {
                           const status = proj.install_status;
                           if (!status) return [];
                           return CX_CALL_TYPES
                             .filter(ct => ct.statuses.includes(status))
-                            .map(ct => ({ label: ct.label, projectStatus: status }));
+                            .map(ct => ({ label: ct.label, projectStatus: status, projectId: proj.id }));
                         });
 
                         const hasNextCall = customer?.next_call_needed;
@@ -1988,6 +1987,36 @@ export default function CustomerRecord() {
                           if (!customer) return;
                           await supabase.from('customers').update({ next_call_needed: null, next_call_notes: null }).eq('id', customer.id);
                           toast({ title: 'Call request cleared' });
+                          setCustomer(prev => prev ? { ...prev, next_call_needed: null, next_call_notes: null } : prev);
+                        };
+
+                        const handleDismissAuto = async (label: string) => {
+                          if (!customer) return;
+                          // Set next_call_needed to a dismiss marker so it won't show again
+                          // We use a convention: store "dismissed:<label>" 
+                          // Actually, just clear it if it matches, or set a dismiss flag
+                          // Simplest: log it as completed call and set next_call_needed to null
+                          await supabase.from('call_logs').insert({
+                            customer_id: customer.id,
+                            call_type: 'outbound',
+                            script_type: label.toLowerCase().replace(/ /g, '_'),
+                            called_by_id: user?.id,
+                            called_at: new Date().toISOString(),
+                            notes: `${label} — marked complete`,
+                          });
+                          await supabase.from('customers').update({ 
+                            next_call_needed: null, 
+                            next_call_notes: null,
+                            last_contacted_at: new Date().toISOString()
+                          }).eq('id', customer.id);
+                          toast({ title: `${label} marked complete` });
+                          // Refresh call logs
+                          const { data: logsData } = await supabase
+                            .from('call_logs')
+                            .select('*')
+                            .eq('customer_id', customer.id)
+                            .order('called_at', { ascending: false });
+                          setCallLogs(logsData || []);
                           setCustomer(prev => prev ? { ...prev, next_call_needed: null, next_call_notes: null } : prev);
                         };
                         
