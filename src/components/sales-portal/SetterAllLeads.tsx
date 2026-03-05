@@ -9,10 +9,9 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Calendar } from "@/components/ui/calendar";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { BookAppointmentDialog } from "./BookAppointmentDialog";
 import {
   Phone, PhoneCall, Calendar as CalendarIcon, TrendingUp, BarChart3,
   Users, Target, Search, ChevronRight, ExternalLink, StickyNote,
