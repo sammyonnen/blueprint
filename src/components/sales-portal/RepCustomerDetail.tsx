@@ -287,13 +287,61 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
                   </div>
                 </CardContent>
               </Card>
+              {/* Tasks Card */}
+              {customerTasks.length > 0 && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base flex items-center gap-2">
+                      <ListTodo className="w-4 h-4" /> Tasks
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    {customerTasks.map(task => (
+                      <div key={task.id} className="flex items-start gap-3 p-3 rounded-lg bg-muted/30">
+                        <Clock className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium">{task.title}</p>
+                          {task.description && <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{task.description}</p>}
+                          <p className="text-xs text-muted-foreground mt-1">{format(parseISO(task.created_at), 'MMM d, yyyy')}</p>
+                        </div>
+                        <Badge variant="outline" className="capitalize text-xs flex-shrink-0">{task.status.replace('_', ' ')}</Badge>
+                      </div>
+                    ))}
+                  </CardContent>
+                </Card>
+              )}
             </>
           ) : (
-            <Card>
-              <CardContent className="py-8 text-center text-muted-foreground">
-                No project found for this customer. This is a lead without an active project yet.
-              </CardContent>
-            </Card>
+            <>
+              <Card>
+                <CardContent className="py-8 text-center text-muted-foreground">
+                  No project found for this customer. This is a lead without an active project yet.
+                </CardContent>
+              </Card>
+              {/* Tasks Card even for leads without project */}
+              {customerTasks.length > 0 && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base flex items-center gap-2">
+                      <ListTodo className="w-4 h-4" /> Tasks
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    {customerTasks.map(task => (
+                      <div key={task.id} className="flex items-start gap-3 p-3 rounded-lg bg-muted/30">
+                        <Clock className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium">{task.title}</p>
+                          {task.description && <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{task.description}</p>}
+                          <p className="text-xs text-muted-foreground mt-1">{format(parseISO(task.created_at), 'MMM d, yyyy')}</p>
+                        </div>
+                        <Badge variant="outline" className="capitalize text-xs flex-shrink-0">{task.status.replace('_', ' ')}</Badge>
+                      </div>
+                    ))}
+                  </CardContent>
+                </Card>
+              )}
+            </>
           )}
         </TabsContent>
 
