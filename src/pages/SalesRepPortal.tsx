@@ -779,6 +779,8 @@ export default function SalesRepPortal() {
                     </CardContent>
                   </Card>
                 </div>
+                {/* Tasks Card */}
+                <RepTaskCard key={taskRefreshKey} onAddTask={() => setAddTaskOpen(true)} />
               </div>
             )}
 
