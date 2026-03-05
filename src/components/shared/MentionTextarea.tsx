@@ -164,7 +164,7 @@ export function MentionTextarea({
   }, []);
 
   return (
-    <div className="relative">
+    <div className="relative" style={{ overflow: 'visible' }}>
       <Textarea
         ref={textareaRef}
         id={id}
@@ -177,7 +177,8 @@ export function MentionTextarea({
       {showSuggestions && filteredItems.length > 0 && (
         <div
           ref={popupRef}
-          className="absolute z-50 bottom-full mb-1 left-0 w-full max-h-48 overflow-y-auto rounded-md border bg-popover shadow-lg"
+          className="absolute z-[9999] top-full mt-1 left-0 w-full max-h-48 overflow-y-auto rounded-md border bg-popover shadow-lg"
+          style={{ position: 'absolute' }}
         >
           {filteredItems.map((item, i) => {
             if (item.type === "department") {
