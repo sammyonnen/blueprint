@@ -100,11 +100,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
 
   // Book appointment dialog state
   const [bookingLead, setBookingLead] = useState<SetterLead | null>(null);
-  const [apptDate, setApptDate] = useState<Date | undefined>(undefined);
-  const [apptTime, setApptTime] = useState("");
-  const [apptRep, setApptRep] = useState("");
-  const [apptNotes, setApptNotes] = useState("");
-  const [savingAppt, setSavingAppt] = useState(false);
+  const [bookingDialogOpen, setBookingDialogOpen] = useState(false);
 
   // Add note
   const [noteText, setNoteText] = useState("");
