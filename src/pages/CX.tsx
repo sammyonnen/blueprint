@@ -256,6 +256,17 @@ export default function CX() {
       if (tasksError) throw tasksError;
       setCallbackTasks(tasksData || []);
 
+      // Fetch CX department tasks and individually-assigned CX tasks
+      const { data: cxTasksData } = await supabase
+        .from('project_tasks')
+        .select('*, customer:customers(id, first_name, last_name)')
+        .or('assigned_department.eq.customer_service,assigned_department.eq.CX')
+        .neq('status', 'completed')
+        .order('due_date', { ascending: true, nullsFirst: false })
+        .order('created_at', { ascending: true });
+      
+      setCxTasks(cxTasksData || []);
+
       const { data: logsData, error: logsError } = await supabase
         .from('call_logs')
         .select('*')
