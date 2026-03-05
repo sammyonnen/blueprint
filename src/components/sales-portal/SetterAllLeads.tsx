@@ -253,56 +253,8 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
   };
 
   const handleBookAppointment = (lead: SetterLead) => {
-    // Show internal appointment form (no external link)
     setBookingLead(lead);
-    setApptDate(undefined);
-    setApptTime("");
-    setApptRep("");
-    setApptNotes("");
-  };
-
-  const saveAppointment = async () => {
-    if (!bookingLead || !apptDate || !apptRep || !apptTime) {
-      toast({ title: "Please fill all required fields", variant: "destructive" });
-      return;
-    }
-    setSavingAppt(true);
-    try {
-      // Combine date and time
-      const [hours, minutes] = apptTime.split(":").map(Number);
-      const scheduledDate = new Date(apptDate);
-      scheduledDate.setHours(hours, minutes, 0, 0);
-
-      // Create appointment record
-      await supabase.from("appointments").insert({
-        customer_id: bookingLead.id,
-        scheduled_at: scheduledDate.toISOString(),
-        assigned_rep: apptRep,
-        status: "scheduled",
-        type: "consultation",
-        notes: apptNotes,
-      });
-      // Update lead — mark as no longer a lead
-      await supabase.from("customers").update({
-        lead_status: "Appointment Set",
-        is_lead: false,
-        last_contacted_at: new Date().toISOString(),
-      }).eq("id", bookingLead.id);
-      // Log activity
-      await supabase.from("activities").insert({
-        customer_id: bookingLead.id,
-        user_id: userId,
-        activity_type: "appointment_scheduled",
-        content: `Appointment scheduled with ${apptRep} for ${format(scheduledDate, "MMM d, yyyy 'at' h:mm a")}`,
-      });
-      toast({ title: "Appointment saved!" });
-      setBookingLead(null);
-      fetchData();
-    } catch (err) {
-      toast({ title: "Error saving appointment", variant: "destructive" });
-    } finally {
-      setSavingAppt(false);
-    }
+    setBookingDialogOpen(true);
   };
 
   const handleChangeStatus = async (lead: SetterLead, newStatus: string) => {
