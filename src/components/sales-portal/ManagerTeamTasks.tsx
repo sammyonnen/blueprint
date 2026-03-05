@@ -1,13 +1,14 @@
 import { useState, useEffect, useMemo } from "react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { CheckCircle2, ListTodo, Search } from "lucide-react";
+import { CheckCircle2, ListTodo, Plus, Search } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { format, parseISO } from "date-fns";
+import { AddRepTaskDialog } from "./AddRepTaskDialog";
 
 interface ManagerTeamTasksProps {
   assignedRepEmails: string[];
@@ -31,6 +32,7 @@ export function ManagerTeamTasks({ assignedRepEmails, repNames }: ManagerTeamTas
   const [statusFilter, setStatusFilter] = useState("open");
   const [repFilter, setRepFilter] = useState("all");
   const [profiles, setProfiles] = useState<Map<string, { email: string; name: string }>>(new Map());
+  const [assignTaskOpen, setAssignTaskOpen] = useState(false);
 
   useEffect(() => {
     fetchData();
@@ -38,7 +40,6 @@ export function ManagerTeamTasks({ assignedRepEmails, repNames }: ManagerTeamTas
 
   const fetchData = async () => {
     setLoading(true);
-    // Fetch profiles for assigned reps by email
     const { data: profilesData } = await supabase
       .from('profiles')
       .select('id, email, first_name, last_name');
@@ -52,7 +53,6 @@ export function ManagerTeamTasks({ assignedRepEmails, repNames }: ManagerTeamTas
     });
     setProfiles(profileMap);
 
-    // Find user IDs for assigned rep emails
     const repUserIds = (profilesData || [])
       .filter(p => assignedRepEmails.includes(p.email.toLowerCase()))
       .map(p => p.id);
@@ -72,6 +72,20 @@ export function ManagerTeamTasks({ assignedRepEmails, repNames }: ManagerTeamTas
     setTasks(tasksData || []);
     setLoading(false);
   };
+
+  const assignableReps = useMemo(() => {
+    const reps: { email: string; name: string; userId: string }[] = [];
+    profiles.forEach((prof, userId) => {
+      if (assignedRepEmails.includes(prof.email.toLowerCase())) {
+        reps.push({
+          email: prof.email,
+          name: repNames.get(prof.email.toLowerCase()) || prof.name,
+          userId,
+        });
+      }
+    });
+    return reps;
+  }, [profiles, assignedRepEmails, repNames]);
 
   const filteredTasks = useMemo(() => {
     return tasks.filter(t => {
@@ -97,10 +111,15 @@ export function ManagerTeamTasks({ assignedRepEmails, repNames }: ManagerTeamTas
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3">
-        <ListTodo className="w-5 h-5 text-primary" />
-        <h2 className="text-xl font-bold">Team Tasks</h2>
-        <Badge variant="secondary">{filteredTasks.length}</Badge>
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <ListTodo className="w-5 h-5 text-primary" />
+          <h2 className="text-xl font-bold">Team Tasks</h2>
+          <Badge variant="secondary">{filteredTasks.length}</Badge>
+        </div>
+        <Button onClick={() => setAssignTaskOpen(true)} className="gap-2">
+          <Plus className="w-4 h-4" /> Assign Task
+        </Button>
       </div>
 
       <div className="flex flex-wrap gap-3">
@@ -175,6 +194,13 @@ export function ManagerTeamTasks({ assignedRepEmails, repNames }: ManagerTeamTas
           </div>
         </CardContent>
       </Card>
+
+      <AddRepTaskDialog
+        open={assignTaskOpen}
+        onOpenChange={setAssignTaskOpen}
+        onSuccess={() => { setAssignTaskOpen(false); fetchData(); }}
+        assignableReps={assignableReps}
+      />
     </div>
   );
 }
