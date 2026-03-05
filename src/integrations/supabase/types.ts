@@ -1204,6 +1204,7 @@ export type Database = {
           customer_id: string | null
           department: string | null
           description: string | null
+          due_date: string | null
           id: string
           project_id: string | null
           status: string
@@ -1219,6 +1220,7 @@ export type Database = {
           customer_id?: string | null
           department?: string | null
           description?: string | null
+          due_date?: string | null
           id?: string
           project_id?: string | null
           status?: string
@@ -1234,6 +1236,7 @@ export type Database = {
           customer_id?: string | null
           department?: string | null
           description?: string | null
+          due_date?: string | null
           id?: string
           project_id?: string | null
           status?: string
