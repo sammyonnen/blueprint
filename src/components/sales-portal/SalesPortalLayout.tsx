@@ -31,7 +31,7 @@ const repNavItems = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { id: "leads", label: "Leads", icon: Users },
   { id: "appointments", label: "Appointments", icon: Calendar },
-  { id: "proposal", label: "New Proposal", icon: ExternalLink, isExternal: true },
+  { id: "proposal", label: "New Proposal", icon: ExternalLink, isExternal: true, externalUrl: "https://app.subcontractorhub.com/valoa-solar-llc/home" },
   { id: "projects", label: "Active Projects", icon: Briefcase },
   { id: "commissions", label: "Commissions", icon: DollarSign },
 ];
