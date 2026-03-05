@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
-  ArrowLeft, Phone, Mail, MapPin, Calendar, Clock, User, Zap
+  ArrowLeft, Phone, Mail, MapPin, Calendar, Clock, User, Zap, FileText
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { format, parseISO } from "date-fns";
@@ -19,6 +19,7 @@ import {
   getEstimatedCompletion,
   CUSTOMER_MILESTONES
 } from "@/lib/customerMilestones";
+import { LogOutcomeDialog } from "./LogOutcomeDialog";
 
 interface RepCustomerDetailProps {
   customerId: string;
