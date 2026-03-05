@@ -659,6 +659,7 @@ export default function SalesRepPortal() {
   };
 
   return (
+    <>
     <SalesPortalLayout
       activeTab={activeTab}
       setActiveTab={(tab) => { setActiveTab(tab); setSelectedProject(null); setViewingCustomerId(null); }}
