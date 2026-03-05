@@ -98,6 +98,19 @@ export function LogOutcomeDialog({ open, onOpenChange, appointmentId, customerId
           });
 
         if (cbError) throw cbError;
+
+        // Send webhook for the task
+        await sendTaskWebhook({
+          assigner_name: assignerName,
+          assignee_name: assignerName,
+          assignee_email: user.email || '',
+          assignee_phone: '',
+          task_title: `Callback: ${outcome}`,
+          task_description: notes || `Follow-up callback from appointment outcome: ${outcome}`,
+          due_date: callbackDate,
+          customer_attached: 'Yes',
+          customer_name: '', // Customer name not available here
+        });
       }
 
       toast({ title: "Outcome logged successfully" });
