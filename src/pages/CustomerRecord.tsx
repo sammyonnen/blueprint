@@ -2456,6 +2456,10 @@ export default function CustomerRecord() {
                     </div>
                   </>
                 )}
+                <div className="space-y-2">
+                  <Label>Due Date (optional)</Label>
+                  <Input type="date" value={taskDueDate} onChange={e => setTaskDueDate(e.target.value)} />
+                </div>
               </>
             )}
 
