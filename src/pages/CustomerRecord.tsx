@@ -436,6 +436,18 @@ export default function CustomerRecord() {
 
         if (logsError) throw logsError;
         setCallLogs(logsData || []);
+
+        // Fetch CX tasks for this customer
+        const { data: cxTasksData } = await supabase
+          .from('project_tasks')
+          .select('*')
+          .eq('customer_id', id)
+          .or('assigned_department.eq.customer_service,assigned_department.eq.CX')
+          .neq('status', 'completed')
+          .order('due_date', { ascending: true, nullsFirst: false })
+          .order('created_at', { ascending: true });
+        
+        setCxTasks(cxTasksData || []);
       }
 
       // Fetch appointments for this customer
