@@ -137,6 +137,7 @@ export default function CX() {
   // Dashboard state
   const [overdueDays, setOverdueDays] = useState(14);
   const [callbackTasks, setCallbackTasks] = useState<CallbackTask[]>([]);
+  const [cxTasks, setCxTasks] = useState<any[]>([]);
   
   // Call logs for Activity tab
   const [callLogs, setCallLogs] = useState<CallLog[]>([]);
