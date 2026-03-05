@@ -1965,11 +1965,20 @@ export default function CustomerRecord() {
                           { label: "PTO", statuses: ["PENDING PTO", "PENDING UTILITY SUBMISSION", "UTILITY INSP. REQUESTED"] },
                         ];
 
+                        // Build set of script_types that already have a completed call log
+                        const completedScriptTypes = new Set(
+                          callLogs
+                            .filter(log => log.script_type)
+                            .map(log => log.script_type!.toLowerCase().replace(/ /g, '_'))
+                        );
+
                         const autoCallRequests = projects.flatMap(proj => {
                           const status = proj.install_status;
                           if (!status) return [];
                           return CX_CALL_TYPES
                             .filter(ct => ct.statuses.includes(status))
+                            // Skip if a call log already exists for this script type
+                            .filter(ct => !completedScriptTypes.has(ct.label.toLowerCase().replace(/ /g, '_')))
                             .map(ct => ({ label: ct.label, projectStatus: status, projectId: proj.id }));
                         });
 
