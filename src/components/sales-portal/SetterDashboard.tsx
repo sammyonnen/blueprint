@@ -165,12 +165,9 @@ export function SetterDashboard({ userId, userEmail }: SetterDashboardProps) {
     };
   }, [leads, callLogs, userId]);
 
-  // Filtered leads
+  // Filtered leads — setters see ALL leads
   const filteredLeads = useMemo(() => {
     let result = leads;
-    if (assignedToMe) {
-      result = result.filter(l => l.setter_id === userId);
-    }
     if (statusFilter !== "all") {
       result = result.filter(l => l.lead_status === statusFilter);
     }
