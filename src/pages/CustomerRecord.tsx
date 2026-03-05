@@ -1953,9 +1953,30 @@ export default function CustomerRecord() {
                     </CardHeader>
                     <CardContent>
                       {(() => {
+                        // Derive automated call requests from install_status
+                        const CX_CALL_TYPES = [
+                          { label: "Welcome Call", statuses: ["PENDING WELCOME CALL"] },
+                          { label: "Schedule Site Survey", statuses: ["READY FOR SITE SURVEY"] },
+                          { label: "Request Design Approval", statuses: ["PENDING CUSTOMER APPROVAL", "SUBMITTED TO DESIGN", "READY FOR DESIGN"] },
+                          { label: "Schedule Install", statuses: ["ASSIGN & SCHEDULE INSTALL"] },
+                          { label: "Mid-Install Update", statuses: ["INSTALL IN PROGRESS"] },
+                          { label: "Post-Install Survey", statuses: ["READY FOR INSPECTION", "AHJ INSPECTION SCHEDULED"] },
+                          { label: "Inspection Notification", statuses: ["AHJ INSPECTION FAILED", "UTILITY INSPECTION FAILED", "AHJ RE-INSP. SCHEDULED", "UTILITY INSP. RE-REQUESTED"] },
+                          { label: "PTO", statuses: ["PENDING PTO", "PENDING UTILITY SUBMISSION", "UTILITY INSP. REQUESTED"] },
+                        ];
+
+                        // Check all projects for this customer against CX call types
+                        const autoCallRequests = projects.flatMap(proj => {
+                          const status = proj.install_status;
+                          if (!status) return [];
+                          return CX_CALL_TYPES
+                            .filter(ct => ct.statuses.includes(status))
+                            .map(ct => ({ label: ct.label, projectStatus: status }));
+                        });
+
                         const hasNextCall = customer?.next_call_needed;
                         const hasTasks = cxTasks.length > 0;
-                        const hasAnything = hasNextCall || hasTasks;
+                        const hasAnything = hasNextCall || hasTasks || autoCallRequests.length > 0;
                         
                         const handleCompleteTask = async (taskId: string) => {
                           await supabase.from('project_tasks').update({ status: 'completed', completed_at: new Date().toISOString() }).eq('id', taskId);
@@ -1972,15 +1993,30 @@ export default function CustomerRecord() {
                         
                         return (
                           <div className="space-y-3">
-                            {/* Automated call request from install status / next_call_needed */}
-                            {hasNextCall && (
+                            {/* Automated call requests derived from install_status */}
+                            {autoCallRequests.map((req, i) => (
+                              <div key={`auto-${i}`} className="flex items-start justify-between p-4 rounded-lg border border-amber-500/30 bg-amber-500/5">
+                                <div className="space-y-1">
+                                  <div className="flex items-center gap-2">
+                                    <Badge variant="outline" className="bg-amber-500/10 text-amber-500 border-amber-500/30">
+                                      {req.label}
+                                    </Badge>
+                                    <Badge variant="secondary" className="text-xs">Auto</Badge>
+                                  </div>
+                                  <p className="text-xs text-muted-foreground">Based on status: {req.projectStatus}</p>
+                                </div>
+                              </div>
+                            ))}
+
+                            {/* Manual next_call_needed flag (if set and not already covered by auto) */}
+                            {hasNextCall && !autoCallRequests.some(r => r.label === customer.next_call_needed) && (
                               <div className="flex items-start justify-between p-4 rounded-lg border border-amber-500/30 bg-amber-500/5">
                                 <div className="space-y-1">
                                   <div className="flex items-center gap-2">
                                     <Badge variant="outline" className="bg-amber-500/10 text-amber-500 border-amber-500/30">
                                       {customer.next_call_needed}
                                     </Badge>
-                                    <Badge variant="secondary" className="text-xs">Auto</Badge>
+                                    <Badge variant="secondary" className="text-xs">Requested</Badge>
                                   </div>
                                   {customer.next_call_notes && (
                                     <p className="text-sm text-muted-foreground">{customer.next_call_notes}</p>
