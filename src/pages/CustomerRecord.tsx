@@ -2492,6 +2492,7 @@ export default function CustomerRecord() {
                       title: taskTitle.trim(),
                       description: taskDescription.trim() || null,
                       department: taskAssignType === 'department' ? taskAssignedDept : null,
+                      due_date: taskDueDate || null,
                     });
                     if (error) throw error;
                     toast({ title: "Task assigned successfully" });
@@ -2501,6 +2502,7 @@ export default function CustomerRecord() {
                     setTaskAssigneeId("");
                     setTaskAssignedDept("");
                     setTaskAssignType('person');
+                    setTaskDueDate("");
                   } catch (err: any) {
                     toast({ title: "Error assigning task", description: err.message, variant: "destructive" });
                   } finally {
