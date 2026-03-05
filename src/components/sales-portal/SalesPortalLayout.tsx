@@ -27,6 +27,7 @@ interface SalesPortalLayoutProps {
   onSignOut: () => void;
   isManager?: boolean;
   isRep?: boolean;
+  isSetter?: boolean;
 }
 
 const repNavItems = [
