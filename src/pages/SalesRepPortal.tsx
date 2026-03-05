@@ -259,16 +259,19 @@ export default function SalesRepPortal() {
       });
       setAppointments(myAppointments);
 
-      // Filter leads to only customers linked to this rep's appointments
+      // Filter leads to only customers linked to this rep's appointments (deduplicated by customer ID)
       const repCustomerIds = new Set(myAppointments.map(a => a.customer?.id).filter(Boolean));
-      const { data: leadsData } = await supabase
-        .from('customers')
-        .select('id, first_name, last_name, email, phone, address, city, state, zip, lead_status, created_at, last_contacted_at, is_lead')
-        .eq('is_lead', true)
-        .order('created_at', { ascending: false });
-      
-      const myLeads = (leadsData || []).filter(l => repCustomerIds.has(l.id));
-      setLeads(myLeads);
+      if (repCustomerIds.size > 0) {
+        const { data: leadsData } = await supabase
+          .from('customers')
+          .select('id, first_name, last_name, email, phone, address, city, state, zip, lead_status, created_at, last_contacted_at, is_lead')
+          .in('id', Array.from(repCustomerIds))
+          .order('created_at', { ascending: false });
+        
+        setLeads(leadsData || []);
+      } else {
+        setLeads([]);
+      }
 
       const processedProjects = (projectsRes.data || []).map(p => ({
         ...p,
