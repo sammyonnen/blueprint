@@ -183,7 +183,7 @@ export function SetterDashboard({ userId, userEmail }: SetterDashboardProps) {
       );
     }
     return result;
-  }, [leads, assignedToMe, statusFilter, sourceFilter, searchQuery, userId]);
+  }, [leads, statusFilter, sourceFilter, searchQuery]);
 
   // Follow-up queue
   const followUpLeads = useMemo(() => {
