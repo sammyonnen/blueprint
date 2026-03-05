@@ -83,7 +83,6 @@ export function SetterDashboard({ userId, userEmail }: SetterDashboardProps) {
   const [salesReps, setSalesReps] = useState<{ id: string; name: string; email: string | null }[]>([]);
 
   // Filters
-  const [assignedToMe, setAssignedToMe] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [sourceFilter, setSourceFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
