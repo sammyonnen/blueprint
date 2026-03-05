@@ -91,6 +91,8 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
   const [events, setEvents] = useState<EventData[]>([]);
   const [appointments, setAppointments] = useState<AppointmentData[]>([]);
   const [loading, setLoading] = useState(true);
+  const [outcomeDialogOpen, setOutcomeDialogOpen] = useState(false);
+  const [selectedAppointmentId, setSelectedAppointmentId] = useState<string | null>(null);
 
   useEffect(() => {
     fetchData();
