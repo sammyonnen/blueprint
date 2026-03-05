@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { 
@@ -17,7 +18,8 @@ import {
   Clock,
   MapPin,
   ExternalLink,
-  Zap
+  Zap,
+  FileText
 } from "lucide-react";
 import { format, startOfMonth, startOfYear, isAfter, isBefore, parseISO, isSameMonth, isSameYear, isToday, startOfWeek, endOfWeek, addWeeks } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
@@ -26,7 +28,11 @@ import { SalesPortalLayout } from "@/components/sales-portal/SalesPortalLayout";
 import { ManagerDashboard } from "@/components/sales-portal/ManagerDashboard";
 import { ManagerCalendar } from "@/components/sales-portal/ManagerCalendar";
 import { ManagerReassign } from "@/components/sales-portal/ManagerReassign";
+import { ManagerTeamTasks } from "@/components/sales-portal/ManagerTeamTasks";
 import { RepCustomerDetail } from "@/components/sales-portal/RepCustomerDetail";
+import { RepTaskCard } from "@/components/sales-portal/RepTaskCard";
+import { AddRepTaskDialog } from "@/components/sales-portal/AddRepTaskDialog";
+import { LogOutcomeDialog } from "@/components/sales-portal/LogOutcomeDialog";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { 
