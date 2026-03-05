@@ -25,17 +25,24 @@ import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 
 // Microsoft Bookings URL — replace with actual URL
-const MS_BOOKINGS_URL = "https://outlook.office365.com/book/ValoaSolar";
+const MS_BOOKINGS_URL = "https://outlook.office.com/book/EnergyProgramConsultation1@valoasolar.com/";
 
 const SETTER_STATUSES = [
   "New Lead",
   "Attempted",
   "Contacted",
   "Appointment Set",
+  "Confirmed Appointment",
+  "Needs to Reschedule",
   "Follow Up Later",
+  "Follow Up",
+  "Still Pitching",
+  "Left VM",
   "Not Interested",
   "Bad Number",
+  "Bad - Unqualified Lead",
   "Do Not Call",
+  "DNC - Didn't Req Info",
 ] as const;
 
 type SetterStatus = typeof SETTER_STATUSES[number];
@@ -83,7 +90,6 @@ export function SetterDashboard({ userId, userEmail }: SetterDashboardProps) {
   const [salesReps, setSalesReps] = useState<{ id: string; name: string; email: string | null }[]>([]);
 
   // Filters
-  const [assignedToMe, setAssignedToMe] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [sourceFilter, setSourceFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -166,12 +172,9 @@ export function SetterDashboard({ userId, userEmail }: SetterDashboardProps) {
     };
   }, [leads, callLogs, userId]);
 
-  // Filtered leads
+  // Filtered leads — setters see ALL leads
   const filteredLeads = useMemo(() => {
     let result = leads;
-    if (assignedToMe) {
-      result = result.filter(l => l.setter_id === userId);
-    }
     if (statusFilter !== "all") {
       result = result.filter(l => l.lead_status === statusFilter);
     }
@@ -187,14 +190,13 @@ export function SetterDashboard({ userId, userEmail }: SetterDashboardProps) {
       );
     }
     return result;
-  }, [leads, assignedToMe, statusFilter, sourceFilter, searchQuery, userId]);
+  }, [leads, statusFilter, sourceFilter, searchQuery]);
 
-  // Follow-up queue
+  // Follow-up queue — all leads needing follow-up
   const followUpLeads = useMemo(() => {
     return leads
-      .filter(l => l.setter_id === userId)
-      .filter(l => l.lead_status === "Attempted" || l.lead_status === "Follow Up Later");
-  }, [leads, userId]);
+      .filter(l => l.lead_status === "Attempted" || l.lead_status === "Follow Up Later" || l.lead_status === "Follow Up" || l.lead_status === "Left VM");
+  }, [leads]);
 
   // Open lead detail
   const openLeadDetail = async (lead: SetterLead) => {
@@ -436,13 +438,6 @@ export function SetterDashboard({ userId, userEmail }: SetterDashboardProps) {
 
       {/* SECTION 2 — Filters */}
       <div className="flex flex-wrap gap-3 items-center">
-        <Button
-          variant={assignedToMe ? "default" : "outline"}
-          size="sm"
-          onClick={() => setAssignedToMe(!assignedToMe)}
-        >
-          Assigned to Me
-        </Button>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
           <SelectTrigger className="w-[160px] h-9">
             <SelectValue placeholder="Status" />

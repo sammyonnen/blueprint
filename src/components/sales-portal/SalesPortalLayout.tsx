@@ -32,6 +32,7 @@ interface SalesPortalLayoutProps {
 
 const setterNavItems = [
   { id: "setter-dashboard", label: "Setter Dashboard", icon: LayoutDashboard },
+  { id: "bookings", label: "Bookings", icon: ExternalLink, isExternal: true, externalUrl: "https://outlook.office.com/book/EnergyProgramConsultation1@valoasolar.com/" },
 ];
 
 const repNavItems = [
