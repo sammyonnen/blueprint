@@ -33,6 +33,7 @@ import { RepCustomerDetail } from "@/components/sales-portal/RepCustomerDetail";
 import { RepTaskCard } from "@/components/sales-portal/RepTaskCard";
 import { AddRepTaskDialog } from "@/components/sales-portal/AddRepTaskDialog";
 import { LogOutcomeDialog } from "@/components/sales-portal/LogOutcomeDialog";
+import { SetterDashboard } from "@/components/sales-portal/SetterDashboard";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { 
@@ -132,8 +133,9 @@ export default function SalesRepPortal() {
 
   const isManager = hasRole('sales_rep_manager') || hasRole('admin');
   const isRep = hasRole('sales_rep') || hasRole('sales_admin') || hasRole('admin');
+  const isSetter = hasRole('setter');
 
-  const [activeTab, setActiveTab] = useState(isRep ? "dashboard" : "manager-dashboard");
+  const [activeTab, setActiveTab] = useState(isSetter ? "setter-dashboard" : isRep ? "dashboard" : "manager-dashboard");
   const [loading, setLoading] = useState(true);
 
   // Data states
@@ -689,10 +691,13 @@ export default function SalesRepPortal() {
       onSignOut={signOut}
       isManager={isManager}
       isRep={isRep}
+      isSetter={isSetter}
     >
       <div className="p-4 md:p-6 space-y-6 max-w-5xl mx-auto w-full overflow-x-hidden">
-        {/* In-portal customer detail view */}
-        {viewingCustomerId ? (
+        {/* Setter Dashboard — full takeover */}
+        {isSetter && activeTab === "setter-dashboard" ? (
+          <SetterDashboard userId={user?.id || ''} userEmail={user?.email || ''} />
+        ) : viewingCustomerId ? (
           <RepCustomerDetail
             customerId={viewingCustomerId}
             initialTab={viewingCustomerTab}

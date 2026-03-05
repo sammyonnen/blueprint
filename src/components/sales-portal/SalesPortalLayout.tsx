@@ -27,7 +27,12 @@ interface SalesPortalLayoutProps {
   onSignOut: () => void;
   isManager?: boolean;
   isRep?: boolean;
+  isSetter?: boolean;
 }
+
+const setterNavItems = [
+  { id: "setter-dashboard", label: "Setter Dashboard", icon: LayoutDashboard },
+];
 
 const repNavItems = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -53,6 +58,7 @@ export function SalesPortalLayout({
   onSignOut,
   isManager = false,
   isRep = true,
+  isSetter = false,
 }: SalesPortalLayoutProps) {
   const { user } = useAuth();
   const [taskCount, setTaskCount] = useState(0);
@@ -83,14 +89,16 @@ export function SalesPortalLayout({
 
   // Build nav items based on roles
   const allNavItems = [
-    ...(isRep ? repNavItems : []),
+    ...(isSetter ? setterNavItems : []),
+    ...(isRep && !isSetter ? repNavItems : []),
     ...(isManager && isRep ? [{ id: "__separator", label: "", icon: Users }] : []),
     ...(isManager ? managerNavItems : []),
   ];
 
   // For bottom nav on mobile, show a condensed set
   const bottomNavItems = [
-    ...(isRep ? repNavItems.filter(i => !i.isExternal) : []),
+    ...(isSetter ? setterNavItems : []),
+    ...(isRep && !isSetter ? repNavItems.filter(i => !i.isExternal) : []),
     ...(isManager ? managerNavItems.filter(i => i.id !== 'manager-reassign') : []),
   ];
 
@@ -113,10 +121,29 @@ export function SalesPortalLayout({
         </div>
         
         <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
-          {isRep && (
+          {isSetter && (
+            <>
+              <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest px-3 pb-1">Setter</p>
+              {setterNavItems.map((item) => (
+                <Button
+                  key={item.id}
+                  variant={activeTab === item.id ? "secondary" : "ghost"}
+                  className={cn(
+                    "w-full justify-start gap-3",
+                    activeTab === item.id && "bg-valoa-gold/10 text-valoa-gold hover:bg-valoa-gold/20"
+                  )}
+                  onClick={() => handleNavClick(item)}
+                >
+                  <item.icon className="w-5 h-5" />
+                  {item.label}
+                </Button>
+              ))}
+            </>
+          )}
+          {isRep && !isSetter && (
             <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest px-3 pb-1">Rep</p>
           )}
-          {repNavItems.map((item) => isRep && (
+          {repNavItems.map((item) => isRep && !isSetter && (
             <Button
               key={item.id}
               variant={activeTab === item.id ? "secondary" : "ghost"}
@@ -198,7 +225,21 @@ export function SalesPortalLayout({
                 </Button>
               </div>
               <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
-                {isRep && repNavItems.map((item) => (
+                {isSetter && setterNavItems.map((item) => (
+                  <Button
+                    key={item.id}
+                    variant={activeTab === item.id ? "secondary" : "ghost"}
+                    className={cn(
+                      "w-full justify-start gap-3 text-lg py-6",
+                      activeTab === item.id && "bg-valoa-gold/10 text-valoa-gold"
+                    )}
+                    onClick={() => handleNavClick(item)}
+                  >
+                    <item.icon className="w-6 h-6" />
+                    {item.label}
+                  </Button>
+                ))}
+                {isRep && !isSetter && repNavItems.map((item) => (
                   <Button
                     key={item.id}
                     variant={activeTab === item.id ? "secondary" : "ghost"}
