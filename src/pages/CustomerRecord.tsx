@@ -840,7 +840,11 @@ export default function CustomerRecord() {
     if (!selectedProject) return;
     const eq = selectedProject.equipment as Record<string, any> || {};
     const fin = selectedProject.financing as Record<string, any> || {};
-    const existingAdders = Array.isArray(selectedProject.adders) ? selectedProject.adders as string[] : [];
+    const rawAdders = Array.isArray(selectedProject.adders) ? selectedProject.adders : [];
+    const existingAdders = rawAdders.map((a: any) => {
+      if (typeof a === 'object' && a !== null) return { name: a.name || '', amount: a.amount ?? '' };
+      return { name: String(a), amount: '' };
+    });
     setEditProjectData({
       address: selectedProject.address || '',
       city: selectedProject.city || '',
@@ -863,8 +867,8 @@ export default function CustomerRecord() {
       sales_rep_phone: selectedProject.sales_rep_phone || '',
       sales_company: selectedProject.sales_company || '',
       adders: existingAdders,
-      adders_total: selectedProject.adders_total ?? '',
       newAdderName: '',
+      newAdderAmount: '',
     });
     setEditProjectOpen(true);
   };
