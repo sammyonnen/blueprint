@@ -2912,16 +2912,29 @@ export default function CustomerRecord() {
             <Separator />
             <p className="text-sm font-medium text-muted-foreground">Adders</p>
             <div className="space-y-2">
-              {(Array.isArray(editProjectData.adders) ? editProjectData.adders : []).map((adder: string, idx: number) => (
+              {(Array.isArray(editProjectData.adders) ? editProjectData.adders : []).map((adder: any, idx: number) => (
                 <div key={idx} className="flex items-center gap-2">
                   <Input
-                    value={adder}
+                    placeholder="Adder name"
+                    value={adder.name || ''}
                     onChange={e => {
                       const updated = [...(editProjectData.adders || [])];
-                      updated[idx] = e.target.value;
+                      updated[idx] = { ...updated[idx], name: e.target.value };
                       setEditProjectData(p => ({ ...p, adders: updated }));
                     }}
                     className="flex-1"
+                  />
+                  <Input
+                    placeholder="Price"
+                    type="number"
+                    step="0.01"
+                    value={adder.amount ?? ''}
+                    onChange={e => {
+                      const updated = [...(editProjectData.adders || [])];
+                      updated[idx] = { ...updated[idx], amount: e.target.value };
+                      setEditProjectData(p => ({ ...p, adders: updated }));
+                    }}
+                    className="w-28"
                   />
                   <Button
                     type="button"
@@ -2929,7 +2942,7 @@ export default function CustomerRecord() {
                     size="icon"
                     className="h-8 w-8 text-destructive"
                     onClick={() => {
-                      const updated = (editProjectData.adders || []).filter((_: string, i: number) => i !== idx);
+                      const updated = (editProjectData.adders || []).filter((_: any, i: number) => i !== idx);
                       setEditProjectData(p => ({ ...p, adders: updated }));
                     }}
                   >
@@ -2947,12 +2960,21 @@ export default function CustomerRecord() {
                       e.preventDefault();
                       setEditProjectData(p => ({
                         ...p,
-                        adders: [...(p.adders || []), p.newAdderName.trim()],
+                        adders: [...(p.adders || []), { name: p.newAdderName.trim(), amount: p.newAdderAmount || '' }],
                         newAdderName: '',
+                        newAdderAmount: '',
                       }));
                     }
                   }}
                   className="flex-1"
+                />
+                <Input
+                  placeholder="Price"
+                  type="number"
+                  step="0.01"
+                  value={editProjectData.newAdderAmount || ''}
+                  onChange={e => setEditProjectData(p => ({ ...p, newAdderAmount: e.target.value }))}
+                  className="w-28"
                 />
                 <Button
                   type="button"
@@ -2964,8 +2986,9 @@ export default function CustomerRecord() {
                     if (editProjectData.newAdderName?.trim()) {
                       setEditProjectData(p => ({
                         ...p,
-                        adders: [...(p.adders || []), p.newAdderName.trim()],
+                        adders: [...(p.adders || []), { name: p.newAdderName.trim(), amount: p.newAdderAmount || '' }],
                         newAdderName: '',
+                        newAdderAmount: '',
                       }));
                     }
                   }}
@@ -2973,9 +2996,11 @@ export default function CustomerRecord() {
                   <Plus className="w-4 h-4" />
                 </Button>
               </div>
-              <div className="space-y-2">
-                <Label>Adders Total ($)</Label>
-                <Input type="number" step="0.01" value={editProjectData.adders_total ?? ''} onChange={e => setEditProjectData(p => ({ ...p, adders_total: e.target.value }))} />
+              <div className="text-sm text-muted-foreground pt-1">
+                Adders Total: <span className="font-semibold text-foreground">
+                  ${((Array.isArray(editProjectData.adders) ? editProjectData.adders : [])
+                    .reduce((sum: number, a: any) => sum + (a.amount !== '' ? Number(a.amount) || 0 : 0), 0)).toLocaleString()}
+                </span>
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
