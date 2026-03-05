@@ -5,10 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
-  ArrowLeft, Phone, Mail, MapPin, Calendar, Clock, User, Zap, FileText
+  ArrowLeft, Phone, Mail, MapPin, Calendar, Clock, User, Zap, FileText, CheckCircle2, ListTodo
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
 import { format, parseISO } from "date-fns";
+import { useToast } from "@/hooks/use-toast";
 import { ConcentricStatusRings } from "@/components/customer/ConcentricStatusRings";
 import { getInstallProgress, getInstallStatusLabel } from "@/lib/installWorkflow";
 import { getPermittingProgress, getPermittingStatusLabel } from "@/lib/permittingWorkflow";
