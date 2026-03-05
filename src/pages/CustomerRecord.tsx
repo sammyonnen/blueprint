@@ -2034,6 +2034,9 @@ export default function CustomerRecord() {
                                   </div>
                                   <p className="text-xs text-muted-foreground">Based on status: {req.projectStatus}</p>
                                 </div>
+                                <Button size="sm" variant="ghost" onClick={() => handleDismissAuto(req.label)}>
+                                  <CheckCircle2 className="w-4 h-4 text-green-500" />
+                                </Button>
                               </div>
                             ))}
 
