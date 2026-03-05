@@ -53,6 +53,7 @@ const roleLabels: Record<string, string> = {
   sales_rep: 'Sales Rep',
   sales_admin: 'Sales Admin',
   sales_rep_manager: 'Sales Rep Manager',
+  setter: 'Setter',
   customer_service: 'CX',
   permitting: 'Permitting',
   field_ops: 'Field Ops',
