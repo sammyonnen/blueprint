@@ -16,6 +16,8 @@ interface RepTask {
   created_at: string;
   customer_id: string | null;
   project_id: string | null;
+  due_date: string | null;
+  customer: { id: string; first_name: string; last_name: string } | null;
 }
 
 interface RepTaskCardProps {
