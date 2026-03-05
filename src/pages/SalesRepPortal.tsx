@@ -132,8 +132,9 @@ export default function SalesRepPortal() {
 
   const isManager = hasRole('sales_rep_manager') || hasRole('admin');
   const isRep = hasRole('sales_rep') || hasRole('sales_admin') || hasRole('admin');
+  const isSetter = hasRole('setter');
 
-  const [activeTab, setActiveTab] = useState(isRep ? "dashboard" : "manager-dashboard");
+  const [activeTab, setActiveTab] = useState(isSetter ? "setter-dashboard" : isRep ? "dashboard" : "manager-dashboard");
   const [loading, setLoading] = useState(true);
 
   // Data states
