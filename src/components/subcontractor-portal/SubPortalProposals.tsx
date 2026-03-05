@@ -187,7 +187,7 @@ export function SubPortalProposals({ subcontractorCompanyId }: SubPortalProposal
   }
 
   return (
-    <div className="p-4 md:p-6 space-y-6">
+    <div className="p-3 md:p-6 space-y-6 w-full max-w-full overflow-x-hidden box-border">
       <h2 className="text-xl md:text-2xl font-bold text-foreground">Pay Proposals</h2>
 
       {/* Pending Proposals */}

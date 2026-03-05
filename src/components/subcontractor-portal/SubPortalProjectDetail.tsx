@@ -56,43 +56,47 @@ function normalizeEventType(type: string): string {
   return map[type.toLowerCase()] || type;
 }
 
-// Progress bar component
-function EventProgressBar({ status }: { status: string }) {
-  const steps = ['Scheduled', 'In Progress', 'Ready for Inspection', 'Inspection Passed'];
-  const isCorrectionRequired = status === 'Correction Required';
-  const isInspectionPassed = status === 'Inspection Passed';
-  
-  let activeStep = 0;
-  if (status === 'Scheduled') activeStep = 0;
-  else if (status === 'In Progress') activeStep = 1;
-  else if (status === 'Ready for Inspection') activeStep = 2;
-  else if (status === 'Inspection Passed') activeStep = 3;
-  else if (status === 'Correction Required') activeStep = -1;
+// Steps per event type
+const STEPS_BY_TYPE: Record<string, string[]> = {
+  "Site Survey": ["Scheduled", "Attempted", "Completed"],
+  "Install": ["Scheduled", "In Progress", "Ready for Inspection", "Inspection Passed"],
+  "Inspection": ["No Show", "Failed", "Passed"],
+  "Service": ["Scheduled", "In Progress", "Complete"],
+  "Correction": ["Scheduled", "In Progress", "Complete"],
+};
+
+function EventProgressBar({ status, eventType }: { status: string; eventType?: string }) {
+  const normalized = eventType ? normalizeEventType(eventType) : "Install";
+  const steps = STEPS_BY_TYPE[normalized] || STEPS_BY_TYPE["Install"];
+  const isFailed = ["Correction Required", "Inspection Failed", "Failed"].includes(status);
+  const isComplete = ["Inspection Passed", "Completed", "Complete", "Passed"].includes(status);
+
+  const activeStep = steps.indexOf(status);
 
   return (
     <div className="space-y-2">
       <div className="flex items-center">
         {steps.map((step, i) => {
-          const isCompleted = !isCorrectionRequired && (i < activeStep || (isInspectionPassed && i <= 3));
-          const isCurrent = !isCorrectionRequired && i === activeStep && !isInspectionPassed;
+          const isCompleted = !isFailed && (i < activeStep || (isComplete && i <= steps.length - 1));
+          const isCurrent = !isFailed && i === activeStep && !isComplete;
 
           return (
             <div key={step} className="flex items-center flex-1 last:flex-none">
               <div className={`w-6 h-6 rounded-full flex items-center justify-center border-2 flex-shrink-0 ${
-                isCorrectionRequired ? 'border-red-500 bg-red-500/20' :
+                isFailed ? 'border-red-500 bg-red-500/20' :
                 isCompleted ? 'bg-green-500 border-green-500' :
                 isCurrent ? 'border-yellow-500 bg-transparent' :
                 'border-border bg-transparent'
               }`}>
-                {!isCorrectionRequired && isCompleted ? (
+                {!isFailed && isCompleted ? (
                   <CheckCircle2 className="w-3.5 h-3.5 text-white" />
-                ) : isCorrectionRequired ? (
+                ) : isFailed ? (
                   <AlertCircle className="w-3 h-3 text-red-500" />
                 ) : null}
               </div>
               {i < steps.length - 1 && (
                 <div className={`h-0.5 flex-1 mx-1 ${
-                  isCorrectionRequired ? 'bg-red-500' :
+                  isFailed ? 'bg-red-500' :
                   (i < activeStep) ? 'bg-green-500' : 'bg-border'
                 }`} />
               )}
@@ -102,16 +106,16 @@ function EventProgressBar({ status }: { status: string }) {
       </div>
       <div className="flex justify-between">
         {steps.map((step) => (
-          <p key={step} className={`text-[10px] text-center ${isCorrectionRequired ? 'text-red-500' : 'text-muted-foreground'}`} style={{ width: `${100/steps.length}%` }}>{step}</p>
+          <p key={step} className={`text-[10px] text-center ${isFailed ? 'text-red-500' : 'text-muted-foreground'}`} style={{ width: `${100/steps.length}%` }}>{step}</p>
         ))}
       </div>
       <p className={`text-center text-sm font-semibold ${
-        isCorrectionRequired ? 'text-red-500' :
-        isInspectionPassed ? 'text-green-500' :
+        isFailed ? 'text-red-500' :
+        isComplete ? 'text-green-500' :
         status === 'In Progress' ? 'text-yellow-500' :
         'text-foreground'
       }`}>
-        {isCorrectionRequired ? 'Correction Required' : status}
+        {status}
       </p>
     </div>
   );
@@ -309,7 +313,7 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
               {/* Status Progress Bar */}
               <Card>
                 <CardContent className="p-4 space-y-3">
-                  <EventProgressBar status={selectedEvent.status} />
+                  <EventProgressBar status={selectedEvent.status} eventType={selectedEvent.event_type} />
                   <Button 
                     className="w-full gradient-valoa" 
                     onClick={() => setCheckoutOpen(true)}

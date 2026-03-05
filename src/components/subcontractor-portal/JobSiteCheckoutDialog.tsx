@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Upload, ClipboardCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 import { format, parseISO } from "date-fns";
 
 interface JobSiteCheckoutDialogProps {
@@ -31,6 +32,46 @@ function normalizeEventType(type: string): string {
   return map[type.toLowerCase()] || type;
 }
 
+// Status options per event type
+const STATUS_OPTIONS: Record<string, string[]> = {
+  "Site Survey": ["Scheduled", "Attempted", "Completed"],
+  "Install": ["Scheduled", "In Progress", "Ready for Inspection", "Inspection Failed", "Inspection Passed"],
+  "Inspection": ["No Show", "Failed", "Passed"],
+  "Service": ["Scheduled", "In Progress", "Complete"],
+  "Correction": ["Scheduled", "In Progress", "Complete"],
+};
+
+// Which statuses require photos
+const PHOTOS_REQUIRED: Record<string, boolean> = {
+  "Site Survey": true,
+  "Install": true,
+  "Inspection": false,
+  "Service": true,
+  "Correction": true,
+};
+
+// Which statuses require return date
+function requiresReturnDate(eventType: string, status: string): boolean {
+  if (status === "In Progress" && ["Install", "Service", "Correction"].includes(eventType)) return true;
+  return false;
+}
+
+// Which statuses require notes
+function requiresNotes(eventType: string, status: string): boolean {
+  if (status === "In Progress" && ["Install", "Service", "Correction"].includes(eventType)) return true;
+  if (status === "Attempted" && eventType === "Site Survey") return true;
+  if (status === "Failed" && eventType === "Inspection") return true;
+  if (eventType === "Correction") return true; // Notes always required for correction
+  return false;
+}
+
+// Which statuses show customer update toggle
+function showCustomerUpdate(eventType: string, status: string): boolean {
+  if (eventType === "Install" && ["In Progress", "Ready for Inspection"].includes(status)) return true;
+  if (eventType === "Service" && ["In Progress", "Complete"].includes(status)) return true;
+  return false;
+}
+
 const ZAPIER_READY_FOR_INSPECTION = "https://hooks.zapier.com/hooks/catch/20977365/u08zl3x/";
 const ZAPIER_INSPECTION_PASSED = "https://hooks.zapier.com/hooks/catch/20977365/u08z0yz/";
 
@@ -43,6 +84,7 @@ export function JobSiteCheckoutDialog({
   onComplete,
 }: JobSiteCheckoutDialogProps) {
   const { toast } = useToast();
+  const { user } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [selectedEventId, setSelectedEventId] = useState("");
@@ -50,12 +92,20 @@ export function JobSiteCheckoutDialog({
   const [expectedReturnDate, setExpectedReturnDate] = useState("");
   const [customerUpdated, setCustomerUpdated] = useState(false);
   const [customerUpdateMessage, setCustomerUpdateMessage] = useState("");
+  const [notes, setNotes] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
   const selectedEvent = events.find((e) => e.id === selectedEventId);
+  const eventType = selectedEvent ? normalizeEventType(selectedEvent.event_type) : "";
   const cust = project?.customers;
   const customerName = cust ? `${cust.first_name} ${cust.last_name}` : "Unknown";
+
+  const statusOptions = eventType ? (STATUS_OPTIONS[eventType] || []) : [];
+  const photosRequired = eventType ? (PHOTOS_REQUIRED[eventType] ?? true) : false;
+  const needsReturnDate = requiresReturnDate(eventType, newStatus);
+  const needsNotes = requiresNotes(eventType, newStatus);
+  const showCustUpdate = showCustomerUpdate(eventType, newStatus);
 
   const resetForm = () => {
     setSelectedEventId("");
@@ -63,6 +113,7 @@ export function JobSiteCheckoutDialog({
     setExpectedReturnDate("");
     setCustomerUpdated(false);
     setCustomerUpdateMessage("");
+    setNotes("");
     setFiles([]);
   };
 
@@ -78,7 +129,6 @@ export function JobSiteCheckoutDialog({
     const timestamp = Date.now();
     const fileUrls: string[] = [];
 
-    // Upload each file to storage bucket
     for (const file of files) {
       const filePath = `${project?.id}/${selectedEventId}/${timestamp}_${file.name}`;
       const { error: uploadError } = await supabase.storage
@@ -97,7 +147,6 @@ export function JobSiteCheckoutDialog({
       fileUrls.push(urlData.publicUrl);
     }
 
-    // Send URLs to Zapier
     await fetch(webhookUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -105,7 +154,7 @@ export function JobSiteCheckoutDialog({
       body: JSON.stringify({
         customer_name: customerName,
         project_address: project?.address || "",
-        event_type: selectedEvent ? normalizeEventType(selectedEvent.event_type) : "",
+        event_type: eventType,
         event_id: selectedEventId,
         project_id: project?.id,
         subcontractor_company_id: subcontractorCompanyId,
@@ -115,38 +164,154 @@ export function JobSiteCheckoutDialog({
     });
   };
 
+  // Post an activity feed comment
+  const postActivity = async (content: string) => {
+    if (!project?.customer_id || !user) return;
+    await supabase.from("activities").insert({
+      customer_id: project.customer_id,
+      project_id: project.id,
+      user_id: user.id,
+      activity_type: "comment",
+      content,
+    });
+  };
+
+  // Create a task assigned to a department
+  const createDepartmentTask = async (title: string, department: string, description?: string) => {
+    await supabase.from("project_tasks").insert({
+      project_id: project?.id,
+      customer_id: project?.customer_id,
+      title,
+      description: description || null,
+      department,
+      assigned_department: department,
+      status: "open",
+      created_by_id: user?.id,
+    });
+  };
+
+  // Run status sync automations
+  const runAutomations = async () => {
+    const notesText = notes.trim();
+    const lender = (project?.lender || "").toLowerCase();
+
+    if (eventType === "Site Survey") {
+      if (newStatus === "Attempted") {
+        await postActivity(`@Field Ops — Site Survey Attempted. Notes: ${notesText}`);
+      }
+      if (newStatus === "Completed") {
+        await postActivity(`@Field Ops — Site Survey Completed.${notesText ? ` Notes: ${notesText}` : ""}`);
+      }
+    }
+
+    if (eventType === "Install") {
+      if (newStatus === "In Progress") {
+        await postActivity(`@Field Ops — Install In Progress.${notesText ? ` Notes: ${notesText}` : ""}`);
+        if (!customerUpdated) {
+          await createDepartmentTask("Mid-Install Update", "customer_service", `Install in progress for ${customerName}. Customer has NOT been updated. Notes: ${notesText}`);
+        }
+      }
+      if (newStatus === "Inspection Failed") {
+        // Update install status on admin side
+        await supabase.from("projects").update({ install_status: "AHJ Inspection Failed" }).eq("id", project?.id);
+        await postActivity(`@Field Ops — Install Inspection Failed.${notesText ? ` Notes: ${notesText}` : ""}`);
+      }
+      if (newStatus === "Ready for Inspection") {
+        await postActivity(`@Field Ops — Install Ready for Inspection.${notesText ? ` Notes: ${notesText}` : ""}`);
+        if (!customerUpdated) {
+          await createDepartmentTask("Mid-Install Update", "customer_service", `Install ready for inspection for ${customerName}. Customer has NOT been updated.`);
+        }
+      }
+      if (newStatus === "Inspection Passed") {
+        await postActivity(`@Field Ops — Install Inspection Passed.`);
+        // Lender-specific logic can be extended here
+      }
+    }
+
+    if (eventType === "Inspection") {
+      if (newStatus === "Failed") {
+        await supabase.from("projects").update({ install_status: "AHJ Inspection Failed" }).eq("id", project?.id);
+        await postActivity(`@Field Ops — Inspection Failed.${notesText ? ` Notes: ${notesText}` : ""}`);
+      }
+      if (newStatus === "Passed") {
+        await postActivity(`@Field Ops — Inspection Passed.`);
+      }
+    }
+
+    if (eventType === "Service") {
+      if (newStatus === "In Progress") {
+        await postActivity(`@Field Ops — Service In Progress.${notesText ? ` Notes: ${notesText}` : ""}`);
+        if (!customerUpdated) {
+          await createDepartmentTask("Mid-Install Update", "customer_service", `Service in progress for ${customerName}. Customer has NOT been updated. Notes: ${notesText}`);
+        }
+      }
+      if (newStatus === "Complete") {
+        // Try to close linked service case
+        if (project?.id) {
+          await supabase.from("service_cases")
+            .update({ status: "complete", completed_at: new Date().toISOString() })
+            .eq("project_id", project.id)
+            .in("status", ["open", "in_progress"]);
+        }
+        if (!customerUpdated) {
+          await createDepartmentTask("Service Close-out", "customer_service", `Service completed for ${customerName}. Customer has NOT been updated.`);
+        }
+      }
+    }
+
+    if (eventType === "Correction") {
+      if (newStatus === "In Progress" || newStatus === "Complete") {
+        await postActivity(`@Field Ops — Correction ${newStatus}.${notesText ? ` Notes: ${notesText}` : ""}`);
+      }
+    }
+  };
+
   const handleSubmit = async () => {
     if (!selectedEventId || !newStatus) {
       toast({ title: "Please fill in all required fields", variant: "destructive" });
       return;
     }
 
-    if (newStatus === "Ready for Inspection" && files.length === 0) {
-      toast({ title: "Photos are required for Ready for Inspection", variant: "destructive" });
+    // Validate photos
+    if (photosRequired && files.length === 0 && !["Scheduled", "In Progress", "Attempted", "No Show", "Failed"].includes(newStatus)) {
+      // Photos required for completion-type statuses
+      if (["Ready for Inspection", "Inspection Passed", "Completed", "Complete"].includes(newStatus)) {
+        toast({ title: "Photos are required", variant: "destructive" });
+        return;
+      }
+    }
+
+    // Validate notes
+    if (needsNotes && !notes.trim()) {
+      toast({ title: "Notes are required for this status", variant: "destructive" });
       return;
     }
 
-    if (newStatus === "Inspection Passed" && files.length === 0) {
-      toast({ title: "Proof of passing result is required", variant: "destructive" });
+    // Validate return date
+    if (needsReturnDate && !expectedReturnDate) {
+      toast({ title: "Expected return date is required", variant: "destructive" });
       return;
     }
 
-    // If customer was NOT updated, require a message
-    if ((newStatus === "In Progress" || newStatus === "Ready for Inspection") && !customerUpdated && !customerUpdateMessage.trim()) {
+    // Validate customer update message
+    if (showCustUpdate && !customerUpdated && !customerUpdateMessage.trim()) {
       toast({ title: "Please provide an update for our rep to give to the customer", variant: "destructive" });
       return;
     }
 
     setSubmitting(true);
     try {
-      // Update event status
       const updatePayload: any = {
         status: newStatus,
         status_updated_at: new Date().toISOString(),
+        notes: notes.trim() || null,
       };
 
-      if (newStatus === "Inspection Passed") {
+      if (newStatus === "Inspection Passed" || newStatus === "Passed") {
         updatePayload.inspection_result = "Pass";
+      }
+      if (newStatus === "Inspection Failed" || newStatus === "Failed") {
+        updatePayload.inspection_result = "Fail";
       }
 
       const { error } = await supabase
@@ -156,27 +321,39 @@ export function JobSiteCheckoutDialog({
 
       if (error) throw error;
 
-      // Send files to appropriate Zapier webhook
+      // Send files to Zapier
       if (newStatus === "Ready for Inspection" && files.length > 0) {
         await sendFilesToZapier(ZAPIER_READY_FOR_INSPECTION);
-        // Mark photos uploaded
         await supabase
           .from("project_events")
           .update({ photos_uploaded_at: new Date().toISOString() })
           .eq("id", selectedEventId);
       }
 
-      if (newStatus === "Inspection Passed" && files.length > 0) {
+      if ((newStatus === "Inspection Passed" || newStatus === "Passed") && files.length > 0) {
         await sendFilesToZapier(ZAPIER_INSPECTION_PASSED);
       }
 
-      // If customer was NOT updated, send Mid-Install Update to CX
-      if (!customerUpdated && customerUpdateMessage.trim() && project?.customer_id) {
+      // Upload photos for other statuses that have files
+      if (files.length > 0 && !["Ready for Inspection", "Inspection Passed", "Passed"].includes(newStatus)) {
+        const timestamp = Date.now();
+        for (const file of files) {
+          const filePath = `${project?.id}/${selectedEventId}/${timestamp}_${file.name}`;
+          await supabase.storage.from("checkout-uploads").upload(filePath, file);
+        }
+        await supabase.from("project_events").update({ photos_uploaded_at: new Date().toISOString() }).eq("id", selectedEventId);
+      }
+
+      // Customer update flag
+      if (showCustUpdate && !customerUpdated && customerUpdateMessage.trim() && project?.customer_id) {
         await supabase.from("customers").update({
           next_call_needed: "Mid-Install Update",
           next_call_notes: customerUpdateMessage.trim(),
         }).eq("id", project.customer_id);
       }
+
+      // Run automations
+      await runAutomations();
 
       toast({ title: "Job Site Checkout completed" });
       resetForm();
@@ -211,7 +388,7 @@ export function JobSiteCheckoutDialog({
           {/* Event selection */}
           <div className="space-y-1.5">
             <Label>Choose an Event</Label>
-            <Select value={selectedEventId} onValueChange={(v) => { setSelectedEventId(v); setNewStatus(""); setFiles([]); }}>
+            <Select value={selectedEventId} onValueChange={(v) => { setSelectedEventId(v); setNewStatus(""); setFiles([]); setNotes(""); setExpectedReturnDate(""); setCustomerUpdated(false); setCustomerUpdateMessage(""); }}>
               <SelectTrigger><SelectValue placeholder="Select event..." /></SelectTrigger>
               <SelectContent>
                 {events.map((e) => (
@@ -223,86 +400,95 @@ export function JobSiteCheckoutDialog({
             </Select>
           </div>
 
-          {/* Status selection */}
-          {selectedEventId && (
+          {/* Status selection - dynamic per event type */}
+          {selectedEventId && statusOptions.length > 0 && (
             <div className="space-y-1.5">
-              <Label>What is the current status of the project?</Label>
+              <Label>What is the current status?</Label>
               <Select value={newStatus} onValueChange={setNewStatus}>
                 <SelectTrigger><SelectValue placeholder="Select status..." /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="In Progress">In Progress</SelectItem>
-                  <SelectItem value="Ready for Inspection">Ready for Inspection</SelectItem>
-                  <SelectItem value="Inspection Passed">Inspection Passed</SelectItem>
+                  {statusOptions.filter(s => s !== "Scheduled").map((s) => (
+                    <SelectItem key={s} value={s}>{s}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
           )}
 
-          {/* In Progress fields */}
-          {newStatus === "In Progress" && (
+          {/* Conditional fields */}
+          {newStatus && (
             <div className="space-y-4 rounded-lg border p-4">
-              <div className="space-y-1.5">
-                <Label>What is the expected return date?</Label>
-                <Input type="date" value={expectedReturnDate} onChange={(e) => setExpectedReturnDate(e.target.value)} />
-              </div>
-              <div className="flex items-center justify-between">
-                <Label>Has the customer been updated?</Label>
-                <Switch checked={customerUpdated} onCheckedChange={setCustomerUpdated} />
-              </div>
-              {!customerUpdated && (
+              {/* Return date */}
+              {needsReturnDate && (
                 <div className="space-y-1.5">
-                  <Label>Provide an update for our rep to give to the customer *</Label>
+                  <Label>Expected Return Date *</Label>
+                  <Input type="date" value={expectedReturnDate} onChange={(e) => setExpectedReturnDate(e.target.value)} />
+                </div>
+              )}
+
+              {/* Notes */}
+              {(needsNotes || eventType === "Correction") && (
+                <div className="space-y-1.5">
+                  <Label>Notes *</Label>
                   <Textarea
-                    placeholder="Describe the current status and any info the customer should know..."
-                    value={customerUpdateMessage}
-                    onChange={(e) => setCustomerUpdateMessage(e.target.value)}
+                    placeholder="Enter notes..."
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
                     rows={3}
                   />
                 </div>
               )}
-            </div>
-          )}
 
-          {/* Ready for Inspection fields */}
-          {newStatus === "Ready for Inspection" && (
-            <div className="space-y-4 rounded-lg border p-4">
-              <div className="flex items-center justify-between">
-                <Label>Has the customer been updated?</Label>
-                <Switch checked={customerUpdated} onCheckedChange={setCustomerUpdated} />
-              </div>
-              {!customerUpdated && (
+              {/* Optional notes for other statuses */}
+              {!needsNotes && eventType !== "Correction" && (
                 <div className="space-y-1.5">
-                  <Label>Provide an update for our rep to give to the customer *</Label>
+                  <Label>Notes</Label>
                   <Textarea
-                    placeholder="Describe the current status and any info the customer should know..."
-                    value={customerUpdateMessage}
-                    onChange={(e) => setCustomerUpdateMessage(e.target.value)}
-                    rows={3}
+                    placeholder="Enter notes (optional)..."
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    rows={2}
                   />
                 </div>
               )}
-              <div className="space-y-1.5">
-                <Label>Upload Photos *</Label>
-                <input type="file" ref={fileInputRef} multiple accept="image/*,.pdf" className="hidden" onChange={handleFileChange} />
-                <Button variant="outline" className="w-full" onClick={() => fileInputRef.current?.click()}>
-                  <Upload className="w-4 h-4 mr-2" />
-                  {files.length > 0 ? `${files.length} file(s) selected` : "Select Photos"}
-                </Button>
-              </div>
-            </div>
-          )}
 
-          {/* Inspection Passed fields */}
-          {newStatus === "Inspection Passed" && (
-            <div className="space-y-4 rounded-lg border p-4">
-              <div className="space-y-1.5">
-                <Label>Upload Proof of Passing Result *</Label>
-                <input type="file" ref={fileInputRef} multiple accept="image/*,.pdf" className="hidden" onChange={handleFileChange} />
-                <Button variant="outline" className="w-full" onClick={() => fileInputRef.current?.click()}>
-                  <Upload className="w-4 h-4 mr-2" />
-                  {files.length > 0 ? `${files.length} file(s) selected` : "Select Files"}
-                </Button>
-              </div>
+              {/* Customer update toggle */}
+              {showCustUpdate && (
+                <>
+                  <div className="flex items-center justify-between">
+                    <Label>Has the customer been updated?</Label>
+                    <Switch checked={customerUpdated} onCheckedChange={setCustomerUpdated} />
+                  </div>
+                  {!customerUpdated && (
+                    <div className="space-y-1.5">
+                      <Label>Provide an update for our rep to give to the customer *</Label>
+                      <Textarea
+                        placeholder="Describe the current status and any info the customer should know..."
+                        value={customerUpdateMessage}
+                        onChange={(e) => setCustomerUpdateMessage(e.target.value)}
+                        rows={3}
+                      />
+                    </div>
+                  )}
+                </>
+              )}
+
+              {/* File upload */}
+              {(photosRequired || files.length > 0) && (
+                <div className="space-y-1.5">
+                  <Label>
+                    {newStatus === "Inspection Passed" || newStatus === "Passed"
+                      ? "Upload Proof of Passing Result"
+                      : "Upload Photos"}
+                    {photosRequired && ["Ready for Inspection", "Inspection Passed", "Completed", "Complete", "Passed"].includes(newStatus) ? " *" : ""}
+                  </Label>
+                  <input type="file" ref={fileInputRef} multiple accept="image/*,.pdf" className="hidden" onChange={handleFileChange} />
+                  <Button variant="outline" className="w-full" onClick={() => fileInputRef.current?.click()}>
+                    <Upload className="w-4 h-4 mr-2" />
+                    {files.length > 0 ? `${files.length} file(s) selected` : "Select Files"}
+                  </Button>
+                </div>
+              )}
             </div>
           )}
 
