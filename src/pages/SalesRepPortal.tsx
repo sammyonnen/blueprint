@@ -1076,5 +1076,12 @@ export default function SalesRepPortal() {
         )}
       </div>
     </SalesPortalLayout>
+
+    <AddRepTaskDialog
+      open={addTaskOpen}
+      onOpenChange={setAddTaskOpen}
+      onSuccess={() => setTaskRefreshKey(k => k + 1)}
+    />
+    </>
   );
 }
