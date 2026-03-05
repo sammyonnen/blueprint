@@ -94,6 +94,23 @@ Deno.serve(async (req) => {
         if (updateError) {
           console.error(`Error updating appointment ${appt.id}:`, updateError);
         }
+
+        // Sync location to customer address if customer has TBD address
+        if (appt.location && appt.location !== 'TBD' && appt.location.trim() !== '') {
+          const { data: cust } = await supabase
+            .from("customers")
+            .select("address")
+            .eq("id", customerId)
+            .single();
+
+          if (cust && (!cust.address || cust.address === 'TBD' || cust.address === 'tbd')) {
+            await supabase
+              .from("customers")
+              .update({ address: appt.location })
+              .eq("id", customerId);
+            console.log(`Updated address for customer ${customerId} to ${appt.location}`);
+          }
+        }
       }
     }
 

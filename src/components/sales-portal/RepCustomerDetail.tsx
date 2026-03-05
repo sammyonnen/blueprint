@@ -221,7 +221,14 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
         <h2 className="text-xl font-bold">{customer.first_name} {customer.last_name}</h2>
         <p className="text-muted-foreground flex items-center gap-1">
           <MapPin className="w-3 h-3" />
-          {customer.address}{customer.city ? `, ${customer.city}` : ''}{customer.state ? `, ${customer.state}` : ''} {customer.zip || ''}
+          {(() => {
+            const addr = customer.address;
+            const isTbd = !addr || addr.trim().toUpperCase() === 'TBD';
+            const displayAddr = isTbd && appointments.length > 0
+              ? appointments.find(a => a.location && a.location !== 'TBD')?.location || addr
+              : addr;
+            return `${displayAddr}${customer.city ? `, ${customer.city}` : ''}${customer.state ? `, ${customer.state}` : ''} ${customer.zip || ''}`;
+          })()}
         </p>
         {customer.is_lead && (
           <Badge variant="outline" className="mt-1 capitalize">{customer.lead_status || 'Lead'}</Badge>

@@ -264,11 +264,24 @@ export default function SalesRepPortal() {
 
       // Filter leads to only customers linked to this rep's appointments (deduplicated by customer ID)
       // Build a map of customer ID -> best appointment location for address fallback
+      // Check ALL appointments (not just this rep's) for location data
       const customerLocationMap = new Map<string, string>();
-      myAppointments.forEach(a => {
+      allAppointments.forEach(a => {
         const custId = a.customer?.id;
         if (custId && a.location && a.location !== 'TBD' && !customerLocationMap.has(custId)) {
           customerLocationMap.set(custId, a.location);
+        }
+      });
+
+      // Also check monday_appointments for location data
+      const { data: mondayAppts } = await supabase
+        .from('monday_appointments')
+        .select('customer_id, location')
+        .not('customer_id', 'is', null)
+        .not('location', 'is', null);
+      (mondayAppts || []).forEach(ma => {
+        if (ma.customer_id && ma.location && ma.location !== 'TBD' && !customerLocationMap.has(ma.customer_id)) {
+          customerLocationMap.set(ma.customer_id, ma.location);
         }
       });
 
