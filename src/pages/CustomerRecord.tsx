@@ -878,7 +878,10 @@ export default function CustomerRecord() {
     setSavingProject(true);
     try {
       const d = editProjectData;
-      const addersList = Array.isArray(d.adders) ? d.adders : [];
+      const addersList = (Array.isArray(d.adders) ? d.adders : [])
+        .filter((a: any) => a.name?.trim())
+        .map((a: any) => ({ name: a.name.trim(), amount: a.amount !== '' ? Number(a.amount) : 0 }));
+      const addersTotal = addersList.reduce((sum: number, a: any) => sum + (a.amount || 0), 0);
       const { error } = await supabase.from('projects').update({
         address: d.address || null,
         city: d.city || null,
@@ -901,7 +904,7 @@ export default function CustomerRecord() {
         sales_rep_phone: d.sales_rep_phone || null,
         sales_company: d.sales_company || null,
         adders: addersList,
-        adders_total: d.adders_total !== '' ? Number(d.adders_total) : null,
+        adders_total: addersTotal || null,
       }).eq('id', selectedProjectId);
       if (error) throw error;
       toast({ title: "Project updated" });
