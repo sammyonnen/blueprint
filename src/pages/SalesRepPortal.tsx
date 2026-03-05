@@ -98,6 +98,9 @@ interface RepLead {
   email: string | null;
   phone: string | null;
   address: string;
+  city: string | null;
+  state: string | null;
+  zip: string | null;
   lead_status: string | null;
   created_at: string | null;
   last_contacted_at: string | null;
