@@ -541,6 +541,7 @@ export type Database = {
           office: string | null
           open_solar_customer_id: string | null
           phone: string | null
+          setter_id: string | null
           state: string | null
           updated_at: string | null
           zip: string | null
@@ -566,6 +567,7 @@ export type Database = {
           office?: string | null
           open_solar_customer_id?: string | null
           phone?: string | null
+          setter_id?: string | null
           state?: string | null
           updated_at?: string | null
           zip?: string | null
@@ -591,6 +593,7 @@ export type Database = {
           office?: string | null
           open_solar_customer_id?: string | null
           phone?: string | null
+          setter_id?: string | null
           state?: string | null
           updated_at?: string | null
           zip?: string | null
@@ -1918,6 +1921,7 @@ export type Database = {
         | "accounting"
         | "customer"
         | "sales_rep_manager"
+        | "setter"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -2057,6 +2061,7 @@ export const Constants = {
         "accounting",
         "customer",
         "sales_rep_manager",
+        "setter",
       ],
     },
   },
