@@ -39,9 +39,10 @@ export function RepTaskCard({ onAddTask }: RepTaskCardProps) {
     setLoading(true);
     const { data, error } = await supabase
       .from('project_tasks')
-      .select('id, title, description, status, created_at, customer_id, project_id')
+      .select('id, title, description, status, created_at, customer_id, project_id, due_date, customer:customers(id, first_name, last_name)')
       .eq('assigned_to_id', user.id)
       .in('status', ['open', 'in_progress'])
+      .order('due_date', { ascending: true, nullsFirst: false })
       .order('created_at', { ascending: true });
 
     if (!error) setTasks(data || []);
