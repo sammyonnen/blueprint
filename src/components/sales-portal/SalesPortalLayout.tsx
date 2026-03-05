@@ -54,9 +54,9 @@ export function SalesPortalLayout({
 }: SalesPortalLayoutProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const handleNavClick = (item: { id: string; isExternal?: boolean }) => {
+  const handleNavClick = (item: { id: string; isExternal?: boolean; externalUrl?: string }) => {
     if (item.isExternal) {
-      window.open("https://subhub.valoasolar.com", "_blank");
+      window.open(item.externalUrl || "https://app.subcontractorhub.com/valoa-solar-llc/home", "_blank");
       return;
     }
     setActiveTab(item.id);
