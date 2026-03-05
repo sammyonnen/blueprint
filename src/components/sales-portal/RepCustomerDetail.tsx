@@ -152,7 +152,7 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
       console.error("Error creating reschedule request:", err);
       toast({ title: "Failed to send request", description: err.message, variant: "destructive" });
     }
-  
+  };
 
   if (loading) {
     return (
