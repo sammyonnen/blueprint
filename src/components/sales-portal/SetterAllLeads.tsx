@@ -377,66 +377,17 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
   }
 
   return (
-    <div className="p-4 md:p-6 space-y-6">
-      {/* SECTION 1 — Performance Summary */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-        <Card className="bg-card border-border">
-          <CardContent className="pt-4 pb-3 px-4">
-            <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
-              <Users className="w-3.5 h-3.5" /> Leads Assigned
-            </div>
-            <p className="text-2xl font-bold text-foreground">{stats.leadsAssigned}</p>
-            <p className="text-[10px] text-muted-foreground">Today</p>
-          </CardContent>
-        </Card>
-        <Card className="bg-card border-border">
-          <CardContent className="pt-4 pb-3 px-4">
-            <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
-              <PhoneCall className="w-3.5 h-3.5" /> Calls Logged
-            </div>
-            <p className="text-2xl font-bold text-foreground">{stats.callsLogged}</p>
-            <p className="text-[10px] text-muted-foreground">Today</p>
-          </CardContent>
-        </Card>
-        <Card className="bg-card border-border">
-          <CardContent className="pt-4 pb-3 px-4">
-            <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
-              <CalendarIcon className="w-3.5 h-3.5" /> Appointments Set
-            </div>
-            <p className="text-2xl font-bold text-foreground">{stats.appointmentsSet}</p>
-            <p className="text-[10px] text-muted-foreground">Today</p>
-          </CardContent>
-        </Card>
-        <Card className="bg-card border-border">
-          <CardContent className="pt-4 pb-3 px-4">
-            <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
-              <TrendingUp className="w-3.5 h-3.5" /> Contact Rate
-            </div>
-            <p className="text-2xl font-bold text-foreground">{stats.contactRate}%</p>
-            <p className="text-[10px] text-muted-foreground">Contacts ÷ Attempts</p>
-          </CardContent>
-        </Card>
-        <Card className="bg-card border-border">
-          <CardContent className="pt-4 pb-3 px-4">
-            <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
-              <Target className="w-3.5 h-3.5" /> Set Rate
-            </div>
-            <p className="text-2xl font-bold text-foreground">{stats.setRate}%</p>
-            <p className="text-[10px] text-muted-foreground">Appts ÷ Contacts</p>
-          </CardContent>
-        </Card>
-      </div>
-
+    <div className="flex flex-col h-[calc(100vh-80px)] p-4 md:p-6 space-y-4 overflow-hidden">
       {/* Call Next Lead Button */}
       <Button
         size="lg"
-        className="w-full md:w-auto gradient-valoa text-primary-foreground font-semibold text-base gap-2"
+        className="w-full md:w-auto gradient-valoa text-primary-foreground font-semibold text-base gap-2 flex-shrink-0"
         onClick={callNextLead}
       >
         <ArrowRight className="w-5 h-5" /> Call Next Lead
       </Button>
 
-      {/* SECTION 2 — Filters */}
+      {/* Filters */}
       <div className="flex flex-wrap gap-3 items-center">
         <Select value={statusFilter} onValueChange={setStatusFilter}>
           <SelectTrigger className="w-[160px] h-9">
