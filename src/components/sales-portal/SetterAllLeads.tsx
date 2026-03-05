@@ -574,7 +574,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
                 <Label className="text-sm">Appointment Date *</Label>
                 <Popover>
@@ -590,7 +590,11 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
                 </Popover>
               </div>
               <div>
-                <Label className="text-sm">Sales Rep Assigned *</Label>
+                <Label className="text-sm">Time *</Label>
+                <Input type="time" className="mt-1" value={apptTime} onChange={e => setApptTime(e.target.value)} />
+              </div>
+              <div>
+                <Label className="text-sm">Assign to Rep *</Label>
                 <Select value={apptRep} onValueChange={setApptRep}>
                   <SelectTrigger className="mt-1">
                     <SelectValue placeholder="Select rep" />
