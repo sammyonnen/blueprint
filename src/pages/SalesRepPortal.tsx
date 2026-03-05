@@ -691,10 +691,13 @@ export default function SalesRepPortal() {
       onSignOut={signOut}
       isManager={isManager}
       isRep={isRep}
+      isSetter={isSetter}
     >
       <div className="p-4 md:p-6 space-y-6 max-w-5xl mx-auto w-full overflow-x-hidden">
-        {/* In-portal customer detail view */}
-        {viewingCustomerId ? (
+        {/* Setter Dashboard — full takeover */}
+        {isSetter && activeTab === "setter-dashboard" ? (
+          <SetterDashboard userId={user?.id || ''} userEmail={user?.email || ''} />
+        ) : viewingCustomerId ? (
           <RepCustomerDetail
             customerId={viewingCustomerId}
             initialTab={viewingCustomerTab}
