@@ -695,9 +695,11 @@ export default function SalesRepPortal() {
       isSetter={isSetter}
     >
       <div className="p-4 md:p-6 space-y-6 max-w-5xl mx-auto w-full overflow-x-hidden">
-        {/* Setter Dashboard — full takeover */}
+        {/* Setter Dashboard — productivity page */}
         {isSetter && activeTab === "setter-dashboard" ? (
-          <SetterDashboard userId={user?.id || ''} userEmail={user?.email || ''} />
+          <SetterDashboardPage userId={user?.id || ''} userEmail={user?.email || ''} />
+        ) : isSetter && activeTab === "all-leads" ? (
+          <SetterAllLeads userId={user?.id || ''} userEmail={user?.email || ''} />
         ) : viewingCustomerId ? (
           <RepCustomerDetail
             customerId={viewingCustomerId}
