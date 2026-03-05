@@ -33,7 +33,8 @@ import { RepCustomerDetail } from "@/components/sales-portal/RepCustomerDetail";
 import { RepTaskCard } from "@/components/sales-portal/RepTaskCard";
 import { AddRepTaskDialog } from "@/components/sales-portal/AddRepTaskDialog";
 import { LogOutcomeDialog } from "@/components/sales-portal/LogOutcomeDialog";
-import { SetterDashboard } from "@/components/sales-portal/SetterDashboard";
+import { SetterAllLeads } from "@/components/sales-portal/SetterAllLeads";
+import { SetterDashboardPage } from "@/components/sales-portal/SetterDashboardPage";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { 
