@@ -114,7 +114,6 @@ export default function Installs() {
   const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false);
   const [addInstallOpen, setAddInstallOpen] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [loading, setLoading] = useState(true);
   
   // Data
   const [projects, setProjects] = useState<Project[]>([]);
