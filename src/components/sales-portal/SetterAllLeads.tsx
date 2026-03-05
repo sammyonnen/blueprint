@@ -24,7 +24,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 
-// Microsoft Bookings URL — replace with actual URL
+// Bookings URL kept for reference but no longer used for auto-open
 const MS_BOOKINGS_URL = "https://outlook.office.com/book/EnergyProgramConsultation1@valoasolar.com/";
 
 const SETTER_STATUSES = [
