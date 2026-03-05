@@ -58,6 +58,7 @@ interface SetterLead {
   next_call_needed: string | null;
   next_call_notes: string | null;
   utility_company?: string | null;
+  setter_id: string | null;
 }
 
 interface ActivityEntry {
