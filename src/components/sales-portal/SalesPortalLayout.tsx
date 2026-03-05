@@ -121,10 +121,29 @@ export function SalesPortalLayout({
         </div>
         
         <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
-          {isRep && (
+          {isSetter && (
+            <>
+              <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest px-3 pb-1">Setter</p>
+              {setterNavItems.map((item) => (
+                <Button
+                  key={item.id}
+                  variant={activeTab === item.id ? "secondary" : "ghost"}
+                  className={cn(
+                    "w-full justify-start gap-3",
+                    activeTab === item.id && "bg-valoa-gold/10 text-valoa-gold hover:bg-valoa-gold/20"
+                  )}
+                  onClick={() => handleNavClick(item)}
+                >
+                  <item.icon className="w-5 h-5" />
+                  {item.label}
+                </Button>
+              ))}
+            </>
+          )}
+          {isRep && !isSetter && (
             <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest px-3 pb-1">Rep</p>
           )}
-          {repNavItems.map((item) => isRep && (
+          {repNavItems.map((item) => isRep && !isSetter && (
             <Button
               key={item.id}
               variant={activeTab === item.id ? "secondary" : "ghost"}
