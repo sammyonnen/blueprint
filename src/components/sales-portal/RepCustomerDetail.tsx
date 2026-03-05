@@ -106,15 +106,17 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [custRes, projRes, apptRes] = await Promise.all([
+      const [custRes, projRes, apptRes, tasksRes] = await Promise.all([
         supabase.from('customers').select('*').eq('id', customerId).maybeSingle(),
         supabase.from('projects').select('*').eq('customer_id', customerId),
         supabase.from('appointments').select('*').eq('customer_id', customerId).order('scheduled_at', { ascending: false }),
+        supabase.from('project_tasks').select('id, title, description, status, created_at').eq('customer_id', customerId).in('status', ['open', 'in_progress']).order('created_at', { ascending: true }),
       ]);
 
       setCustomer(custRes.data);
       setProjects(projRes.data || []);
       setAppointments(apptRes.data || []);
+      setCustomerTasks(tasksRes.data || []);
 
       // Fetch events for projects
       const projectIds = (projRes.data || []).map(p => p.id);
