@@ -119,6 +119,7 @@ export function AddRepTaskDialog({ open, onOpenChange, onSuccess, assignableReps
           customer_id: cust?.id || null,
           status: 'open',
           department: 'sales',
+          due_date: dueDate || null,
         });
 
       if (error) throw error;

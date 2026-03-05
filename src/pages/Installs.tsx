@@ -7,6 +7,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CheckCircle2, ClipboardList, Search, Calendar, Loader2, Plus, AlertTriangle } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { TaskDetailDialog } from "@/components/shared/TaskDetailDialog";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -110,6 +113,12 @@ export default function Installs() {
   const [dealStatusFilter, setDealStatusFilter] = useState<string>("Active");
   const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false);
   const [addInstallOpen, setAddInstallOpen] = useState(false);
+  const [assignTaskOpen, setAssignTaskOpen] = useState(false);
+  const [newTaskTitle, setNewTaskTitle] = useState("");
+  const [newTaskDesc, setNewTaskDesc] = useState("");
+  const [newTaskDueDate, setNewTaskDueDate] = useState("");
+  const [newTaskCustomerId, setNewTaskCustomerId] = useState("");
+  const [savingTask, setSavingTask] = useState(false);
   const [loading, setLoading] = useState(true);
   
   // Data
@@ -130,19 +139,45 @@ export default function Installs() {
     const [personalRes, deptRes] = await Promise.all([
       supabase
         .from('project_tasks')
-        .select(`id, title, description, status, department, created_at, customer:customers(id, first_name, last_name)`)
+        .select(`id, title, description, status, department, created_at, due_date, customer:customers(id, first_name, last_name)`)
         .eq('assigned_to_id', user.id)
         .eq('status', 'open')
+        .order('due_date', { ascending: true, nullsFirst: false })
         .order('created_at', { ascending: false }),
       supabase
         .from('project_tasks')
-        .select(`id, title, description, status, department, assigned_department, created_at, customer:customers(id, first_name, last_name)`)
+        .select(`id, title, description, status, department, assigned_department, created_at, due_date, customer:customers(id, first_name, last_name)`)
         .eq('assigned_department', 'field_ops')
         .eq('status', 'open')
+        .order('due_date', { ascending: true, nullsFirst: false })
         .order('created_at', { ascending: false })
     ]);
     setPersonalTasks(personalRes.data || []);
     setDeptTasks(deptRes.data || []);
+  };
+
+  const handleCreateTask = async () => {
+    if (!newTaskTitle.trim() || !user) return;
+    setSavingTask(true);
+    const { error } = await supabase.from('project_tasks').insert({
+      title: newTaskTitle.trim(),
+      description: newTaskDesc.trim() || null,
+      due_date: newTaskDueDate || null,
+      customer_id: newTaskCustomerId || null,
+      assigned_department: 'field_ops',
+      department: 'field_ops',
+      created_by_id: user.id,
+      status: 'open',
+    });
+    setSavingTask(false);
+    if (error) {
+      toast.error('Failed to create task');
+    } else {
+      toast.success('Task created');
+      setAssignTaskOpen(false);
+      setNewTaskTitle(""); setNewTaskDesc(""); setNewTaskDueDate(""); setNewTaskCustomerId("");
+      fetchTasks();
+    }
   };
 
   const handleCompleteTask = async (taskId: string) => {
@@ -527,9 +562,14 @@ export default function Installs() {
         {/* Assigned Tasks Card - always visible */}
         <Card className="border-primary/20 bg-primary/5">
           <CardHeader className="pb-2 pt-3 px-4">
-            <CardTitle className="text-sm font-semibold flex items-center gap-2">
-              <ClipboardList className="w-4 h-4 text-primary" />
-              Assigned Tasks
+            <CardTitle className="text-sm font-semibold flex items-center justify-between">
+              <span className="flex items-center gap-2">
+                <ClipboardList className="w-4 h-4 text-primary" />
+                Assigned Tasks
+              </span>
+              <Button size="sm" variant="outline" onClick={() => setAssignTaskOpen(true)}>
+                <Plus className="w-3 h-3 mr-1" /> Assign Task
+              </Button>
             </CardTitle>
           </CardHeader>
           <CardContent className="px-4 pb-3 grid md:grid-cols-2 gap-4">
@@ -582,6 +622,48 @@ export default function Installs() {
           onOpenChange={(open) => { if (!open) setSelectedTask(null); }}
           onComplete={handleCompleteTask}
         />
+
+        {/* Assign Task Dialog */}
+        <Dialog open={assignTaskOpen} onOpenChange={(v) => { if (!v) { setNewTaskTitle(""); setNewTaskDesc(""); setNewTaskDueDate(""); setNewTaskCustomerId(""); } setAssignTaskOpen(v); }}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Assign Task</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label>Task Name</Label>
+                <Input value={newTaskTitle} onChange={e => setNewTaskTitle(e.target.value)} placeholder="Task name..." />
+              </div>
+              <div className="space-y-2">
+                <Label>Description</Label>
+                <Textarea value={newTaskDesc} onChange={e => setNewTaskDesc(e.target.value)} placeholder="Description..." rows={3} />
+              </div>
+              <div className="space-y-2">
+                <Label>Due Date</Label>
+                <Input type="date" value={newTaskDueDate} onChange={e => setNewTaskDueDate(e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label>Attach to Customer</Label>
+                <Select value={newTaskCustomerId} onValueChange={setNewTaskCustomerId}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select customer (optional)..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {customers.map(c => (
+                      <SelectItem key={c.id} value={c.id}>{c.first_name} {c.last_name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setAssignTaskOpen(false)}>Cancel</Button>
+              <Button onClick={handleCreateTask} disabled={savingTask || !newTaskTitle.trim()}>
+                {savingTask ? "Creating..." : "Create Task"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         {/* Search */}
         <div className="flex items-center gap-4">
