@@ -5,10 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
-  ArrowLeft, Phone, Mail, MapPin, Calendar, Clock, User, Zap, FileText
+  ArrowLeft, Phone, Mail, MapPin, Calendar, Clock, User, Zap, FileText, CheckCircle2, ListTodo
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
 import { format, parseISO } from "date-fns";
+import { useToast } from "@/hooks/use-toast";
 import { ConcentricStatusRings } from "@/components/customer/ConcentricStatusRings";
 import { getInstallProgress, getInstallStatusLabel } from "@/lib/installWorkflow";
 import { getPermittingProgress, getPermittingStatusLabel } from "@/lib/permittingWorkflow";
@@ -90,9 +92,12 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
   const [projects, setProjects] = useState<ProjectData[]>([]);
   const [events, setEvents] = useState<EventData[]>([]);
   const [appointments, setAppointments] = useState<AppointmentData[]>([]);
+  const [customerTasks, setCustomerTasks] = useState<{ id: string; title: string; description: string | null; status: string; created_at: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [outcomeDialogOpen, setOutcomeDialogOpen] = useState(false);
   const [selectedAppointmentId, setSelectedAppointmentId] = useState<string | null>(null);
+  const { user } = useAuth();
+  const { toast } = useToast();
 
   useEffect(() => {
     fetchData();
@@ -101,15 +106,17 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [custRes, projRes, apptRes] = await Promise.all([
+      const [custRes, projRes, apptRes, tasksRes] = await Promise.all([
         supabase.from('customers').select('*').eq('id', customerId).maybeSingle(),
         supabase.from('projects').select('*').eq('customer_id', customerId),
         supabase.from('appointments').select('*').eq('customer_id', customerId).order('scheduled_at', { ascending: false }),
+        supabase.from('project_tasks').select('id, title, description, status, created_at').eq('customer_id', customerId).in('status', ['open', 'in_progress']).order('created_at', { ascending: true }),
       ]);
 
       setCustomer(custRes.data);
       setProjects(projRes.data || []);
       setAppointments(apptRes.data || []);
+      setCustomerTasks(tasksRes.data || []);
 
       // Fetch events for projects
       const projectIds = (projRes.data || []).map(p => p.id);
@@ -280,13 +287,61 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
                   </div>
                 </CardContent>
               </Card>
+              {/* Tasks Card */}
+              {customerTasks.length > 0 && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base flex items-center gap-2">
+                      <ListTodo className="w-4 h-4" /> Tasks
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    {customerTasks.map(task => (
+                      <div key={task.id} className="flex items-start gap-3 p-3 rounded-lg bg-muted/30">
+                        <Clock className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium">{task.title}</p>
+                          {task.description && <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{task.description}</p>}
+                          <p className="text-xs text-muted-foreground mt-1">{format(parseISO(task.created_at), 'MMM d, yyyy')}</p>
+                        </div>
+                        <Badge variant="outline" className="capitalize text-xs flex-shrink-0">{task.status.replace('_', ' ')}</Badge>
+                      </div>
+                    ))}
+                  </CardContent>
+                </Card>
+              )}
             </>
           ) : (
-            <Card>
-              <CardContent className="py-8 text-center text-muted-foreground">
-                No project found for this customer. This is a lead without an active project yet.
-              </CardContent>
-            </Card>
+            <>
+              <Card>
+                <CardContent className="py-8 text-center text-muted-foreground">
+                  No project found for this customer. This is a lead without an active project yet.
+                </CardContent>
+              </Card>
+              {/* Tasks Card even for leads without project */}
+              {customerTasks.length > 0 && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base flex items-center gap-2">
+                      <ListTodo className="w-4 h-4" /> Tasks
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    {customerTasks.map(task => (
+                      <div key={task.id} className="flex items-start gap-3 p-3 rounded-lg bg-muted/30">
+                        <Clock className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium">{task.title}</p>
+                          {task.description && <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{task.description}</p>}
+                          <p className="text-xs text-muted-foreground mt-1">{format(parseISO(task.created_at), 'MMM d, yyyy')}</p>
+                        </div>
+                        <Badge variant="outline" className="capitalize text-xs flex-shrink-0">{task.status.replace('_', ' ')}</Badge>
+                      </div>
+                    ))}
+                  </CardContent>
+                </Card>
+              )}
+            </>
           )}
         </TabsContent>
 

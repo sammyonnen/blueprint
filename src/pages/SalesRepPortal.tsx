@@ -259,16 +259,19 @@ export default function SalesRepPortal() {
       });
       setAppointments(myAppointments);
 
-      // Filter leads to only customers linked to this rep's appointments
+      // Filter leads to only customers linked to this rep's appointments (deduplicated by customer ID)
       const repCustomerIds = new Set(myAppointments.map(a => a.customer?.id).filter(Boolean));
-      const { data: leadsData } = await supabase
-        .from('customers')
-        .select('id, first_name, last_name, email, phone, address, city, state, zip, lead_status, created_at, last_contacted_at, is_lead')
-        .eq('is_lead', true)
-        .order('created_at', { ascending: false });
-      
-      const myLeads = (leadsData || []).filter(l => repCustomerIds.has(l.id));
-      setLeads(myLeads);
+      if (repCustomerIds.size > 0) {
+        const { data: leadsData } = await supabase
+          .from('customers')
+          .select('id, first_name, last_name, email, phone, address, city, state, zip, lead_status, created_at, last_contacted_at, is_lead')
+          .in('id', Array.from(repCustomerIds))
+          .order('created_at', { ascending: false });
+        
+        setLeads(leadsData || []);
+      } else {
+        setLeads([]);
+      }
 
       const processedProjects = (projectsRes.data || []).map(p => ({
         ...p,
@@ -733,7 +736,7 @@ export default function SalesRepPortal() {
                   {/* New Proposal */}
                   <Card 
                     className="cursor-pointer hover:border-valoa-gold/50 transition-colors"
-                    onClick={() => window.open("https://subhub.valoasolar.com", "_blank")}
+                    onClick={() => window.open("https://app.subcontractorhub.com/valoa-solar-llc/home", "_blank")}
                   >
                     <CardContent className="p-5">
                       <div className="flex items-center gap-3 mb-3">

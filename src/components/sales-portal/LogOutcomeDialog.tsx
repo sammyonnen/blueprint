@@ -10,6 +10,19 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 
+const sendTaskWebhook = async (data: Record<string, any>) => {
+  try {
+    await fetch('https://hooks.zapier.com/hooks/catch/20977365/u0vmpkw/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+      mode: 'no-cors',
+    });
+  } catch (e) {
+    console.warn('Webhook send failed:', e);
+  }
+};
+
 const OUTCOME_OPTIONS = [
   "Canceled",
   "Credit Fail",
@@ -37,7 +50,9 @@ export function LogOutcomeDialog({ open, onOpenChange, appointmentId, customerId
   const [callbackDate, setCallbackDate] = useState("");
   const [saving, setSaving] = useState(false);
   const { toast } = useToast();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
+
+  const assignerName = profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : (user?.email || '');
 
   const handleSubmit = async () => {
     if (!outcome) {
@@ -83,6 +98,19 @@ export function LogOutcomeDialog({ open, onOpenChange, appointmentId, customerId
           });
 
         if (cbError) throw cbError;
+
+        // Send webhook for the task
+        await sendTaskWebhook({
+          assigner_name: assignerName,
+          assignee_name: assignerName,
+          assignee_email: user.email || '',
+          assignee_phone: '',
+          task_title: `Callback: ${outcome}`,
+          task_description: notes || `Follow-up callback from appointment outcome: ${outcome}`,
+          due_date: callbackDate,
+          customer_attached: 'Yes',
+          customer_name: '', // Customer name not available here
+        });
       }
 
       toast({ title: "Outcome logged successfully" });
