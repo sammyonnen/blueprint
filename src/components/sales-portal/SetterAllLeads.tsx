@@ -422,15 +422,66 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
         </div>
       </div>
 
-      {/* SECTION 3 — Lead Queue */}
-      <Card className="bg-card border-border">
-        <CardHeader className="pb-3">
+      {/* Follow-Up Queue (above Lead Queue) */}
+      {followUpLeads.length > 0 && (
+        <Card className="bg-card border-border flex-shrink-0 max-h-[300px] flex flex-col">
+          <CardHeader className="pb-3 flex-shrink-0">
+            <CardTitle className="text-base">
+              Follow-Up Queue
+              <Badge variant="secondary" className="ml-2">{followUpLeads.length}</Badge>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-0 overflow-auto flex-1">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Lead Name</TableHead>
+                  <TableHead>Phone</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Last Contact</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {followUpLeads.map(lead => (
+                  <TableRow key={lead.id} className="cursor-pointer hover:bg-muted/50" onClick={() => openLeadDetail(lead)}>
+                    <TableCell className="font-medium">{lead.first_name} {lead.last_name}</TableCell>
+                    <TableCell className="text-sm">{lead.phone || "—"}</TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className={cn("text-xs", getStatusColor(lead.lead_status))}>
+                        {lead.lead_status}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-sm text-muted-foreground">
+                      {lead.last_contacted_at ? format(parseISO(lead.last_contacted_at), "MMM d, h:mm a") : "—"}
+                    </TableCell>
+                    <TableCell className="text-right" onClick={e => e.stopPropagation()}>
+                      <div className="flex items-center justify-end gap-1">
+                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleCall(lead)}>
+                          <Phone className="w-4 h-4" />
+                        </Button>
+                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleLogAttempt(lead)}>
+                          <PhoneCall className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Lead Queue — fixed height with scroll */}
+      <Card className="bg-card border-border flex-1 min-h-0 flex flex-col">
+        <CardHeader className="pb-3 flex-shrink-0">
           <CardTitle className="text-base">
             Lead Queue
             <Badge variant="secondary" className="ml-2">{filteredLeads.length}</Badge>
           </CardTitle>
         </CardHeader>
-        <CardContent className="p-0">
+        <CardContent className="p-0 overflow-auto flex-1">
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
