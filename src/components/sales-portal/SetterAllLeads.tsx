@@ -9,10 +9,9 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Calendar } from "@/components/ui/calendar";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { BookAppointmentDialog } from "./BookAppointmentDialog";
 import {
   Phone, PhoneCall, Calendar as CalendarIcon, TrendingUp, BarChart3,
   Users, Target, Search, ChevronRight, ExternalLink, StickyNote,
@@ -101,11 +100,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
 
   // Book appointment dialog state
   const [bookingLead, setBookingLead] = useState<SetterLead | null>(null);
-  const [apptDate, setApptDate] = useState<Date | undefined>(undefined);
-  const [apptTime, setApptTime] = useState("");
-  const [apptRep, setApptRep] = useState("");
-  const [apptNotes, setApptNotes] = useState("");
-  const [savingAppt, setSavingAppt] = useState(false);
+  const [bookingDialogOpen, setBookingDialogOpen] = useState(false);
 
   // Add note
   const [noteText, setNoteText] = useState("");
@@ -258,56 +253,8 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
   };
 
   const handleBookAppointment = (lead: SetterLead) => {
-    // Show internal appointment form (no external link)
     setBookingLead(lead);
-    setApptDate(undefined);
-    setApptTime("");
-    setApptRep("");
-    setApptNotes("");
-  };
-
-  const saveAppointment = async () => {
-    if (!bookingLead || !apptDate || !apptRep || !apptTime) {
-      toast({ title: "Please fill all required fields", variant: "destructive" });
-      return;
-    }
-    setSavingAppt(true);
-    try {
-      // Combine date and time
-      const [hours, minutes] = apptTime.split(":").map(Number);
-      const scheduledDate = new Date(apptDate);
-      scheduledDate.setHours(hours, minutes, 0, 0);
-
-      // Create appointment record
-      await supabase.from("appointments").insert({
-        customer_id: bookingLead.id,
-        scheduled_at: scheduledDate.toISOString(),
-        assigned_rep: apptRep,
-        status: "scheduled",
-        type: "consultation",
-        notes: apptNotes,
-      });
-      // Update lead — mark as no longer a lead
-      await supabase.from("customers").update({
-        lead_status: "Appointment Set",
-        is_lead: false,
-        last_contacted_at: new Date().toISOString(),
-      }).eq("id", bookingLead.id);
-      // Log activity
-      await supabase.from("activities").insert({
-        customer_id: bookingLead.id,
-        user_id: userId,
-        activity_type: "appointment_scheduled",
-        content: `Appointment scheduled with ${apptRep} for ${format(scheduledDate, "MMM d, yyyy 'at' h:mm a")}`,
-      });
-      toast({ title: "Appointment saved!" });
-      setBookingLead(null);
-      fetchData();
-    } catch (err) {
-      toast({ title: "Error saving appointment", variant: "destructive" });
-    } finally {
-      setSavingAppt(false);
-    }
+    setBookingDialogOpen(true);
   };
 
   const handleChangeStatus = async (lead: SetterLead, newStatus: string) => {
@@ -564,62 +511,14 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
 
       {/* (Follow-Up Queue moved above Lead Queue) */}
 
-      {/* SECTION 6 — Appointment Confirmation (inline form when booking) */}
-      {bookingLead && (
-        <Card className="bg-card border-border border-2 border-primary/30">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base flex items-center gap-2">
-              <CheckCircle2 className="w-5 h-5 text-primary" />
-              Log Appointment — {bookingLead.first_name} {bookingLead.last_name}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div>
-                <Label className="text-sm">Appointment Date *</Label>
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <Button variant="outline" className="w-full justify-start text-left mt-1">
-                      <CalendarIcon className="mr-2 h-4 w-4" />
-                      {apptDate ? format(apptDate, "MMM d, yyyy") : "Select date"}
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0">
-                    <Calendar mode="single" selected={apptDate} onSelect={setApptDate} />
-                  </PopoverContent>
-                </Popover>
-              </div>
-              <div>
-                <Label className="text-sm">Time *</Label>
-                <Input type="time" className="mt-1" value={apptTime} onChange={e => setApptTime(e.target.value)} />
-              </div>
-              <div>
-                <Label className="text-sm">Assign to Rep *</Label>
-                <Select value={apptRep} onValueChange={setApptRep}>
-                  <SelectTrigger className="mt-1">
-                    <SelectValue placeholder="Select rep" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {salesReps.map(r => (
-                      <SelectItem key={r.id} value={r.name}>{r.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label className="text-sm">Notes</Label>
-                <Input className="mt-1" value={apptNotes} onChange={e => setApptNotes(e.target.value)} placeholder="Optional notes" />
-              </div>
-            </div>
-            <div className="flex gap-2">
-              <Button onClick={saveAppointment} disabled={savingAppt}>
-                {savingAppt ? "Saving..." : "Save Appointment"}
-              </Button>
-              <Button variant="ghost" onClick={() => setBookingLead(null)}>Cancel</Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+      {/* Book Appointment Dialog */}
+      <BookAppointmentDialog
+        open={bookingDialogOpen}
+        onOpenChange={(v) => { setBookingDialogOpen(v); if (!v) setBookingLead(null); }}
+        lead={bookingLead}
+        userId={userId}
+        onSuccess={fetchData}
+      />
 
       {/* SECTION 4 — Lead Detail Side Panel */}
       <Sheet open={panelOpen} onOpenChange={setPanelOpen}>

@@ -135,6 +135,25 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
     }
   };
 
+  const handleRequestReschedule = async (appointmentId: string) => {
+    if (!user) return;
+    try {
+      const { error } = await supabase.from("reschedule_requests").insert({
+        appointment_id: appointmentId,
+        customer_id: customerId,
+        requested_by: user.id,
+        requested_by_email: user.email || null,
+        reason: "Reschedule requested by sales rep",
+        status: "pending",
+      });
+      if (error) throw error;
+      toast({ title: "Reschedule request sent", description: "The setter team will be notified." });
+    } catch (err: any) {
+      console.error("Error creating reschedule request:", err);
+      toast({ title: "Failed to send request", description: err.message, variant: "destructive" });
+    }
+  };
+
   if (loading) {
     return (
       <div className="space-y-4 p-4">
@@ -383,18 +402,29 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
                     {apt.location && <p className="text-xs text-muted-foreground mt-0.5">{apt.location}</p>}
                     {apt.call_center_notes && <p className="text-xs text-muted-foreground mt-1 italic">Notes: {apt.call_center_notes}</p>}
                     {apt.assigned_rep && <p className="text-xs text-muted-foreground mt-0.5">Rep: {apt.assigned_rep}</p>}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="mt-2"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedAppointmentId(apt.id);
-                        setOutcomeDialogOpen(true);
-                      }}
-                    >
-                      <FileText className="w-3 h-3 mr-1" /> Log Outcome
-                    </Button>
+                    <div className="flex gap-2 mt-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedAppointmentId(apt.id);
+                          setOutcomeDialogOpen(true);
+                        }}
+                      >
+                        <FileText className="w-3 h-3 mr-1" /> Log Outcome
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleRequestReschedule(apt.id);
+                        }}
+                      >
+                        <Clock className="w-3 h-3 mr-1" /> Request Reschedule
+                      </Button>
+                    </div>
                   </div>
                 </div>
               ))}
