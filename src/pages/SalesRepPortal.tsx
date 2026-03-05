@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { 
@@ -17,7 +18,8 @@ import {
   Clock,
   MapPin,
   ExternalLink,
-  Zap
+  Zap,
+  FileText
 } from "lucide-react";
 import { format, startOfMonth, startOfYear, isAfter, isBefore, parseISO, isSameMonth, isSameYear, isToday, startOfWeek, endOfWeek, addWeeks } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
@@ -26,7 +28,11 @@ import { SalesPortalLayout } from "@/components/sales-portal/SalesPortalLayout";
 import { ManagerDashboard } from "@/components/sales-portal/ManagerDashboard";
 import { ManagerCalendar } from "@/components/sales-portal/ManagerCalendar";
 import { ManagerReassign } from "@/components/sales-portal/ManagerReassign";
+import { ManagerTeamTasks } from "@/components/sales-portal/ManagerTeamTasks";
 import { RepCustomerDetail } from "@/components/sales-portal/RepCustomerDetail";
+import { RepTaskCard } from "@/components/sales-portal/RepTaskCard";
+import { AddRepTaskDialog } from "@/components/sales-portal/AddRepTaskDialog";
+import { LogOutcomeDialog } from "@/components/sales-portal/LogOutcomeDialog";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { 
@@ -92,6 +98,9 @@ interface RepLead {
   email: string | null;
   phone: string | null;
   address: string;
+  city: string | null;
+  state: string | null;
+  zip: string | null;
   lead_status: string | null;
   created_at: string | null;
   last_contacted_at: string | null;
@@ -152,7 +161,8 @@ export default function SalesRepPortal() {
   // In-portal customer detail view
   const [viewingCustomerId, setViewingCustomerId] = useState<string | null>(null);
   const [viewingCustomerTab, setViewingCustomerTab] = useState<string>("overview");
-
+  const [addTaskOpen, setAddTaskOpen] = useState(false);
+  const [taskRefreshKey, setTaskRefreshKey] = useState(0);
   const repEmail = user?.email || "";
   const repName = profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : repEmail;
 
@@ -253,7 +263,7 @@ export default function SalesRepPortal() {
       const repCustomerIds = new Set(myAppointments.map(a => a.customer?.id).filter(Boolean));
       const { data: leadsData } = await supabase
         .from('customers')
-        .select('id, first_name, last_name, email, phone, address, lead_status, created_at, last_contacted_at, is_lead')
+        .select('id, first_name, last_name, email, phone, address, city, state, zip, lead_status, created_at, last_contacted_at, is_lead')
         .eq('is_lead', true)
         .order('created_at', { ascending: false });
       
@@ -550,16 +560,10 @@ export default function SalesRepPortal() {
                   <p className="text-sm text-muted-foreground">Est. Completion</p>
                   <p className="font-semibold text-foreground">{estimate}</p>
                 </div>
-                {/* Milestone list */}
-                <div className="space-y-1 pt-2">
-                  {CUSTOMER_MILESTONES.map((m, idx) => (
-                    <div key={m.label} className={`flex items-center gap-2 text-sm py-0.5 ${idx <= milestoneIdx ? 'text-foreground' : 'text-muted-foreground/50'}`}>
-                      <div className={`w-2 h-2 rounded-full flex-shrink-0 ${
-                        idx < milestoneIdx ? 'bg-green-500' : idx === milestoneIdx ? 'bg-sky-400' : 'bg-muted'
-                      }`} />
-                      <span className="text-xs">{m.label}</span>
-                    </div>
-                  ))}
+                {/* Current milestone only for reps */}
+                <div className="flex items-center gap-2 text-sm pt-2">
+                  <div className="w-2.5 h-2.5 rounded-full bg-sky-400 animate-pulse flex-shrink-0" />
+                  <span className="font-medium">{currentMilestone?.label}</span>
                 </div>
               </div>
             </div>
@@ -655,6 +659,7 @@ export default function SalesRepPortal() {
   };
 
   return (
+    <>
     <SalesPortalLayout
       activeTab={activeTab}
       setActiveTab={(tab) => { setActiveTab(tab); setSelectedProject(null); setViewingCustomerId(null); }}
@@ -775,6 +780,8 @@ export default function SalesRepPortal() {
                     </CardContent>
                   </Card>
                 </div>
+                {/* Tasks Card */}
+                <RepTaskCard key={taskRefreshKey} onAddTask={() => setAddTaskOpen(true)} />
               </div>
             )}
 
@@ -813,7 +820,9 @@ export default function SalesRepPortal() {
                             <TableRow key={lead.id} className="cursor-pointer hover:bg-muted/50" onClick={() => { setViewingCustomerId(lead.id); setViewingCustomerTab("overview"); }}>
                               <TableCell>
                                 <p className="font-semibold">{lead.first_name} {lead.last_name}</p>
-                                <p className="text-xs text-muted-foreground">{lead.address}</p>
+                                <p className="text-xs text-muted-foreground">
+                                  {lead.address}{lead.city ? `, ${lead.city}` : ''}{lead.state ? `, ${lead.state}` : ''} {lead.zip || ''}
+                                </p>
                               </TableCell>
                               <TableCell className="hidden md:table-cell">
                                 <Badge variant="outline" className="capitalize">{lead.lead_status?.replace('_', ' ') || 'New'}</Badge>
@@ -1045,6 +1054,14 @@ export default function SalesRepPortal() {
               />
             )}
 
+            {/* ============ MANAGER TEAM TASKS TAB ============ */}
+            {activeTab === "manager-tasks" && isManager && (
+              <ManagerTeamTasks
+                assignedRepEmails={assignedRepEmails}
+                repNames={repNameMap}
+              />
+            )}
+
             {/* ============ MANAGER REASSIGN TAB ============ */}
             {activeTab === "manager-reassign" && isManager && (
               <ManagerReassign
@@ -1062,5 +1079,12 @@ export default function SalesRepPortal() {
         )}
       </div>
     </SalesPortalLayout>
+
+    <AddRepTaskDialog
+      open={addTaskOpen}
+      onOpenChange={setAddTaskOpen}
+      onSuccess={() => setTaskRefreshKey(k => k + 1)}
+    />
+    </>
   );
 }

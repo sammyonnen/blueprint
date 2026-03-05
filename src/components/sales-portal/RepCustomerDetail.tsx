@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
-  ArrowLeft, Phone, Mail, MapPin, Calendar, Clock, User, Zap
+  ArrowLeft, Phone, Mail, MapPin, Calendar, Clock, User, Zap, FileText
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { format, parseISO } from "date-fns";
@@ -19,6 +19,7 @@ import {
   getEstimatedCompletion,
   CUSTOMER_MILESTONES
 } from "@/lib/customerMilestones";
+import { LogOutcomeDialog } from "./LogOutcomeDialog";
 
 interface RepCustomerDetailProps {
   customerId: string;
@@ -90,6 +91,8 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
   const [events, setEvents] = useState<EventData[]>([]);
   const [appointments, setAppointments] = useState<AppointmentData[]>([]);
   const [loading, setLoading] = useState(true);
+  const [outcomeDialogOpen, setOutcomeDialogOpen] = useState(false);
+  const [selectedAppointmentId, setSelectedAppointmentId] = useState<string | null>(null);
 
   useEffect(() => {
     fetchData();
@@ -224,21 +227,15 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
                 </CardContent>
               </Card>
 
-              {/* Milestone Progress */}
+              {/* Current Milestone */}
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-base">Project Milestones</CardTitle>
+                  <CardTitle className="text-base">Current Milestone</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div className="space-y-1">
-                    {CUSTOMER_MILESTONES.map((m, idx) => (
-                      <div key={m.label} className={`flex items-center gap-2 text-sm py-0.5 ${idx <= milestoneIdx ? 'text-foreground' : 'text-muted-foreground/50'}`}>
-                        <div className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${
-                          idx < milestoneIdx ? 'bg-green-500' : idx === milestoneIdx ? 'bg-sky-400 animate-pulse' : 'bg-muted'
-                        }`} />
-                        <span className="text-xs">{m.label}</span>
-                      </div>
-                    ))}
+                  <div className="flex items-center gap-2 text-sm">
+                    <div className="w-3 h-3 rounded-full bg-sky-400 animate-pulse flex-shrink-0" />
+                    <span className="font-semibold text-base">{currentMilestone?.label}</span>
                   </div>
                   <div className="mt-4 text-sm">
                     <p className="text-muted-foreground">Estimated Completion</p>
@@ -331,6 +328,18 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
                     {apt.location && <p className="text-xs text-muted-foreground mt-0.5">{apt.location}</p>}
                     {apt.call_center_notes && <p className="text-xs text-muted-foreground mt-1 italic">Notes: {apt.call_center_notes}</p>}
                     {apt.assigned_rep && <p className="text-xs text-muted-foreground mt-0.5">Rep: {apt.assigned_rep}</p>}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="mt-2"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedAppointmentId(apt.id);
+                        setOutcomeDialogOpen(true);
+                      }}
+                    >
+                      <FileText className="w-3 h-3 mr-1" /> Log Outcome
+                    </Button>
                   </div>
                 </div>
               ))}
@@ -448,6 +457,16 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
           </Card>
         </TabsContent>
       </Tabs>
+
+      {selectedAppointmentId && (
+        <LogOutcomeDialog
+          open={outcomeDialogOpen}
+          onOpenChange={setOutcomeDialogOpen}
+          appointmentId={selectedAppointmentId}
+          customerId={customerId}
+          onSuccess={fetchData}
+        />
+      )}
     </div>
   );
 }

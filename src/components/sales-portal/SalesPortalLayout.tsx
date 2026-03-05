@@ -39,6 +39,7 @@ const repNavItems = [
 const managerNavItems = [
   { id: "manager-dashboard", label: "Team Dashboard", icon: BarChart3 },
   { id: "manager-calendar", label: "Team Calendar", icon: Calendar },
+  { id: "manager-tasks", label: "Team Tasks", icon: UserCog },
   { id: "manager-reassign", label: "Assign Appointments", icon: UserCog },
 ];
 
@@ -228,24 +229,6 @@ export function SalesPortalLayout({
           {children}
         </main>
 
-        {/* Mobile Bottom Navigation */}
-        <nav className="md:hidden flex items-center justify-around p-2 bg-card border-t border-border safe-area-pb">
-          {bottomNavItems.map((item) => (
-            <Button
-              key={item.id}
-              variant="ghost"
-              size="sm"
-              className={cn(
-                "flex-col gap-1 h-auto py-2 px-1 min-w-0 flex-1",
-                activeTab === item.id && "text-valoa-gold"
-              )}
-              onClick={() => handleNavClick(item)}
-            >
-              <item.icon className="w-5 h-5" />
-              <span className="text-[9px] leading-tight text-center whitespace-normal max-w-full">{item.label}</span>
-            </Button>
-          ))}
-        </nav>
       </div>
     </div>
   );
