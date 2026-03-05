@@ -336,6 +336,7 @@ export default function CustomerRecord() {
   const [taskAssignType, setTaskAssignType] = useState<'person' | 'department'>('person');
   const [taskAssigneeId, setTaskAssigneeId] = useState("");
   const [taskAssignedDept, setTaskAssignedDept] = useState("");
+  const [taskDueDate, setTaskDueDate] = useState("");
   const [submittingTask, setSubmittingTask] = useState(false);
 
   // Subcontractor Hub URL edit dialog
