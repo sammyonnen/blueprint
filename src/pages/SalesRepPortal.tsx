@@ -263,7 +263,7 @@ export default function SalesRepPortal() {
       const repCustomerIds = new Set(myAppointments.map(a => a.customer?.id).filter(Boolean));
       const { data: leadsData } = await supabase
         .from('customers')
-        .select('id, first_name, last_name, email, phone, address, lead_status, created_at, last_contacted_at, is_lead')
+        .select('id, first_name, last_name, email, phone, address, city, state, zip, lead_status, created_at, last_contacted_at, is_lead')
         .eq('is_lead', true)
         .order('created_at', { ascending: false });
       
