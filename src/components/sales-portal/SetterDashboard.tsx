@@ -25,7 +25,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 
 // Microsoft Bookings URL — replace with actual URL
-const MS_BOOKINGS_URL = "https://outlook.office365.com/book/ValoaSolar";
+const MS_BOOKINGS_URL = "https://outlook.office.com/book/EnergyProgramConsultation1@valoasolar.com/";
 
 const SETTER_STATUSES = [
   "New Lead",
