@@ -89,14 +89,16 @@ export function SalesPortalLayout({
 
   // Build nav items based on roles
   const allNavItems = [
-    ...(isRep ? repNavItems : []),
+    ...(isSetter ? setterNavItems : []),
+    ...(isRep && !isSetter ? repNavItems : []),
     ...(isManager && isRep ? [{ id: "__separator", label: "", icon: Users }] : []),
     ...(isManager ? managerNavItems : []),
   ];
 
   // For bottom nav on mobile, show a condensed set
   const bottomNavItems = [
-    ...(isRep ? repNavItems.filter(i => !i.isExternal) : []),
+    ...(isSetter ? setterNavItems : []),
+    ...(isRep && !isSetter ? repNavItems.filter(i => !i.isExternal) : []),
     ...(isManager ? managerNavItems.filter(i => i.id !== 'manager-reassign') : []),
   ];
 
