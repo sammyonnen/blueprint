@@ -2495,6 +2495,39 @@ export default function CustomerRecord() {
                       due_date: taskDueDate || null,
                     });
                     if (error) throw error;
+
+                    // Send task webhook (same as sales portal)
+                    const assigneeName = taskAssignType === 'person'
+                      ? (() => { const p = allProfiles.find(p => p.id === taskAssigneeId); return p ? `${p.first_name || ''} ${p.last_name || ''}`.trim() : ''; })()
+                      : taskAssignedDept;
+                    const assigneeEmail = taskAssignType === 'person'
+                      ? (allProfiles.find(p => p.id === taskAssigneeId)?.email || '')
+                      : '';
+                    const assignerProfile = allProfiles.find(p => p.id === user?.id);
+                    const assignerName = assignerProfile ? `${assignerProfile.first_name || ''} ${assignerProfile.last_name || ''}`.trim() : (user?.email || '');
+
+                    try {
+                      await fetch('https://hooks.zapier.com/hooks/catch/20977365/u0vmpkw/', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        mode: 'no-cors',
+                        body: JSON.stringify({
+                          assigner_name: assignerName,
+                          assignee_name: assigneeName,
+                          assignee_email: assigneeEmail,
+                          assignee_type: taskAssignType === 'person' ? 'User' : 'Department',
+                          task_title: taskTitle.trim(),
+                          task_description: taskDescription.trim() || '',
+                          due_date: taskDueDate || '',
+                          customer_attached: customer ? 'Yes' : 'No',
+                          customer_name: customer ? `${customer.first_name} ${customer.last_name}` : '',
+                          customer_address: customer?.address || '',
+                        }),
+                      });
+                    } catch (e) {
+                      console.warn('Task webhook failed:', e);
+                    }
+
                     toast({ title: "Task assigned successfully" });
                     setAssignTaskOpen(false);
                     setTaskTitle("");
