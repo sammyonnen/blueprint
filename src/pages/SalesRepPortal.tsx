@@ -560,16 +560,10 @@ export default function SalesRepPortal() {
                   <p className="text-sm text-muted-foreground">Est. Completion</p>
                   <p className="font-semibold text-foreground">{estimate}</p>
                 </div>
-                {/* Milestone list */}
-                <div className="space-y-1 pt-2">
-                  {CUSTOMER_MILESTONES.map((m, idx) => (
-                    <div key={m.label} className={`flex items-center gap-2 text-sm py-0.5 ${idx <= milestoneIdx ? 'text-foreground' : 'text-muted-foreground/50'}`}>
-                      <div className={`w-2 h-2 rounded-full flex-shrink-0 ${
-                        idx < milestoneIdx ? 'bg-green-500' : idx === milestoneIdx ? 'bg-sky-400' : 'bg-muted'
-                      }`} />
-                      <span className="text-xs">{m.label}</span>
-                    </div>
-                  ))}
+                {/* Current milestone only for reps */}
+                <div className="flex items-center gap-2 text-sm pt-2">
+                  <div className="w-2.5 h-2.5 rounded-full bg-sky-400 animate-pulse flex-shrink-0" />
+                  <span className="font-medium">{currentMilestone?.label}</span>
                 </div>
               </div>
             </div>
