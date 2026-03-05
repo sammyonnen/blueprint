@@ -185,12 +185,11 @@ export function SetterDashboard({ userId, userEmail }: SetterDashboardProps) {
     return result;
   }, [leads, statusFilter, sourceFilter, searchQuery]);
 
-  // Follow-up queue
+  // Follow-up queue — all leads needing follow-up
   const followUpLeads = useMemo(() => {
     return leads
-      .filter(l => l.setter_id === userId)
-      .filter(l => l.lead_status === "Attempted" || l.lead_status === "Follow Up Later");
-  }, [leads, userId]);
+      .filter(l => l.lead_status === "Attempted" || l.lead_status === "Follow Up Later" || l.lead_status === "Follow Up" || l.lead_status === "Left VM");
+  }, [leads]);
 
   // Open lead detail
   const openLeadDetail = async (lead: SetterLead) => {
