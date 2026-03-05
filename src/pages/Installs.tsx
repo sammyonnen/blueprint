@@ -557,14 +557,9 @@ export default function Installs() {
         {/* Assigned Tasks Card - always visible */}
         <Card className="border-primary/20 bg-primary/5">
           <CardHeader className="pb-2 pt-3 px-4">
-            <CardTitle className="text-sm font-semibold flex items-center justify-between">
-              <span className="flex items-center gap-2">
-                <ClipboardList className="w-4 h-4 text-primary" />
-                Assigned Tasks
-              </span>
-              <Button size="sm" variant="outline" onClick={() => setAssignTaskOpen(true)}>
-                <Plus className="w-3 h-3 mr-1" /> Assign Task
-              </Button>
+            <CardTitle className="text-sm font-semibold flex items-center gap-2">
+              <ClipboardList className="w-4 h-4 text-primary" />
+              Assigned Tasks
             </CardTitle>
           </CardHeader>
           <CardContent className="px-4 pb-3 grid md:grid-cols-2 gap-4">
