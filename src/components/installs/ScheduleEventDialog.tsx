@@ -432,7 +432,7 @@ export function ScheduleEventDialog({
       const { data: eventData, error: eventError } = await supabase
         .from('project_events')
         .insert({
-          project_id: project.id,
+          project_id: activeProject.id,
           event_type: eventType,
           scheduled_start: new Date(startDateTime).toISOString(),
           scheduled_end: new Date(endDateTime).toISOString(),
