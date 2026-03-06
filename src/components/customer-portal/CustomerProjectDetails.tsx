@@ -27,6 +27,7 @@ interface CustomerProjectDetailsProps {
 
 export function CustomerProjectDetails({
   projectId,
+  customerId,
   panelName,
   panelCount,
   inverterName,
