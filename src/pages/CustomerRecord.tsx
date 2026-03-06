@@ -3189,6 +3189,68 @@ export default function CustomerRecord() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Upload Plans Dialog */}
+      <Dialog open={uploadPlansDialogOpen} onOpenChange={setUploadPlansDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {selectedProject?.design_document_url ? "Manage Plans" : "Upload Plans"}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            {selectedProject?.design_document_url && (
+              <div className="flex items-center justify-between p-3 bg-muted rounded-lg">
+                <div className="flex items-center gap-2">
+                  <FileText className="w-5 h-5 text-primary" />
+                  <span className="text-sm">Current plans uploaded</span>
+                </div>
+                <div className="flex gap-2">
+                  <a
+                    href={selectedProject.design_document_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-sm text-primary hover:underline"
+                  >
+                    View
+                  </a>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-destructive h-auto p-1"
+                    onClick={handleRemovePlans}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                </div>
+              </div>
+            )}
+            <div className="space-y-2">
+              <Label htmlFor="plan-file">
+                {selectedProject?.design_document_url ? "Replace with new file" : "Select PDF file"}
+              </Label>
+              <Input
+                id="plan-file"
+                type="file"
+                accept=".pdf"
+                onChange={(e) => setSelectedPlanFile(e.target.files?.[0] || null)}
+              />
+            </div>
+            <Button
+              className="w-full gradient-valoa text-primary-foreground"
+              onClick={handleUploadPlans}
+              disabled={uploadingPlan || !selectedPlanFile}
+            >
+              {uploadingPlan ? (
+                <Loader2 className="w-4 h-4 animate-spin mr-2" />
+              ) : (
+                <Upload className="w-4 h-4 mr-2" />
+              )}
+              {uploadingPlan ? "Uploading..." : "Upload Plans"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </MainLayout>
   );
 }
