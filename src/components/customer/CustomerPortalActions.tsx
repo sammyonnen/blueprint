@@ -36,6 +36,8 @@ export function CustomerPortalActions({
   customerId,
   customerEmail,
   customerName,
+  customerPhone,
+  customerAddress,
   projectId,
   designDocumentUrl,
   onRefresh,
