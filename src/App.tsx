@@ -28,6 +28,7 @@ import AccountingDetail from "./pages/AccountingDetail";
 import CalendarPage from "./pages/Calendar";
 import ServiceCases from "./pages/ServiceCases";
 import ResetPassword from "./pages/ResetPassword";
+import PublicJobSiteCheckout from "./pages/PublicJobSiteCheckout";
 
 const queryClient = new QueryClient();
 
