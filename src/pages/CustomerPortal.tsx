@@ -160,6 +160,7 @@ export default function CustomerPortal() {
       {activeTab === "details" && selectedProject && (
         <CustomerProjectDetails
           projectId={selectedProject.id}
+          customerId={customer.id}
           panelName={selectedProject.panel_name}
           panelCount={selectedProject.panel_count}
           inverterName={selectedProject.inverter_name}
