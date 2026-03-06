@@ -331,6 +331,28 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
                       <p className="text-muted-foreground">Sold Date</p>
                       <p className="font-semibold">{project.sold_date ? format(parseISO(project.sold_date), 'MMM d, yyyy') : '—'}</p>
                     </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Financials & Commission */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <FileText className="w-4 h-4 text-primary" /> Financials & Commission
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="text-sm space-y-2">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <p className="text-muted-foreground">System Size</p>
+                      <p className="font-semibold">{project.system_size ? `${project.system_size} kW` : '—'}</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Contract Value</p>
+                      <p className="font-semibold">{project.contract_value ? `$${project.contract_value.toLocaleString()}` : '—'}</p>
+                    </div>
                     <div>
                       <p className="text-muted-foreground">Net PPW</p>
                       <p className="font-semibold">{project.net_ppw ? `$${project.net_ppw.toFixed(2)}` : '—'}</p>
