@@ -35,11 +35,11 @@ export const DEFAULT_RATES: AdderRatesFormData = {
     trenching_over_250_per_ft: '20',
   },
   travel: {
-    tier_2_125_199_miles: '500',
+    over_125_miles: '500',
   },
   other: {
     site_survey: '200',
-    small_system_5kw_or_less: '750',
+    small_system_under_6kw: '750',
     detach_pp: '100',
     re_set_pp: '100',
     roof_steep_ppw: '0.05',
