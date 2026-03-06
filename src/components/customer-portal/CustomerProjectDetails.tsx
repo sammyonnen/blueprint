@@ -56,10 +56,8 @@ export function CustomerProjectDetails({
         .eq('id', projectId);
 
       if (error) throw error;
-      toast.success("Design approved! Your project will move to permitting.");
-      onRefresh();
 
-      // Fire Zapier webhook for design approval
+      // Fire Zapier webhook for design approval BEFORE onRefresh to prevent unmount
       try {
         await fetch("https://hooks.zapier.com/hooks/catch/20977365/ux2gh6a/", {
           method: "POST",
@@ -72,9 +70,13 @@ export function CustomerProjectDetails({
             status: 'approved',
           }),
         });
+        console.log("Design approval webhook sent");
       } catch (webhookErr) {
         console.error("Approval webhook error (non-blocking):", webhookErr);
       }
+
+      toast.success("Design approved! Your project will move to permitting.");
+      onRefresh();
     } catch (err) {
       console.error('Error approving design:', err);
       toast.error("Failed to submit approval. Please try again.");
