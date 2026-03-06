@@ -396,9 +396,34 @@ export function ScheduleEventDialog({
       return;
     }
 
-    if (!project) {
-      toast.error("No project found for this customer");
-      return;
+    // Auto-create project if none exists (e.g. partner installs)
+    let activeProject = project;
+    if (!activeProject) {
+      const projectType = (!isInternal && selectedSubcontractorId) ? 'partner' : 'valoa';
+      const { data: newProject, error: newProjectError } = await supabase
+        .from('projects')
+        .insert({
+          customer_id: selectedCustomerId,
+          project_type: projectType,
+          type: projectType,
+          deal_status: 'Active',
+          install_status: 'ASSIGN & SCHEDULE INSTALL',
+          address: selectedCustomer?.address || '',
+          city: selectedCustomer?.city || null,
+          state: selectedCustomer?.state || null,
+          zip: selectedCustomer?.zip || null,
+          sold_date: new Date().toISOString().split('T')[0],
+        })
+        .select('id, customer_id, system_size, panel_count, panel_name, inverter_name, inverter_count, adders, address, city, state, zip, equipment, sales_rep_name, sales_rep_email')
+        .single();
+
+      if (newProjectError) {
+        toast.error("Failed to create project: " + newProjectError.message);
+        return;
+      }
+      activeProject = newProject;
+      setProject(newProject);
+      toast.info(`Project auto-created as "${projectType}" for ${selectedCustomer?.first_name} ${selectedCustomer?.last_name}`);
     }
 
     setSubmitting(true);
