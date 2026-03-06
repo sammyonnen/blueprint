@@ -60,12 +60,12 @@ const ADDER_MAPPINGS: Record<string, { category: string; key: string; rateType: 
   'hard trenching': { category: 'site_adders', key: 'trenching_hard_per_ft', rateType: 'per_ft' },
   'trenching': { category: 'site_adders', key: 'trenching_soft_per_ft', rateType: 'per_ft' },
   
-  // Travel adders
-  'travel adder': { category: 'travel', key: 'tier_2_125_199_miles', rateType: 'fixed' },
-  'travel': { category: 'travel', key: 'tier_2_125_199_miles', rateType: 'fixed' },
-  'travel tier 1': { category: 'travel', key: 'tier_2_125_199_miles', rateType: 'fixed' },
-  'travel tier 2': { category: 'travel', key: 'tier_2_125_199_miles', rateType: 'fixed' },
-  'travel tier 3': { category: 'travel', key: 'tier_2_125_199_miles', rateType: 'fixed' },
+  // Travel adders (single tier: >125 miles)
+  'travel adder': { category: 'travel', key: 'over_125_miles', rateType: 'fixed' },
+  'travel': { category: 'travel', key: 'over_125_miles', rateType: 'fixed' },
+  'travel tier 1': { category: 'travel', key: 'over_125_miles', rateType: 'fixed' },
+  'travel tier 2': { category: 'travel', key: 'over_125_miles', rateType: 'fixed' },
+  'travel tier 3': { category: 'travel', key: 'over_125_miles', rateType: 'fixed' },
   
   // Other
   're-roof': { category: 'other', key: 're_set_pp', rateType: 'per_panel' },
