@@ -1122,28 +1122,28 @@ export default function CX() {
                       />
                     )}
                     {outboundCallType === "schedule-site-survey" && selectedCustomer && (
-                      <ScheduleSiteSurveyScript customer={selectedCustomer} agentName={agentName} />
+                      <ScheduleSiteSurveyScript customer={selectedCustomer} agentName={agentName} onChange={setScriptData} />
                     )}
                     {outboundCallType === "design-approval" && selectedCustomer && (
                       <DesignApprovalScript customer={selectedCustomer} agentName={agentName} />
                     )}
                     {outboundCallType === "schedule-install" && selectedCustomer && (
-                      <ScheduleInstallScript customer={selectedCustomer} agentName={agentName} />
+                      <ScheduleInstallScript customer={selectedCustomer} agentName={agentName} onChange={setScriptData} />
                     )}
                     {outboundCallType === "mid-install" && selectedCustomer && (
-                      <MidInstallUpdateScript customer={selectedCustomer} agentName={agentName} />
+                      <MidInstallUpdateScript customer={selectedCustomer} agentName={agentName} onChange={setScriptData} />
                     )}
                     {outboundCallType === "post-install" && selectedCustomer && (
                       <PostInstallSurveyScript agentName={agentName} />
                     )}
                     {outboundCallType === "inspection" && selectedCustomer && (
-                      <InspectionNotificationScript customer={selectedCustomer} agentName={agentName} />
+                      <InspectionNotificationScript customer={selectedCustomer} agentName={agentName} onChange={setScriptData} />
                     )}
                     {outboundCallType === "pto" && selectedCustomer && (
                       <PTOCallScript customer={selectedCustomer} agentName={agentName} />
                     )}
                     {outboundCallType === "other" && selectedCustomer && (
-                      <OtherCallScript customer={selectedCustomer} agentName={agentName} />
+                      <OtherCallScript customer={selectedCustomer} agentName={agentName} onChange={setScriptData} />
                     )}
 
                     {/* Callback Section */}
