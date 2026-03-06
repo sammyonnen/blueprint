@@ -340,27 +340,17 @@ export function JobSiteCheckoutDialog({
 
       if (error) throw error;
 
-      // Send files to Zapier
-      if (newStatus === "Ready for Inspection" && files.length > 0) {
-        await sendFilesToZapier(ZAPIER_READY_FOR_INSPECTION);
-        await supabase
-          .from("project_events")
-          .update({ photos_uploaded_at: new Date().toISOString() })
-          .eq("id", selectedEventId);
-      }
+      // Send unified webhook and upload files
+      const fileUrls = await sendCheckoutWebhook();
 
-      if ((newStatus === "Inspection Passed" || newStatus === "Passed") && files.length > 0) {
-        await sendFilesToZapier(ZAPIER_INSPECTION_PASSED);
-      }
-
-      // Upload photos for other statuses that have files
-      if (files.length > 0 && !["Ready for Inspection", "Inspection Passed", "Passed"].includes(newStatus)) {
-        const timestamp = Date.now();
-        for (const file of files) {
-          const filePath = `${project?.id}/${selectedEventId}/${timestamp}_${file.name}`;
-          await supabase.storage.from("checkout-uploads").upload(filePath, file);
-        }
+      // Mark photos uploaded if files were sent
+      if (fileUrls.length > 0) {
         await supabase.from("project_events").update({ photos_uploaded_at: new Date().toISOString() }).eq("id", selectedEventId);
+      }
+
+      // Post notes to the activity feed (install side)
+      if (notes.trim()) {
+        await postActivity(`Job Site Checkout — ${eventType} → ${newStatus}. Notes: ${notes.trim()}`);
       }
 
       // Customer update flag
