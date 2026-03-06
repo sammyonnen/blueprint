@@ -36,6 +36,7 @@ import { format, differenceInDays, parseISO } from "date-fns";
 import { Link } from "react-router-dom";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { MobileCustomerSearch } from "@/components/cx/MobileCustomerSearch";
+import { ScheduleSiteSurveyScript, ScheduleInstallScript, MidInstallUpdateScript, InspectionNotificationScript, OtherCallScript } from "@/components/cx/CallScripts";
 
 // All CX call/task types
 const CX_CALL_TYPES: { key: string; label: string; statuses: string[] }[] = [
@@ -417,6 +418,45 @@ export default function CX() {
           .eq('id', selectedCustomer.id);
       }
 
+      // Special actions based on call type
+      if (outboundCallType === 'welcome') {
+        const project = getCustomerProject(selectedCustomer.id);
+        if (project) {
+          await supabase.from('projects').update({ install_status: 'READY FOR SITE SURVEY' }).eq('id', project.id);
+        }
+      }
+      if (outboundCallType === 'schedule-site-survey') {
+        const project = getCustomerProject(selectedCustomer.id);
+        if (project) {
+          await supabase.from('projects').update({ install_status: 'SITE SURVEY SCHEDULED' }).eq('id', project.id);
+        }
+      }
+
+      // Send to Zapier webhook
+      try {
+        await fetch(ZAPIER_INCOMING_WEBHOOK, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          mode: "no-cors",
+          body: JSON.stringify({
+            customer_full_name: `${selectedCustomer.first_name} ${selectedCustomer.last_name}`,
+            customer_id: selectedCustomer.id,
+            type_of_call: 'outbound',
+            script_type: outboundCallType,
+            date_time_logged: new Date().toISOString(),
+            notes: '',
+            callback_required: callbackPromised ? 'Yes' : 'No',
+            callback_promised_by: callbackPromised && callbackDueDate && callbackDueTime 
+              ? `${callbackDueDate} ${callbackDueTime}` 
+              : '',
+            callback_notes: callbackNotes || '',
+            logged_by: agentName,
+          }),
+        });
+      } catch (zapError) {
+        console.error("Zapier webhook error:", zapError);
+      }
+
       toast.success("Outbound call logged successfully!");
       setSelectedCustomer(null);
       setOutboundCallType("");
@@ -496,6 +536,15 @@ export default function CX() {
         toast.success("Service case auto-created");
       }
 
+      // Auto-create lead if incoming type is "sales"
+      if (incomingCallType === 'sales' && selectedCustomer) {
+        await supabase.from('customers').update({
+          is_lead: true,
+          lead_status: 'New Lead',
+        }).eq('id', selectedCustomer.id);
+        toast.success("Customer flagged as new sales lead");
+      }
+
       // Send to Zapier webhook
       try {
         await fetch(ZAPIER_INCOMING_WEBHOOK, {
@@ -504,11 +553,13 @@ export default function CX() {
           mode: "no-cors",
           body: JSON.stringify({
             customer_full_name: `${selectedCustomer.first_name} ${selectedCustomer.last_name}`,
-            type_of_call: incomingCallType || 'unknown',
+            customer_id: selectedCustomer.id,
+            type_of_call: 'incoming',
+            incoming_type: incomingCallType || 'unknown',
             date_time_logged: loggedAt,
             notes: incomingNotes || '',
             call_category_details: incomingCallType === 'service' 
-              ? { service_description: serviceDescription, requested_date: serviceRequestedDate }
+              ? { service_type: serviceType, urgency: serviceUrgency, service_description: serviceDescription, requested_date: serviceRequestedDate }
               : {},
             callback_required: callbackPromised ? 'Yes' : 'No',
             callback_promised_by: callbackPromised && callbackDueDate && callbackDueTime 
@@ -1062,28 +1113,28 @@ export default function CX() {
                       />
                     )}
                     {outboundCallType === "schedule-site-survey" && selectedCustomer && (
-                      <PlaceholderScript title="Schedule Site Survey" color="teal" agentName={agentName} customer={selectedCustomer} />
+                      <ScheduleSiteSurveyScript customer={selectedCustomer} agentName={agentName} />
                     )}
                     {outboundCallType === "design-approval" && selectedCustomer && (
                       <DesignApprovalScript customer={selectedCustomer} agentName={agentName} />
                     )}
                     {outboundCallType === "schedule-install" && selectedCustomer && (
-                      <PlaceholderScript title="Schedule Install" color="teal" agentName={agentName} customer={selectedCustomer} />
+                      <ScheduleInstallScript customer={selectedCustomer} agentName={agentName} />
                     )}
                     {outboundCallType === "mid-install" && selectedCustomer && (
-                      <PlaceholderScript title="Mid-Install Update" color="mint" agentName={agentName} customer={selectedCustomer} />
+                      <MidInstallUpdateScript customer={selectedCustomer} agentName={agentName} />
                     )}
                     {outboundCallType === "post-install" && selectedCustomer && (
                       <PostInstallSurveyScript agentName={agentName} />
                     )}
                     {outboundCallType === "inspection" && selectedCustomer && (
-                      <PlaceholderScript title="Inspection Notification" color="orange" agentName={agentName} customer={selectedCustomer} />
+                      <InspectionNotificationScript customer={selectedCustomer} agentName={agentName} />
                     )}
                     {outboundCallType === "pto" && selectedCustomer && (
                       <PTOCallScript customer={selectedCustomer} agentName={agentName} />
                     )}
                     {outboundCallType === "other" && selectedCustomer && (
-                      <PlaceholderScript title="Other Call" color="teal" agentName={agentName} customer={selectedCustomer} />
+                      <OtherCallScript customer={selectedCustomer} agentName={agentName} />
                     )}
 
                     {/* Callback Section */}
