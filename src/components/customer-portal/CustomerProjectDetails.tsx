@@ -19,6 +19,8 @@ interface CustomerProjectDetailsProps {
   designDocumentUrl: string | null;
   designApprovalStatus: string | null;
   designRejectionReason: string | null;
+  customerName?: string;
+  customerAddress?: string;
   onRefresh: () => void;
 }
 
