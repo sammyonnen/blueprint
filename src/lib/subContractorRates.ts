@@ -4,6 +4,7 @@ export interface SubcontractorRates {
   main_rates?: {
     ppw?: number;
     ppp?: number;
+    pricing_mode?: 'ppw' | 'ppp';
   };
   batteries?: Record<string, number | null>;
   electrical_upgrades?: Record<string, number>;
@@ -20,64 +21,65 @@ export interface MatchedAdder {
   rateCategory: string;
 }
 
-// Adder name mappings to subcontractor rate keys
+// Adder name mappings to subcontractor rate keys (simplified: batteries unified)
 const ADDER_MAPPINGS: Record<string, { category: string; key: string; rateType: 'fixed' | 'per_panel' | 'per_watt' | 'per_ft' }> = {
-  // Battery mappings
-  'q save 10': { category: 'batteries', key: 'enphase_full_backup', rateType: 'fixed' },
-  'q save 5': { category: 'batteries', key: 'enphase_partial_backup', rateType: 'fixed' },
-  'tesla powerwall': { category: 'batteries', key: 'tesla_full_backup', rateType: 'fixed' },
-  'tesla powerwall 3': { category: 'batteries', key: 'tesla_full_backup', rateType: 'fixed' },
-  'enphase battery': { category: 'batteries', key: 'enphase_full_backup', rateType: 'fixed' },
-  'enphase iq battery': { category: 'batteries', key: 'enphase_full_backup', rateType: 'fixed' },
-  'enphase: iq battery': { category: 'batteries', key: 'enphase_full_backup', rateType: 'fixed' },
-  'iq battery': { category: 'batteries', key: 'enphase_full_backup', rateType: 'fixed' },
-  'solaredge battery': { category: 'batteries', key: 'solaredge_full_backup', rateType: 'fixed' },
-  // Contract often stores as "Battery (SolarEdge)" (order reversed)
-  'battery (solaredge)': { category: 'batteries', key: 'solaredge_full_backup', rateType: 'fixed' },
-  'battery (solar edge)': { category: 'batteries', key: 'solaredge_full_backup', rateType: 'fixed' },
-  'battery solaredge': { category: 'batteries', key: 'solaredge_full_backup', rateType: 'fixed' },
-  'battery backup': { category: 'batteries', key: 'enphase_full_backup', rateType: 'fixed' },
-  'full battery backup': { category: 'batteries', key: 'enphase_full_backup', rateType: 'fixed' },
-  'partial battery backup': { category: 'batteries', key: 'enphase_partial_backup', rateType: 'fixed' },
-  'additional battery': { category: 'batteries', key: 'enphase_additional_battery', rateType: 'fixed' },
-  'consumption only': { category: 'batteries', key: 'enphase_consumption_only', rateType: 'fixed' },
+  // Battery mappings - all unified now
+  'q save 10': { category: 'batteries', key: 'full_backup', rateType: 'fixed' },
+  'q save 5': { category: 'batteries', key: 'partial_backup', rateType: 'fixed' },
+  'tesla powerwall': { category: 'batteries', key: 'full_backup', rateType: 'fixed' },
+  'tesla powerwall 3': { category: 'batteries', key: 'full_backup', rateType: 'fixed' },
+  'enphase battery': { category: 'batteries', key: 'full_backup', rateType: 'fixed' },
+  'enphase iq battery': { category: 'batteries', key: 'full_backup', rateType: 'fixed' },
+  'enphase: iq battery': { category: 'batteries', key: 'full_backup', rateType: 'fixed' },
+  'iq battery': { category: 'batteries', key: 'full_backup', rateType: 'fixed' },
+  'solaredge battery': { category: 'batteries', key: 'full_backup', rateType: 'fixed' },
+  'battery (solaredge)': { category: 'batteries', key: 'full_backup', rateType: 'fixed' },
+  'battery (solar edge)': { category: 'batteries', key: 'full_backup', rateType: 'fixed' },
+  'battery solaredge': { category: 'batteries', key: 'full_backup', rateType: 'fixed' },
+  'battery backup': { category: 'batteries', key: 'full_backup', rateType: 'fixed' },
+  'full battery backup': { category: 'batteries', key: 'full_backup', rateType: 'fixed' },
+  'partial battery backup': { category: 'batteries', key: 'partial_backup', rateType: 'fixed' },
+  'additional battery': { category: 'batteries', key: 'additional_battery', rateType: 'fixed' },
+  'consumption only': { category: 'batteries', key: 'partial_backup', rateType: 'fixed' },
   
   // Electrical upgrade mappings
-  'main service panel upgrade': { category: 'electrical_upgrades', key: 'mpu_upgrade_220_225a', rateType: 'fixed' },
-  'msp upgrade': { category: 'electrical_upgrades', key: 'mpu_upgrade_220_225a', rateType: 'fixed' },
-  'mpu upgrade': { category: 'electrical_upgrades', key: 'mpu_upgrade_220_225a', rateType: 'fixed' },
-  'panel upgrade': { category: 'electrical_upgrades', key: 'mpu_upgrade_220_225a', rateType: 'fixed' },
-  '200a panel upgrade': { category: 'electrical_upgrades', key: 'mpu_upgrade_220_225a', rateType: 'fixed' },
-  'sub panel': { category: 'electrical_upgrades', key: 'interior_sub_panel_100a', rateType: 'fixed' },
-  '8 circuit sub panel': { category: 'electrical_upgrades', key: '8_circuit_sub_panel', rateType: 'fixed' },
+  'main service panel upgrade': { category: 'electrical_upgrades', key: 'mpu_upgrade_200_225a', rateType: 'fixed' },
+  'msp upgrade': { category: 'electrical_upgrades', key: 'mpu_upgrade_200_225a', rateType: 'fixed' },
+  'mpu upgrade': { category: 'electrical_upgrades', key: 'mpu_upgrade_200_225a', rateType: 'fixed' },
+  'panel upgrade': { category: 'electrical_upgrades', key: 'mpu_upgrade_200_225a', rateType: 'fixed' },
+  '200a panel upgrade': { category: 'electrical_upgrades', key: 'mpu_upgrade_200_225a', rateType: 'fixed' },
   'breaker de-rate': { category: 'electrical_upgrades', key: 'breaker_de_rate', rateType: 'fixed' },
   'breaker derate': { category: 'electrical_upgrades', key: 'breaker_de_rate', rateType: 'fixed' },
-  'production meter': { category: 'electrical_upgrades', key: 'production_meter', rateType: 'fixed' },
   'ground mount': { category: 'electrical_upgrades', key: 'ground_mount_ppw', rateType: 'per_watt' },
+  'meter upgrade': { category: 'electrical_upgrades', key: 'meter_upgrade', rateType: 'fixed' },
+  'ev charger': { category: 'electrical_upgrades', key: 'ev_charger', rateType: 'fixed' },
+  'full service upgrade': { category: 'electrical_upgrades', key: 'full_service_upgrade', rateType: 'fixed' },
   
   // Site adders
-  'soft trenching': { category: 'site_adders', key: 'soft_trenching_per_ft', rateType: 'per_ft' },
-  'hard trenching': { category: 'site_adders', key: 'hard_trenching_per_ft', rateType: 'per_ft' },
-  'trenching': { category: 'site_adders', key: 'soft_trenching_per_ft', rateType: 'per_ft' },
+  'soft trenching': { category: 'site_adders', key: 'trenching_soft_per_ft', rateType: 'per_ft' },
+  'hard trenching': { category: 'site_adders', key: 'trenching_hard_per_ft', rateType: 'per_ft' },
+  'trenching': { category: 'site_adders', key: 'trenching_soft_per_ft', rateType: 'per_ft' },
   
   // Travel adders
-  'travel adder': { category: 'travel', key: 'tier_1_75_124_miles', rateType: 'fixed' },
-  'travel': { category: 'travel', key: 'tier_1_75_124_miles', rateType: 'fixed' },
-  'travel tier 1': { category: 'travel', key: 'tier_1_75_124_miles', rateType: 'fixed' },
+  'travel adder': { category: 'travel', key: 'tier_2_125_199_miles', rateType: 'fixed' },
+  'travel': { category: 'travel', key: 'tier_2_125_199_miles', rateType: 'fixed' },
+  'travel tier 1': { category: 'travel', key: 'tier_2_125_199_miles', rateType: 'fixed' },
   'travel tier 2': { category: 'travel', key: 'tier_2_125_199_miles', rateType: 'fixed' },
-  'travel tier 3': { category: 'travel', key: 'tier_3_200_plus_miles', rateType: 'fixed' },
+  'travel tier 3': { category: 'travel', key: 'tier_2_125_199_miles', rateType: 'fixed' },
   
   // Other
-  're-roof': { category: 'other', key: 're_set_ppw', rateType: 'per_watt' },
-  'reroof': { category: 'other', key: 're_set_ppw', rateType: 'per_watt' },
-  'roof reset': { category: 'other', key: 're_set_ppw', rateType: 'per_watt' },
-  'detach reset': { category: 'other', key: 'detach_ppw', rateType: 'per_watt' },
-  'detach & reset': { category: 'other', key: 'detach_ppw', rateType: 'per_watt' },
-  'critter guard': { category: 'other', key: 'critter_guard_ppw', rateType: 'per_watt' },
-  'skirt': { category: 'other', key: 'skirt_ppw', rateType: 'per_watt' },
-  'h frame': { category: 'other', key: 'h_frame', rateType: 'fixed' },
-  'dry run': { category: 'other', key: 'dry_run', rateType: 'fixed' },
+  're-roof': { category: 'other', key: 're_set_pp', rateType: 'per_panel' },
+  'reroof': { category: 'other', key: 're_set_pp', rateType: 'per_panel' },
+  'roof reset': { category: 'other', key: 're_set_pp', rateType: 'per_panel' },
+  'detach reset': { category: 'other', key: 'detach_pp', rateType: 'per_panel' },
+  'detach & reset': { category: 'other', key: 'detach_pp', rateType: 'per_panel' },
+  'detach': { category: 'other', key: 'detach_pp', rateType: 'per_panel' },
+  'h frame': { category: 'other', key: 'small_system_5kw_or_less', rateType: 'fixed' },
   'small system': { category: 'other', key: 'small_system_5kw_or_less', rateType: 'fixed' },
+  'site survey': { category: 'other', key: 'site_survey', rateType: 'fixed' },
+  'tile': { category: 'other', key: 'tile_ppw', rateType: 'per_watt' },
+  'roof steep': { category: 'other', key: 'roof_steep_ppw', rateType: 'per_watt' },
+  'steep roof': { category: 'other', key: 'roof_steep_ppw', rateType: 'per_watt' },
 };
 
 // Adders that are NOT billable to subcontractors (internal costs)
@@ -103,12 +105,11 @@ function normalizeAdderName(name: string | null | undefined): string {
 }
 
 export function isAdderNonBillable(adderName: string | null | undefined): boolean {
-  if (!adderName) return true; // Treat undefined/null as non-billable
+  if (!adderName) return true;
   const normalized = normalizeAdderName(adderName);
   return NON_BILLABLE_ADDERS.some(nb => normalized.includes(normalizeAdderName(nb)));
 }
 
-// Internal alias for backwards compatibility
 function isNonBillable(adderName: string | null | undefined): boolean {
   return isAdderNonBillable(adderName);
 }
@@ -119,7 +120,6 @@ function findMatchingRate(
 ): { category: string; key: string; rateType: 'fixed' | 'per_panel' | 'per_watt' | 'per_ft'; rate: number } | null {
   const normalized = normalizeAdderName(adderName);
   
-  // First check exact mappings
   for (const [pattern, mapping] of Object.entries(ADDER_MAPPINGS)) {
     if (normalized.includes(pattern)) {
       const categoryRates = rates[mapping.category as keyof SubcontractorRates];
@@ -135,21 +135,17 @@ function findMatchingRate(
   return null;
 }
 
-// Get extra input requirements for adders
 export function getAdderExtraInputType(adderName: string): { type: 'feet' | 'miles' | 'quantity' | null; label: string } {
   const normalized = normalizeAdderName(adderName);
   
-  // Trenching requires feet
   if (normalized.includes('trench')) {
     return { type: 'feet', label: 'Feet' };
   }
   
-  // Travel requires miles to determine tier
   if (normalized.includes('travel')) {
     return { type: 'miles', label: 'Miles' };
   }
   
-  // Additional batteries may need quantity
   if (normalized.includes('additional battery') || normalized.includes('extra battery')) {
     return { type: 'quantity', label: 'Qty' };
   }
@@ -157,11 +153,8 @@ export function getAdderExtraInputType(adderName: string): { type: 'feet' | 'mil
   return { type: null, label: '' };
 }
 
-// Get travel tier based on miles
-export function getTravelTier(miles: number): 'tier_1_75_124_miles' | 'tier_2_125_199_miles' | 'tier_3_200_plus_miles' | null {
-  if (miles >= 200) return 'tier_3_200_plus_miles';
+export function getTravelTier(miles: number): 'tier_2_125_199_miles' | null {
   if (miles >= 125) return 'tier_2_125_199_miles';
-  if (miles >= 75) return 'tier_1_75_124_miles';
   return null;
 }
 
@@ -174,23 +167,31 @@ export function calculateSubcontractorPayment(
 ): { mainRate: number; matchedAdders: MatchedAdder[]; total: number } {
   const systemSizeWatts = systemSizeKw * 1000;
   
-  // Calculate main rate (using PPP - price per panel as SSP default)
+  const pricingMode = subcontractorRates.main_rates?.pricing_mode || 'ppw';
   const ppp = subcontractorRates.main_rates?.ppp || 0;
   const ppw = subcontractorRates.main_rates?.ppw || 0;
   
-  // SSP defaults to PPP (price per panel)
-  let mainRate = ppp * panelCount;
-  
-  // If PPP calculation is 0 but PPW exists, use PPW
-  if (mainRate === 0 && ppw > 0) {
+  let mainRate: number;
+  if (pricingMode === 'ppp') {
+    // PPP mode: Price Per Panel × Panel Count
+    mainRate = ppp * panelCount;
+    // Fallback to PPW if PPP calc is 0
+    if (mainRate === 0 && ppw > 0) {
+      mainRate = ppw * systemSizeWatts;
+    }
+  } else {
+    // PPW mode: Price Per Watt × System Size in Watts
     mainRate = ppw * systemSizeWatts;
+    // Fallback to PPP if PPW calc is 0
+    if (mainRate === 0 && ppp > 0) {
+      mainRate = ppp * panelCount;
+    }
   }
   
   const matchedAdders: MatchedAdder[] = [];
   let addersTotal = 0;
   
   for (const adderName of projectAdders) {
-    // Skip non-billable adders
     if (isNonBillable(adderName)) {
       matchedAdders.push({
         adderName,
@@ -219,7 +220,6 @@ export function calculateSubcontractorPayment(
           amount = match.rate * systemSizeWatts;
           break;
         case 'per_ft':
-          // Use extra input for feet if provided, otherwise default to 50
           const feet = extraInput || 50;
           amount = match.rate * feet;
           break;
@@ -234,7 +234,6 @@ export function calculateSubcontractorPayment(
       });
       addersTotal += amount;
     } else {
-      // Unmatched adder - flag for review
       matchedAdders.push({
         adderName,
         matchedRate: null,
