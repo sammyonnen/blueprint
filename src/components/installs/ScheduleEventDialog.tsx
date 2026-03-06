@@ -126,6 +126,8 @@ export function ScheduleEventDialog({
   const [subUsers, setSubUsers] = useState<SubcontractorUser[]>([]);
   
   // Project and proposal data
+  const [allProjects, setAllProjects] = useState<Project[]>([]);
+  const [selectedProjectId, setSelectedProjectId] = useState("");
   const [project, setProject] = useState<Project | null>(null);
   const [loadingProject, setLoadingProject] = useState(false);
   
