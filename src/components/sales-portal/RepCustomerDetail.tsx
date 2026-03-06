@@ -331,7 +331,6 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
                       <p className="text-muted-foreground">Sold Date</p>
                       <p className="font-semibold">{project.sold_date ? format(parseISO(project.sold_date), 'MMM d, yyyy') : '—'}</p>
                     </div>
-                    </div>
                   </div>
                 </CardContent>
               </Card>
