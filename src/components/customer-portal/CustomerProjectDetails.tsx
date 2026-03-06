@@ -111,6 +111,7 @@ export function CustomerProjectDetails({
             customer_name: customerName || '',
             customer_address: customerAddress || '',
             rejection_notes: submittedReason,
+            status: 'rejected',
           }),
         });
         console.log("Design rejection webhook sent");
