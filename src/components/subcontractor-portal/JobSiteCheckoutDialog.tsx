@@ -122,45 +122,65 @@ export function JobSiteCheckoutDialog({
     }
   };
 
-  const sendFilesToZapier = async (webhookUrl: string) => {
-    if (files.length === 0) return;
-
-    const timestamp = Date.now();
+  const sendCheckoutWebhook = async () => {
+    // Upload files to storage and collect URLs
     const fileUrls: string[] = [];
-
-    for (const file of files) {
-      const filePath = `${project?.id}/${selectedEventId}/${timestamp}_${file.name}`;
-      const { error: uploadError } = await supabase.storage
-        .from("checkout-uploads")
-        .upload(filePath, file);
-
-      if (uploadError) {
-        console.error("Upload error:", uploadError);
-        throw new Error(`Failed to upload ${file.name}`);
+    if (files.length > 0) {
+      const timestamp = Date.now();
+      for (const file of files) {
+        const filePath = `${project?.id}/${selectedEventId}/${timestamp}_${file.name}`;
+        const { error: uploadError } = await supabase.storage
+          .from("checkout-uploads")
+          .upload(filePath, file);
+        if (uploadError) {
+          console.error("Upload error:", uploadError);
+          throw new Error(`Failed to upload ${file.name}`);
+        }
+        const { data: urlData } = supabase.storage
+          .from("checkout-uploads")
+          .getPublicUrl(filePath);
+        fileUrls.push(urlData.publicUrl);
       }
-
-      const { data: urlData } = supabase.storage
-        .from("checkout-uploads")
-        .getPublicUrl(filePath);
-
-      fileUrls.push(urlData.publicUrl);
     }
 
-    await fetch(webhookUrl, {
+    // Fetch subcontractor name
+    let subcontractorName = "";
+    if (subcontractorCompanyId) {
+      const { data: subData } = await supabase
+        .from("subcontractors")
+        .select("company_name")
+        .eq("id", subcontractorCompanyId)
+        .maybeSingle();
+      subcontractorName = subData?.company_name || "";
+    }
+
+    const fullAddress = [project?.address, project?.city, project?.state, project?.zip]
+      .filter(Boolean).join(", ");
+
+    await fetch(ZAPIER_CHECKOUT_WEBHOOK, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       mode: "no-cors",
       body: JSON.stringify({
         customer_name: customerName,
-        project_address: project?.address || "",
+        project_full_address: fullAddress,
         event_type: eventType,
+        subcontractor_name: subcontractorName,
+        file_urls: fileUrls,
+        status: newStatus,
+        notes: notes.trim() || "",
+        expected_return_date: expectedReturnDate || "",
+        customer_updated: customerUpdated ? "Yes" : "No",
+        inspection_result: (newStatus === "Inspection Passed" || newStatus === "Passed") ? "Pass"
+          : (newStatus === "Inspection Failed" || newStatus === "Failed") ? "Fail" : "",
         event_id: selectedEventId,
-        project_id: project?.id,
+        project_id: project?.id || "",
         subcontractor_company_id: subcontractorCompanyId,
         timestamp: new Date().toISOString(),
-        file_urls: fileUrls,
       }),
     });
+
+    return fileUrls;
   };
 
   // Post an activity feed comment
