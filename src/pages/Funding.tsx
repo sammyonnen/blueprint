@@ -163,6 +163,7 @@ export default function Funding() {
           last_status_change,
           address,
           data_source,
+          project_type,
           customers!inner(id, first_name, last_name, city, address)
         `)
         .eq('deal_status', 'Active')
