@@ -461,7 +461,7 @@ export function ScheduleEventDialog({
           const { error: proposalError } = await supabase
             .from('pay_proposals')
             .insert({
-              project_id: project.id,
+              project_id: activeProject.id,
               assigned_subcontractor_company_id: selectedSubcontractorId,
               proposed_amount: totalAmount,
               effective_event_id: eventData.id,
