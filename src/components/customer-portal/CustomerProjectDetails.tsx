@@ -34,6 +34,8 @@ export function CustomerProjectDetails({
   designDocumentUrl,
   designApprovalStatus,
   designRejectionReason,
+  customerName,
+  customerAddress,
   onRefresh
 }: CustomerProjectDetailsProps) {
   const [showRejectDialog, setShowRejectDialog] = useState(false);
