@@ -231,7 +231,7 @@ export function ScheduleEventDialog({
     }
   }, [eventType]);
 
-  const fetchProject = async () => {
+  const fetchProjects = async () => {
     setLoadingProject(true);
     try {
       const { data, error } = await supabase
@@ -254,26 +254,26 @@ export function ScheduleEventDialog({
           sales_rep_email
         `)
         .eq('customer_id', selectedCustomerId)
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
+        .order('created_at', { ascending: false });
 
       if (error) throw error;
       
-      if (data) {
-        setProject(data);
-        // Pre-populate adders from project - filter to billable only
-        if (data.adders && Array.isArray(data.adders)) {
-          const adderNames = (data.adders as any[])
-            .map(a => typeof a === 'string' ? a : (a.name || a.title || ''))
-            .filter(name => name && !isAdderNonBillable(name));
-          setSelectedAdders(adderNames);
-        }
+      const projects = data || [];
+      setAllProjects(projects);
+      
+      if (projects.length === 1) {
+        // Auto-select if only one project
+        setSelectedProjectId(projects[0].id);
+      } else if (projects.length > 1) {
+        // Reset selection so user picks the right one
+        setSelectedProjectId("");
+        setProject(null);
       } else {
+        setSelectedProjectId("");
         setProject(null);
       }
     } catch (error) {
-      console.error('Error fetching project:', error);
+      console.error('Error fetching projects:', error);
     } finally {
       setLoadingProject(false);
     }
