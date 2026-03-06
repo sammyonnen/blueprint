@@ -58,6 +58,23 @@ export function CustomerProjectDetails({
       if (error) throw error;
       toast.success("Design approved! Your project will move to permitting.");
       onRefresh();
+
+      // Fire Zapier webhook for design approval
+      try {
+        await fetch("https://hooks.zapier.com/hooks/catch/20977365/ux2gh6a/", {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain" },
+          body: JSON.stringify({
+            customer_name: customerName || '',
+            customer_address: customerAddress || '',
+            rejection_notes: '',
+            status: 'approved',
+          }),
+        });
+      } catch (webhookErr) {
+        console.error("Approval webhook error (non-blocking):", webhookErr);
+      }
     } catch (err) {
       console.error('Error approving design:', err);
       toast.error("Failed to submit approval. Please try again.");
