@@ -396,6 +396,8 @@ export function ScheduleEventDialog({
       return;
     }
 
+    setSubmitting(true);
+
     // Auto-create project if none exists (e.g. partner installs)
     let activeProject = project;
     if (!activeProject) {
@@ -418,6 +420,7 @@ export function ScheduleEventDialog({
         .single();
 
       if (newProjectError) {
+        setSubmitting(false);
         toast.error("Failed to create project: " + newProjectError.message);
         return;
       }
@@ -426,7 +429,7 @@ export function ScheduleEventDialog({
       toast.info(`Project auto-created as "${projectType}" for ${selectedCustomer?.first_name} ${selectedCustomer?.last_name}`);
     }
 
-    setSubmitting(true);
+
     try {
       // Create the event in the database
       const { data: eventData, error: eventError } = await supabase
