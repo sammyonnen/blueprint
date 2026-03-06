@@ -139,6 +139,7 @@ export function AddRepTaskDialog({ open, onOpenChange, onSuccess, assignableReps
         assignee_email: assigneeEmail,
         assignee_phone: '',
         assignee_type: assignableReps ? 'User' : 'User',
+        department_name: 'sales',
         task_title: taskName.trim(),
         task_description: description.trim() || '',
         due_date: dueDate || '',
