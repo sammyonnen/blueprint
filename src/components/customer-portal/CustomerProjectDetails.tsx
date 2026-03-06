@@ -79,6 +79,7 @@ export function CustomerProjectDetails({
         .eq('id', projectId);
 
       if (error) throw error;
+      const submittedReason = rejectionReason.trim();
       toast.success("Feedback submitted. We'll revise the design and get back to you.");
       setShowRejectDialog(false);
       setRejectionReason('');
@@ -93,7 +94,7 @@ export function CustomerProjectDetails({
           body: JSON.stringify({
             customer_name: customerName || '',
             customer_address: customerAddress || '',
-            rejection_notes: rejectionReason.trim(),
+            rejection_notes: submittedReason,
           }),
         });
       } catch (webhookErr) {
