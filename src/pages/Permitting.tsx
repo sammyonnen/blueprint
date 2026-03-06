@@ -227,6 +227,7 @@ export default function Permitting() {
           ahj_id,
           data_source,
           last_status_change,
+          project_type,
           customer:customers(id, first_name, last_name, address, city, state),
           ahj:ahj_records(county)
         `)
