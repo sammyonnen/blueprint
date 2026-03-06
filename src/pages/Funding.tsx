@@ -191,7 +191,7 @@ export default function Funding() {
         }
       })).filter(isActiveProject)
         .filter(p => (p.install_status || '').toLowerCase() !== 'service')
-        .filter(p => (p.type || p.project_type || '').toLowerCase() !== 'partner' && (p.type || p.project_type || '').toLowerCase() !== 'subcontract');
+        .filter(p => !['partner', 'subcontract'].includes(((p as any).project_type || '').toLowerCase()));
 
       setProjects(transformedData);
     } catch (error) {

@@ -243,7 +243,7 @@ export default function Permitting() {
         utility_status: (p as any).utility_status || 'Ready to Submit'
       })).filter(isActiveProject)
         .filter(p => (p.install_status || '').toLowerCase() !== 'service')
-        .filter(p => (p.type || p.project_type || '').toLowerCase() !== 'partner' && (p.type || p.project_type || '').toLowerCase() !== 'subcontract');
+        .filter(p => !['partner', 'subcontract'].includes((p.project_type || '').toLowerCase()));
       setProjects(transformedProjects);
 
       const { data: ahjData, error: ahjError } = await supabase
