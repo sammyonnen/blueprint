@@ -396,18 +396,46 @@ export function ScheduleEventDialog({
       return;
     }
 
-    if (!project) {
-      toast.error("No project found for this customer");
-      return;
+    setSubmitting(true);
+
+    // Auto-create project if none exists (e.g. partner installs)
+    let activeProject = project;
+    if (!activeProject) {
+      const projectType = (!isInternal && selectedSubcontractorId) ? 'partner' : 'valoa';
+      const { data: newProject, error: newProjectError } = await supabase
+        .from('projects')
+        .insert({
+          customer_id: selectedCustomerId,
+          project_type: projectType,
+          type: projectType,
+          deal_status: 'Active',
+          install_status: 'ASSIGN & SCHEDULE INSTALL',
+          address: selectedCustomer?.address || '',
+          city: selectedCustomer?.city || null,
+          state: selectedCustomer?.state || null,
+          zip: selectedCustomer?.zip || null,
+          sold_date: new Date().toISOString().split('T')[0],
+        })
+        .select('id, customer_id, system_size, panel_count, panel_name, inverter_name, inverter_count, adders, address, city, state, zip, equipment, sales_rep_name, sales_rep_email')
+        .single();
+
+      if (newProjectError) {
+        setSubmitting(false);
+        toast.error("Failed to create project: " + newProjectError.message);
+        return;
+      }
+      activeProject = newProject;
+      setProject(newProject);
+      toast.info(`Project auto-created as "${projectType}" for ${selectedCustomer?.first_name} ${selectedCustomer?.last_name}`);
     }
 
-    setSubmitting(true);
+
     try {
       // Create the event in the database
       const { data: eventData, error: eventError } = await supabase
         .from('project_events')
         .insert({
-          project_id: project.id,
+          project_id: activeProject.id,
           event_type: eventType,
           scheduled_start: new Date(startDateTime).toISOString(),
           scheduled_end: new Date(endDateTime).toISOString(),
@@ -427,7 +455,7 @@ export function ScheduleEventDialog({
         const { error: assignError } = await supabase
           .from('projects')
           .update({ assigned_subcontractor_id: selectedSubcontractorId })
-          .eq('id', project.id);
+          .eq('id', activeProject.id);
 
         if (assignError) throw assignError;
 
@@ -436,7 +464,7 @@ export function ScheduleEventDialog({
           const { error: proposalError } = await supabase
             .from('pay_proposals')
             .insert({
-              project_id: project.id,
+              project_id: activeProject.id,
               assigned_subcontractor_company_id: selectedSubcontractorId,
               proposed_amount: totalAmount,
               effective_event_id: eventData.id,
@@ -461,11 +489,11 @@ export function ScheduleEventDialog({
       // Lookup sales rep manager
       let managerName = '';
       let managerEmail = '';
-      if (project.sales_rep_email) {
+      if (activeProject.sales_rep_email) {
         const { data: managerData } = await supabase
           .from('rep_manager_assignments')
           .select('manager_email')
-          .eq('rep_email', project.sales_rep_email)
+          .eq('rep_email', activeProject.sales_rep_email!)
           .eq('active', true)
           .maybeSingle();
         if (managerData?.manager_email) {
@@ -486,7 +514,7 @@ export function ScheduleEventDialog({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           customer_name: `${selectedCustomer?.first_name} ${selectedCustomer?.last_name}`,
-          customer_address: `${project.address || selectedCustomer?.address}, ${project.city || selectedCustomer?.city}, ${project.state || selectedCustomer?.state} ${project.zip || selectedCustomer?.zip}`,
+          customer_address: `${activeProject.address || selectedCustomer?.address}, ${activeProject.city || selectedCustomer?.city}, ${activeProject.state || selectedCustomer?.state} ${activeProject.zip || selectedCustomer?.zip}`,
           customer_phone: selectedCustomer?.phone || '',
           customer_email: selectedCustomer?.email || '',
           subcontractor: isInternal ? 'Valoa Crew (Internal)' : (selectedSubcontractor?.company_name || ''),
@@ -494,8 +522,8 @@ export function ScheduleEventDialog({
           scheduled_end: new Date(endDateTime).toISOString(),
           subcontractor_email: isInternal ? '' : (selectedSubcontractor?.primary_email || selectedSubcontractor?.email || ''),
           event_type: EVENT_TYPES.find(t => t.value === eventType)?.label || eventType,
-          sales_rep_name: project.sales_rep_name || '',
-          sales_rep_email: project.sales_rep_email || '',
+          sales_rep_name: activeProject.sales_rep_name || '',
+          sales_rep_email: activeProject.sales_rep_email || '',
           sales_rep_manager_name: managerName,
           sales_rep_manager_email: managerEmail,
         }),
@@ -520,9 +548,9 @@ export function ScheduleEventDialog({
             end_datetime: endDateTime,
             inspection_required: inspectionRequired,
             notes: notes || '',
-            panel_type: project?.panel_name || '',
-            system_size: project?.system_size || '',
-            battery_count: (project?.equipment as any)?.battery_count || '',
+            panel_type: activeProject?.panel_name || '',
+            system_size: activeProject?.system_size || '',
+            battery_count: (activeProject?.equipment as any)?.battery_count || '',
             adders: selectedAdders.join(', '),
             assignee_name: `${selectedAssignee.first_name || ''} ${selectedAssignee.last_name || ''}`.trim(),
             assignee_email: selectedAssignee.email,
