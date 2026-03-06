@@ -87,19 +87,14 @@ export function CustomerProjectDetails({
 
       // Fire Zapier webhook for design rejection via edge function (avoids CORS)
       try {
-        const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-        await fetch(`${supabaseUrl}/functions/v1/design-rejection-webhook`, {
-          method: "POST",
-          headers: { 
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
-          },
-          body: JSON.stringify({
+        const { data, error: fnError } = await supabase.functions.invoke('design-rejection-webhook', {
+          body: {
             customer_name: customerName || '',
             customer_address: customerAddress || '',
             rejection_notes: submittedReason,
-          }),
+          },
         });
+        console.log("Webhook response:", data, fnError);
       } catch (webhookErr) {
         console.error("Rejection webhook error (non-blocking):", webhookErr);
       }
