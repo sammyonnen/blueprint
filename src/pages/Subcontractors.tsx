@@ -22,35 +22,28 @@ import {
   Phone, 
   Mail, 
   MapPin,
-  Calendar,
-  Wrench,
   Edit,
-  Send,
-  CheckCircle2,
-  XCircle,
-  Clock,
-  AlertTriangle,
-  ThumbsUp,
-  ThumbsDown,
-  DollarSign,
   Save,
   X,
   Battery,
   Zap,
+  Wrench,
   Truck,
   Package,
+  DollarSign,
   Copy,
   RefreshCw,
   Link,
+  Trash2,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 import type { Json } from "@/integrations/supabase/types";
-import { AdderRatesForm, EMPTY_RATES_FORM, ratesToJson, type AdderRatesFormData } from "@/components/subcontractors/AdderRatesForm";
+import { AdderRatesForm, DEFAULT_RATES, EMPTY_RATES_FORM, ratesToJson, jsonToRatesForm, type AdderRatesFormData } from "@/components/subcontractors/AdderRatesForm";
+import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 
-const OFFICES = ['KC', 'STL', 'Wichita'];
 const MARKETS = ['Kansas City', 'St. Louis', 'Wichita', 'Illinois', 'All Markets'];
-const ZAPIER_WEBHOOK_URL = 'https://hooks.zapier.com/hooks/catch/20977365/uqzqzkg/';
 
 interface Subcontractor {
   id: string;
@@ -66,11 +59,11 @@ interface Subcontractor {
   public_token: string;
 }
 
-// Adder rates structure from the PDF
 interface AdderRates {
   main_rates?: {
     ppw?: number;
     ppp?: number;
+    pricing_mode?: string;
   };
   batteries?: Record<string, number | null>;
   electrical_upgrades?: Record<string, number>;
@@ -81,31 +74,37 @@ interface AdderRates {
 
 export default function Subcontractors() {
   const { toast } = useToast();
+  const { isAdmin, hasRole } = useAuth();
+  const canManage = isAdmin() || hasRole('field_ops');
+
   const [searchTerm, setSearchTerm] = useState("");
   const [marketFilter, setMarketFilter] = useState("All Markets");
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [inviteSubmitting, setInviteSubmitting] = useState(false);
   
-  // Subcontractors from database
   const [subcontractors, setSubcontractors] = useState<Subcontractor[]>([]);
-  // Partners from database
   const [partners, setPartners] = useState<Subcontractor[]>([]);
   const [loading, setLoading] = useState(true);
   
-  // Edit mode
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<any>({});
   
-  // Invite Sub form state
+  // Rate editing
+  const [editingRatesId, setEditingRatesId] = useState<string | null>(null);
+  const [editRatesForm, setEditRatesForm] = useState<AdderRatesFormData>(JSON.parse(JSON.stringify(EMPTY_RATES_FORM)));
+  const [savingRates, setSavingRates] = useState(false);
+
+  // Delete
+  const [deleteTarget, setDeleteTarget] = useState<Subcontractor | null>(null);
+  
   const [inviteForm, setInviteForm] = useState({
     companyName: '',
     signeeName: '',
     signeeEmail: '',
     office: ''
   });
-  const [inviteRates, setInviteRates] = useState<AdderRatesFormData>(JSON.parse(JSON.stringify(EMPTY_RATES_FORM)));
+  const [inviteRates, setInviteRates] = useState<AdderRatesFormData>(JSON.parse(JSON.stringify(DEFAULT_RATES)));
 
-  // Add Partner dialog
   const [isAddPartnerOpen, setIsAddPartnerOpen] = useState(false);
   const [partnerForm, setPartnerForm] = useState({
     company_name: '',
@@ -122,7 +121,6 @@ export default function Subcontractors() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      // Fetch all records from subcontractors table
       const { data, error } = await supabase
         .from('subcontractors')
         .select('*')
@@ -130,7 +128,6 @@ export default function Subcontractors() {
 
       if (error) throw error;
 
-      // Separate subcontractors and partners based on subcontractor_type
       const subs = (data || []).filter(s => s.subcontractor_type === 'subcontractor' || !s.subcontractor_type);
       const parts = (data || []).filter(s => s.subcontractor_type === 'partner');
 
@@ -148,10 +145,8 @@ export default function Subcontractors() {
     const matchesSearch = s.company_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       (s.contact_name?.toLowerCase().includes(searchTerm.toLowerCase()) ?? false) ||
       (s.service_area?.toLowerCase().includes(searchTerm.toLowerCase()) ?? false);
-    
     const matchesMarket = marketFilter === 'All Markets' || 
       s.service_area?.toLowerCase().includes(marketFilter.toLowerCase());
-    
     return matchesSearch && matchesMarket;
   });
 
@@ -159,22 +154,15 @@ export default function Subcontractors() {
     const matchesSearch = p.company_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       (p.contact_name?.toLowerCase().includes(searchTerm.toLowerCase()) ?? false) ||
       (p.service_area?.toLowerCase().includes(searchTerm.toLowerCase()) ?? false);
-    
     const matchesMarket = marketFilter === 'All Markets' || 
       p.service_area?.toLowerCase().includes(marketFilter.toLowerCase());
-    
     return matchesSearch && matchesMarket;
   });
 
   const handleAddSubcontractor = async (e: React.FormEvent) => {
     e.preventDefault();
-    
     if (!inviteForm.companyName) {
-      toast({
-        title: "Missing fields",
-        description: "Company name is required",
-        variant: "destructive"
-      });
+      toast({ title: "Missing fields", description: "Company name is required", variant: "destructive" });
       return;
     }
 
@@ -199,21 +187,14 @@ export default function Subcontractors() {
       if (error) throw error;
 
       setSubcontractors(prev => [...prev, data]);
-      toast({
-        title: "Subcontractor added",
-        description: `${inviteForm.companyName} has been created successfully`
-      });
+      toast({ title: "Subcontractor added", description: `${inviteForm.companyName} has been created successfully` });
       
       setInviteForm({ companyName: '', signeeName: '', signeeEmail: '', office: '' });
-      setInviteRates(JSON.parse(JSON.stringify(EMPTY_RATES_FORM)));
+      setInviteRates(JSON.parse(JSON.stringify(DEFAULT_RATES)));
       setIsAddDialogOpen(false);
     } catch (error) {
       console.error('Error adding subcontractor:', error);
-      toast({
-        title: "Error adding subcontractor",
-        description: "Please try again later",
-        variant: "destructive"
-      });
+      toast({ title: "Error adding subcontractor", variant: "destructive" });
     } finally {
       setInviteSubmitting(false);
     }
@@ -278,19 +259,10 @@ export default function Subcontractors() {
 
       if (error) throw error;
 
-      // Update local state
       if (editForm.type === 'sub') {
-        setSubcontractors(prev => prev.map(s => 
-          s.id === editingId 
-            ? { ...s, ...editForm }
-            : s
-        ));
+        setSubcontractors(prev => prev.map(s => s.id === editingId ? { ...s, ...editForm } : s));
       } else {
-        setPartners(prev => prev.map(p => 
-          p.id === editingId 
-            ? { ...p, ...editForm }
-            : p
-        ));
+        setPartners(prev => prev.map(p => p.id === editingId ? { ...p, ...editForm } : p));
       }
       
       setEditingId(null);
@@ -302,11 +274,62 @@ export default function Subcontractors() {
     }
   };
 
-  // Helper to format adder rate keys to readable labels
+  const startEditingRates = (sub: Subcontractor) => {
+    setEditingRatesId(sub.id);
+    setEditRatesForm(jsonToRatesForm(sub.adder_rates));
+  };
+
+  const saveRates = async () => {
+    if (!editingRatesId) return;
+    setSavingRates(true);
+    try {
+      const ratesJson = ratesToJson(editRatesForm);
+      const { error } = await supabase
+        .from('subcontractors')
+        .update({ adder_rates: ratesJson })
+        .eq('id', editingRatesId);
+
+      if (error) throw error;
+
+      setSubcontractors(prev => prev.map(s => s.id === editingRatesId ? { ...s, adder_rates: ratesJson as Json } : s));
+      setEditingRatesId(null);
+      toast({ title: "Rates saved" });
+    } catch (error) {
+      console.error('Error saving rates:', error);
+      toast({ title: "Error saving rates", variant: "destructive" });
+    } finally {
+      setSavingRates(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    try {
+      const { error } = await supabase
+        .from('subcontractors')
+        .delete()
+        .eq('id', deleteTarget.id);
+
+      if (error) throw error;
+
+      if (deleteTarget.subcontractor_type === 'partner') {
+        setPartners(prev => prev.filter(p => p.id !== deleteTarget.id));
+      } else {
+        setSubcontractors(prev => prev.filter(s => s.id !== deleteTarget.id));
+      }
+      setDeleteTarget(null);
+      toast({ title: "Deleted successfully" });
+    } catch (error) {
+      console.error('Error deleting:', error);
+      toast({ title: "Error deleting", variant: "destructive" });
+    }
+  };
+
   const formatRateLabel = (key: string): string => {
     return key
       .replace(/_/g, ' ')
       .replace(/ppw/gi, '($/W)')
+      .replace(/pp$/gi, '(per panel)')
       .replace(/per ft/gi, '($/ft)')
       .replace(/(\d+)a\b/gi, '$1A')
       .split(' ')
@@ -314,31 +337,33 @@ export default function Subcontractors() {
       .join(' ');
   };
 
-  // Render adder rates section for a subcontractor
   const renderAdderRates = (rates: Json | null) => {
     if (!rates || typeof rates !== 'object') return null;
-    
     const adderRates = rates as AdderRates;
     
     return (
       <div className="space-y-4">
-        {/* Main Rates */}
         {adderRates.main_rates && (
           <div className="space-y-2">
             <div className="flex items-center gap-2 text-sm font-medium text-valoa-orange">
               <DollarSign className="w-4 h-4" />
               Main Rates
+              {adderRates.main_rates.pricing_mode && (
+                <Badge variant="outline" className="text-xs ml-auto">
+                  Mode: {adderRates.main_rates.pricing_mode === 'ppp' ? 'Price Per Panel' : 'Price Per Watt'}
+                </Badge>
+              )}
             </div>
             <div className="grid grid-cols-2 gap-2 pl-6 text-sm">
               {adderRates.main_rates.ppw !== undefined && (
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Price Per Watt:</span>
+                  <span className="text-muted-foreground">PPW:</span>
                   <span className="font-medium">${adderRates.main_rates.ppw}</span>
                 </div>
               )}
               {adderRates.main_rates.ppp !== undefined && (
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Price Per Panel:</span>
+                  <span className="text-muted-foreground">PPP:</span>
                   <span className="font-medium">${adderRates.main_rates.ppp}</span>
                 </div>
               )}
@@ -346,95 +371,41 @@ export default function Subcontractors() {
           </div>
         )}
 
-        {/* Batteries */}
-        {adderRates.batteries && Object.keys(adderRates.batteries).length > 0 && (
-          <div className="space-y-2">
-            <div className="flex items-center gap-2 text-sm font-medium text-valoa-teal">
-              <Battery className="w-4 h-4" />
-              Batteries
+        {(['batteries', 'electrical_upgrades', 'site_adders', 'travel', 'other'] as const).map(cat => {
+          const categoryRates = adderRates[cat];
+          if (!categoryRates || Object.keys(categoryRates).length === 0) return null;
+          const icons: Record<string, any> = {
+            batteries: Battery,
+            electrical_upgrades: Zap,
+            site_adders: Wrench,
+            travel: Truck,
+            other: Package,
+          };
+          const colors: Record<string, string> = {
+            batteries: 'text-valoa-teal',
+            electrical_upgrades: 'text-valoa-gold',
+            site_adders: 'text-valoa-mint',
+            travel: 'text-blue-400',
+            other: 'text-purple-400',
+          };
+          const Icon = icons[cat];
+          return (
+            <div key={cat} className="space-y-2">
+              <div className={`flex items-center gap-2 text-sm font-medium ${colors[cat]}`}>
+                <Icon className="w-4 h-4" />
+                {cat.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+              </div>
+              <div className="space-y-1 pl-6 text-sm">
+                {Object.entries(categoryRates).map(([key, value]) => (
+                  <div key={key} className="flex justify-between">
+                    <span className="text-muted-foreground">{formatRateLabel(key)}:</span>
+                    <span className="font-medium">{value !== null ? `$${value}` : 'N/A'}</span>
+                  </div>
+                ))}
+              </div>
             </div>
-            <div className="space-y-1 pl-6 text-sm">
-              {Object.entries(adderRates.batteries).map(([key, value]) => (
-                <div key={key} className="flex justify-between">
-                  <span className="text-muted-foreground">{formatRateLabel(key)}:</span>
-                  <span className="font-medium">{value !== null ? `$${value}` : 'N/A'}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Electrical Upgrades */}
-        {adderRates.electrical_upgrades && Object.keys(adderRates.electrical_upgrades).length > 0 && (
-          <div className="space-y-2">
-            <div className="flex items-center gap-2 text-sm font-medium text-valoa-gold">
-              <Zap className="w-4 h-4" />
-              Electrical Upgrades
-            </div>
-            <div className="space-y-1 pl-6 text-sm">
-              {Object.entries(adderRates.electrical_upgrades).map(([key, value]) => (
-                <div key={key} className="flex justify-between">
-                  <span className="text-muted-foreground">{formatRateLabel(key)}:</span>
-                  <span className="font-medium">${value}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Site Adders */}
-        {adderRates.site_adders && Object.keys(adderRates.site_adders).length > 0 && (
-          <div className="space-y-2">
-            <div className="flex items-center gap-2 text-sm font-medium text-valoa-mint">
-              <Wrench className="w-4 h-4" />
-              Site Adders
-            </div>
-            <div className="space-y-1 pl-6 text-sm">
-              {Object.entries(adderRates.site_adders).map(([key, value]) => (
-                <div key={key} className="flex justify-between">
-                  <span className="text-muted-foreground">{formatRateLabel(key)}:</span>
-                  <span className="font-medium">${value}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Travel */}
-        {adderRates.travel && Object.keys(adderRates.travel).length > 0 && (
-          <div className="space-y-2">
-            <div className="flex items-center gap-2 text-sm font-medium text-blue-400">
-              <Truck className="w-4 h-4" />
-              Travel Rates
-            </div>
-            <div className="space-y-1 pl-6 text-sm">
-              {Object.entries(adderRates.travel).map(([key, value]) => (
-                <div key={key} className="flex justify-between">
-                  <span className="text-muted-foreground">{formatRateLabel(key)}:</span>
-                  <span className="font-medium">${value}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Other */}
-        {adderRates.other && Object.keys(adderRates.other).length > 0 && (
-          <div className="space-y-2">
-            <div className="flex items-center gap-2 text-sm font-medium text-purple-400">
-              <Package className="w-4 h-4" />
-              Other Adders
-            </div>
-            <div className="space-y-1 pl-6 text-sm">
-              {Object.entries(adderRates.other).map(([key, value]) => (
-                <div key={key} className="flex justify-between">
-                  <span className="text-muted-foreground">{formatRateLabel(key)}:</span>
-                  <span className="font-medium">${value}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+          );
+        })}
       </div>
     );
   };
@@ -465,82 +436,84 @@ export default function Subcontractors() {
               Manage subcontractors (we assign to them) and third-party partners (they assign to us)
             </p>
           </div>
-          <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-            <DialogTrigger asChild>
-              <Button className="gradient-valoa text-primary-foreground font-semibold w-full md:w-auto">
-                <Plus className="w-4 h-4 mr-2" />
-                Add Subcontractor
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
-              <DialogHeader>
-                <DialogTitle>Add Subcontractor</DialogTitle>
-                <DialogDescription>
-                  Create a new subcontractor company. You can assign users to it later from the Admin panel.
-                </DialogDescription>
-              </DialogHeader>
-              <form className="space-y-4" onSubmit={handleAddSubcontractor}>
-                <div className="space-y-2">
-                  <Label htmlFor="companyName">Company Name *</Label>
-                  <Input 
-                    id="companyName" 
-                    placeholder="Enter company name"
-                    value={inviteForm.companyName}
-                    onChange={(e) => setInviteForm(prev => ({ ...prev, companyName: e.target.value }))}
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="signeeName">Contact Name</Label>
-                  <Input 
-                    id="signeeName" 
-                    placeholder="Enter contact name"
-                    value={inviteForm.signeeName}
-                    onChange={(e) => setInviteForm(prev => ({ ...prev, signeeName: e.target.value }))}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="signeeEmail">Contact Email</Label>
-                  <Input 
-                    id="signeeEmail" 
-                    type="email" 
-                    placeholder="email@company.com"
-                    value={inviteForm.signeeEmail}
-                    onChange={(e) => setInviteForm(prev => ({ ...prev, signeeEmail: e.target.value }))}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="office">Market</Label>
-                  <Select 
-                    value={inviteForm.office} 
-                    onValueChange={(value) => setInviteForm(prev => ({ ...prev, office: value }))}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select market" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {MARKETS.filter(m => m !== 'All Markets').map(market => (
-                        <SelectItem key={market} value={market}>{market}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="border-t pt-4 mt-2">
-                  <Label className="text-sm font-semibold mb-2 block">Adder Rates (optional)</Label>
-                  <AdderRatesForm data={inviteRates} onChange={setInviteRates} />
-                </div>
-                <div className="flex justify-end gap-3 pt-4">
-                  <Button type="button" variant="outline" onClick={() => setIsAddDialogOpen(false)}>
-                    Cancel
-                  </Button>
-                  <Button type="submit" className="gradient-valoa text-primary-foreground" disabled={inviteSubmitting}>
-                    <Plus className="w-4 h-4 mr-2" />
-                    {inviteSubmitting ? 'Creating...' : 'Create Company'}
-                  </Button>
-                </div>
-              </form>
-            </DialogContent>
-          </Dialog>
+          {canManage && (
+            <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+              <DialogTrigger asChild>
+                <Button className="gradient-valoa text-primary-foreground font-semibold w-full md:w-auto">
+                  <Plus className="w-4 h-4 mr-2" />
+                  Add Subcontractor
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle>Add Subcontractor</DialogTitle>
+                  <DialogDescription>
+                    Create a new subcontractor company. Default rates from template are pre-filled.
+                  </DialogDescription>
+                </DialogHeader>
+                <form className="space-y-4" onSubmit={handleAddSubcontractor}>
+                  <div className="space-y-2">
+                    <Label htmlFor="companyName">Company Name *</Label>
+                    <Input 
+                      id="companyName" 
+                      placeholder="Enter company name"
+                      value={inviteForm.companyName}
+                      onChange={(e) => setInviteForm(prev => ({ ...prev, companyName: e.target.value }))}
+                      required
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="signeeName">Contact Name</Label>
+                    <Input 
+                      id="signeeName" 
+                      placeholder="Enter contact name"
+                      value={inviteForm.signeeName}
+                      onChange={(e) => setInviteForm(prev => ({ ...prev, signeeName: e.target.value }))}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="signeeEmail">Contact Email</Label>
+                    <Input 
+                      id="signeeEmail" 
+                      type="email" 
+                      placeholder="email@company.com"
+                      value={inviteForm.signeeEmail}
+                      onChange={(e) => setInviteForm(prev => ({ ...prev, signeeEmail: e.target.value }))}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="office">Market</Label>
+                    <Select 
+                      value={inviteForm.office} 
+                      onValueChange={(value) => setInviteForm(prev => ({ ...prev, office: value }))}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select market" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {MARKETS.filter(m => m !== 'All Markets').map(market => (
+                          <SelectItem key={market} value={market}>{market}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="border-t pt-4 mt-2">
+                    <Label className="text-sm font-semibold mb-2 block">Adder Rates (pre-filled with template)</Label>
+                    <AdderRatesForm data={inviteRates} onChange={setInviteRates} />
+                  </div>
+                  <div className="flex justify-end gap-3 pt-4">
+                    <Button type="button" variant="outline" onClick={() => setIsAddDialogOpen(false)}>
+                      Cancel
+                    </Button>
+                    <Button type="submit" className="gradient-valoa text-primary-foreground" disabled={inviteSubmitting}>
+                      <Plus className="w-4 h-4 mr-2" />
+                      {inviteSubmitting ? 'Creating...' : 'Create Company'}
+                    </Button>
+                  </div>
+                </form>
+              </DialogContent>
+            </Dialog>
+          )}
         </div>
 
         {/* Search and Filters */}
@@ -566,7 +539,7 @@ export default function Subcontractors() {
           </Select>
         </div>
 
-        {/* Tabs: Subcontractors vs Partners */}
+        {/* Tabs */}
         <Tabs defaultValue="subcontractors" className="space-y-4">
           <TabsList>
             <TabsTrigger value="subcontractors">Subcontractors</TabsTrigger>
@@ -599,20 +572,31 @@ export default function Subcontractors() {
                           </Badge>
                         </div>
                       </div>
-                      {editingId === sub.id ? (
-                        <div className="flex gap-1">
-                          <Button variant="ghost" size="icon" onClick={saveEditing}>
-                            <Save className="w-4 h-4 text-green-500" />
-                          </Button>
-                          <Button variant="ghost" size="icon" onClick={cancelEditing}>
-                            <X className="w-4 h-4 text-red-500" />
-                          </Button>
-                        </div>
-                      ) : (
-                        <Button variant="ghost" size="icon" onClick={() => startEditing(sub.id, sub, 'sub')}>
-                          <Edit className="w-4 h-4" />
-                        </Button>
-                      )}
+                      <div className="flex gap-1">
+                        {editingId === sub.id ? (
+                          <>
+                            <Button variant="ghost" size="icon" onClick={saveEditing}>
+                              <Save className="w-4 h-4 text-green-500" />
+                            </Button>
+                            <Button variant="ghost" size="icon" onClick={cancelEditing}>
+                              <X className="w-4 h-4 text-red-500" />
+                            </Button>
+                          </>
+                        ) : (
+                          <>
+                            {canManage && (
+                              <>
+                                <Button variant="ghost" size="icon" onClick={() => startEditing(sub.id, sub, 'sub')}>
+                                  <Edit className="w-4 h-4" />
+                                </Button>
+                                <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(sub)}>
+                                  <Trash2 className="w-4 h-4 text-destructive" />
+                                </Button>
+                              </>
+                            )}
+                          </>
+                        )}
+                      </div>
                     </div>
                   </CardHeader>
                   <CardContent className="space-y-3">
@@ -684,10 +668,38 @@ export default function Subcontractors() {
                               </div>
                             </AccordionTrigger>
                             <AccordionContent>
-                              {sub.adder_rates && Object.keys(sub.adder_rates).length > 0 ? (
-                                renderAdderRates(sub.adder_rates)
+                              {editingRatesId === sub.id ? (
+                                <div className="space-y-3">
+                                  <AdderRatesForm data={editRatesForm} onChange={setEditRatesForm} />
+                                  <div className="flex gap-2 pt-2">
+                                    <Button size="sm" onClick={saveRates} disabled={savingRates}>
+                                      <Save className="w-3 h-3 mr-1" />
+                                      {savingRates ? 'Saving...' : 'Save Rates'}
+                                    </Button>
+                                    <Button size="sm" variant="outline" onClick={() => setEditingRatesId(null)}>
+                                      Cancel
+                                    </Button>
+                                  </div>
+                                </div>
                               ) : (
-                                <p className="text-sm text-muted-foreground pl-6">No rates configured</p>
+                                <>
+                                  {sub.adder_rates && Object.keys(sub.adder_rates).length > 0 ? (
+                                    renderAdderRates(sub.adder_rates)
+                                  ) : (
+                                    <p className="text-sm text-muted-foreground pl-6">No rates configured</p>
+                                  )}
+                                  {canManage && (
+                                    <Button 
+                                      size="sm" 
+                                      variant="outline" 
+                                      className="mt-3"
+                                      onClick={() => startEditingRates(sub)}
+                                    >
+                                      <Edit className="w-3 h-3 mr-1" />
+                                      Edit Rates
+                                    </Button>
+                                  )}
+                                </>
                               )}
                             </AccordionContent>
                           </AccordionItem>
@@ -756,66 +768,66 @@ export default function Subcontractors() {
 
           {/* Partners Tab */}
           <TabsContent value="partners">
-            <div className="mb-4">
-              <Dialog open={isAddPartnerOpen} onOpenChange={setIsAddPartnerOpen}>
-                <DialogTrigger asChild>
-                  <Button variant="outline">
-                    <Plus className="w-4 h-4 mr-2" />
-                    Add Partner
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="max-w-md">
-                  <DialogHeader>
-                    <DialogTitle>Add Third-Party Partner</DialogTitle>
-                    <DialogDescription>
-                      Partners assign projects to us.
-                    </DialogDescription>
-                  </DialogHeader>
-                  <div className="space-y-4">
-                    <div className="space-y-2">
-                      <Label>Company Name *</Label>
-                      <Input 
-                        value={partnerForm.company_name}
-                        onChange={(e) => setPartnerForm(prev => ({ ...prev, company_name: e.target.value }))}
-                      />
+            {canManage && (
+              <div className="mb-4">
+                <Dialog open={isAddPartnerOpen} onOpenChange={setIsAddPartnerOpen}>
+                  <DialogTrigger asChild>
+                    <Button variant="outline">
+                      <Plus className="w-4 h-4 mr-2" />
+                      Add Partner
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="max-w-md">
+                    <DialogHeader>
+                      <DialogTitle>Add Third-Party Partner</DialogTitle>
+                      <DialogDescription>Partners assign projects to us.</DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4">
+                      <div className="space-y-2">
+                        <Label>Company Name *</Label>
+                        <Input 
+                          value={partnerForm.company_name}
+                          onChange={(e) => setPartnerForm(prev => ({ ...prev, company_name: e.target.value }))}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Contact Name</Label>
+                        <Input 
+                          value={partnerForm.contact_name}
+                          onChange={(e) => setPartnerForm(prev => ({ ...prev, contact_name: e.target.value }))}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Email</Label>
+                        <Input 
+                          type="email"
+                          value={partnerForm.email}
+                          onChange={(e) => setPartnerForm(prev => ({ ...prev, email: e.target.value }))}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Phone</Label>
+                        <Input 
+                          value={partnerForm.phone}
+                          onChange={(e) => setPartnerForm(prev => ({ ...prev, phone: e.target.value }))}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Market</Label>
+                        <Input 
+                          value={partnerForm.market}
+                          onChange={(e) => setPartnerForm(prev => ({ ...prev, market: e.target.value }))}
+                        />
+                      </div>
+                      <div className="flex justify-end gap-3 pt-2">
+                        <Button variant="outline" onClick={() => setIsAddPartnerOpen(false)}>Cancel</Button>
+                        <Button onClick={handleAddPartner}>Add Partner</Button>
+                      </div>
                     </div>
-                    <div className="space-y-2">
-                      <Label>Contact Name</Label>
-                      <Input 
-                        value={partnerForm.contact_name}
-                        onChange={(e) => setPartnerForm(prev => ({ ...prev, contact_name: e.target.value }))}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Email</Label>
-                      <Input 
-                        type="email"
-                        value={partnerForm.email}
-                        onChange={(e) => setPartnerForm(prev => ({ ...prev, email: e.target.value }))}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Phone</Label>
-                      <Input 
-                        value={partnerForm.phone}
-                        onChange={(e) => setPartnerForm(prev => ({ ...prev, phone: e.target.value }))}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Market</Label>
-                      <Input 
-                        value={partnerForm.market}
-                        onChange={(e) => setPartnerForm(prev => ({ ...prev, market: e.target.value }))}
-                      />
-                    </div>
-                    <div className="flex justify-end gap-3 pt-2">
-                      <Button variant="outline" onClick={() => setIsAddPartnerOpen(false)}>Cancel</Button>
-                      <Button onClick={handleAddPartner}>Add Partner</Button>
-                    </div>
-                  </div>
-                </DialogContent>
-              </Dialog>
-            </div>
+                  </DialogContent>
+                </Dialog>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredPartners.map((partner) => (
@@ -841,20 +853,27 @@ export default function Subcontractors() {
                           </Badge>
                         </div>
                       </div>
-                      {editingId === partner.id ? (
-                        <div className="flex gap-1">
-                          <Button variant="ghost" size="icon" onClick={saveEditing}>
-                            <Save className="w-4 h-4 text-green-500" />
-                          </Button>
-                          <Button variant="ghost" size="icon" onClick={cancelEditing}>
-                            <X className="w-4 h-4 text-red-500" />
-                          </Button>
-                        </div>
-                      ) : (
-                        <Button variant="ghost" size="icon" onClick={() => startEditing(partner.id, partner, 'partner')}>
-                          <Edit className="w-4 h-4" />
-                        </Button>
-                      )}
+                      <div className="flex gap-1">
+                        {editingId === partner.id ? (
+                          <>
+                            <Button variant="ghost" size="icon" onClick={saveEditing}>
+                              <Save className="w-4 h-4 text-green-500" />
+                            </Button>
+                            <Button variant="ghost" size="icon" onClick={cancelEditing}>
+                              <X className="w-4 h-4 text-red-500" />
+                            </Button>
+                          </>
+                        ) : canManage ? (
+                          <>
+                            <Button variant="ghost" size="icon" onClick={() => startEditing(partner.id, partner, 'partner')}>
+                              <Edit className="w-4 h-4" />
+                            </Button>
+                            <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(partner)}>
+                              <Trash2 className="w-4 h-4 text-destructive" />
+                            </Button>
+                          </>
+                        ) : null}
+                      </div>
                     </div>
                   </CardHeader>
                   <CardContent className="space-y-3">
@@ -929,6 +948,15 @@ export default function Subcontractors() {
           </TabsContent>
         </Tabs>
       </div>
+
+      {/* Delete Confirmation */}
+      <DeleteConfirmDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        onConfirm={handleDelete}
+        title={`Delete ${deleteTarget?.company_name}?`}
+        description="This will permanently remove this contractor and all associated data. This action cannot be undone."
+      />
     </MainLayout>
   );
 }
