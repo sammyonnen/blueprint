@@ -311,9 +311,9 @@ Deno.serve(async (req) => {
 
     // ── Build scheduled_at ONLY if date or time changed ──
     let newScheduledAt: string | null = null;
-    if (newAppointmentDate || newAppointmentTime) {
-      const date = newAppointmentDate || existingMonday?.appointment_date || null;
-      const time = newAppointmentTime || existingMonday?.appointment_time || null;
+    if (parsedDate || parsedTime) {
+      const date = parsedDate || existingMonday?.appointment_date || null;
+      const time = parsedTime || existingMonday?.appointment_time || null;
       if (date && time) {
         newScheduledAt = `${date}T${time}Z`;
       } else if (date) {
@@ -358,12 +358,12 @@ Deno.serve(async (req) => {
         const updates: Record<string, unknown> = {};
         if ((!existingCustomer.address || existingCustomer.address === "TBD") && newLocation) {
           updates.address = newLocation;
-          if (newCity) updates.city = newCity;
-          if (newState) updates.state = newState;
-          if (newZip) updates.zip = newZip;
+          if (effectiveCity) updates.city = effectiveCity;
+          if (effectiveState) updates.state = effectiveState;
+          if (effectiveZip) updates.zip = effectiveZip;
         }
-        if (!existingCustomer.phone && newPhone) updates.phone = newPhone;
-        if (!existingCustomer.email && newEmail) updates.email = newEmail;
+        if (!existingCustomer.phone && effectivePhone) updates.phone = effectivePhone;
+        if (!existingCustomer.email && effectiveEmail) updates.email = effectiveEmail;
         if (Object.keys(updates).length > 0) {
           await supabase.from("customers").update(updates).eq("id", existingCustomer.id);
         }
@@ -374,11 +374,11 @@ Deno.serve(async (req) => {
             first_name: firstName,
             last_name: lastName,
             address: newLocation || "TBD",
-            city: newCity || null,
-            state: newState || null,
-            zip: newZip || null,
-            email: newEmail || null,
-            phone: newPhone || null,
+            city: effectiveCity || null,
+            state: effectiveState || null,
+            zip: effectiveZip || null,
+            email: effectiveEmail || null,
+            phone: effectivePhone || null,
             lead_source_id: leadSource?.id || null,
             lead_status: newStatus || "Scheduled",
             is_lead: true,
@@ -395,13 +395,13 @@ Deno.serve(async (req) => {
     } else if (customerId) {
       // Enrich existing customer with any new contact info from this webhook
       const enrichUpdates: Record<string, unknown> = {};
-      if (newPhone) enrichUpdates.phone = newPhone;
-      if (newEmail) enrichUpdates.email = newEmail;
+      if (effectivePhone) enrichUpdates.phone = effectivePhone;
+      if (effectiveEmail) enrichUpdates.email = effectiveEmail;
       if (newLocation) {
         enrichUpdates.address = newLocation;
-        if (newCity) enrichUpdates.city = newCity;
-        if (newState) enrichUpdates.state = newState;
-        if (newZip) enrichUpdates.zip = newZip;
+        if (effectiveCity) enrichUpdates.city = effectiveCity;
+        if (effectiveState) enrichUpdates.state = effectiveState;
+        if (effectiveZip) enrichUpdates.zip = effectiveZip;
       }
       if (Object.keys(enrichUpdates).length > 0) {
         await supabase.from("customers").update(enrichUpdates).eq("id", customerId);
