@@ -420,8 +420,8 @@ Deno.serve(async (req) => {
     // Fields for monday_appointments
     const mondayChanges: Record<string, unknown> = {};
     if (newStatus !== null) mondayChanges.status = newStatus;
-    if (newAppointmentDate !== null) mondayChanges.appointment_date = newAppointmentDate;
-    if (newAppointmentTime !== null) mondayChanges.appointment_time = newAppointmentTime;
+    if (parsedDate !== null) mondayChanges.appointment_date = parsedDate;
+    if (parsedTime !== null) mondayChanges.appointment_time = parsedTime;
     if (matchedAssignedRep !== null) mondayChanges.assigned_rep = matchedAssignedRep;
     if (newLocation !== null) mondayChanges.location = newLocation;
     if (newCallCenterNotes !== null) mondayChanges.call_center_notes = newCallCenterNotes;
