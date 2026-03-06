@@ -89,7 +89,8 @@ export function CustomerProjectDetails({
       try {
         await fetch("https://hooks.zapier.com/hooks/catch/20977365/ux2gh6a/", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain" },
           body: JSON.stringify({
             customer_name: customerName || '',
             customer_address: customerAddress || '',
