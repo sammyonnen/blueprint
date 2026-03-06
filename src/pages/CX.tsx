@@ -418,6 +418,45 @@ export default function CX() {
           .eq('id', selectedCustomer.id);
       }
 
+      // Special actions based on call type
+      if (outboundCallType === 'welcome') {
+        const project = getCustomerProject(selectedCustomer.id);
+        if (project) {
+          await supabase.from('projects').update({ install_status: 'READY FOR SITE SURVEY' }).eq('id', project.id);
+        }
+      }
+      if (outboundCallType === 'schedule-site-survey') {
+        const project = getCustomerProject(selectedCustomer.id);
+        if (project) {
+          await supabase.from('projects').update({ install_status: 'SITE SURVEY SCHEDULED' }).eq('id', project.id);
+        }
+      }
+
+      // Send to Zapier webhook
+      try {
+        await fetch(ZAPIER_INCOMING_WEBHOOK, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          mode: "no-cors",
+          body: JSON.stringify({
+            customer_full_name: `${selectedCustomer.first_name} ${selectedCustomer.last_name}`,
+            customer_id: selectedCustomer.id,
+            type_of_call: 'outbound',
+            script_type: outboundCallType,
+            date_time_logged: new Date().toISOString(),
+            notes: '',
+            callback_required: callbackPromised ? 'Yes' : 'No',
+            callback_promised_by: callbackPromised && callbackDueDate && callbackDueTime 
+              ? `${callbackDueDate} ${callbackDueTime}` 
+              : '',
+            callback_notes: callbackNotes || '',
+            logged_by: agentName,
+          }),
+        });
+      } catch (zapError) {
+        console.error("Zapier webhook error:", zapError);
+      }
+
       toast.success("Outbound call logged successfully!");
       setSelectedCustomer(null);
       setOutboundCallType("");
