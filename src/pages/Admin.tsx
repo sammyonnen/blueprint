@@ -332,6 +332,9 @@ export default function Admin() {
     setEditEmail(user.email);
     setEditPhone(user.phone || "");
     setEditOffice(user.office || "");
+    // Fetch redline from sales_reps table
+    const { data: repData } = await supabase.from('sales_reps').select('redline').eq('email', user.email).maybeSingle();
+    setEditRedline(repData?.redline != null ? String(repData.redline) : "");
     const assignment = managerAssignments.find(a => a.rep_email.toLowerCase() === user.email.toLowerCase());
     setSelectedManagerEmail(assignment?.manager_email || "");
     setEditRolesOpen(true);
