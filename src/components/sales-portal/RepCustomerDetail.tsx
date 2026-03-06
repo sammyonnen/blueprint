@@ -125,11 +125,11 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
       // Fetch redline from sales rep
       const proj = (projRes.data || [])[0];
       if (proj?.sales_rep_name || proj?.sales_rep_email) {
-        const { data: reps } = await supabase.from('sales_reps').select('redline, sales_org_id');
+        const { data: reps } = await supabase.from('sales_reps').select('name, email, redline, sales_org_id');
         const { data: orgs } = await supabase.from('sales_orgs').select('id, redline');
         const rep = (reps || []).find((r: any) => 
-          r.name?.toLowerCase() === proj.sales_rep_name?.toLowerCase() ||
-          r.email?.toLowerCase() === proj.sales_rep_email?.toLowerCase()
+          (r.name && proj.sales_rep_name && r.name.toLowerCase() === proj.sales_rep_name.toLowerCase()) ||
+          (r.email && proj.sales_rep_email && r.email.toLowerCase() === proj.sales_rep_email.toLowerCase())
         );
         let rl = (rep as any)?.redline || 0;
         if (!rl && (rep as any)?.sales_org_id) {
