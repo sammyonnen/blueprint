@@ -189,7 +189,8 @@ export default function Funding() {
           address: (p.customers as any).address
         }
       })).filter(isActiveProject)
-        .filter(p => (p.install_status || '').toLowerCase() !== 'service');
+        .filter(p => (p.install_status || '').toLowerCase() !== 'service')
+        .filter(p => (p.type || p.project_type || '').toLowerCase() !== 'partner' && (p.type || p.project_type || '').toLowerCase() !== 'subcontract');
 
       setProjects(transformedData);
     } catch (error) {
