@@ -536,6 +536,15 @@ export default function CX() {
         toast.success("Service case auto-created");
       }
 
+      // Auto-create lead if incoming type is "sales"
+      if (incomingCallType === 'sales' && selectedCustomer) {
+        await supabase.from('customers').update({
+          is_lead: true,
+          lead_status: 'New Lead',
+        }).eq('id', selectedCustomer.id);
+        toast.success("Customer flagged as new sales lead");
+      }
+
       // Send to Zapier webhook
       try {
         await fetch(ZAPIER_INCOMING_WEBHOOK, {
@@ -544,11 +553,13 @@ export default function CX() {
           mode: "no-cors",
           body: JSON.stringify({
             customer_full_name: `${selectedCustomer.first_name} ${selectedCustomer.last_name}`,
-            type_of_call: incomingCallType || 'unknown',
+            customer_id: selectedCustomer.id,
+            type_of_call: 'incoming',
+            incoming_type: incomingCallType || 'unknown',
             date_time_logged: loggedAt,
             notes: incomingNotes || '',
             call_category_details: incomingCallType === 'service' 
-              ? { service_description: serviceDescription, requested_date: serviceRequestedDate }
+              ? { service_type: serviceType, urgency: serviceUrgency, service_description: serviceDescription, requested_date: serviceRequestedDate }
               : {},
             callback_required: callbackPromised ? 'Yes' : 'No',
             callback_promised_by: callbackPromised && callbackDueDate && callbackDueTime 
