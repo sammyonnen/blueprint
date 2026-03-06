@@ -331,6 +331,14 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
                       <p className="text-muted-foreground">Sold Date</p>
                       <p className="font-semibold">{project.sold_date ? format(parseISO(project.sold_date), 'MMM d, yyyy') : '—'}</p>
                     </div>
+                    <div>
+                      <p className="text-muted-foreground">Net PPW</p>
+                      <p className="font-semibold">{project.net_ppw ? `$${project.net_ppw.toFixed(2)}` : '—'}</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Redline</p>
+                      <p className="font-semibold">{redline ? `$${redline.toFixed(2)}` : '—'}</p>
+                    </div>
                   </div>
                 </CardContent>
               </Card>
