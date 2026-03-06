@@ -166,6 +166,22 @@ export function CustomerPortalActions({
 
       if (updateError) throw updateError;
 
+      // Fire Zapier webhook for plan upload
+      try {
+        await fetch("https://hooks.zapier.com/hooks/catch/20977365/ux2kvzg/", {
+          method: "POST",
+          body: JSON.stringify({
+            customer_name: customerName,
+            customer_address: customerAddress,
+            customer_email: customerEmail,
+            customer_phone: customerPhone,
+            file_uploaded: urlData.publicUrl,
+          }),
+        });
+      } catch (webhookErr) {
+        console.error("Webhook error (non-blocking):", webhookErr);
+      }
+
       toast({ title: "Design document uploaded!" });
       setUploadDialogOpen(false);
       setSelectedFile(null);
