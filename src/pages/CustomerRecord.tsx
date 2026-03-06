@@ -355,6 +355,11 @@ export default function CustomerRecord() {
   const [deleteProjectOpen, setDeleteProjectOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
+  // Upload plans dialog state
+  const [uploadPlansDialogOpen, setUploadPlansDialogOpen] = useState(false);
+  const [selectedPlanFile, setSelectedPlanFile] = useState<File | null>(null);
+  const [uploadingPlan, setUploadingPlan] = useState(false);
+
   // Admin edit customer dialog
   const [editCustomerOpen, setEditCustomerOpen] = useState(false);
   const [editCustomerData, setEditCustomerData] = useState({
