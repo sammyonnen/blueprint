@@ -83,6 +83,22 @@ export function CustomerProjectDetails({
       setShowRejectDialog(false);
       setRejectionReason('');
       onRefresh();
+
+      // Fire Zapier webhook for design rejection
+      try {
+        await fetch("https://hooks.zapier.com/hooks/catch/20977365/ux2gh6a/", {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            customer_name: customerName || '',
+            customer_address: customerAddress || '',
+            rejection_notes: rejectionReason.trim(),
+          }),
+        });
+      } catch (webhookErr) {
+        console.error("Rejection webhook error (non-blocking):", webhookErr);
+      }
     } catch (err) {
       console.error('Error rejecting design:', err);
       toast.error("Failed to submit feedback. Please try again.");
