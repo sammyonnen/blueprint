@@ -46,26 +46,28 @@ export function CustomerProjectDetails({
 
   const status = designApprovalStatus || 'pending';
 
-  const fireDesignWebhook = async (webhookStatus: string, notes: string) => {
-    try {
-      const payload = {
-        customer_name: customerName || '',
-        customer_id: customerId,
-        customer_address: customerAddress || '',
-        status: webhookStatus,
-        notes: notes,
-      };
-      console.log("Firing design webhook with payload:", payload);
-      await fetch("https://hooks.zapier.com/hooks/catch/20977365/ux2gh6a/", {
-        method: "POST",
-        mode: "no-cors",
-        headers: { "Content-Type": "text/plain" },
-        body: JSON.stringify(payload),
-      });
-      console.log("Design webhook sent successfully for status:", webhookStatus);
-    } catch (err) {
-      console.error("Design webhook error (non-blocking):", err);
-    }
+  const fireDesignWebhook = (webhookStatus: string, notes: string) => {
+    const payload = JSON.stringify({
+      customer_name: customerName || '',
+      customer_id: customerId,
+      customer_address: customerAddress || '',
+      status: webhookStatus,
+      notes: notes,
+    });
+    console.log("Firing design webhook with payload:", payload);
+    
+    // Use sendBeacon as primary (survives page unloads/re-renders)
+    const beaconUrl = "https://hooks.zapier.com/hooks/catch/20977365/ux2gh6a/";
+    const sent = navigator.sendBeacon(beaconUrl, new Blob([payload], { type: "text/plain" }));
+    console.log("Design webhook sendBeacon result:", sent);
+    
+    // Also fire fetch as backup
+    fetch(beaconUrl, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "text/plain" },
+      body: payload,
+    }).catch(err => console.error("Design webhook fetch error (non-blocking):", err));
   };
 
   const handleApprove = async () => {
@@ -81,7 +83,7 @@ export function CustomerProjectDetails({
 
       if (error) throw error;
 
-      await fireDesignWebhook('approved', '');
+      fireDesignWebhook('approved', '');
 
       toast.success("Design approved! Your project will move to permitting.");
       onRefresh();
@@ -108,7 +110,7 @@ export function CustomerProjectDetails({
 
       if (error) throw error;
 
-      await fireDesignWebhook('rejected', submittedReason);
+      fireDesignWebhook('rejected', submittedReason);
 
       toast.success("Feedback submitted. We'll revise the design and get back to you.");
       setShowRejectDialog(false);
