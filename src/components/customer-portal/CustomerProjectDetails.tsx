@@ -83,7 +83,7 @@ export function CustomerProjectDetails({
 
       if (error) throw error;
 
-      await fireDesignWebhook('approved', '');
+      fireDesignWebhook('approved', '');
 
       toast.success("Design approved! Your project will move to permitting.");
       onRefresh();
