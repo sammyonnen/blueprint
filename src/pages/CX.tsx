@@ -172,6 +172,9 @@ export default function CX() {
   // Incoming call form fields
   const [incomingNotes, setIncomingNotes] = useState("");
 
+  // Script response data (captured from call script components)
+  const [scriptData, setScriptData] = useState<ScriptData>({});
+
   // Manual task/call creation dialog
   const [createCallOpen, setCreateCallOpen] = useState(false);
   const [manualCallType, setManualCallType] = useState("");
