@@ -96,6 +96,7 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
   const [events, setEvents] = useState<EventData[]>([]);
   const [appointments, setAppointments] = useState<AppointmentData[]>([]);
   const [customerTasks, setCustomerTasks] = useState<{ id: string; title: string; description: string | null; status: string; created_at: string }[]>([]);
+  const [redline, setRedline] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [outcomeDialogOpen, setOutcomeDialogOpen] = useState(false);
   const [selectedAppointmentId, setSelectedAppointmentId] = useState<string | null>(null);
