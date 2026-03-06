@@ -511,7 +511,7 @@ export function ScheduleEventDialog({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           customer_name: `${selectedCustomer?.first_name} ${selectedCustomer?.last_name}`,
-          customer_address: `${project.address || selectedCustomer?.address}, ${project.city || selectedCustomer?.city}, ${project.state || selectedCustomer?.state} ${project.zip || selectedCustomer?.zip}`,
+          customer_address: `${activeProject.address || selectedCustomer?.address}, ${activeProject.city || selectedCustomer?.city}, ${activeProject.state || selectedCustomer?.state} ${activeProject.zip || selectedCustomer?.zip}`,
           customer_phone: selectedCustomer?.phone || '',
           customer_email: selectedCustomer?.email || '',
           subcontractor: isInternal ? 'Valoa Crew (Internal)' : (selectedSubcontractor?.company_name || ''),
