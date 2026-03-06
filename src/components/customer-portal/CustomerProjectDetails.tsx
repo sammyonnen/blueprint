@@ -110,7 +110,7 @@ export function CustomerProjectDetails({
 
       if (error) throw error;
 
-      await fireDesignWebhook('rejected', submittedReason);
+      fireDesignWebhook('rejected', submittedReason);
 
       toast.success("Feedback submitted. We'll revise the design and get back to you.");
       setShowRejectDialog(false);
