@@ -125,11 +125,11 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
       // Fetch redline from sales rep
       const proj = (projRes.data || [])[0];
       if (proj?.sales_rep_name || proj?.sales_rep_email) {
-        const { data: reps } = await supabase.from('sales_reps').select('redline, sales_org_id');
+        const { data: reps } = await supabase.from('sales_reps').select('name, email, redline, sales_org_id');
         const { data: orgs } = await supabase.from('sales_orgs').select('id, redline');
         const rep = (reps || []).find((r: any) => 
-          r.name?.toLowerCase() === proj.sales_rep_name?.toLowerCase() ||
-          r.email?.toLowerCase() === proj.sales_rep_email?.toLowerCase()
+          (r.name && proj.sales_rep_name && r.name.toLowerCase() === proj.sales_rep_name.toLowerCase()) ||
+          (r.email && proj.sales_rep_email && r.email.toLowerCase() === proj.sales_rep_email.toLowerCase())
         );
         let rl = (rep as any)?.redline || 0;
         if (!rl && (rep as any)?.sales_org_id) {
@@ -330,6 +330,27 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
                     <div>
                       <p className="text-muted-foreground">Sold Date</p>
                       <p className="font-semibold">{project.sold_date ? format(parseISO(project.sold_date), 'MMM d, yyyy') : '—'}</p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Financials & Commission */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <FileText className="w-4 h-4 text-primary" /> Financials & Commission
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="text-sm space-y-2">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <p className="text-muted-foreground">System Size</p>
+                      <p className="font-semibold">{project.system_size ? `${project.system_size} kW` : '—'}</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Contract Value</p>
+                      <p className="font-semibold">{project.contract_value ? `$${project.contract_value.toLocaleString()}` : '—'}</p>
                     </div>
                     <div>
                       <p className="text-muted-foreground">Net PPW</p>
