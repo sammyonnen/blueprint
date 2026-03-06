@@ -59,6 +59,8 @@ interface Subcontractor {
   is_active: boolean | null;
   subcontractor_type: string | null;
   adder_rates: Json | null;
+  slug: string;
+  public_token: string;
 }
 
 // Adder rates structure from the PDF
