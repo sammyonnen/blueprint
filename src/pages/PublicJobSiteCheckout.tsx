@@ -1,0 +1,504 @@
+import { useState, useEffect, useRef } from "react";
+import { useParams, useSearchParams } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Upload, ClipboardCheck, CheckCircle2, Loader2, AlertTriangle } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { format, parseISO } from "date-fns";
+
+function normalizeEventType(type: string): string {
+  const map: Record<string, string> = {
+    install: "Install", site_survey: "Site Survey", service: "Service",
+    correction: "Correction", inspection: "Inspection",
+  };
+  return map[type.toLowerCase()] || type;
+}
+
+const STATUS_OPTIONS: Record<string, string[]> = {
+  "Site Survey": ["Scheduled", "Attempted", "Completed"],
+  "Install": ["Scheduled", "In Progress", "Ready for Inspection", "Inspection Failed", "Inspection Passed"],
+  "Inspection": ["No Show", "Failed", "Passed"],
+  "Service": ["Scheduled", "In Progress", "Complete"],
+  "Correction": ["Scheduled", "In Progress", "Complete"],
+};
+
+const PHOTOS_REQUIRED: Record<string, boolean> = {
+  "Site Survey": true, "Install": true, "Inspection": false, "Service": true, "Correction": true,
+};
+
+function requiresReturnDate(eventType: string, status: string): boolean {
+  return status === "In Progress" && ["Install", "Service", "Correction"].includes(eventType);
+}
+
+function requiresNotes(eventType: string, status: string): boolean {
+  if (status === "In Progress" && ["Install", "Service", "Correction"].includes(eventType)) return true;
+  if (status === "Attempted" && eventType === "Site Survey") return true;
+  if (status === "Failed" && eventType === "Inspection") return true;
+  if (eventType === "Correction") return true;
+  return false;
+}
+
+function showCustomerUpdate(eventType: string, status: string): boolean {
+  if (eventType === "Install" && ["In Progress", "Ready for Inspection"].includes(status)) return true;
+  if (eventType === "Service" && ["In Progress", "Complete"].includes(status)) return true;
+  return false;
+}
+
+const ZAPIER_READY_FOR_INSPECTION = "https://hooks.zapier.com/hooks/catch/20977365/u08zl3x/";
+const ZAPIER_INSPECTION_PASSED = "https://hooks.zapier.com/hooks/catch/20977365/u08z0yz/";
+
+interface ProjectOption {
+  id: string;
+  address: string;
+  city: string;
+  state: string;
+  customer_name: string;
+  customer_id: string;
+}
+
+interface EventOption {
+  id: string;
+  event_type: string;
+  scheduled_start: string;
+  scheduled_end: string;
+  status: string;
+  project_id: string;
+}
+
+export default function PublicJobSiteCheckout() {
+  const { slug } = useParams<{ slug: string }>();
+  const [searchParams] = useSearchParams();
+  const token = searchParams.get("token") || "";
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Data state
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [subcontractor, setSubcontractor] = useState<{ id: string; company_name: string } | null>(null);
+  const [projects, setProjects] = useState<ProjectOption[]>([]);
+  const [events, setEvents] = useState<EventOption[]>([]);
+
+  // Form state
+  const [submitterName, setSubmitterName] = useState("");
+  const [selectedProjectId, setSelectedProjectId] = useState("");
+  const [selectedEventId, setSelectedEventId] = useState("");
+  const [newStatus, setNewStatus] = useState("");
+  const [expectedReturnDate, setExpectedReturnDate] = useState("");
+  const [customerUpdated, setCustomerUpdated] = useState(false);
+  const [customerUpdateMessage, setCustomerUpdateMessage] = useState("");
+  const [notes, setNotes] = useState("");
+  const [files, setFiles] = useState<File[]>([]);
+  const [submitting, setSubmitting] = useState(false);
+
+  // Submission result
+  const [submitted, setSubmitted] = useState(false);
+  const [submitResult, setSubmitResult] = useState<{ customer_name: string; event_type: string; submitted_at: string } | null>(null);
+
+  // Derived
+  const filteredEvents = events.filter(e => e.project_id === selectedProjectId);
+  const selectedEvent = events.find(e => e.id === selectedEventId);
+  const eventType = selectedEvent ? normalizeEventType(selectedEvent.event_type) : "";
+  const statusOptions = eventType ? (STATUS_OPTIONS[eventType] || []) : [];
+  const photosRequired = eventType ? (PHOTOS_REQUIRED[eventType] ?? true) : false;
+  const needsReturnDate = requiresReturnDate(eventType, newStatus);
+  const needsNotes = requiresNotes(eventType, newStatus);
+  const showCustUpdate = showCustomerUpdate(eventType, newStatus);
+  const selectedProject = projects.find(p => p.id === selectedProjectId);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      if (!slug || !token) {
+        setError("Invalid link. Please use the full checkout URL provided by your company.");
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const { data, error: fnError } = await supabase.functions.invoke("public-checkout", {
+          method: "GET",
+          body: undefined,
+          headers: { "Content-Type": "application/json" },
+        });
+
+        // The invoke with GET doesn't work well, use fetch directly
+        const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+        const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+        const res = await fetch(
+          `${supabaseUrl}/functions/v1/public-checkout?slug=${encodeURIComponent(slug)}&token=${encodeURIComponent(token)}`,
+          { headers: { "apikey": supabaseKey } }
+        );
+
+        if (!res.ok) {
+          const err = await res.json();
+          throw new Error(err.error || "Failed to load data");
+        }
+
+        const result = await res.json();
+        setSubcontractor(result.subcontractor);
+        setProjects(result.projects || []);
+        setEvents(result.events || []);
+      } catch (e: any) {
+        setError(e.message || "Failed to load checkout data");
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchData();
+  }, [slug, token]);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) setFiles(Array.from(e.target.files));
+  };
+
+  const uploadFilesAndNotify = async (webhookUrl: string, projectId: string, eventId: string, customerName: string) => {
+    if (files.length === 0) return;
+    const timestamp = Date.now();
+    const fileUrls: string[] = [];
+
+    for (const file of files) {
+      const filePath = `${projectId}/${eventId}/${timestamp}_${file.name}`;
+      const { error: uploadError } = await supabase.storage.from("checkout-uploads").upload(filePath, file);
+      if (uploadError) throw new Error(`Failed to upload ${file.name}`);
+      const { data: urlData } = supabase.storage.from("checkout-uploads").getPublicUrl(filePath);
+      fileUrls.push(urlData.publicUrl);
+    }
+
+    await fetch(webhookUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      mode: "no-cors",
+      body: JSON.stringify({
+        customer_name: customerName,
+        project_address: selectedProject?.address || "",
+        event_type: eventType,
+        event_id: eventId,
+        project_id: projectId,
+        subcontractor_company_id: subcontractor?.id,
+        timestamp: new Date().toISOString(),
+        file_urls: fileUrls,
+        submission_source: "public_link",
+        submitter_name: submitterName.trim(),
+      }),
+    });
+  };
+
+  const handleSubmit = async () => {
+    if (!submitterName.trim()) return;
+    if (!selectedEventId || !newStatus) return;
+
+    // Validate photos
+    if (photosRequired && files.length === 0 && ["Ready for Inspection", "Inspection Passed", "Completed", "Complete", "Passed"].includes(newStatus)) {
+      return;
+    }
+    if (needsNotes && !notes.trim()) return;
+    if (needsReturnDate && !expectedReturnDate) return;
+    if (showCustUpdate && !customerUpdated && !customerUpdateMessage.trim()) return;
+
+    setSubmitting(true);
+    try {
+      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+      const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+
+      const res = await fetch(
+        `${supabaseUrl}/functions/v1/public-checkout?slug=${encodeURIComponent(slug!)}&token=${encodeURIComponent(token)}`,
+        {
+          method: "POST",
+          headers: { "apikey": supabaseKey, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            event_id: selectedEventId,
+            new_status: newStatus,
+            notes: notes.trim() || null,
+            submitter_name: submitterName.trim(),
+            expected_return_date: expectedReturnDate || null,
+            customer_updated: customerUpdated,
+            customer_update_message: customerUpdateMessage.trim() || null,
+          }),
+        }
+      );
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || "Submission failed");
+      }
+
+      const result = await res.json();
+
+      // Upload files client-side (to storage bucket)
+      if (files.length > 0 && selectedProject) {
+        if (newStatus === "Ready for Inspection") {
+          await uploadFilesAndNotify(ZAPIER_READY_FOR_INSPECTION, selectedProject.id, selectedEventId, selectedProject.customer_name);
+          // Mark photos uploaded
+          const timestamp = Date.now();
+          // Files already uploaded by uploadFilesAndNotify
+        } else if (newStatus === "Inspection Passed" || newStatus === "Passed") {
+          await uploadFilesAndNotify(ZAPIER_INSPECTION_PASSED, selectedProject.id, selectedEventId, selectedProject.customer_name);
+        } else {
+          // Upload photos without webhook
+          const timestamp = Date.now();
+          for (const file of files) {
+            const filePath = `${selectedProject.id}/${selectedEventId}/${timestamp}_${file.name}`;
+            await supabase.storage.from("checkout-uploads").upload(filePath, file);
+          }
+        }
+      }
+
+      setSubmitResult(result);
+      setSubmitted(true);
+    } catch (e: any) {
+      console.error("Public checkout error:", e);
+      alert(e.message || "Submission failed. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const resetForAnother = () => {
+    setSelectedProjectId("");
+    setSelectedEventId("");
+    setNewStatus("");
+    setExpectedReturnDate("");
+    setCustomerUpdated(false);
+    setCustomerUpdateMessage("");
+    setNotes("");
+    setFiles([]);
+    setSubmitted(false);
+    setSubmitResult(null);
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <div className="flex items-center gap-3 text-muted-foreground">
+          <Loader2 className="w-5 h-5 animate-spin" />
+          <span>Loading checkout...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <Card className="w-full max-w-md">
+          <CardContent className="pt-6 text-center space-y-4">
+            <AlertTriangle className="w-12 h-12 text-destructive mx-auto" />
+            <p className="text-lg font-medium">Access Denied</p>
+            <p className="text-sm text-muted-foreground">{error}</p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  if (submitted && submitResult) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <Card className="w-full max-w-md">
+          <CardContent className="pt-6 text-center space-y-4">
+            <CheckCircle2 className="w-16 h-16 text-green-500 mx-auto" />
+            <h2 className="text-xl font-bold">Job Site Checkout Submitted</h2>
+            <div className="text-sm text-muted-foreground space-y-1">
+              <p><strong>Customer:</strong> {submitResult.customer_name}</p>
+              <p><strong>Event:</strong> {submitResult.event_type}</p>
+              <p><strong>Submitted:</strong> {format(parseISO(submitResult.submitted_at), "MMM d, yyyy h:mm a")}</p>
+              <p><strong>By:</strong> {submitterName}</p>
+            </div>
+            <Button onClick={resetForAnother} className="w-full mt-4">
+              Submit Another Checkout
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background">
+      <div className="max-w-lg mx-auto px-4 py-6 space-y-6">
+        {/* Header */}
+        <div className="text-center space-y-2">
+          <div className="mx-auto w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center">
+            <ClipboardCheck className="w-6 h-6 text-primary" />
+          </div>
+          <h1 className="text-xl font-bold">{subcontractor?.company_name}</h1>
+          <p className="text-lg font-semibold">Job Site Checkout</p>
+          <p className="text-sm text-muted-foreground">
+            Select the customer/event you completed, then fill out the checkout form.
+          </p>
+        </div>
+
+        {/* Submitter Name */}
+        <Card>
+          <CardContent className="pt-5 space-y-3">
+            <div className="space-y-1.5">
+              <Label>Your Name *</Label>
+              <Input
+                placeholder="Enter your full name"
+                value={submitterName}
+                onChange={(e) => setSubmitterName(e.target.value)}
+                className="text-base h-12"
+              />
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Job Selection */}
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Select Job</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {/* Customer / Project */}
+            <div className="space-y-1.5">
+              <Label>Customer / Project</Label>
+              <Select value={selectedProjectId} onValueChange={(v) => { setSelectedProjectId(v); setSelectedEventId(""); setNewStatus(""); }}>
+                <SelectTrigger className="text-base h-12">
+                  <SelectValue placeholder="Select customer..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {projects.map((p) => (
+                    <SelectItem key={p.id} value={p.id} className="text-sm">
+                      {p.customer_name} — {p.address}{p.city ? `, ${p.city}` : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Event */}
+            {selectedProjectId && filteredEvents.length > 0 && (
+              <div className="space-y-1.5">
+                <Label>Event / Appointment</Label>
+                <Select value={selectedEventId} onValueChange={(v) => { setSelectedEventId(v); setNewStatus(""); setFiles([]); setNotes(""); setExpectedReturnDate(""); setCustomerUpdated(false); setCustomerUpdateMessage(""); }}>
+                  <SelectTrigger className="text-base h-12">
+                    <SelectValue placeholder="Select event..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {filteredEvents.map((e) => (
+                      <SelectItem key={e.id} value={e.id} className="text-sm">
+                        {normalizeEventType(e.event_type)} — {format(parseISO(e.scheduled_start), "MMM d, yyyy h:mm a")} ({e.status})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            {selectedProjectId && filteredEvents.length === 0 && (
+              <p className="text-sm text-muted-foreground">No active events found for this project.</p>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Checkout Form */}
+        {selectedEventId && (
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base">Checkout Details</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {/* Status selection */}
+              {statusOptions.length > 0 && (
+                <div className="space-y-1.5">
+                  <Label>What is the current status? *</Label>
+                  <Select value={newStatus} onValueChange={setNewStatus}>
+                    <SelectTrigger className="text-base h-12">
+                      <SelectValue placeholder="Select status..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {statusOptions.filter(s => s !== "Scheduled").map((s) => (
+                        <SelectItem key={s} value={s}>{s}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
+              {/* Conditional fields */}
+              {newStatus && (
+                <div className="space-y-4 rounded-lg border border-border p-4">
+                  {/* Return date */}
+                  {needsReturnDate && (
+                    <div className="space-y-1.5">
+                      <Label>Expected Return Date *</Label>
+                      <Input type="date" value={expectedReturnDate} onChange={(e) => setExpectedReturnDate(e.target.value)} className="text-base h-12" />
+                    </div>
+                  )}
+
+                  {/* Notes */}
+                  {(needsNotes || eventType === "Correction") ? (
+                    <div className="space-y-1.5">
+                      <Label>Notes *</Label>
+                      <Textarea placeholder="Enter notes..." value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} className="text-base" />
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <Label>Notes</Label>
+                      <Textarea placeholder="Enter notes (optional)..." value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} className="text-base" />
+                    </div>
+                  )}
+
+                  {/* Customer update toggle */}
+                  {showCustUpdate && (
+                    <>
+                      <div className="flex items-center justify-between py-2">
+                        <Label className="text-sm">Has the customer been updated?</Label>
+                        <Switch checked={customerUpdated} onCheckedChange={setCustomerUpdated} />
+                      </div>
+                      {!customerUpdated && (
+                        <div className="space-y-1.5">
+                          <Label className="text-sm">Provide an update for our rep to give to the customer *</Label>
+                          <Textarea placeholder="Describe the current status..." value={customerUpdateMessage} onChange={(e) => setCustomerUpdateMessage(e.target.value)} rows={3} className="text-base" />
+                        </div>
+                      )}
+                    </>
+                  )}
+
+                  {/* File upload */}
+                  {(photosRequired || files.length > 0) && (
+                    <div className="space-y-1.5">
+                      <Label>
+                        {newStatus === "Inspection Passed" || newStatus === "Passed" ? "Upload Proof of Passing Result" : "Upload Photos"}
+                        {photosRequired && ["Ready for Inspection", "Inspection Passed", "Completed", "Complete", "Passed"].includes(newStatus) ? " *" : ""}
+                      </Label>
+                      <input type="file" ref={fileInputRef} multiple accept="image/*,.pdf" className="hidden" onChange={handleFileChange} />
+                      <Button variant="outline" className="w-full h-12 text-base" onClick={() => fileInputRef.current?.click()}>
+                        <Upload className="w-4 h-4 mr-2" />
+                        {files.length > 0 ? `${files.length} file(s) selected` : "Select Files"}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Submit button - sticky at bottom on mobile */}
+        {newStatus && submitterName.trim() && (
+          <div className="sticky bottom-4 pb-2">
+            <Button
+              className="w-full h-14 text-base font-semibold"
+              onClick={handleSubmit}
+              disabled={submitting}
+            >
+              {submitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Submitting...
+                </>
+              ) : (
+                "Complete Checkout"
+              )}
+            </Button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
