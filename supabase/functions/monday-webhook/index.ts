@@ -245,6 +245,31 @@ Deno.serve(async (req) => {
     const newRepNotes = extractColumnText(event, COLUMN_MAPPING.REP_NOTES);
     const newLeadSource = extractDropdownValue(event, COLUMN_MAPPING.LEAD_SOURCE);
 
+    // ── Parse structured data from call center notes (IMPACC format) ──
+    let parsedNotes: ReturnType<typeof parseCallCenterNotes> = {};
+    if (newCallCenterNotes) {
+      parsedNotes = parseCallCenterNotes(newCallCenterNotes);
+      console.log("Parsed call center notes:", parsedNotes);
+    }
+
+    // Use parsed notes as fallbacks for missing fields
+    const effectivePhone = newPhone || parsedNotes.phone || null;
+    const effectiveEmail = newEmail || parsedNotes.email || null;
+    const effectiveAddress = newAddress || (parsedNotes.address ? parsedNotes.address.split(",")[0]?.trim() : null);
+    const effectiveCity = newCity || parsedNotes.city || null;
+    const effectiveState = newState || parsedNotes.state || null;
+    const effectiveZip = newZip || parsedNotes.zip || null;
+
+    // If call center notes contain date/time and we don't have them from columns
+    let parsedDate = newAppointmentDate;
+    let parsedTime = newAppointmentTime;
+    if (!parsedDate && parsedNotes.date) {
+      parsedDate = parsedNotes.date;
+    }
+    if (!parsedTime && parsedNotes.time) {
+      parsedTime = parseTimeString(parsedNotes.time);
+    }
+
     // ── Match assigned rep name to existing sales_reps record ──
     let matchedAssignedRep = newAssignedRep;
     if (newAssignedRep) {
@@ -266,8 +291,8 @@ Deno.serve(async (req) => {
     console.log("Extracted updates:", {
       columnId,
       newStatus, previousStatus, newAssignedRep, matchedAssignedRep, newLanguage,
-      newAppointmentDate, newAppointmentTime,
-      newAddress, newCity, newState, newZip, newPhone, newEmail,
+      parsedDate, parsedTime,
+      effectiveAddress, effectiveCity, effectiveState, effectiveZip, effectivePhone, effectiveEmail,
       newCallCenterNotes, newDateSubmitted, newRepNotes, newLeadSource,
       existingAppt: existingAppt ? "found" : "not found",
       existingMonday: existingMonday ? "found" : "not found",
@@ -275,16 +300,12 @@ Deno.serve(async (req) => {
 
     // ── Build location ONLY if address-related fields changed ──
     let newLocation: string | null = null;
-    if (newAddress || newCity || newState || newZip) {
-      const addr = newAddress || existingMonday?.location?.split(",")[0]?.trim() || null;
-      const cty = newCity || null;
-      const st = newState || null;
-      const zp = newZip || null;
+    if (effectiveAddress || effectiveCity || effectiveState || effectiveZip) {
       const parts: string[] = [];
-      if (addr) parts.push(addr);
-      if (cty) parts.push(cty);
-      if (st) parts.push(st);
-      if (zp) parts.push(zp);
+      if (effectiveAddress) parts.push(effectiveAddress);
+      if (effectiveCity) parts.push(effectiveCity);
+      if (effectiveState) parts.push(effectiveState);
+      if (effectiveZip) parts.push(effectiveZip);
       newLocation = parts.length > 0 ? parts.join(", ") : null;
     }
 
