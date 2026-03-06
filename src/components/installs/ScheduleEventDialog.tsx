@@ -490,7 +490,7 @@ export function ScheduleEventDialog({
         const { data: managerData } = await supabase
           .from('rep_manager_assignments')
           .select('manager_email')
-          .eq('rep_email', project.sales_rep_email)
+          .eq('rep_email', activeProject.sales_rep_email!)
           .eq('active', true)
           .maybeSingle();
         if (managerData?.manager_email) {
