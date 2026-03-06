@@ -72,8 +72,7 @@ function showCustomerUpdate(eventType: string, status: string): boolean {
   return false;
 }
 
-const ZAPIER_READY_FOR_INSPECTION = "https://hooks.zapier.com/hooks/catch/20977365/u08zl3x/";
-const ZAPIER_INSPECTION_PASSED = "https://hooks.zapier.com/hooks/catch/20977365/u08z0yz/";
+const ZAPIER_CHECKOUT_WEBHOOK = "https://hooks.zapier.com/hooks/catch/20977365/u08zl3x/";
 
 export function JobSiteCheckoutDialog({
   open,
