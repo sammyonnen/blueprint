@@ -51,7 +51,8 @@ import {
   Loader2,
   Trash2,
   Link2,
-  Upload
+  Upload,
+  FileText
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
