@@ -90,12 +90,6 @@ export function SubPortalProposals({ subcontractorCompanyId }: SubPortalProposal
             panel_name,
             adders,
             customers!inner(first_name, last_name)
-          ),
-          event:project_events(
-            event_type,
-            inspection_required,
-            scheduled_start,
-            scheduled_end
           )
         `)
         .eq('assigned_subcontractor_company_id', subcontractorCompanyId)
@@ -103,10 +97,22 @@ export function SubPortalProposals({ subcontractorCompanyId }: SubPortalProposal
 
       if (error) throw error;
       
-      // Transform to handle the event array
+      // Fetch linked events separately via effective_event_id
+      const eventIds = (data || []).map(p => p.effective_event_id).filter(Boolean) as string[];
+      let eventsMap: Record<string, any> = {};
+      if (eventIds.length > 0) {
+        const { data: events } = await supabase
+          .from('project_events')
+          .select('id, event_type, inspection_required, scheduled_start, scheduled_end')
+          .in('id', eventIds);
+        if (events) {
+          eventsMap = Object.fromEntries(events.map(e => [e.id, e]));
+        }
+      }
+      
       const transformed = (data || []).map(p => ({
         ...p,
-        event: Array.isArray(p.event) && p.event.length > 0 ? p.event[0] : null
+        event: p.effective_event_id ? eventsMap[p.effective_event_id] || null : null
       }));
       
       setProposals(transformed);
