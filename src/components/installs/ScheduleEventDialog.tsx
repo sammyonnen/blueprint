@@ -486,7 +486,7 @@ export function ScheduleEventDialog({
       // Lookup sales rep manager
       let managerName = '';
       let managerEmail = '';
-      if (project.sales_rep_email) {
+      if (activeProject.sales_rep_email) {
         const { data: managerData } = await supabase
           .from('rep_manager_assignments')
           .select('manager_email')
