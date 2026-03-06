@@ -473,6 +473,7 @@ export default function CX() {
       setCallbackDueTime("");
       setCallbackNotes("");
       setClearNextCallOnSave(false);
+      setScriptData({});
       fetchData();
     } catch (error: any) {
       toast.error('Error logging call: ' + error.message);
