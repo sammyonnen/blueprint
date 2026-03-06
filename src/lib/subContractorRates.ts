@@ -153,8 +153,8 @@ export function getAdderExtraInputType(adderName: string): { type: 'feet' | 'mil
   return { type: null, label: '' };
 }
 
-export function getTravelTier(miles: number): 'tier_2_125_199_miles' | null {
-  if (miles >= 125) return 'tier_2_125_199_miles';
+export function getTravelTier(miles: number): 'over_125_miles' | null {
+  if (miles > 125) return 'over_125_miles';
   return null;
 }
 

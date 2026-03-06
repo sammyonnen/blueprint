@@ -80,8 +80,8 @@ const LABEL_MAP: Record<string, string> = {
   ev_charger: 'EV Charger',
   trenching_soft_per_ft: 'Soft Trenching ($/ft)', trenching_hard_per_ft: 'Hard Trenching ($/ft)',
   trenching_over_250_per_ft: 'Trenching Over 250ft ($/ft)',
-  tier_2_125_199_miles: 'Travel Tier 2 (125-199 mi)',
-  site_survey: 'Site Survey', small_system_5kw_or_less: 'Small System (≤5kW)',
+  over_125_miles: 'Travel (>125 mi)',
+  site_survey: 'Site Survey', small_system_under_6kw: 'Small System (<6kW)',
   detach_pp: 'Detach (per panel)', re_set_pp: 'Re-Set (per panel)',
   roof_steep_ppw: 'Roof Steep ($/W)', tile_ppw: 'Tile ($/W)',
 };
