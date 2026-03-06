@@ -51,7 +51,8 @@ import {
   Loader2,
   Trash2,
   Link2,
-  Upload
+  Upload,
+  FileText
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -353,6 +354,11 @@ export default function CustomerRecord() {
   const [deleteCustomerOpen, setDeleteCustomerOpen] = useState(false);
   const [deleteProjectOpen, setDeleteProjectOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+
+  // Upload plans dialog state
+  const [uploadPlansDialogOpen, setUploadPlansDialogOpen] = useState(false);
+  const [selectedPlanFile, setSelectedPlanFile] = useState<File | null>(null);
+  const [uploadingPlan, setUploadingPlan] = useState(false);
 
   // Admin edit customer dialog
   const [editCustomerOpen, setEditCustomerOpen] = useState(false);
@@ -972,7 +978,65 @@ export default function CustomerRecord() {
     });
   };
 
-  const projectActivities = selectedProjectId 
+  const handleUploadPlans = async () => {
+    if (!selectedPlanFile || !selectedProjectId) return;
+    setUploadingPlan(true);
+    try {
+      const fileExt = selectedPlanFile.name.split(".").pop();
+      const filePath = `${selectedProjectId}/design-document.${fileExt}`;
+      const { error: uploadError } = await supabase.storage
+        .from("design-documents")
+        .upload(filePath, selectedPlanFile, { upsert: true });
+      if (uploadError) throw uploadError;
+      const { data: urlData } = supabase.storage
+        .from("design-documents")
+        .getPublicUrl(filePath);
+      const { error: updateError } = await supabase
+        .from("projects")
+        .update({ design_document_url: urlData.publicUrl })
+        .eq("id", selectedProjectId);
+      if (updateError) throw updateError;
+      // Fire Zapier webhook for plan upload
+      try {
+        await fetch("https://hooks.zapier.com/hooks/catch/20977365/ux2kvzg/", {
+          method: "POST",
+          mode: "no-cors",
+          body: JSON.stringify({
+            customer_name: `${customer.first_name} ${customer.last_name}`,
+            customer_address: [customer.address, customer.city, customer.state, customer.zip].filter(Boolean).join(', '),
+            customer_email: customer.email,
+            customer_phone: customer.phone,
+            file_uploaded: urlData.publicUrl,
+          }),
+        });
+      } catch (_) {}
+      toast({ title: "Plans uploaded!" });
+      setUploadPlansDialogOpen(false);
+      setSelectedPlanFile(null);
+      fetchData();
+    } catch (error: any) {
+      toast({ title: "Error uploading plans", description: error.message, variant: "destructive" });
+    } finally {
+      setUploadingPlan(false);
+    }
+  };
+
+  const handleRemovePlans = async () => {
+    if (!selectedProjectId) return;
+    try {
+      const { error } = await supabase
+        .from("projects")
+        .update({ design_document_url: null })
+        .eq("id", selectedProjectId);
+      if (error) throw error;
+      toast({ title: "Plans removed" });
+      fetchData();
+    } catch (error: any) {
+      toast({ title: "Error removing plans", variant: "destructive" });
+    }
+  };
+
+  const projectActivities = selectedProjectId
     ? activities.filter(a => a.project_id === selectedProjectId || a.project_id === null)
     : activities;
 
@@ -1359,10 +1423,34 @@ export default function CustomerRecord() {
                     {/* Plans Card */}
                     <Card>
                       <CardHeader className="pb-3">
-                        <CardTitle className="flex items-center gap-2 text-lg">
-                          <Upload className="w-5 h-5" />
-                          Plans
-                        </CardTitle>
+                        <div className="flex items-center justify-between">
+                          <CardTitle className="flex items-center gap-2 text-lg">
+                            <Upload className="w-5 h-5" />
+                            Plans
+                          </CardTitle>
+                          {isAdmin() && selectedProjectId && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setSelectedPlanFile(null);
+                                setUploadPlansDialogOpen(true);
+                              }}
+                            >
+                              {selectedProject.design_document_url ? (
+                                <>
+                                  <FileText className="w-4 h-4 mr-1" />
+                                  Manage Plans
+                                </>
+                              ) : (
+                                <>
+                                  <Upload className="w-4 h-4 mr-1" />
+                                  Upload Plans
+                                </>
+                              )}
+                            </Button>
+                          )}
+                        </div>
                       </CardHeader>
                       <CardContent className="space-y-3">
                         {selectedProject.design_document_url ? (
@@ -3098,6 +3186,68 @@ export default function CustomerRecord() {
                 Save
               </Button>
             </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Upload Plans Dialog */}
+      <Dialog open={uploadPlansDialogOpen} onOpenChange={setUploadPlansDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {selectedProject?.design_document_url ? "Manage Plans" : "Upload Plans"}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            {selectedProject?.design_document_url && (
+              <div className="flex items-center justify-between p-3 bg-muted rounded-lg">
+                <div className="flex items-center gap-2">
+                  <FileText className="w-5 h-5 text-primary" />
+                  <span className="text-sm">Current plans uploaded</span>
+                </div>
+                <div className="flex gap-2">
+                  <a
+                    href={selectedProject.design_document_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-sm text-primary hover:underline"
+                  >
+                    View
+                  </a>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-destructive h-auto p-1"
+                    onClick={handleRemovePlans}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                </div>
+              </div>
+            )}
+            <div className="space-y-2">
+              <Label htmlFor="plan-file">
+                {selectedProject?.design_document_url ? "Replace with new file" : "Select PDF file"}
+              </Label>
+              <Input
+                id="plan-file"
+                type="file"
+                accept=".pdf"
+                onChange={(e) => setSelectedPlanFile(e.target.files?.[0] || null)}
+              />
+            </div>
+            <Button
+              className="w-full gradient-valoa text-primary-foreground"
+              onClick={handleUploadPlans}
+              disabled={uploadingPlan || !selectedPlanFile}
+            >
+              {uploadingPlan ? (
+                <Loader2 className="w-4 h-4 animate-spin mr-2" />
+              ) : (
+                <Upload className="w-4 h-4 mr-2" />
+              )}
+              {uploadingPlan ? "Uploading..." : "Upload Plans"}
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
