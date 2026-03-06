@@ -889,6 +889,8 @@ export default function CustomerRecord() {
         zip: d.zip || null,
         system_size: d.system_size !== '' ? Number(d.system_size) : null,
         contract_value: d.contract_value !== '' ? Number(d.contract_value) : null,
+        gross_ppw: d.gross_ppw !== '' ? Number(d.gross_ppw) : null,
+        net_ppw: d.net_ppw !== '' ? Number(d.net_ppw) : null,
         finance_type: d.finance_type || null,
         lender: d.lender || null,
         term: d.term !== '' ? Number(d.term) : null,

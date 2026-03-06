@@ -280,7 +280,7 @@ export function ManagerReassign({
       </div>
 
       <Tabs defaultValue="unassigned" className="w-full">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-4">
           <TabsTrigger value="unassigned" className="text-xs sm:text-sm">
             Unassigned ({unassigned.length})
           </TabsTrigger>
@@ -289,6 +289,9 @@ export function ManagerReassign({
           </TabsTrigger>
           <TabsTrigger value="reps" className="text-xs sm:text-sm">
             Rep Appointments ({repAppointments.length})
+          </TabsTrigger>
+          <TabsTrigger value="past" className="text-xs sm:text-sm">
+            Past ({pastAppointments.length})
           </TabsTrigger>
         </TabsList>
         <TabsContent value="unassigned" className="mt-4">
@@ -299,6 +302,9 @@ export function ManagerReassign({
         </TabsContent>
         <TabsContent value="reps" className="mt-4">
           {renderTable(filterList(repAppointments), true)}
+        </TabsContent>
+        <TabsContent value="past" className="mt-4">
+          {renderTable(filterList(pastAppointments), true)}
         </TabsContent>
       </Tabs>
 
