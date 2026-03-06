@@ -180,6 +180,7 @@ export default function Subcontractors() {
         .from('subcontractors')
         .insert({
           company_name: inviteForm.companyName,
+          slug: inviteForm.companyName.toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, '-'),
           contact_name: inviteForm.signeeName || null,
           email: inviteForm.signeeEmail || null,
           service_area: inviteForm.office || null,
