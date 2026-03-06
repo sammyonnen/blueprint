@@ -23,6 +23,8 @@ interface CustomerPortalActionsProps {
   customerId: string;
   customerEmail: string | null;
   customerName: string;
+  customerPhone: string | null;
+  customerAddress: string | null;
   projectId: string | null;
   designDocumentUrl: string | null;
   onRefresh: () => void;
