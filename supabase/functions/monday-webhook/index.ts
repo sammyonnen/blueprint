@@ -465,8 +465,8 @@ Deno.serve(async (req) => {
         customer_id: customerId,
         raw_monday: body,
         ...nonNullFields({
-          appointment_date: newAppointmentDate,
-          appointment_time: newAppointmentTime,
+          appointment_date: parsedDate,
+          appointment_time: parsedTime,
           assigned_rep: matchedAssignedRep,
           location: newLocation,
           call_center_notes: newCallCenterNotes,
