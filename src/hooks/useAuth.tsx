@@ -141,15 +141,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signOut = async () => {
-    setProfile(null);
-    setRoles([]);
-    const { error } = await supabase.auth.signOut();
-    if (error && error.message !== 'Auth session missing!' && error.status !== 403) {
-      toast({
-        title: "Sign out failed",
-        description: error.message,
-        variant: "destructive"
-      });
+    try {
+      await supabase.auth.signOut();
+    } catch (e) {
+      // Ignore sign out errors (expired session, etc.)
+    } finally {
+      setProfile(null);
+      setRoles([]);
     }
   };
 
