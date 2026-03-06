@@ -978,7 +978,65 @@ export default function CustomerRecord() {
     });
   };
 
-  const projectActivities = selectedProjectId 
+  const handleUploadPlans = async () => {
+    if (!selectedPlanFile || !selectedProjectId) return;
+    setUploadingPlan(true);
+    try {
+      const fileExt = selectedPlanFile.name.split(".").pop();
+      const filePath = `${selectedProjectId}/design-document.${fileExt}`;
+      const { error: uploadError } = await supabase.storage
+        .from("design-documents")
+        .upload(filePath, selectedPlanFile, { upsert: true });
+      if (uploadError) throw uploadError;
+      const { data: urlData } = supabase.storage
+        .from("design-documents")
+        .getPublicUrl(filePath);
+      const { error: updateError } = await supabase
+        .from("projects")
+        .update({ design_document_url: urlData.publicUrl })
+        .eq("id", selectedProjectId);
+      if (updateError) throw updateError;
+      // Fire Zapier webhook for plan upload
+      try {
+        await fetch("https://hooks.zapier.com/hooks/catch/20977365/ux2kvzg/", {
+          method: "POST",
+          mode: "no-cors",
+          body: JSON.stringify({
+            customer_name: `${customer.first_name} ${customer.last_name}`,
+            customer_address: [customer.address, customer.city, customer.state, customer.zip].filter(Boolean).join(', '),
+            customer_email: customer.email,
+            customer_phone: customer.phone,
+            file_uploaded: urlData.publicUrl,
+          }),
+        });
+      } catch (_) {}
+      toast({ title: "Plans uploaded!" });
+      setUploadPlansDialogOpen(false);
+      setSelectedPlanFile(null);
+      fetchData();
+    } catch (error: any) {
+      toast({ title: "Error uploading plans", description: error.message, variant: "destructive" });
+    } finally {
+      setUploadingPlan(false);
+    }
+  };
+
+  const handleRemovePlans = async () => {
+    if (!selectedProjectId) return;
+    try {
+      const { error } = await supabase
+        .from("projects")
+        .update({ design_document_url: null })
+        .eq("id", selectedProjectId);
+      if (error) throw error;
+      toast({ title: "Plans removed" });
+      fetchData();
+    } catch (error: any) {
+      toast({ title: "Error removing plans", variant: "destructive" });
+    }
+  };
+
+  const projectActivities = selectedProjectId
     ? activities.filter(a => a.project_id === selectedProjectId || a.project_id === null)
     : activities;
 
