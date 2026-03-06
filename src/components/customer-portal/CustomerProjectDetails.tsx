@@ -44,6 +44,28 @@ export function CustomerProjectDetails({
 
   const status = designApprovalStatus || 'pending';
 
+  const fireDesignWebhook = async (webhookStatus: string, notes: string) => {
+    try {
+      const payload = {
+        customer_name: customerName || '',
+        customer_id: projectId,
+        customer_address: customerAddress || '',
+        status: webhookStatus,
+        notes: notes,
+      };
+      console.log("Firing design webhook with payload:", payload);
+      await fetch("https://hooks.zapier.com/hooks/catch/20977365/ux2gh6a/", {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify(payload),
+      });
+      console.log("Design webhook sent successfully for status:", webhookStatus);
+    } catch (err) {
+      console.error("Design webhook error (non-blocking):", err);
+    }
+  };
+
   const handleApprove = async () => {
     setIsSubmitting(true);
     try {
@@ -57,23 +79,7 @@ export function CustomerProjectDetails({
 
       if (error) throw error;
 
-      // Fire Zapier webhook for design approval BEFORE onRefresh to prevent unmount
-      try {
-        await fetch("https://hooks.zapier.com/hooks/catch/20977365/ux2gh6a/", {
-          method: "POST",
-          mode: "no-cors",
-          headers: { "Content-Type": "text/plain" },
-          body: JSON.stringify({
-            customer_name: customerName || '',
-            customer_address: customerAddress || '',
-            rejection_notes: '',
-            status: 'approved',
-          }),
-        });
-        console.log("Design approval webhook sent");
-      } catch (webhookErr) {
-        console.error("Approval webhook error (non-blocking):", webhookErr);
-      }
+      await fireDesignWebhook('approved', '');
 
       toast.success("Design approved! Your project will move to permitting.");
       onRefresh();
@@ -89,37 +95,23 @@ export function CustomerProjectDetails({
     if (!rejectionReason.trim()) return;
     setIsSubmitting(true);
     try {
+      const submittedReason = rejectionReason.trim();
       const { error } = await supabase
         .from('projects')
         .update({ 
           design_approval_status: 'rejected',
-          design_rejection_reason: rejectionReason.trim()
+          design_rejection_reason: submittedReason
         })
         .eq('id', projectId);
 
       if (error) throw error;
-      const submittedReason = rejectionReason.trim();
+
+      await fireDesignWebhook('rejected', submittedReason);
+
       toast.success("Feedback submitted. We'll revise the design and get back to you.");
       setShowRejectDialog(false);
       setRejectionReason('');
       onRefresh();
-
-      // Fire Zapier webhook for design rejection (direct call, no-cors)
-      try {
-        await fetch("https://hooks.zapier.com/hooks/catch/20977365/ux2gh6a/", {
-          method: "POST",
-          mode: "no-cors",
-          body: JSON.stringify({
-            customer_name: customerName || '',
-            customer_address: customerAddress || '',
-            rejection_notes: submittedReason,
-            status: 'rejected',
-          }),
-        });
-        console.log("Design rejection webhook sent");
-      } catch (webhookErr) {
-        console.error("Rejection webhook error (non-blocking):", webhookErr);
-      }
     } catch (err) {
       console.error('Error rejecting design:', err);
       toast.error("Failed to submit feedback. Please try again.");
