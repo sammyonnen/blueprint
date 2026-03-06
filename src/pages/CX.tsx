@@ -36,7 +36,7 @@ import { format, differenceInDays, parseISO } from "date-fns";
 import { Link } from "react-router-dom";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { MobileCustomerSearch } from "@/components/cx/MobileCustomerSearch";
-import { ScheduleSiteSurveyScript, ScheduleInstallScript, MidInstallUpdateScript, InspectionNotificationScript, OtherCallScript } from "@/components/cx/CallScripts";
+import { ScheduleSiteSurveyScript, ScheduleInstallScript, MidInstallUpdateScript, InspectionNotificationScript, OtherCallScript, type ScriptData } from "@/components/cx/CallScripts";
 
 // All CX call/task types
 const CX_CALL_TYPES: { key: string; label: string; statuses: string[] }[] = [
