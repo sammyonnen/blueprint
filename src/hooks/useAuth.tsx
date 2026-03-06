@@ -141,14 +141,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signOut = async () => {
-    try {
-      await supabase.auth.signOut();
-    } catch (e) {
-      // Ignore sign out errors (expired session, etc.)
-    } finally {
-      setProfile(null);
-      setRoles([]);
-    }
+    const { error } = await supabase.auth.signOut({ scope: 'local' });
+    setProfile(null);
+    setRoles([]);
+    // No error toast needed - local sign out always clears the session
   };
 
   const hasRole = (role: AppRole): boolean => {
