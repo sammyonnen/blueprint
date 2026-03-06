@@ -452,7 +452,7 @@ export function ScheduleEventDialog({
         const { error: assignError } = await supabase
           .from('projects')
           .update({ assigned_subcontractor_id: selectedSubcontractorId })
-          .eq('id', project.id);
+          .eq('id', activeProject.id);
 
         if (assignError) throw assignError;
 
