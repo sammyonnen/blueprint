@@ -240,23 +240,10 @@ export default function PublicJobSiteCheckout() {
 
       const result = await res.json();
 
-      // Upload files client-side (to storage bucket)
-      if (files.length > 0 && selectedProject) {
-        if (newStatus === "Ready for Inspection") {
-          await uploadFilesAndNotify(ZAPIER_READY_FOR_INSPECTION, selectedProject.id, selectedEventId, selectedProject.customer_name);
-          // Mark photos uploaded
-          const timestamp = Date.now();
-          // Files already uploaded by uploadFilesAndNotify
-        } else if (newStatus === "Inspection Passed" || newStatus === "Passed") {
-          await uploadFilesAndNotify(ZAPIER_INSPECTION_PASSED, selectedProject.id, selectedEventId, selectedProject.customer_name);
-        } else {
-          // Upload photos without webhook
-          const timestamp = Date.now();
-          for (const file of files) {
-            const filePath = `${selectedProject.id}/${selectedEventId}/${timestamp}_${file.name}`;
-            await supabase.storage.from("checkout-uploads").upload(filePath, file);
-          }
-        }
+      // Upload files and send unified webhook
+      if (selectedProject) {
+        const fileUrls = await uploadFilesAndSendWebhook(selectedProject.id, selectedEventId, selectedProject.customer_name);
+        // No separate webhook calls needed - unified webhook handles everything
       }
 
       setSubmitResult(result);
