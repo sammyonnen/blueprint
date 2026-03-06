@@ -1128,7 +1128,7 @@ export default function CX() {
                       <PostInstallSurveyScript agentName={agentName} />
                     )}
                     {outboundCallType === "inspection" && selectedCustomer && (
-                      <PlaceholderScript title="Inspection Notification" color="orange" agentName={agentName} customer={selectedCustomer} />
+                      <InspectionNotificationScript customer={selectedCustomer} agentName={agentName} />
                     )}
                     {outboundCallType === "pto" && selectedCustomer && (
                       <PTOCallScript customer={selectedCustomer} agentName={agentName} />
