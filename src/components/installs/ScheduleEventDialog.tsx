@@ -667,15 +667,36 @@ export function ScheduleEventDialog({
               </Select>
             </div>
 
+            {/* Project Selection (when multiple projects) */}
+            {selectedCustomer && allProjects.length > 1 && (
+              <div className="space-y-2">
+                <Label>Select Project *</Label>
+                <Select value={selectedProjectId} onValueChange={setSelectedProjectId}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select project address..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {allProjects.map(p => (
+                      <SelectItem key={p.id} value={p.id}>
+                        {p.address || 'No address'}{p.city ? `, ${p.city}` : ''}{p.state ? `, ${p.state}` : ''} {p.zip || ''}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
             {/* Customer/Project Info */}
             {selectedCustomer && (
               <div className="p-3 rounded-lg bg-muted text-sm space-y-2">
                 <p className="font-medium">{selectedCustomer.first_name} {selectedCustomer.last_name}</p>
                 <p className="text-muted-foreground">
-                  {project?.address || selectedCustomer.address}, {project?.city || selectedCustomer.city}, {project?.state || selectedCustomer.state} {project?.zip || selectedCustomer.zip}
+                  {project?.address || selectedCustomer.address}{project?.city ? `, ${project.city}` : selectedCustomer.city ? `, ${selectedCustomer.city}` : ''}{project?.state ? `, ${project.state}` : selectedCustomer.state ? `, ${selectedCustomer.state}` : ''} {project?.zip || selectedCustomer.zip || ''}
                 </p>
                 {loadingProject ? (
                   <p className="text-muted-foreground">Loading project...</p>
+                ) : allProjects.length > 1 && !selectedProjectId ? (
+                  <p className="text-valoa-orange">Please select a project above</p>
                 ) : project ? (
                   <div className="pt-2 border-t border-border">
                     <p className="font-medium">Project Details:</p>
