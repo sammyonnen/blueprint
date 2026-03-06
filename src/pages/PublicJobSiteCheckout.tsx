@@ -49,8 +49,7 @@ function showCustomerUpdate(eventType: string, status: string): boolean {
   return false;
 }
 
-const ZAPIER_READY_FOR_INSPECTION = "https://hooks.zapier.com/hooks/catch/20977365/u08zl3x/";
-const ZAPIER_INSPECTION_PASSED = "https://hooks.zapier.com/hooks/catch/20977365/u08z0yz/";
+const ZAPIER_CHECKOUT_WEBHOOK = "https://hooks.zapier.com/hooks/catch/20977365/u08zl3x/";
 
 interface ProjectOption {
   id: string;
@@ -155,36 +154,49 @@ export default function PublicJobSiteCheckout() {
     if (e.target.files) setFiles(Array.from(e.target.files));
   };
 
-  const uploadFilesAndNotify = async (webhookUrl: string, projectId: string, eventId: string, customerName: string) => {
-    if (files.length === 0) return;
+  const uploadFilesAndSendWebhook = async (projectId: string, eventId: string, customerName: string) => {
     const timestamp = Date.now();
     const fileUrls: string[] = [];
 
-    for (const file of files) {
-      const filePath = `${projectId}/${eventId}/${timestamp}_${file.name}`;
-      const { error: uploadError } = await supabase.storage.from("checkout-uploads").upload(filePath, file);
-      if (uploadError) throw new Error(`Failed to upload ${file.name}`);
-      const { data: urlData } = supabase.storage.from("checkout-uploads").getPublicUrl(filePath);
-      fileUrls.push(urlData.publicUrl);
+    if (files.length > 0) {
+      for (const file of files) {
+        const filePath = `${projectId}/${eventId}/${timestamp}_${file.name}`;
+        const { error: uploadError } = await supabase.storage.from("checkout-uploads").upload(filePath, file);
+        if (uploadError) throw new Error(`Failed to upload ${file.name}`);
+        const { data: urlData } = supabase.storage.from("checkout-uploads").getPublicUrl(filePath);
+        fileUrls.push(urlData.publicUrl);
+      }
     }
 
-    await fetch(webhookUrl, {
+    const fullAddress = [selectedProject?.address, selectedProject?.city, selectedProject?.state]
+      .filter(Boolean).join(", ");
+
+    await fetch(ZAPIER_CHECKOUT_WEBHOOK, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       mode: "no-cors",
       body: JSON.stringify({
         customer_name: customerName,
-        project_address: selectedProject?.address || "",
+        project_full_address: fullAddress,
         event_type: eventType,
+        subcontractor_name: subcontractor?.company_name || "",
+        file_urls: fileUrls,
+        status: newStatus,
+        notes: notes.trim() || "",
+        expected_return_date: expectedReturnDate || "",
+        customer_updated: customerUpdated ? "Yes" : "No",
+        inspection_result: (newStatus === "Inspection Passed" || newStatus === "Passed") ? "Pass"
+          : (newStatus === "Inspection Failed" || newStatus === "Failed") ? "Fail" : "",
         event_id: eventId,
         project_id: projectId,
         subcontractor_company_id: subcontractor?.id,
         timestamp: new Date().toISOString(),
-        file_urls: fileUrls,
         submission_source: "public_link",
         submitter_name: submitterName.trim(),
       }),
     });
+
+    return fileUrls;
   };
 
   const handleSubmit = async () => {
@@ -228,23 +240,10 @@ export default function PublicJobSiteCheckout() {
 
       const result = await res.json();
 
-      // Upload files client-side (to storage bucket)
-      if (files.length > 0 && selectedProject) {
-        if (newStatus === "Ready for Inspection") {
-          await uploadFilesAndNotify(ZAPIER_READY_FOR_INSPECTION, selectedProject.id, selectedEventId, selectedProject.customer_name);
-          // Mark photos uploaded
-          const timestamp = Date.now();
-          // Files already uploaded by uploadFilesAndNotify
-        } else if (newStatus === "Inspection Passed" || newStatus === "Passed") {
-          await uploadFilesAndNotify(ZAPIER_INSPECTION_PASSED, selectedProject.id, selectedEventId, selectedProject.customer_name);
-        } else {
-          // Upload photos without webhook
-          const timestamp = Date.now();
-          for (const file of files) {
-            const filePath = `${selectedProject.id}/${selectedEventId}/${timestamp}_${file.name}`;
-            await supabase.storage.from("checkout-uploads").upload(filePath, file);
-          }
-        }
+      // Upload files and send unified webhook
+      if (selectedProject) {
+        const fileUrls = await uploadFilesAndSendWebhook(selectedProject.id, selectedEventId, selectedProject.customer_name);
+        // No separate webhook calls needed - unified webhook handles everything
       }
 
       setSubmitResult(result);

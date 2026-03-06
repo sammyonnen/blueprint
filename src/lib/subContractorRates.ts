@@ -60,12 +60,12 @@ const ADDER_MAPPINGS: Record<string, { category: string; key: string; rateType: 
   'hard trenching': { category: 'site_adders', key: 'trenching_hard_per_ft', rateType: 'per_ft' },
   'trenching': { category: 'site_adders', key: 'trenching_soft_per_ft', rateType: 'per_ft' },
   
-  // Travel adders
-  'travel adder': { category: 'travel', key: 'tier_2_125_199_miles', rateType: 'fixed' },
-  'travel': { category: 'travel', key: 'tier_2_125_199_miles', rateType: 'fixed' },
-  'travel tier 1': { category: 'travel', key: 'tier_2_125_199_miles', rateType: 'fixed' },
-  'travel tier 2': { category: 'travel', key: 'tier_2_125_199_miles', rateType: 'fixed' },
-  'travel tier 3': { category: 'travel', key: 'tier_2_125_199_miles', rateType: 'fixed' },
+  // Travel adders (single tier: >125 miles)
+  'travel adder': { category: 'travel', key: 'over_125_miles', rateType: 'fixed' },
+  'travel': { category: 'travel', key: 'over_125_miles', rateType: 'fixed' },
+  'travel tier 1': { category: 'travel', key: 'over_125_miles', rateType: 'fixed' },
+  'travel tier 2': { category: 'travel', key: 'over_125_miles', rateType: 'fixed' },
+  'travel tier 3': { category: 'travel', key: 'over_125_miles', rateType: 'fixed' },
   
   // Other
   're-roof': { category: 'other', key: 're_set_pp', rateType: 'per_panel' },
@@ -74,8 +74,8 @@ const ADDER_MAPPINGS: Record<string, { category: string; key: string; rateType: 
   'detach reset': { category: 'other', key: 'detach_pp', rateType: 'per_panel' },
   'detach & reset': { category: 'other', key: 'detach_pp', rateType: 'per_panel' },
   'detach': { category: 'other', key: 'detach_pp', rateType: 'per_panel' },
-  'h frame': { category: 'other', key: 'small_system_5kw_or_less', rateType: 'fixed' },
-  'small system': { category: 'other', key: 'small_system_5kw_or_less', rateType: 'fixed' },
+  'h frame': { category: 'other', key: 'small_system_under_6kw', rateType: 'fixed' },
+  'small system': { category: 'other', key: 'small_system_under_6kw', rateType: 'fixed' },
   'site survey': { category: 'other', key: 'site_survey', rateType: 'fixed' },
   'tile': { category: 'other', key: 'tile_ppw', rateType: 'per_watt' },
   'roof steep': { category: 'other', key: 'roof_steep_ppw', rateType: 'per_watt' },
@@ -153,8 +153,8 @@ export function getAdderExtraInputType(adderName: string): { type: 'feet' | 'mil
   return { type: null, label: '' };
 }
 
-export function getTravelTier(miles: number): 'tier_2_125_199_miles' | null {
-  if (miles >= 125) return 'tier_2_125_199_miles';
+export function getTravelTier(miles: number): 'over_125_miles' | null {
+  if (miles > 125) return 'over_125_miles';
   return null;
 }
 

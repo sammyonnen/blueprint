@@ -2662,6 +2662,7 @@ export default function CustomerRecord() {
                           assignee_name: assigneeName,
                           assignee_email: assigneeEmail,
                           assignee_type: taskAssignType === 'person' ? 'User' : 'Department',
+                          department_name: taskAssignType === 'department' ? taskAssignedDept : 'sales',
                           task_title: taskTitle.trim(),
                           task_description: taskDescription.trim() || '',
                           due_date: taskDueDate || '',

@@ -113,6 +113,7 @@ export function LogOutcomeDialog({ open, onOpenChange, appointmentId, customerId
           assignee_email: user.email || '',
           assignee_phone: '',
           assignee_type: 'User',
+          department_name: 'sales',
           task_title: `Callback: ${outcome}`,
           task_description: notes || `Follow-up callback from appointment outcome: ${outcome}`,
           due_date: callbackDate,
