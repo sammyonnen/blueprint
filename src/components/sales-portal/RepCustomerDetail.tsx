@@ -51,6 +51,7 @@ interface ProjectData {
   finance_type: string | null;
   system_size: number | null;
   contract_value: number | null;
+  net_ppw: number | null;
   sold_date: string | null;
   last_status_change: string | null;
   scheduled_survey_date: string | null;
@@ -63,6 +64,8 @@ interface ProjectData {
   address: string | null;
   city: string | null;
   state: string | null;
+  sales_rep_name: string | null;
+  sales_rep_email: string | null;
 }
 
 interface EventData {
