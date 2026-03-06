@@ -1119,7 +1119,7 @@ export default function CX() {
                       <DesignApprovalScript customer={selectedCustomer} agentName={agentName} />
                     )}
                     {outboundCallType === "schedule-install" && selectedCustomer && (
-                      <PlaceholderScript title="Schedule Install" color="teal" agentName={agentName} customer={selectedCustomer} />
+                      <ScheduleInstallScript customer={selectedCustomer} agentName={agentName} />
                     )}
                     {outboundCallType === "mid-install" && selectedCustomer && (
                       <PlaceholderScript title="Mid-Install Update" color="mint" agentName={agentName} customer={selectedCustomer} />
