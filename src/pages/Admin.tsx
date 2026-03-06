@@ -168,6 +168,7 @@ export default function Admin() {
   const [editEmail, setEditEmail] = useState("");
   const [editPhone, setEditPhone] = useState("");
   const [editOffice, setEditOffice] = useState("");
+  const [editRedline, setEditRedline] = useState("");
   
   // Add lead source dialog
   const [addLeadSourceOpen, setAddLeadSourceOpen] = useState(false);
@@ -322,7 +323,7 @@ export default function Admin() {
     return manager ? `${manager.first_name || ''} ${manager.last_name || ''}`.trim() || assignment.manager_email : assignment.manager_email;
   };
 
-  const openEditRoles = (user: UserWithRoles) => {
+  const openEditRoles = async (user: UserWithRoles) => {
     setSelectedUser(user);
     setSelectedRoles([...user.roles]);
     setSelectedSubcontractorCompanyId(user.subcontractor_company_id);
@@ -331,6 +332,9 @@ export default function Admin() {
     setEditEmail(user.email);
     setEditPhone(user.phone || "");
     setEditOffice(user.office || "");
+    // Fetch redline from sales_reps table
+    const { data: repData } = await supabase.from('sales_reps').select('redline').eq('email', user.email).maybeSingle();
+    setEditRedline(repData?.redline != null ? String(repData.redline) : "");
     const assignment = managerAssignments.find(a => a.rep_email.toLowerCase() === user.email.toLowerCase());
     setSelectedManagerEmail(assignment?.manager_email || "");
     setEditRolesOpen(true);
@@ -418,6 +422,23 @@ export default function Admin() {
               manager_email: selectedManagerEmail,
               active: true,
             });
+        }
+      }
+
+      // Save redline to sales_reps table for sales rep/manager users
+      if (selectedRoles.includes('sales_rep') || selectedRoles.includes('sales_rep_manager')) {
+        const redlineVal = editRedline.trim() !== '' ? Number(editRedline) : null;
+        const { data: existingRep } = await supabase.from('sales_reps').select('id').eq('email', editEmail.trim()).maybeSingle();
+        if (existingRep) {
+          await supabase.from('sales_reps').update({ redline: redlineVal }).eq('id', existingRep.id);
+        } else {
+          // Create a sales_reps entry if one doesn't exist
+          await supabase.from('sales_reps').insert({
+            name: `${editFirstName.trim()} ${editLastName.trim()}`.trim(),
+            email: editEmail.trim(),
+            redline: redlineVal,
+            rep_type: 'internal',
+          });
         }
       }
 
@@ -1515,7 +1536,23 @@ export default function Admin() {
                 </p>
               </div>
             )}
-            
+
+            {/* Redline - show for sales rep or manager roles */}
+            {(selectedRoles.includes('sales_rep') || selectedRoles.includes('sales_rep_manager')) && (
+              <div className="space-y-2 p-4 rounded-lg border border-primary/30 bg-primary/5">
+                <Label>Redline ($/W)</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  value={editRedline}
+                  onChange={(e) => setEditRedline(e.target.value)}
+                  placeholder="e.g. 2.50"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Used to calculate expected M1 and M2 payments.
+                </p>
+              </div>
+            )}
             <div className="flex justify-end gap-3 pt-4">
               <Button variant="outline" onClick={() => setEditRolesOpen(false)}>
                 Cancel
