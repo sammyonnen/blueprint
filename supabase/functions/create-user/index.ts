@@ -106,15 +106,33 @@ Deno.serve(async (req) => {
         })
       }
 
-      // Extract the token_hash and type from the Supabase action_link
-      // and build a link pointing to the app's /reset-password page instead
-      const actionLink = linkData?.properties?.action_link || ''
-      const actionUrl = new URL(actionLink)
-      const tokenHash = actionUrl.searchParams.get('token_hash') || actionUrl.searchParams.get('token')
-      const type = actionUrl.searchParams.get('type') || 'recovery'
+      // Use hashed_token directly from the response (more reliable than URL parsing)
+      const hashedToken = linkData?.properties?.hashed_token
+      let tokenHash = hashedToken
+      
+      // Fallback: parse from action_link if hashed_token not available
+      if (!tokenHash) {
+        const actionLink = linkData?.properties?.action_link || ''
+        try {
+          const actionUrl = new URL(actionLink)
+          tokenHash = actionUrl.searchParams.get('token_hash') || actionUrl.searchParams.get('token')
+        } catch {
+          // If URL parsing fails, try to extract token from the link string
+          const match = actionLink.match(/[?&](?:token_hash|token)=([^&]+)/)
+          tokenHash = match ? match[1] : null
+        }
+      }
+
+      if (!tokenHash) {
+        console.error('Could not extract token from generateLink response:', JSON.stringify(linkData))
+        return new Response(JSON.stringify({ error: 'Failed to generate reset link - no token found' }), {
+          status: 500,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        })
+      }
 
       const appUrl = body.redirect_to || ''
-      const resetLink = `${appUrl}/reset-password?token_hash=${tokenHash}&type=${type}`
+      const resetLink = `${appUrl}/reset-password?token_hash=${encodeURIComponent(tokenHash)}&type=recovery`
 
       return new Response(JSON.stringify({ success: true, link: resetLink }), {
         status: 200,
