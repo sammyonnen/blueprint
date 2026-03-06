@@ -49,19 +49,25 @@ export function ManagerReassign({
   const [availability, setAvailability] = useState<AvailabilityStatus>("idle");
   const [conflictDetails, setConflictDetails] = useState<string>("");
 
-  // Categorize appointments into 3 groups
-  const { unassigned, managerOwn, repAppointments } = useMemo(() => {
+  // Categorize appointments into 4 groups
+  const { unassigned, managerOwn, repAppointments, pastAppointments } = useMemo(() => {
     const unassigned: any[] = [];
     const managerOwn: any[] = [];
     const repAppointments: any[] = [];
+    const pastAppointments: any[] = [];
 
     const managerNameLower = managerName.toLowerCase().trim();
     const managerEmailLower = managerEmail.toLowerCase().trim();
+    const now = new Date();
 
     appointments.forEach(a => {
       const assignedRep = a.assigned_rep?.toLowerCase()?.trim() || "";
-      
-      if (!assignedRep || assignedRep === "unassigned" || assignedRep === "") {
+      const apptDate = a.scheduled_at ? new Date(a.scheduled_at) : null;
+      const isPast = apptDate && apptDate < now;
+
+      if (isPast) {
+        pastAppointments.push(a);
+      } else if (!assignedRep || assignedRep === "unassigned" || assignedRep === "") {
         unassigned.push(a);
       } else if (assignedRep === managerNameLower || assignedRep === managerEmailLower) {
         managerOwn.push(a);
@@ -70,7 +76,7 @@ export function ManagerReassign({
       }
     });
 
-    return { unassigned, managerOwn, repAppointments };
+    return { unassigned, managerOwn, repAppointments, pastAppointments };
   }, [appointments, managerName, managerEmail]);
 
   const filterList = (list: any[]) => {
@@ -274,7 +280,7 @@ export function ManagerReassign({
       </div>
 
       <Tabs defaultValue="unassigned" className="w-full">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-4">
           <TabsTrigger value="unassigned" className="text-xs sm:text-sm">
             Unassigned ({unassigned.length})
           </TabsTrigger>
@@ -283,6 +289,9 @@ export function ManagerReassign({
           </TabsTrigger>
           <TabsTrigger value="reps" className="text-xs sm:text-sm">
             Rep Appointments ({repAppointments.length})
+          </TabsTrigger>
+          <TabsTrigger value="past" className="text-xs sm:text-sm">
+            Past ({pastAppointments.length})
           </TabsTrigger>
         </TabsList>
         <TabsContent value="unassigned" className="mt-4">
@@ -293,6 +302,9 @@ export function ManagerReassign({
         </TabsContent>
         <TabsContent value="reps" className="mt-4">
           {renderTable(filterList(repAppointments), true)}
+        </TabsContent>
+        <TabsContent value="past" className="mt-4">
+          {renderTable(filterList(pastAppointments), true)}
         </TabsContent>
       </Tabs>
 

@@ -889,6 +889,8 @@ export default function CustomerRecord() {
         zip: d.zip || null,
         system_size: d.system_size !== '' ? Number(d.system_size) : null,
         contract_value: d.contract_value !== '' ? Number(d.contract_value) : null,
+        gross_ppw: d.gross_ppw !== '' ? Number(d.gross_ppw) : null,
+        net_ppw: d.net_ppw !== '' ? Number(d.net_ppw) : null,
         finance_type: d.finance_type || null,
         lender: d.lender || null,
         term: d.term !== '' ? Number(d.term) : null,
@@ -2870,6 +2872,19 @@ export default function CustomerRecord() {
               <div className="space-y-2">
                 <Label>Contract Value</Label>
                 <Input type="number" step="0.01" value={editProjectData.contract_value ?? ''} onChange={e => setEditProjectData(p => ({ ...p, contract_value: e.target.value }))} />
+              </div>
+            </div>
+
+            <Separator />
+            <p className="text-sm font-medium text-muted-foreground">Pricing</p>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label>Sold PPW (Gross)</Label>
+                <Input type="number" step="0.01" value={editProjectData.gross_ppw ?? ''} onChange={e => setEditProjectData(p => ({ ...p, gross_ppw: e.target.value }))} />
+              </div>
+              <div className="space-y-2">
+                <Label>Net PPW</Label>
+                <Input type="number" step="0.01" value={editProjectData.net_ppw ?? ''} onChange={e => setEditProjectData(p => ({ ...p, net_ppw: e.target.value }))} />
               </div>
             </div>
 

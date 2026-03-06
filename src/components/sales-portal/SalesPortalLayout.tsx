@@ -82,12 +82,7 @@ export function SalesPortalLayout({
 
   const handleNavClick = (item: { id: string; isExternal?: boolean; externalUrl?: string }) => {
     if (item.isExternal && item.externalUrl) {
-      // Use a dynamically created anchor tag to ensure it opens in a new browser tab
-      const a = document.createElement("a");
-      a.href = item.externalUrl;
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-      a.click();
+      window.open(item.externalUrl, "_blank", "noopener,noreferrer");
       return;
     }
     setActiveTab(item.id);

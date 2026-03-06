@@ -51,6 +51,7 @@ interface ProjectData {
   finance_type: string | null;
   system_size: number | null;
   contract_value: number | null;
+  net_ppw: number | null;
   sold_date: string | null;
   last_status_change: string | null;
   scheduled_survey_date: string | null;
@@ -63,6 +64,8 @@ interface ProjectData {
   address: string | null;
   city: string | null;
   state: string | null;
+  sales_rep_name: string | null;
+  sales_rep_email: string | null;
 }
 
 interface EventData {
@@ -93,6 +96,7 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
   const [events, setEvents] = useState<EventData[]>([]);
   const [appointments, setAppointments] = useState<AppointmentData[]>([]);
   const [customerTasks, setCustomerTasks] = useState<{ id: string; title: string; description: string | null; status: string; created_at: string }[]>([]);
+  const [redline, setRedline] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [outcomeDialogOpen, setOutcomeDialogOpen] = useState(false);
   const [selectedAppointmentId, setSelectedAppointmentId] = useState<string | null>(null);
@@ -117,6 +121,23 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
       setProjects(projRes.data || []);
       setAppointments(apptRes.data || []);
       setCustomerTasks(tasksRes.data || []);
+
+      // Fetch redline from sales rep
+      const proj = (projRes.data || [])[0];
+      if (proj?.sales_rep_name || proj?.sales_rep_email) {
+        const { data: reps } = await supabase.from('sales_reps').select('redline, sales_org_id');
+        const { data: orgs } = await supabase.from('sales_orgs').select('id, redline');
+        const rep = (reps || []).find((r: any) => 
+          r.name?.toLowerCase() === proj.sales_rep_name?.toLowerCase() ||
+          r.email?.toLowerCase() === proj.sales_rep_email?.toLowerCase()
+        );
+        let rl = (rep as any)?.redline || 0;
+        if (!rl && (rep as any)?.sales_org_id) {
+          const org = (orgs || []).find((o: any) => o.id === (rep as any).sales_org_id);
+          rl = (org as any)?.redline || 0;
+        }
+        setRedline(rl || null);
+      }
 
       // Fetch events for projects
       const projectIds = (projRes.data || []).map(p => p.id);
@@ -309,6 +330,14 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
                     <div>
                       <p className="text-muted-foreground">Sold Date</p>
                       <p className="font-semibold">{project.sold_date ? format(parseISO(project.sold_date), 'MMM d, yyyy') : '—'}</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Net PPW</p>
+                      <p className="font-semibold">{project.net_ppw ? `$${project.net_ppw.toFixed(2)}` : '—'}</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Redline</p>
+                      <p className="font-semibold">{redline ? `$${redline.toFixed(2)}` : '—'}</p>
                     </div>
                   </div>
                 </CardContent>

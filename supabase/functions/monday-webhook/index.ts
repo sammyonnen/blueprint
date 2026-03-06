@@ -124,7 +124,55 @@ function nonNullFields(obj: Record<string, unknown>): Record<string, unknown> {
   return result;
 }
 
+// ── Parse structured call center notes (IMPACC format) ──────────────
+function parseCallCenterNotes(notes: string): {
+  phone?: string; email?: string; address?: string; city?: string;
+  state?: string; zip?: string; date?: string; time?: string;
+} {
+  const result: Record<string, string> = {};
+  if (!notes) return result;
+
+  // Extract phone: "Phone Number : XXXXXXXXXX"
+  const phoneMatch = notes.match(/Phone\s*Number\s*:\s*(\d{10,11})/i);
+  if (phoneMatch) result.phone = phoneMatch[1];
+
+  // Extract email: "Email-" or "Email :"
+  const emailMatch = notes.match(/Email[\s\-:]+\s*([^\s~]+@[^\s~]+)/i);
+  if (emailMatch) result.email = emailMatch[1].trim();
+
+  // Extract address: "Address:STREET, CITY, ST ZIP" or "Address : ..."
+  const addressMatch = notes.match(/Address\s*[:\-]\s*([^~]+)/i);
+  if (addressMatch) {
+    const fullAddr = addressMatch[1].trim();
+    const addrParts = fullAddr.match(/^(.+?),\s*([^,]+?),\s*([A-Z]{2})\s+(\d{5}(?:-\d{4})?)$/i);
+    if (addrParts) {
+      result.address = `${addrParts[1].trim()}, ${addrParts[2].trim()}, ${addrParts[3].trim()} ${addrParts[4].trim()}`;
+      result.city = addrParts[2].trim();
+      result.state = addrParts[3].trim();
+      result.zip = addrParts[4].trim();
+    } else {
+      result.address = fullAddr;
+    }
+  }
+
+  // Extract date and time: "Appt Date and Time: MM/DD/YYYY HHam/pm"
+  const apptMatch = notes.match(/Appt\s*Date\s*and\s*Time\s*:\s*(\d{1,2}\/\d{1,2}\/\d{4})\s+(\d{1,2}(?::\d{2})?\s*(?:am|pm))/i);
+  if (apptMatch) {
+    const dateParts = apptMatch[1].split("/");
+    if (dateParts.length === 3) {
+      const m = dateParts[0].padStart(2, "0");
+      const d = dateParts[1].padStart(2, "0");
+      const y = dateParts[2];
+      result.date = `${y}-${m}-${d}`;
+    }
+    result.time = apptMatch[2].trim();
+  }
+
+  return result;
+}
+
 // ── Main handler ────────────────────────────────────────────────────
+
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -197,6 +245,31 @@ Deno.serve(async (req) => {
     const newRepNotes = extractColumnText(event, COLUMN_MAPPING.REP_NOTES);
     const newLeadSource = extractDropdownValue(event, COLUMN_MAPPING.LEAD_SOURCE);
 
+    // ── Parse structured data from call center notes (IMPACC format) ──
+    let parsedNotes: ReturnType<typeof parseCallCenterNotes> = {};
+    if (newCallCenterNotes) {
+      parsedNotes = parseCallCenterNotes(newCallCenterNotes);
+      console.log("Parsed call center notes:", parsedNotes);
+    }
+
+    // Use parsed notes as fallbacks for missing fields
+    const effectivePhone = newPhone || parsedNotes.phone || null;
+    const effectiveEmail = newEmail || parsedNotes.email || null;
+    const effectiveAddress = newAddress || (parsedNotes.address ? parsedNotes.address.split(",")[0]?.trim() : null);
+    const effectiveCity = newCity || parsedNotes.city || null;
+    const effectiveState = newState || parsedNotes.state || null;
+    const effectiveZip = newZip || parsedNotes.zip || null;
+
+    // If call center notes contain date/time and we don't have them from columns
+    let parsedDate = newAppointmentDate;
+    let parsedTime = newAppointmentTime;
+    if (!parsedDate && parsedNotes.date) {
+      parsedDate = parsedNotes.date;
+    }
+    if (!parsedTime && parsedNotes.time) {
+      parsedTime = parseTimeString(parsedNotes.time);
+    }
+
     // ── Match assigned rep name to existing sales_reps record ──
     let matchedAssignedRep = newAssignedRep;
     if (newAssignedRep) {
@@ -218,8 +291,8 @@ Deno.serve(async (req) => {
     console.log("Extracted updates:", {
       columnId,
       newStatus, previousStatus, newAssignedRep, matchedAssignedRep, newLanguage,
-      newAppointmentDate, newAppointmentTime,
-      newAddress, newCity, newState, newZip, newPhone, newEmail,
+      parsedDate, parsedTime,
+      effectiveAddress, effectiveCity, effectiveState, effectiveZip, effectivePhone, effectiveEmail,
       newCallCenterNotes, newDateSubmitted, newRepNotes, newLeadSource,
       existingAppt: existingAppt ? "found" : "not found",
       existingMonday: existingMonday ? "found" : "not found",
@@ -227,24 +300,20 @@ Deno.serve(async (req) => {
 
     // ── Build location ONLY if address-related fields changed ──
     let newLocation: string | null = null;
-    if (newAddress || newCity || newState || newZip) {
-      const addr = newAddress || existingMonday?.location?.split(",")[0]?.trim() || null;
-      const cty = newCity || null;
-      const st = newState || null;
-      const zp = newZip || null;
+    if (effectiveAddress || effectiveCity || effectiveState || effectiveZip) {
       const parts: string[] = [];
-      if (addr) parts.push(addr);
-      if (cty) parts.push(cty);
-      if (st) parts.push(st);
-      if (zp) parts.push(zp);
+      if (effectiveAddress) parts.push(effectiveAddress);
+      if (effectiveCity) parts.push(effectiveCity);
+      if (effectiveState) parts.push(effectiveState);
+      if (effectiveZip) parts.push(effectiveZip);
       newLocation = parts.length > 0 ? parts.join(", ") : null;
     }
 
     // ── Build scheduled_at ONLY if date or time changed ──
     let newScheduledAt: string | null = null;
-    if (newAppointmentDate || newAppointmentTime) {
-      const date = newAppointmentDate || existingMonday?.appointment_date || null;
-      const time = newAppointmentTime || existingMonday?.appointment_time || null;
+    if (parsedDate || parsedTime) {
+      const date = parsedDate || existingMonday?.appointment_date || null;
+      const time = parsedTime || existingMonday?.appointment_time || null;
       if (date && time) {
         newScheduledAt = `${date}T${time}Z`;
       } else if (date) {
@@ -289,12 +358,12 @@ Deno.serve(async (req) => {
         const updates: Record<string, unknown> = {};
         if ((!existingCustomer.address || existingCustomer.address === "TBD") && newLocation) {
           updates.address = newLocation;
-          if (newCity) updates.city = newCity;
-          if (newState) updates.state = newState;
-          if (newZip) updates.zip = newZip;
+          if (effectiveCity) updates.city = effectiveCity;
+          if (effectiveState) updates.state = effectiveState;
+          if (effectiveZip) updates.zip = effectiveZip;
         }
-        if (!existingCustomer.phone && newPhone) updates.phone = newPhone;
-        if (!existingCustomer.email && newEmail) updates.email = newEmail;
+        if (!existingCustomer.phone && effectivePhone) updates.phone = effectivePhone;
+        if (!existingCustomer.email && effectiveEmail) updates.email = effectiveEmail;
         if (Object.keys(updates).length > 0) {
           await supabase.from("customers").update(updates).eq("id", existingCustomer.id);
         }
@@ -305,11 +374,11 @@ Deno.serve(async (req) => {
             first_name: firstName,
             last_name: lastName,
             address: newLocation || "TBD",
-            city: newCity || null,
-            state: newState || null,
-            zip: newZip || null,
-            email: newEmail || null,
-            phone: newPhone || null,
+            city: effectiveCity || null,
+            state: effectiveState || null,
+            zip: effectiveZip || null,
+            email: effectiveEmail || null,
+            phone: effectivePhone || null,
             lead_source_id: leadSource?.id || null,
             lead_status: newStatus || "Scheduled",
             is_lead: true,
@@ -326,13 +395,13 @@ Deno.serve(async (req) => {
     } else if (customerId) {
       // Enrich existing customer with any new contact info from this webhook
       const enrichUpdates: Record<string, unknown> = {};
-      if (newPhone) enrichUpdates.phone = newPhone;
-      if (newEmail) enrichUpdates.email = newEmail;
+      if (effectivePhone) enrichUpdates.phone = effectivePhone;
+      if (effectiveEmail) enrichUpdates.email = effectiveEmail;
       if (newLocation) {
         enrichUpdates.address = newLocation;
-        if (newCity) enrichUpdates.city = newCity;
-        if (newState) enrichUpdates.state = newState;
-        if (newZip) enrichUpdates.zip = newZip;
+        if (effectiveCity) enrichUpdates.city = effectiveCity;
+        if (effectiveState) enrichUpdates.state = effectiveState;
+        if (effectiveZip) enrichUpdates.zip = effectiveZip;
       }
       if (Object.keys(enrichUpdates).length > 0) {
         await supabase.from("customers").update(enrichUpdates).eq("id", customerId);
@@ -351,8 +420,8 @@ Deno.serve(async (req) => {
     // Fields for monday_appointments
     const mondayChanges: Record<string, unknown> = {};
     if (newStatus !== null) mondayChanges.status = newStatus;
-    if (newAppointmentDate !== null) mondayChanges.appointment_date = newAppointmentDate;
-    if (newAppointmentTime !== null) mondayChanges.appointment_time = newAppointmentTime;
+    if (parsedDate !== null) mondayChanges.appointment_date = parsedDate;
+    if (parsedTime !== null) mondayChanges.appointment_time = parsedTime;
     if (matchedAssignedRep !== null) mondayChanges.assigned_rep = matchedAssignedRep;
     if (newLocation !== null) mondayChanges.location = newLocation;
     if (newCallCenterNotes !== null) mondayChanges.call_center_notes = newCallCenterNotes;
@@ -396,8 +465,8 @@ Deno.serve(async (req) => {
         customer_id: customerId,
         raw_monday: body,
         ...nonNullFields({
-          appointment_date: newAppointmentDate,
-          appointment_time: newAppointmentTime,
+          appointment_date: parsedDate,
+          appointment_time: parsedTime,
           assigned_rep: matchedAssignedRep,
           location: newLocation,
           call_center_notes: newCallCenterNotes,
