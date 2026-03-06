@@ -49,19 +49,25 @@ export function ManagerReassign({
   const [availability, setAvailability] = useState<AvailabilityStatus>("idle");
   const [conflictDetails, setConflictDetails] = useState<string>("");
 
-  // Categorize appointments into 3 groups
-  const { unassigned, managerOwn, repAppointments } = useMemo(() => {
+  // Categorize appointments into 4 groups
+  const { unassigned, managerOwn, repAppointments, pastAppointments } = useMemo(() => {
     const unassigned: any[] = [];
     const managerOwn: any[] = [];
     const repAppointments: any[] = [];
+    const pastAppointments: any[] = [];
 
     const managerNameLower = managerName.toLowerCase().trim();
     const managerEmailLower = managerEmail.toLowerCase().trim();
+    const now = new Date();
 
     appointments.forEach(a => {
       const assignedRep = a.assigned_rep?.toLowerCase()?.trim() || "";
-      
-      if (!assignedRep || assignedRep === "unassigned" || assignedRep === "") {
+      const apptDate = a.scheduled_at ? new Date(a.scheduled_at) : null;
+      const isPast = apptDate && apptDate < now;
+
+      if (isPast) {
+        pastAppointments.push(a);
+      } else if (!assignedRep || assignedRep === "unassigned" || assignedRep === "") {
         unassigned.push(a);
       } else if (assignedRep === managerNameLower || assignedRep === managerEmailLower) {
         managerOwn.push(a);
@@ -70,7 +76,7 @@ export function ManagerReassign({
       }
     });
 
-    return { unassigned, managerOwn, repAppointments };
+    return { unassigned, managerOwn, repAppointments, pastAppointments };
   }, [appointments, managerName, managerEmail]);
 
   const filterList = (list: any[]) => {
