@@ -1536,7 +1536,23 @@ export default function Admin() {
                 </p>
               </div>
             )}
-            
+
+            {/* Redline - show for sales rep or manager roles */}
+            {(selectedRoles.includes('sales_rep') || selectedRoles.includes('sales_rep_manager')) && (
+              <div className="space-y-2 p-4 rounded-lg border border-primary/30 bg-primary/5">
+                <Label>Redline ($/W)</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  value={editRedline}
+                  onChange={(e) => setEditRedline(e.target.value)}
+                  placeholder="e.g. 2.50"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Used to calculate expected M1 and M2 payments.
+                </p>
+              </div>
+            )}
             <div className="flex justify-end gap-3 pt-4">
               <Button variant="outline" onClick={() => setEditRolesOpen(false)}>
                 Cancel
