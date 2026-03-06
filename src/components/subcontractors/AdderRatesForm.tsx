@@ -60,10 +60,10 @@ export const EMPTY_RATES_FORM: AdderRatesFormData = {
     trenching_soft_per_ft: '', trenching_hard_per_ft: '', trenching_over_250_per_ft: '',
   },
   travel: {
-    tier_2_125_199_miles: '',
+    over_125_miles: '',
   },
   other: {
-    site_survey: '', small_system_5kw_or_less: '',
+    site_survey: '', small_system_under_6kw: '',
     detach_pp: '', re_set_pp: '',
     roof_steep_ppw: '', tile_ppw: '',
   },
