@@ -11,6 +11,7 @@ import { toast } from "sonner";
 
 interface CustomerProjectDetailsProps {
   projectId: string;
+  customerId: string;
   panelName: string | null;
   panelCount: number | null;
   inverterName: string | null;
