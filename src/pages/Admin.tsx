@@ -425,6 +425,23 @@ export default function Admin() {
         }
       }
 
+      // Save redline to sales_reps table for sales rep/manager users
+      if (selectedRoles.includes('sales_rep') || selectedRoles.includes('sales_rep_manager')) {
+        const redlineVal = editRedline.trim() !== '' ? Number(editRedline) : null;
+        const { data: existingRep } = await supabase.from('sales_reps').select('id').eq('email', editEmail.trim()).maybeSingle();
+        if (existingRep) {
+          await supabase.from('sales_reps').update({ redline: redlineVal }).eq('id', existingRep.id);
+        } else {
+          // Create a sales_reps entry if one doesn't exist
+          await supabase.from('sales_reps').insert({
+            name: `${editFirstName.trim()} ${editLastName.trim()}`.trim(),
+            email: editEmail.trim(),
+            redline: redlineVal,
+            rep_type: 'internal',
+          });
+        }
+      }
+
       toast({ title: "User updated successfully" });
       setEditRolesOpen(false);
       setSelectedUser(null);
