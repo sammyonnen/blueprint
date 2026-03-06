@@ -158,15 +158,36 @@ export function ScheduleEventDialog({
   const selectedCustomer = customers.find(c => c.id === selectedCustomerId);
   const selectedSubcontractor = subcontractors.find(s => s.id === selectedSubcontractorId);
 
-  // Fetch project when customer is selected
+  // Fetch projects when customer is selected
   useEffect(() => {
     if (selectedCustomerId) {
-      fetchProject();
+      fetchProjects();
+    } else {
+      setProject(null);
+      setAllProjects([]);
+      setSelectedProjectId("");
+      setSelectedAdders([]);
+    }
+  }, [selectedCustomerId]);
+
+  // Update active project when selection changes
+  useEffect(() => {
+    if (selectedProjectId) {
+      const p = allProjects.find(proj => proj.id === selectedProjectId) || null;
+      setProject(p);
+      if (p?.adders && Array.isArray(p.adders)) {
+        const adderNames = (p.adders as any[])
+          .map(a => typeof a === 'string' ? a : (a.name || a.title || ''))
+          .filter(name => name && !isAdderNonBillable(name));
+        setSelectedAdders(adderNames);
+      } else {
+        setSelectedAdders([]);
+      }
     } else {
       setProject(null);
       setSelectedAdders([]);
     }
-  }, [selectedCustomerId]);
+  }, [selectedProjectId, allProjects]);
 
   // Fetch subcontractor users when subcontractor changes
   useEffect(() => {
