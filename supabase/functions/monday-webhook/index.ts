@@ -124,7 +124,55 @@ function nonNullFields(obj: Record<string, unknown>): Record<string, unknown> {
   return result;
 }
 
+// ── Parse structured call center notes (IMPACC format) ──────────────
+function parseCallCenterNotes(notes: string): {
+  phone?: string; email?: string; address?: string; city?: string;
+  state?: string; zip?: string; date?: string; time?: string;
+} {
+  const result: Record<string, string> = {};
+  if (!notes) return result;
+
+  // Extract phone: "Phone Number : XXXXXXXXXX"
+  const phoneMatch = notes.match(/Phone\s*Number\s*:\s*(\d{10,11})/i);
+  if (phoneMatch) result.phone = phoneMatch[1];
+
+  // Extract email: "Email-" or "Email :"
+  const emailMatch = notes.match(/Email[\s\-:]+\s*([^\s~]+@[^\s~]+)/i);
+  if (emailMatch) result.email = emailMatch[1].trim();
+
+  // Extract address: "Address:STREET, CITY, ST ZIP" or "Address : ..."
+  const addressMatch = notes.match(/Address\s*[:\-]\s*([^~]+)/i);
+  if (addressMatch) {
+    const fullAddr = addressMatch[1].trim();
+    const addrParts = fullAddr.match(/^(.+?),\s*([^,]+?),\s*([A-Z]{2})\s+(\d{5}(?:-\d{4})?)$/i);
+    if (addrParts) {
+      result.address = `${addrParts[1].trim()}, ${addrParts[2].trim()}, ${addrParts[3].trim()} ${addrParts[4].trim()}`;
+      result.city = addrParts[2].trim();
+      result.state = addrParts[3].trim();
+      result.zip = addrParts[4].trim();
+    } else {
+      result.address = fullAddr;
+    }
+  }
+
+  // Extract date and time: "Appt Date and Time: MM/DD/YYYY HHam/pm"
+  const apptMatch = notes.match(/Appt\s*Date\s*and\s*Time\s*:\s*(\d{1,2}\/\d{1,2}\/\d{4})\s+(\d{1,2}(?::\d{2})?\s*(?:am|pm))/i);
+  if (apptMatch) {
+    const dateParts = apptMatch[1].split("/");
+    if (dateParts.length === 3) {
+      const m = dateParts[0].padStart(2, "0");
+      const d = dateParts[1].padStart(2, "0");
+      const y = dateParts[2];
+      result.date = `${y}-${m}-${d}`;
+    }
+    result.time = apptMatch[2].trim();
+  }
+
+  return result;
+}
+
 // ── Main handler ────────────────────────────────────────────────────
+
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
