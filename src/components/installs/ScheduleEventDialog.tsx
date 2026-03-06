@@ -390,6 +390,8 @@ export function ScheduleEventDialog({
     setNotes("");
     setInspectionRequired(false);
     setProject(null);
+    setAllProjects([]);
+    setSelectedProjectId("");
     setSelectedAdders([]);
     setCustomAdders([]);
     setNewAdderName("");
