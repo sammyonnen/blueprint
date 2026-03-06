@@ -1134,7 +1134,7 @@ export default function CX() {
                       <PTOCallScript customer={selectedCustomer} agentName={agentName} />
                     )}
                     {outboundCallType === "other" && selectedCustomer && (
-                      <PlaceholderScript title="Other Call" color="teal" agentName={agentName} customer={selectedCustomer} />
+                      <OtherCallScript customer={selectedCustomer} agentName={agentName} />
                     )}
 
                     {/* Callback Section */}
