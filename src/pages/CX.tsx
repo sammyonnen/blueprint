@@ -1113,7 +1113,7 @@ export default function CX() {
                       />
                     )}
                     {outboundCallType === "schedule-site-survey" && selectedCustomer && (
-                      <PlaceholderScript title="Schedule Site Survey" color="teal" agentName={agentName} customer={selectedCustomer} />
+                      <ScheduleSiteSurveyScript customer={selectedCustomer} agentName={agentName} />
                     )}
                     {outboundCallType === "design-approval" && selectedCustomer && (
                       <DesignApprovalScript customer={selectedCustomer} agentName={agentName} />
