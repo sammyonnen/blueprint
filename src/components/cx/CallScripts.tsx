@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -24,27 +24,30 @@ interface ScriptProps {
 }
 
 function useScriptFields(fields: string[], onChange?: (data: ScriptData) => void) {
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+
   const [values, setValues] = useState<ScriptData>(() => {
     const init: ScriptData = {};
     fields.forEach(f => { init[f] = null; });
     return init;
   });
 
-  const set = (key: string, val: string) => {
+  const set = useCallback((key: string, val: string) => {
     setValues(prev => {
       const next = { ...prev, [key]: val || null };
-      onChange?.(next);
+      onChangeRef.current?.(next);
       return next;
     });
-  };
+  }, []);
 
-  // Reset when onChange reference changes (new customer selected)
+  // Report initial null values on mount
   useEffect(() => {
     const init: ScriptData = {};
     fields.forEach(f => { init[f] = null; });
-    setValues(init);
-    onChange?.(init);
-  }, [onChange]);
+    onChangeRef.current?.(init);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return { values, set };
 }
