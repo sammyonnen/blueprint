@@ -1122,7 +1122,7 @@ export default function CX() {
                       <ScheduleInstallScript customer={selectedCustomer} agentName={agentName} />
                     )}
                     {outboundCallType === "mid-install" && selectedCustomer && (
-                      <PlaceholderScript title="Mid-Install Update" color="mint" agentName={agentName} customer={selectedCustomer} />
+                      <MidInstallUpdateScript customer={selectedCustomer} agentName={agentName} />
                     )}
                     {outboundCallType === "post-install" && selectedCustomer && (
                       <PostInstallSurveyScript agentName={agentName} />
