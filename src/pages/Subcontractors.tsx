@@ -692,6 +692,55 @@ export default function Subcontractors() {
                             </AccordionContent>
                           </AccordionItem>
                         </Accordion>
+
+                        {/* Public Checkout Link */}
+                        {sub.subcontractor_type === 'subcontractor' && (
+                          <div className="mt-3 pt-3 border-t border-border">
+                            <div className="flex items-center gap-2 mb-2">
+                              <Link className="w-4 h-4 text-muted-foreground" />
+                              <Label className="text-xs font-medium">Public Job Site Checkout Link</Label>
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <Input
+                                readOnly
+                                value={`${window.location.origin}/public/job-site-checkout/${sub.slug}?token=${sub.public_token}`}
+                                className="h-7 text-xs bg-muted/50 font-mono"
+                              />
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 shrink-0"
+                                onClick={() => {
+                                  navigator.clipboard.writeText(`${window.location.origin}/public/job-site-checkout/${sub.slug}?token=${sub.public_token}`);
+                                  toast({ title: "Link copied!" });
+                                }}
+                              >
+                                <Copy className="w-3.5 h-3.5" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 shrink-0"
+                                onClick={async () => {
+                                  const newToken = [...Array(48)].map(() => Math.floor(Math.random() * 16).toString(16)).join('');
+                                  const { error } = await supabase
+                                    .from('subcontractors')
+                                    .update({ public_token: newToken })
+                                    .eq('id', sub.id);
+                                  if (error) {
+                                    toast({ title: "Error regenerating link", variant: "destructive" });
+                                  } else {
+                                    setSubcontractors(prev => prev.map(s => s.id === sub.id ? { ...s, public_token: newToken } : s));
+                                    toast({ title: "Link regenerated. Old link is now invalid." });
+                                  }
+                                }}
+                                title="Regenerate link (invalidates old link)"
+                              >
+                                <RefreshCw className="w-3.5 h-3.5" />
+                              </Button>
+                            </div>
+                          </div>
+                        )}
                       </>
                     )}
                   </CardContent>
