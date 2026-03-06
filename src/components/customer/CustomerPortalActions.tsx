@@ -230,28 +230,6 @@ export function CustomerPortalActions({
           Portal Link
         </Button>
 
-        {projectId && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setSelectedFile(null);
-              setUploadDialogOpen(true);
-            }}
-          >
-            {designDocumentUrl ? (
-              <>
-                <FileText className="w-4 h-4 mr-1" />
-                Design Doc
-              </>
-            ) : (
-              <>
-                <Upload className="w-4 h-4 mr-1" />
-                Upload Design
-              </>
-            )}
-          </Button>
-        )}
 
         <Button
           variant="outline"
