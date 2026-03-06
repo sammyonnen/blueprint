@@ -50,7 +50,7 @@ export function CustomerProjectDetails({
     try {
       const payload = {
         customer_name: customerName || '',
-        customer_id: projectId,
+        customer_id: customerId,
         customer_address: customerAddress || '',
         status: webhookStatus,
         notes: notes,
