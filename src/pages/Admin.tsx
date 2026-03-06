@@ -323,7 +323,7 @@ export default function Admin() {
     return manager ? `${manager.first_name || ''} ${manager.last_name || ''}`.trim() || assignment.manager_email : assignment.manager_email;
   };
 
-  const openEditRoles = (user: UserWithRoles) => {
+  const openEditRoles = async (user: UserWithRoles) => {
     setSelectedUser(user);
     setSelectedRoles([...user.roles]);
     setSelectedSubcontractorCompanyId(user.subcontractor_company_id);
