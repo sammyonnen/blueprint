@@ -1356,85 +1356,58 @@ export default function CustomerRecord() {
                 {/* Project Info */}
                 {selectedProject && (
                   <>
-                    {/* Project Type & Subcontractor */}
+                    {/* Plans Card */}
                     <Card>
                       <CardHeader className="pb-3">
-                        <CardTitle className="flex items-center justify-between text-lg">
-                          <span className="flex items-center gap-2">
-                            <Wrench className="w-5 h-5" />
-                            Project Details
-                          </span>
-                          <Button variant="outline" size="sm" onClick={() => {
-                            setNewProjectType(selectedProject.type || 'valoa');
-                            setNewSubcontractorId(selectedProject.assigned_subcontractor_id || '');
-                            setProjectTypeDialogOpen(true);
-                          }}>
-                            <Edit className="w-4 h-4 mr-1" /> Edit
-                          </Button>
+                        <CardTitle className="flex items-center gap-2 text-lg">
+                          <Upload className="w-5 h-5" />
+                          Plans
                         </CardTitle>
                       </CardHeader>
-                      <CardContent className="grid sm:grid-cols-3 gap-4">
-                        <div>
-                          <p className="text-sm text-muted-foreground">Project Type</p>
-                          <Badge variant="outline" className="capitalize mt-1">{selectedProject.type || 'valoa'}</Badge>
-                        </div>
-                        <div>
-                          <p className="text-sm text-muted-foreground">Finance Type</p>
-                          <p className="font-medium capitalize">{selectedProject.finance_type}</p>
-                        </div>
-                        <div>
-                          <p className="text-sm text-muted-foreground">Lender</p>
-                          <p className="font-medium">{selectedProject.lender || '-'}</p>
-                        </div>
-                        <div>
-                          <p className="text-sm text-muted-foreground">System Size</p>
-                          <p className="font-medium">{selectedProject.system_size ? `${selectedProject.system_size} kW` : '-'}</p>
-                        </div>
-                        <div>
-                          <p className="text-sm text-muted-foreground">System Type</p>
-                          <p className="font-medium">{(selectedProject.equipment as Record<string, unknown>)?.panel_manufacturer as string || '-'}</p>
-                        </div>
-                        <div className="sm:col-span-3">
-                          <p className="text-sm text-muted-foreground">Assigned Subcontractor</p>
-                          <p className="font-medium">{getSubcontractorName(selectedProject.assigned_subcontractor_id) || 'Not assigned'}</p>
-                        </div>
-                      </CardContent>
-                    </Card>
-
-                    {/* Subcontractor Hub Link */}
-                    <Card>
-                      <CardHeader className="pb-3">
-                        <CardTitle className="flex items-center justify-between text-lg">
-                          <span className="flex items-center gap-2">
-                            <ExternalLink className="w-5 h-5" />
-                            Subcontractor Hub Project
-                          </span>
-                          <Button variant="outline" size="sm" onClick={() => {
-                            setOpenSolarUrl(selectedProject.opensolar_url || '');
-                            setOpenSolarDialogOpen(true);
-                          }}>
-                            <Edit className="w-4 h-4 mr-1" /> {selectedProject.opensolar_url ? 'Edit' : 'Add'}
-                          </Button>
-                        </CardTitle>
-                      </CardHeader>
-                      <CardContent>
-                        {selectedProject.opensolar_url ? (
-                          <a 
-                            href={selectedProject.opensolar_url} 
-                            target="_blank" 
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-2 text-primary hover:underline"
-                          >
-                            <ExternalLink className="w-4 h-4" />
-                            View in Subcontractor Hub
-                          </a>
+                      <CardContent className="space-y-3">
+                        {selectedProject.design_document_url ? (
+                          <>
+                            <a 
+                              href={selectedProject.design_document_url} 
+                              target="_blank" 
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-2 text-primary hover:underline"
+                            >
+                              <ExternalLink className="w-4 h-4" />
+                              View Uploaded Plans
+                            </a>
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm text-muted-foreground">Status:</span>
+                              {(!selectedProject.design_approval_status || selectedProject.design_approval_status === 'pending') && (
+                                <Badge variant="outline" className="bg-amber-600/20 text-amber-400 border-amber-600/30">
+                                  <Clock className="w-3 h-3 mr-1" /> Pending
+                                </Badge>
+                              )}
+                              {selectedProject.design_approval_status === 'approved' && (
+                                <Badge variant="outline" className="bg-green-600/20 text-green-400 border-green-600/30">
+                                  <CheckCircle2 className="w-3 h-3 mr-1" /> Approved
+                                </Badge>
+                              )}
+                              {selectedProject.design_approval_status === 'rejected' && (
+                                <Badge variant="destructive">
+                                  <AlertCircle className="w-3 h-3 mr-1" /> Rejected
+                                </Badge>
+                              )}
+                            </div>
+                            {selectedProject.design_approval_status === 'rejected' && selectedProject.design_rejection_reason && (
+                              <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20">
+                                <p className="text-sm font-medium text-destructive mb-1">Rejection Notes:</p>
+                                <p className="text-sm text-foreground">{selectedProject.design_rejection_reason}</p>
+                              </div>
+                            )}
+                          </>
                         ) : (
-                          <p className="text-muted-foreground text-sm">No Subcontractor Hub link added</p>
+                          <p className="text-muted-foreground text-sm">No plans uploaded yet</p>
                         )}
                       </CardContent>
                     </Card>
 
-                    {/* Scheduled Dates & Appointments */}
+                    {/* Events & Appointments */}
                     <Card>
                       <CardHeader className="pb-3">
                         <CardTitle className="flex items-center gap-2 text-lg">
@@ -1532,6 +1505,84 @@ export default function CustomerRecord() {
                         
                         {events.length === 0 && appointments.length === 0 && (
                           <p className="text-muted-foreground text-sm">No events or appointments</p>
+                        )}
+                      </CardContent>
+                    </Card>
+
+                    {/* Project Details */}
+                    <Card>
+                      <CardHeader className="pb-3">
+                        <CardTitle className="flex items-center justify-between text-lg">
+                          <span className="flex items-center gap-2">
+                            <Wrench className="w-5 h-5" />
+                            Project Details
+                          </span>
+                          <Button variant="outline" size="sm" onClick={() => {
+                            setNewProjectType(selectedProject.type || 'valoa');
+                            setNewSubcontractorId(selectedProject.assigned_subcontractor_id || '');
+                            setProjectTypeDialogOpen(true);
+                          }}>
+                            <Edit className="w-4 h-4 mr-1" /> Edit
+                          </Button>
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="grid sm:grid-cols-3 gap-4">
+                        <div>
+                          <p className="text-sm text-muted-foreground">Project Type</p>
+                          <Badge variant="outline" className="capitalize mt-1">{selectedProject.type || 'valoa'}</Badge>
+                        </div>
+                        <div>
+                          <p className="text-sm text-muted-foreground">Finance Type</p>
+                          <p className="font-medium capitalize">{selectedProject.finance_type}</p>
+                        </div>
+                        <div>
+                          <p className="text-sm text-muted-foreground">Lender</p>
+                          <p className="font-medium">{selectedProject.lender || '-'}</p>
+                        </div>
+                        <div>
+                          <p className="text-sm text-muted-foreground">System Size</p>
+                          <p className="font-medium">{selectedProject.system_size ? `${selectedProject.system_size} kW` : '-'}</p>
+                        </div>
+                        <div>
+                          <p className="text-sm text-muted-foreground">System Type</p>
+                          <p className="font-medium">{(selectedProject.equipment as Record<string, unknown>)?.panel_manufacturer as string || '-'}</p>
+                        </div>
+                        <div className="sm:col-span-3">
+                          <p className="text-sm text-muted-foreground">Assigned Subcontractor</p>
+                          <p className="font-medium">{getSubcontractorName(selectedProject.assigned_subcontractor_id) || 'Not assigned'}</p>
+                        </div>
+                      </CardContent>
+                    </Card>
+
+                    {/* Subcontractor Hub Link */}
+                    <Card>
+                      <CardHeader className="pb-3">
+                        <CardTitle className="flex items-center justify-between text-lg">
+                          <span className="flex items-center gap-2">
+                            <ExternalLink className="w-5 h-5" />
+                            Subcontractor Hub Project
+                          </span>
+                          <Button variant="outline" size="sm" onClick={() => {
+                            setOpenSolarUrl(selectedProject.opensolar_url || '');
+                            setOpenSolarDialogOpen(true);
+                          }}>
+                            <Edit className="w-4 h-4 mr-1" /> {selectedProject.opensolar_url ? 'Edit' : 'Add'}
+                          </Button>
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        {selectedProject.opensolar_url ? (
+                          <a 
+                            href={selectedProject.opensolar_url} 
+                            target="_blank" 
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-2 text-primary hover:underline"
+                          >
+                            <ExternalLink className="w-4 h-4" />
+                            View in Subcontractor Hub
+                          </a>
+                        ) : (
+                          <p className="text-muted-foreground text-sm">No Subcontractor Hub link added</p>
                         )}
                       </CardContent>
                     </Card>
