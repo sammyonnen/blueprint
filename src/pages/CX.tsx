@@ -36,7 +36,7 @@ import { format, differenceInDays, parseISO } from "date-fns";
 import { Link } from "react-router-dom";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { MobileCustomerSearch } from "@/components/cx/MobileCustomerSearch";
-import { ScheduleSiteSurveyScript, ScheduleInstallScript, MidInstallUpdateScript, InspectionNotificationScript, OtherCallScript } from "@/components/cx/CallScripts";
+import { ScheduleSiteSurveyScript, ScheduleInstallScript, MidInstallUpdateScript, InspectionNotificationScript, OtherCallScript, type ScriptData } from "@/components/cx/CallScripts";
 
 // All CX call/task types
 const CX_CALL_TYPES: { key: string; label: string; statuses: string[] }[] = [
@@ -171,6 +171,9 @@ export default function CX() {
 
   // Incoming call form fields
   const [incomingNotes, setIncomingNotes] = useState("");
+
+  // Script response data (captured from call script components)
+  const [scriptData, setScriptData] = useState<ScriptData>({});
 
   // Manual task/call creation dialog
   const [createCallOpen, setCreateCallOpen] = useState(false);
@@ -382,7 +385,9 @@ export default function CX() {
           call_type: 'outbound',
           script_type: outboundCallType,
           called_by_id: user?.id,
-          called_at: new Date().toISOString()
+          called_at: new Date().toISOString(),
+          responses: scriptData as any,
+          notes: scriptData?.additional_notes || null
         })
         .select()
         .single();
@@ -441,15 +446,18 @@ export default function CX() {
           body: JSON.stringify({
             customer_full_name: `${selectedCustomer.first_name} ${selectedCustomer.last_name}`,
             customer_id: selectedCustomer.id,
+            customer_phone: selectedCustomer.phone || null,
+            customer_email: selectedCustomer.email || null,
+            customer_address: selectedCustomer.address || null,
             type_of_call: 'outbound',
             script_type: outboundCallType,
             date_time_logged: new Date().toISOString(),
-            notes: '',
+            script_responses: scriptData,
             callback_required: callbackPromised ? 'Yes' : 'No',
             callback_promised_by: callbackPromised && callbackDueDate && callbackDueTime 
               ? `${callbackDueDate} ${callbackDueTime}` 
-              : '',
-            callback_notes: callbackNotes || '',
+              : null,
+            callback_notes: callbackNotes || null,
             logged_by: agentName,
           }),
         });
@@ -465,6 +473,7 @@ export default function CX() {
       setCallbackDueTime("");
       setCallbackNotes("");
       setClearNextCallOnSave(false);
+      setScriptData({});
       fetchData();
     } catch (error: any) {
       toast.error('Error logging call: ' + error.message);
@@ -1113,28 +1122,28 @@ export default function CX() {
                       />
                     )}
                     {outboundCallType === "schedule-site-survey" && selectedCustomer && (
-                      <ScheduleSiteSurveyScript customer={selectedCustomer} agentName={agentName} />
+                      <ScheduleSiteSurveyScript customer={selectedCustomer} agentName={agentName} onChange={setScriptData} />
                     )}
                     {outboundCallType === "design-approval" && selectedCustomer && (
                       <DesignApprovalScript customer={selectedCustomer} agentName={agentName} />
                     )}
                     {outboundCallType === "schedule-install" && selectedCustomer && (
-                      <ScheduleInstallScript customer={selectedCustomer} agentName={agentName} />
+                      <ScheduleInstallScript customer={selectedCustomer} agentName={agentName} onChange={setScriptData} />
                     )}
                     {outboundCallType === "mid-install" && selectedCustomer && (
-                      <MidInstallUpdateScript customer={selectedCustomer} agentName={agentName} />
+                      <MidInstallUpdateScript customer={selectedCustomer} agentName={agentName} onChange={setScriptData} />
                     )}
                     {outboundCallType === "post-install" && selectedCustomer && (
                       <PostInstallSurveyScript agentName={agentName} />
                     )}
                     {outboundCallType === "inspection" && selectedCustomer && (
-                      <InspectionNotificationScript customer={selectedCustomer} agentName={agentName} />
+                      <InspectionNotificationScript customer={selectedCustomer} agentName={agentName} onChange={setScriptData} />
                     )}
                     {outboundCallType === "pto" && selectedCustomer && (
                       <PTOCallScript customer={selectedCustomer} agentName={agentName} />
                     )}
                     {outboundCallType === "other" && selectedCustomer && (
-                      <OtherCallScript customer={selectedCustomer} agentName={agentName} />
+                      <OtherCallScript customer={selectedCustomer} agentName={agentName} onChange={setScriptData} />
                     )}
 
                     {/* Callback Section */}

@@ -1,3 +1,4 @@
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -14,8 +15,50 @@ interface Customer {
   state: string | null;
 }
 
+export type ScriptData = Record<string, string | null>;
+
+interface ScriptProps {
+  customer: Customer;
+  agentName: string;
+  onChange?: (data: ScriptData) => void;
+}
+
+function useScriptFields(fields: string[], onChange?: (data: ScriptData) => void) {
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+
+  const [values, setValues] = useState<ScriptData>(() => {
+    const init: ScriptData = {};
+    fields.forEach(f => { init[f] = null; });
+    return init;
+  });
+
+  const set = useCallback((key: string, val: string) => {
+    setValues(prev => {
+      const next = { ...prev, [key]: val || null };
+      onChangeRef.current?.(next);
+      return next;
+    });
+  }, []);
+
+  // Report initial null values on mount
+  useEffect(() => {
+    const init: ScriptData = {};
+    fields.forEach(f => { init[f] = null; });
+    onChangeRef.current?.(init);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return { values, set };
+}
+
 // =================== SCHEDULE SITE SURVEY SCRIPT ===================
-export function ScheduleSiteSurveyScript({ customer, agentName }: { customer: Customer; agentName: string }) {
+export function ScheduleSiteSurveyScript({ customer, agentName, onChange }: ScriptProps) {
+  const { values, set } = useScriptFields([
+    'preferred_datetime', 'alternate_datetime', 'access_notes', 
+    'phone_confirmed', 'updated_phone', 'additional_notes'
+  ], onChange);
+
   return (
     <div className="space-y-6 p-4 rounded-lg bg-valoa-teal/10 border border-valoa-teal/30 max-h-[60vh] overflow-y-auto">
       <h3 className="font-semibold text-valoa-teal text-lg">Schedule Site Survey Script</h3>
@@ -50,11 +93,11 @@ export function ScheduleSiteSurveyScript({ customer, agentName }: { customer: Cu
         </div>
         <div className="space-y-2">
           <Label>Preferred date/time:</Label>
-          <Input type="text" placeholder="e.g., Tuesday morning, Thursday after 2pm" />
+          <Input type="text" placeholder="e.g., Tuesday morning, Thursday after 2pm" value={values.preferred_datetime || ''} onChange={e => set('preferred_datetime', e.target.value)} />
         </div>
         <div className="space-y-2">
           <Label>Alternate date/time:</Label>
-          <Input type="text" placeholder="Backup availability" />
+          <Input type="text" placeholder="Backup availability" value={values.alternate_datetime || ''} onChange={e => set('alternate_datetime', e.target.value)} />
         </div>
       </div>
 
@@ -71,7 +114,7 @@ export function ScheduleSiteSurveyScript({ customer, agentName }: { customer: Cu
         </div>
         <div className="space-y-2">
           <Label>Access notes:</Label>
-          <Textarea placeholder="Any special access instructions..." rows={2} />
+          <Textarea placeholder="Any special access instructions..." rows={2} value={values.access_notes || ''} onChange={e => set('access_notes', e.target.value)} />
         </div>
       </div>
 
@@ -82,11 +125,11 @@ export function ScheduleSiteSurveyScript({ customer, agentName }: { customer: Cu
         </div>
         <div className="space-y-2">
           <Label>Phone confirmed?</Label>
-          <RadioGroup>
+          <RadioGroup value={values.phone_confirmed || ''} onValueChange={v => set('phone_confirmed', v)}>
             <div className="flex items-center space-x-2"><RadioGroupItem value="yes" id="ss-phone-yes" /><Label htmlFor="ss-phone-yes">Yes</Label></div>
             <div className="flex items-center space-x-2"><RadioGroupItem value="no" id="ss-phone-no" /><Label htmlFor="ss-phone-no">No — updated number below</Label></div>
           </RadioGroup>
-          <Input placeholder="Updated phone number..." className="mt-2" />
+          <Input placeholder="Updated phone number..." className="mt-2" value={values.updated_phone || ''} onChange={e => set('updated_phone', e.target.value)} />
         </div>
       </div>
 
@@ -98,7 +141,7 @@ export function ScheduleSiteSurveyScript({ customer, agentName }: { customer: Cu
         </div>
         <div className="space-y-2">
           <Label>Additional notes</Label>
-          <Textarea placeholder="Any additional notes from the call..." />
+          <Textarea placeholder="Any additional notes from the call..." value={values.additional_notes || ''} onChange={e => set('additional_notes', e.target.value)} />
         </div>
       </div>
     </div>
@@ -106,7 +149,12 @@ export function ScheduleSiteSurveyScript({ customer, agentName }: { customer: Cu
 }
 
 // =================== SCHEDULE INSTALL SCRIPT ===================
-export function ScheduleInstallScript({ customer, agentName }: { customer: Customer; agentName: string }) {
+export function ScheduleInstallScript({ customer, agentName, onChange }: ScriptProps) {
+  const { values, set } = useScriptFields([
+    'preferred_install_date', 'alternate_date', 'customer_concerns', 
+    'hoa_status', 'additional_notes'
+  ], onChange);
+
   return (
     <div className="space-y-6 p-4 rounded-lg bg-valoa-teal/10 border border-valoa-teal/30 max-h-[60vh] overflow-y-auto">
       <h3 className="font-semibold text-valoa-teal text-lg">Schedule Install Script</h3>
@@ -140,11 +188,11 @@ export function ScheduleInstallScript({ customer, agentName }: { customer: Custo
         </div>
         <div className="space-y-2">
           <Label>Preferred install date:</Label>
-          <Input type="text" placeholder="e.g., Week of March 15th" />
+          <Input type="text" placeholder="e.g., Week of March 15th" value={values.preferred_install_date || ''} onChange={e => set('preferred_install_date', e.target.value)} />
         </div>
         <div className="space-y-2">
           <Label>Alternate date:</Label>
-          <Input type="text" placeholder="Backup date preference" />
+          <Input type="text" placeholder="Backup date preference" value={values.alternate_date || ''} onChange={e => set('alternate_date', e.target.value)} />
         </div>
       </div>
 
@@ -163,7 +211,7 @@ export function ScheduleInstallScript({ customer, agentName }: { customer: Custo
         </div>
         <div className="space-y-2">
           <Label>Customer concerns or questions:</Label>
-          <Textarea placeholder="Note any concerns..." rows={2} />
+          <Textarea placeholder="Note any concerns..." rows={2} value={values.customer_concerns || ''} onChange={e => set('customer_concerns', e.target.value)} />
         </div>
       </div>
 
@@ -174,7 +222,7 @@ export function ScheduleInstallScript({ customer, agentName }: { customer: Custo
         </div>
         <div className="space-y-2">
           <Label>HOA status:</Label>
-          <RadioGroup>
+          <RadioGroup value={values.hoa_status || ''} onValueChange={v => set('hoa_status', v)}>
             <div className="flex items-center space-x-2"><RadioGroupItem value="no-hoa" id="si-no-hoa" /><Label htmlFor="si-no-hoa">No HOA</Label></div>
             <div className="flex items-center space-x-2"><RadioGroupItem value="approved" id="si-hoa-approved" /><Label htmlFor="si-hoa-approved">HOA approved</Label></div>
             <div className="flex items-center space-x-2"><RadioGroupItem value="pending" id="si-hoa-pending" /><Label htmlFor="si-hoa-pending">HOA pending</Label></div>
@@ -190,7 +238,7 @@ export function ScheduleInstallScript({ customer, agentName }: { customer: Custo
         </div>
         <div className="space-y-2">
           <Label>Additional notes</Label>
-          <Textarea placeholder="Any additional notes from the call..." />
+          <Textarea placeholder="Any additional notes from the call..." value={values.additional_notes || ''} onChange={e => set('additional_notes', e.target.value)} />
         </div>
       </div>
     </div>
@@ -198,7 +246,12 @@ export function ScheduleInstallScript({ customer, agentName }: { customer: Custo
 }
 
 // =================== MID-INSTALL UPDATE SCRIPT ===================
-export function MidInstallUpdateScript({ customer, agentName }: { customer: Customer; agentName: string }) {
+export function MidInstallUpdateScript({ customer, agentName, onChange }: ScriptProps) {
+  const { values, set } = useScriptFields([
+    'customer_issues', 'issues_description', 'crew_feedback', 'crew_feedback_details',
+    'property_concerns', 'property_concern_details', 'customer_questions', 'additional_notes'
+  ], onChange);
+
   return (
     <div className="space-y-6 p-4 rounded-lg bg-valoa-mint/10 border border-valoa-mint/30 max-h-[60vh] overflow-y-auto">
       <h3 className="font-semibold text-valoa-mint text-lg">Mid-Install Update Script</h3>
@@ -219,11 +272,11 @@ export function MidInstallUpdateScript({ customer, agentName }: { customer: Cust
         </div>
         <div className="space-y-2">
           <Label>Has the customer noticed any issues?</Label>
-          <RadioGroup>
+          <RadioGroup value={values.customer_issues || ''} onValueChange={v => set('customer_issues', v)}>
             <div className="flex items-center space-x-2"><RadioGroupItem value="no" id="mi-issues-no" /><Label htmlFor="mi-issues-no">No issues</Label></div>
             <div className="flex items-center space-x-2"><RadioGroupItem value="yes" id="mi-issues-yes" /><Label htmlFor="mi-issues-yes">Yes — describe below</Label></div>
           </RadioGroup>
-          <Textarea placeholder="Describe any issues..." className="mt-2" rows={2} />
+          <Textarea placeholder="Describe any issues..." className="mt-2" rows={2} value={values.issues_description || ''} onChange={e => set('issues_description', e.target.value)} />
         </div>
       </div>
 
@@ -234,12 +287,12 @@ export function MidInstallUpdateScript({ customer, agentName }: { customer: Cust
         </div>
         <div className="space-y-2">
           <Label>Crew feedback:</Label>
-          <RadioGroup>
+          <RadioGroup value={values.crew_feedback || ''} onValueChange={v => set('crew_feedback', v)}>
             <div className="flex items-center space-x-2"><RadioGroupItem value="positive" id="mi-crew-pos" /><Label htmlFor="mi-crew-pos">Positive</Label></div>
             <div className="flex items-center space-x-2"><RadioGroupItem value="neutral" id="mi-crew-neutral" /><Label htmlFor="mi-crew-neutral">Neutral</Label></div>
             <div className="flex items-center space-x-2"><RadioGroupItem value="negative" id="mi-crew-neg" /><Label htmlFor="mi-crew-neg">Negative — describe below</Label></div>
           </RadioGroup>
-          <Textarea placeholder="Crew feedback details..." className="mt-2" rows={2} />
+          <Textarea placeholder="Crew feedback details..." className="mt-2" rows={2} value={values.crew_feedback_details || ''} onChange={e => set('crew_feedback_details', e.target.value)} />
         </div>
       </div>
 
@@ -250,11 +303,11 @@ export function MidInstallUpdateScript({ customer, agentName }: { customer: Cust
         </div>
         <div className="space-y-2">
           <Label>Property concerns:</Label>
-          <RadioGroup>
+          <RadioGroup value={values.property_concerns || ''} onValueChange={v => set('property_concerns', v)}>
             <div className="flex items-center space-x-2"><RadioGroupItem value="none" id="mi-prop-none" /><Label htmlFor="mi-prop-none">None</Label></div>
             <div className="flex items-center space-x-2"><RadioGroupItem value="yes" id="mi-prop-yes" /><Label htmlFor="mi-prop-yes">Yes — describe below</Label></div>
           </RadioGroup>
-          <Textarea placeholder="Property concern details..." className="mt-2" rows={2} />
+          <Textarea placeholder="Property concern details..." className="mt-2" rows={2} value={values.property_concern_details || ''} onChange={e => set('property_concern_details', e.target.value)} />
         </div>
       </div>
 
@@ -272,7 +325,7 @@ export function MidInstallUpdateScript({ customer, agentName }: { customer: Cust
         </div>
         <div className="space-y-2">
           <Label>Customer questions:</Label>
-          <Textarea placeholder="Any questions from the customer..." rows={2} />
+          <Textarea placeholder="Any questions from the customer..." rows={2} value={values.customer_questions || ''} onChange={e => set('customer_questions', e.target.value)} />
         </div>
       </div>
 
@@ -284,7 +337,7 @@ export function MidInstallUpdateScript({ customer, agentName }: { customer: Cust
         </div>
         <div className="space-y-2">
           <Label>Additional notes</Label>
-          <Textarea placeholder="Any additional notes from the call..." />
+          <Textarea placeholder="Any additional notes from the call..." value={values.additional_notes || ''} onChange={e => set('additional_notes', e.target.value)} />
         </div>
       </div>
     </div>
@@ -292,7 +345,12 @@ export function MidInstallUpdateScript({ customer, agentName }: { customer: Cust
 }
 
 // =================== INSPECTION NOTIFICATION SCRIPT ===================
-export function InspectionNotificationScript({ customer, agentName }: { customer: Customer; agentName: string }) {
+export function InspectionNotificationScript({ customer, agentName, onChange }: ScriptProps) {
+  const { values, set } = useScriptFields([
+    'inspection_type', 'inspection_date', 'customer_availability',
+    'failure_reason', 'additional_notes'
+  ], onChange);
+
   return (
     <div className="space-y-6 p-4 rounded-lg bg-valoa-orange/10 border border-valoa-orange/30 max-h-[60vh] overflow-y-auto">
       <h3 className="font-semibold text-valoa-orange text-lg">Inspection Notification Script</h3>
@@ -313,7 +371,7 @@ export function InspectionNotificationScript({ customer, agentName }: { customer
         </div>
         <div className="space-y-2">
           <Label>Inspection type:</Label>
-          <RadioGroup>
+          <RadioGroup value={values.inspection_type || ''} onValueChange={v => set('inspection_type', v)}>
             <div className="flex items-center space-x-2"><RadioGroupItem value="scheduled" id="insp-scheduled" /><Label htmlFor="insp-scheduled">Inspection scheduled</Label></div>
             <div className="flex items-center space-x-2"><RadioGroupItem value="passed" id="insp-passed" /><Label htmlFor="insp-passed">Inspection passed</Label></div>
             <div className="flex items-center space-x-2"><RadioGroupItem value="failed" id="insp-failed" /><Label htmlFor="insp-failed">Inspection failed — corrections needed</Label></div>
@@ -330,11 +388,11 @@ export function InspectionNotificationScript({ customer, agentName }: { customer
         </div>
         <div className="space-y-2">
           <Label>Inspection date (if known):</Label>
-          <Input type="text" placeholder="e.g., March 20th, afternoon" />
+          <Input type="text" placeholder="e.g., March 20th, afternoon" value={values.inspection_date || ''} onChange={e => set('inspection_date', e.target.value)} />
         </div>
         <div className="space-y-2">
           <Label>Customer availability if needed:</Label>
-          <Textarea placeholder="Customer availability notes..." rows={2} />
+          <Textarea placeholder="Customer availability notes..." rows={2} value={values.customer_availability || ''} onChange={e => set('customer_availability', e.target.value)} />
         </div>
       </div>
 
@@ -346,7 +404,7 @@ export function InspectionNotificationScript({ customer, agentName }: { customer
         </div>
         <div className="space-y-2">
           <Label>Failure reason (brief):</Label>
-          <Textarea placeholder="What failed and what's being done to fix it..." rows={2} />
+          <Textarea placeholder="What failed and what's being done to fix it..." rows={2} value={values.failure_reason || ''} onChange={e => set('failure_reason', e.target.value)} />
         </div>
       </div>
 
@@ -370,7 +428,7 @@ export function InspectionNotificationScript({ customer, agentName }: { customer
         </div>
         <div className="space-y-2">
           <Label>Additional notes</Label>
-          <Textarea placeholder="Any additional notes from the call..." />
+          <Textarea placeholder="Any additional notes from the call..." value={values.additional_notes || ''} onChange={e => set('additional_notes', e.target.value)} />
         </div>
       </div>
     </div>
@@ -378,7 +436,11 @@ export function InspectionNotificationScript({ customer, agentName }: { customer
 }
 
 // =================== OTHER CALL SCRIPT ===================
-export function OtherCallScript({ customer, agentName }: { customer: Customer; agentName: string }) {
+export function OtherCallScript({ customer, agentName, onChange }: ScriptProps) {
+  const { values, set } = useScriptFields([
+    'call_purpose', 'customer_sentiment', 'follow_up_actions', 'additional_notes'
+  ], onChange);
+
   return (
     <div className="space-y-6 p-4 rounded-lg bg-valoa-teal/10 border border-valoa-teal/30 max-h-[60vh] overflow-y-auto">
       <h3 className="font-semibold text-valoa-teal text-lg">General Outbound Call Script</h3>
@@ -396,7 +458,7 @@ export function OtherCallScript({ customer, agentName }: { customer: Customer; a
         <h4 className="font-medium text-foreground">Reason for Call</h4>
         <div className="space-y-2">
           <Label>Call purpose:</Label>
-          <Textarea placeholder="Describe the reason for this call..." rows={3} />
+          <Textarea placeholder="Describe the reason for this call..." rows={3} value={values.call_purpose || ''} onChange={e => set('call_purpose', e.target.value)} />
         </div>
       </div>
 
@@ -404,7 +466,7 @@ export function OtherCallScript({ customer, agentName }: { customer: Customer; a
         <h4 className="font-medium text-foreground">Customer Response</h4>
         <div className="space-y-2">
           <Label>Customer sentiment:</Label>
-          <RadioGroup>
+          <RadioGroup value={values.customer_sentiment || ''} onValueChange={v => set('customer_sentiment', v)}>
             <div className="flex items-center space-x-2"><RadioGroupItem value="satisfied" id="oc-satisfied" /><Label htmlFor="oc-satisfied">Satisfied / Positive</Label></div>
             <div className="flex items-center space-x-2"><RadioGroupItem value="neutral" id="oc-neutral" /><Label htmlFor="oc-neutral">Neutral</Label></div>
             <div className="flex items-center space-x-2"><RadioGroupItem value="frustrated" id="oc-frustrated" /><Label htmlFor="oc-frustrated">Frustrated / Concerned</Label></div>
@@ -417,7 +479,7 @@ export function OtherCallScript({ customer, agentName }: { customer: Customer; a
         <h4 className="font-medium text-foreground">Action Items</h4>
         <div className="space-y-2">
           <Label>Follow-up actions needed:</Label>
-          <Textarea placeholder="List any follow-up actions or items to escalate..." rows={3} />
+          <Textarea placeholder="List any follow-up actions or items to escalate..." rows={3} value={values.follow_up_actions || ''} onChange={e => set('follow_up_actions', e.target.value)} />
         </div>
       </div>
 
@@ -429,7 +491,7 @@ export function OtherCallScript({ customer, agentName }: { customer: Customer; a
         </div>
         <div className="space-y-2">
           <Label>Additional notes</Label>
-          <Textarea placeholder="Any additional notes from the call..." />
+          <Textarea placeholder="Any additional notes from the call..." value={values.additional_notes || ''} onChange={e => set('additional_notes', e.target.value)} />
         </div>
       </div>
     </div>
