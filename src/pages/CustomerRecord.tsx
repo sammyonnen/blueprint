@@ -2874,6 +2874,19 @@ export default function CustomerRecord() {
             </div>
 
             <Separator />
+            <p className="text-sm font-medium text-muted-foreground">Pricing</p>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label>Sold PPW (Gross)</Label>
+                <Input type="number" step="0.01" value={editProjectData.gross_ppw ?? ''} onChange={e => setEditProjectData(p => ({ ...p, gross_ppw: e.target.value }))} />
+              </div>
+              <div className="space-y-2">
+                <Label>Net PPW</Label>
+                <Input type="number" step="0.01" value={editProjectData.net_ppw ?? ''} onChange={e => setEditProjectData(p => ({ ...p, net_ppw: e.target.value }))} />
+              </div>
+            </div>
+
+            <Separator />
             <p className="text-sm font-medium text-muted-foreground">Financing</p>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
