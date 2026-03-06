@@ -1890,7 +1890,9 @@ export type Database = {
           is_active: boolean | null
           phone: string | null
           primary_email: string | null
+          public_token: string
           service_area: string | null
+          slug: string
           subcontractor_type: string | null
         }
         Insert: {
@@ -1903,7 +1905,9 @@ export type Database = {
           is_active?: boolean | null
           phone?: string | null
           primary_email?: string | null
+          public_token?: string
           service_area?: string | null
+          slug: string
           subcontractor_type?: string | null
         }
         Update: {
@@ -1916,7 +1920,9 @@ export type Database = {
           is_active?: boolean | null
           phone?: string | null
           primary_email?: string | null
+          public_token?: string
           service_area?: string | null
+          slug?: string
           subcontractor_type?: string | null
         }
         Relationships: []
