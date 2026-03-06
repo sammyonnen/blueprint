@@ -126,6 +126,8 @@ export function ScheduleEventDialog({
   const [subUsers, setSubUsers] = useState<SubcontractorUser[]>([]);
   
   // Project and proposal data
+  const [allProjects, setAllProjects] = useState<Project[]>([]);
+  const [selectedProjectId, setSelectedProjectId] = useState("");
   const [project, setProject] = useState<Project | null>(null);
   const [loadingProject, setLoadingProject] = useState(false);
   
@@ -156,15 +158,36 @@ export function ScheduleEventDialog({
   const selectedCustomer = customers.find(c => c.id === selectedCustomerId);
   const selectedSubcontractor = subcontractors.find(s => s.id === selectedSubcontractorId);
 
-  // Fetch project when customer is selected
+  // Fetch projects when customer is selected
   useEffect(() => {
     if (selectedCustomerId) {
-      fetchProject();
+      fetchProjects();
+    } else {
+      setProject(null);
+      setAllProjects([]);
+      setSelectedProjectId("");
+      setSelectedAdders([]);
+    }
+  }, [selectedCustomerId]);
+
+  // Update active project when selection changes
+  useEffect(() => {
+    if (selectedProjectId) {
+      const p = allProjects.find(proj => proj.id === selectedProjectId) || null;
+      setProject(p);
+      if (p?.adders && Array.isArray(p.adders)) {
+        const adderNames = (p.adders as any[])
+          .map(a => typeof a === 'string' ? a : (a.name || a.title || ''))
+          .filter(name => name && !isAdderNonBillable(name));
+        setSelectedAdders(adderNames);
+      } else {
+        setSelectedAdders([]);
+      }
     } else {
       setProject(null);
       setSelectedAdders([]);
     }
-  }, [selectedCustomerId]);
+  }, [selectedProjectId, allProjects]);
 
   // Fetch subcontractor users when subcontractor changes
   useEffect(() => {
@@ -208,7 +231,7 @@ export function ScheduleEventDialog({
     }
   }, [eventType]);
 
-  const fetchProject = async () => {
+  const fetchProjects = async () => {
     setLoadingProject(true);
     try {
       const { data, error } = await supabase
@@ -231,26 +254,26 @@ export function ScheduleEventDialog({
           sales_rep_email
         `)
         .eq('customer_id', selectedCustomerId)
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
+        .order('created_at', { ascending: false });
 
       if (error) throw error;
       
-      if (data) {
-        setProject(data);
-        // Pre-populate adders from project - filter to billable only
-        if (data.adders && Array.isArray(data.adders)) {
-          const adderNames = (data.adders as any[])
-            .map(a => typeof a === 'string' ? a : (a.name || a.title || ''))
-            .filter(name => name && !isAdderNonBillable(name));
-          setSelectedAdders(adderNames);
-        }
+      const projects = data || [];
+      setAllProjects(projects);
+      
+      if (projects.length === 1) {
+        // Auto-select if only one project
+        setSelectedProjectId(projects[0].id);
+      } else if (projects.length > 1) {
+        // Reset selection so user picks the right one
+        setSelectedProjectId("");
+        setProject(null);
       } else {
+        setSelectedProjectId("");
         setProject(null);
       }
     } catch (error) {
-      console.error('Error fetching project:', error);
+      console.error('Error fetching projects:', error);
     } finally {
       setLoadingProject(false);
     }
@@ -367,6 +390,8 @@ export function ScheduleEventDialog({
     setNotes("");
     setInspectionRequired(false);
     setProject(null);
+    setAllProjects([]);
+    setSelectedProjectId("");
     setSelectedAdders([]);
     setCustomAdders([]);
     setNewAdderName("");
@@ -642,15 +667,36 @@ export function ScheduleEventDialog({
               </Select>
             </div>
 
+            {/* Project Selection (when multiple projects) */}
+            {selectedCustomer && allProjects.length > 1 && (
+              <div className="space-y-2">
+                <Label>Select Project *</Label>
+                <Select value={selectedProjectId} onValueChange={setSelectedProjectId}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select project address..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {allProjects.map(p => (
+                      <SelectItem key={p.id} value={p.id}>
+                        {p.address || 'No address'}{p.city ? `, ${p.city}` : ''}{p.state ? `, ${p.state}` : ''} {p.zip || ''}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
             {/* Customer/Project Info */}
             {selectedCustomer && (
               <div className="p-3 rounded-lg bg-muted text-sm space-y-2">
                 <p className="font-medium">{selectedCustomer.first_name} {selectedCustomer.last_name}</p>
                 <p className="text-muted-foreground">
-                  {project?.address || selectedCustomer.address}, {project?.city || selectedCustomer.city}, {project?.state || selectedCustomer.state} {project?.zip || selectedCustomer.zip}
+                  {project?.address || selectedCustomer.address}{project?.city ? `, ${project.city}` : selectedCustomer.city ? `, ${selectedCustomer.city}` : ''}{project?.state ? `, ${project.state}` : selectedCustomer.state ? `, ${selectedCustomer.state}` : ''} {project?.zip || selectedCustomer.zip || ''}
                 </p>
                 {loadingProject ? (
                   <p className="text-muted-foreground">Loading project...</p>
+                ) : allProjects.length > 1 && !selectedProjectId ? (
+                  <p className="text-valoa-orange">Please select a project above</p>
                 ) : project ? (
                   <div className="pt-2 border-t border-border">
                     <p className="font-medium">Project Details:</p>
