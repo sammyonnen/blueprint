@@ -168,6 +168,8 @@ export default function CustomerPortal() {
           designDocumentUrl={selectedProject.design_document_url}
           designApprovalStatus={selectedProject.design_approval_status}
           designRejectionReason={selectedProject.design_rejection_reason}
+          customerName={customer ? `${customer.first_name} ${customer.last_name}` : ''}
+          customerAddress={customer ? [customer.address, customer.city, customer.state, customer.zip].filter(Boolean).join(', ') : ''}
           onRefresh={fetchData}
         />
       )}
