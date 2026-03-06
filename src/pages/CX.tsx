@@ -446,15 +446,18 @@ export default function CX() {
           body: JSON.stringify({
             customer_full_name: `${selectedCustomer.first_name} ${selectedCustomer.last_name}`,
             customer_id: selectedCustomer.id,
+            customer_phone: selectedCustomer.phone || null,
+            customer_email: selectedCustomer.email || null,
+            customer_address: selectedCustomer.address || null,
             type_of_call: 'outbound',
             script_type: outboundCallType,
             date_time_logged: new Date().toISOString(),
-            notes: '',
+            script_responses: scriptData,
             callback_required: callbackPromised ? 'Yes' : 'No',
             callback_promised_by: callbackPromised && callbackDueDate && callbackDueTime 
               ? `${callbackDueDate} ${callbackDueTime}` 
-              : '',
-            callback_notes: callbackNotes || '',
+              : null,
+            callback_notes: callbackNotes || null,
             logged_by: agentName,
           }),
         });
