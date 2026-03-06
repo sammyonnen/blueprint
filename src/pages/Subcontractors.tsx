@@ -225,6 +225,7 @@ export default function Subcontractors() {
         .from('subcontractors')
         .insert({
           company_name: partnerForm.company_name,
+          slug: partnerForm.company_name.toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, '-'),
           contact_name: partnerForm.contact_name || null,
           email: partnerForm.email || null,
           phone: partnerForm.phone || null,
