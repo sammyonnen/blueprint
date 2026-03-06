@@ -163,6 +163,7 @@ export default function Funding() {
           last_status_change,
           address,
           data_source,
+          project_type,
           customers!inner(id, first_name, last_name, city, address)
         `)
         .eq('deal_status', 'Active')
@@ -189,7 +190,8 @@ export default function Funding() {
           address: (p.customers as any).address
         }
       })).filter(isActiveProject)
-        .filter(p => (p.install_status || '').toLowerCase() !== 'service');
+        .filter(p => (p.install_status || '').toLowerCase() !== 'service')
+        .filter(p => !['partner', 'subcontract'].includes(((p as any).project_type || '').toLowerCase()));
 
       setProjects(transformedData);
     } catch (error) {

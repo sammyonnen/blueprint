@@ -85,16 +85,18 @@ export function CustomerProjectDetails({
       setRejectionReason('');
       onRefresh();
 
-      // Fire Zapier webhook for design rejection via edge function (avoids CORS)
+      // Fire Zapier webhook for design rejection (direct call, no-cors)
       try {
-        const { data, error: fnError } = await supabase.functions.invoke('design-rejection-webhook', {
-          body: {
+        await fetch("https://hooks.zapier.com/hooks/catch/20977365/ux2gh6a/", {
+          method: "POST",
+          mode: "no-cors",
+          body: JSON.stringify({
             customer_name: customerName || '',
             customer_address: customerAddress || '',
             rejection_notes: submittedReason,
-          },
+          }),
         });
-        console.log("Webhook response:", data, fnError);
+        console.log("Design rejection webhook sent");
       } catch (webhookErr) {
         console.error("Rejection webhook error (non-blocking):", webhookErr);
       }

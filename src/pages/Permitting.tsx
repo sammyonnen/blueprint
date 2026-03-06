@@ -227,6 +227,7 @@ export default function Permitting() {
           ahj_id,
           data_source,
           last_status_change,
+          project_type,
           customer:customers(id, first_name, last_name, address, city, state),
           ahj:ahj_records(county)
         `)
@@ -241,7 +242,8 @@ export default function Permitting() {
         ahj: Array.isArray(p.ahj) ? p.ahj[0] : p.ahj,
         utility_status: (p as any).utility_status || 'Ready to Submit'
       })).filter(isActiveProject)
-        .filter(p => (p.install_status || '').toLowerCase() !== 'service');
+        .filter(p => (p.install_status || '').toLowerCase() !== 'service')
+        .filter(p => !['partner', 'subcontract'].includes((p.project_type || '').toLowerCase()));
       setProjects(transformedProjects);
 
       const { data: ahjData, error: ahjError } = await supabase
