@@ -121,6 +121,23 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
       setAppointments(apptRes.data || []);
       setCustomerTasks(tasksRes.data || []);
 
+      // Fetch redline from sales rep
+      const proj = (projRes.data || [])[0];
+      if (proj?.sales_rep_name || proj?.sales_rep_email) {
+        const { data: reps } = await supabase.from('sales_reps').select('redline, sales_org_id');
+        const { data: orgs } = await supabase.from('sales_orgs').select('id, redline');
+        const rep = (reps || []).find((r: any) => 
+          r.name?.toLowerCase() === proj.sales_rep_name?.toLowerCase() ||
+          r.email?.toLowerCase() === proj.sales_rep_email?.toLowerCase()
+        );
+        let rl = (rep as any)?.redline || 0;
+        if (!rl && (rep as any)?.sales_org_id) {
+          const org = (orgs || []).find((o: any) => o.id === (rep as any).sales_org_id);
+          rl = (org as any)?.redline || 0;
+        }
+        setRedline(rl || null);
+      }
+
       // Fetch events for projects
       const projectIds = (projRes.data || []).map(p => p.id);
       if (projectIds.length > 0) {
