@@ -168,6 +168,7 @@ export default function Admin() {
   const [editEmail, setEditEmail] = useState("");
   const [editPhone, setEditPhone] = useState("");
   const [editOffice, setEditOffice] = useState("");
+  const [editRedline, setEditRedline] = useState("");
   
   // Add lead source dialog
   const [addLeadSourceOpen, setAddLeadSourceOpen] = useState(false);
