@@ -385,7 +385,9 @@ export default function CX() {
           call_type: 'outbound',
           script_type: outboundCallType,
           called_by_id: user?.id,
-          called_at: new Date().toISOString()
+          called_at: new Date().toISOString(),
+          responses: scriptData as any,
+          notes: scriptData?.additional_notes || null
         })
         .select()
         .single();
