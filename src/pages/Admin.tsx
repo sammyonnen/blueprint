@@ -1532,7 +1532,7 @@ export default function Admin() {
                   ))}
                 </select>
                 <p className="text-xs text-muted-foreground">
-                  Assign a Sales Rep Manager to oversee this representative.
+                  Assign a Sales Rep Manager to oversee this representative or setter.
                 </p>
               </div>
             )}
