@@ -405,8 +405,8 @@ export default function Admin() {
           .eq('id', selectedUser.id);
       }
 
-      // Handle manager assignment for sales_rep users
-      if (selectedRoles.includes('sales_rep')) {
+      // Handle manager assignment for sales_rep or setter users
+      if (selectedRoles.includes('sales_rep') || selectedRoles.includes('setter')) {
         // Delete existing assignment
         await supabase
           .from('rep_manager_assignments')
