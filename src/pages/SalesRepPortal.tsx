@@ -29,6 +29,7 @@ import { ManagerDashboard } from "@/components/sales-portal/ManagerDashboard";
 import { ManagerCalendar } from "@/components/sales-portal/ManagerCalendar";
 import { ManagerReassign } from "@/components/sales-portal/ManagerReassign";
 import { ManagerTeamTasks } from "@/components/sales-portal/ManagerTeamTasks";
+import { SetterActivityPage } from "@/components/sales-portal/SetterActivityPage";
 import { RepCustomerDetail } from "@/components/sales-portal/RepCustomerDetail";
 import { RepTaskCard } from "@/components/sales-portal/RepTaskCard";
 import { AddRepTaskDialog } from "@/components/sales-portal/AddRepTaskDialog";
@@ -1105,6 +1106,10 @@ export default function SalesRepPortal() {
               />
             )}
 
+            {/* ============ MANAGER SETTER ACTIVITY TAB ============ */}
+            {activeTab === "manager-setter-activity" && isManager && (
+              <SetterActivityPage managerEmail={repEmail} />
+            )}
             {/* ============ MANAGER REASSIGN TAB ============ */}
             {activeTab === "manager-reassign" && isManager && (
               <ManagerReassign

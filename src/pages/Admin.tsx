@@ -405,8 +405,8 @@ export default function Admin() {
           .eq('id', selectedUser.id);
       }
 
-      // Handle manager assignment for sales_rep users
-      if (selectedRoles.includes('sales_rep')) {
+      // Handle manager assignment for sales_rep or setter users
+      if (selectedRoles.includes('sales_rep') || selectedRoles.includes('setter')) {
         // Delete existing assignment
         await supabase
           .from('rep_manager_assignments')
@@ -1515,8 +1515,8 @@ export default function Admin() {
               </div>
             )}
 
-            {/* Manager assignment - only show when sales_rep role is selected */}
-            {selectedRoles.includes('sales_rep') && (
+            {/* Manager assignment - show for sales_rep or setter roles */}
+            {(selectedRoles.includes('sales_rep') || selectedRoles.includes('setter')) && (
               <div className="space-y-2 p-4 rounded-lg border border-amber-600/30 bg-amber-600/5">
                 <Label>Assigned Manager</Label>
                 <select
@@ -1532,7 +1532,7 @@ export default function Admin() {
                   ))}
                 </select>
                 <p className="text-xs text-muted-foreground">
-                  Assign a Sales Rep Manager to oversee this representative.
+                  Assign a Sales Rep Manager to oversee this representative or setter.
                 </p>
               </div>
             )}

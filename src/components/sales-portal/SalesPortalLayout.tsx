@@ -50,6 +50,7 @@ const managerNavItems = [
   { id: "manager-calendar", label: "Team Calendar", icon: Calendar },
   { id: "manager-tasks", label: "Team Tasks", icon: UserCog },
   { id: "manager-reassign", label: "Assign Appointments", icon: UserCog },
+  { id: "manager-setter-activity", label: "Setter Activity", icon: Users },
 ];
 
 export function SalesPortalLayout({ 
