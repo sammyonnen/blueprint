@@ -1106,6 +1106,10 @@ export default function SalesRepPortal() {
               />
             )}
 
+            {/* ============ MANAGER SETTER ACTIVITY TAB ============ */}
+            {activeTab === "manager-setter-activity" && isManager && (
+              <SetterActivityPage managerEmail={repEmail} />
+            )}
             {/* ============ MANAGER REASSIGN TAB ============ */}
             {activeTab === "manager-reassign" && isManager && (
               <ManagerReassign
