@@ -561,6 +561,7 @@ export function ScheduleEventDialog({
         await fetch(notifyWebhookUrl, {
           method: 'POST',
           body: JSON.stringify({
+            project_id: activeProject?.id || '',
             customer_name: `${selectedCustomer?.first_name} ${selectedCustomer?.last_name}`,
             customer_phone: selectedCustomer?.phone || '',
             customer_email: selectedCustomer?.email || '',
