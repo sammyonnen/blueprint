@@ -62,6 +62,7 @@ import { format } from "date-fns";
 import { PieChart, Pie, Cell, ResponsiveContainer } from "recharts";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 import { MentionTextarea } from "@/components/shared/MentionTextarea";
+import { ProposalDetailDialog } from "@/components/shared/ProposalDetailDialog";
 import { ConcentricStatusRings } from "@/components/customer/ConcentricStatusRings";
 import { CustomerPortalActions } from "@/components/customer/CustomerPortalActions";
 import { getFundingStatus, getFundingStatuses, mapFundingMilestoneToKey, getFundingProgress as getFundingProgressFromWorkflow, normalizeFundingMilestone } from "@/lib/fundingWorkflow";
@@ -305,6 +306,7 @@ export default function CustomerRecord() {
   const [allProfiles, setAllProfiles] = useState<Profile[]>([]);
   const [subcontractors, setSubcontractors] = useState<Subcontractor[]>([]);
   const [proposals, setProposals] = useState<any[]>([]);
+  const [viewingProposal, setViewingProposal] = useState<any>(null);
   const [serviceCases, setServiceCases] = useState<Array<{
     id: string;
     status: string;
@@ -518,8 +520,11 @@ export default function CustomerRecord() {
             proposed_amount,
             status,
             created_at,
+            updated_at,
             effective_event_id,
             assigned_subcontractor_company_id,
+            line_items,
+            rejection_notes,
             subcontractors:assigned_subcontractor_company_id(company_name)
           `)
           .in('project_id', projectIds)
@@ -1645,7 +1650,26 @@ export default function CustomerRecord() {
                               const proposalStatus = eventProposal?.status;
                               
                               return (
-                                <div key={event.id} className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
+                                <div 
+                                  key={event.id} 
+                                  className={cn(
+                                    "flex items-center justify-between p-3 rounded-lg bg-muted/50",
+                                    eventProposal && "cursor-pointer hover:bg-muted transition-colors"
+                                  )}
+                                  onClick={() => {
+                                    if (eventProposal) {
+                                      setViewingProposal({
+                                        ...eventProposal,
+                                        event: {
+                                          event_type: event.event_type,
+                                          inspection_required: event.inspection_required,
+                                          scheduled_start: event.scheduled_start,
+                                          scheduled_end: event.scheduled_end,
+                                        }
+                                      });
+                                    }
+                                  }}
+                                >
                                   <div className="flex-1">
                                     <p className="font-medium capitalize">{event.event_type.replace('_', ' ')}</p>
                                     <p className="text-sm text-muted-foreground">
@@ -1677,7 +1701,8 @@ export default function CustomerRecord() {
                                         variant="ghost"
                                         size="icon"
                                         className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
-                                        onClick={() => {
+                                        onClick={(e) => {
+                                          e.stopPropagation();
                                           setSelectedEventToCancel(event);
                                           setCancelEventDialogOpen(true);
                                         }}
@@ -3362,6 +3387,22 @@ export default function CustomerRecord() {
           </div>
         </DialogContent>
       </Dialog>
+      {/* Proposal Detail Dialog */}
+      <ProposalDetailDialog
+        open={!!viewingProposal}
+        onOpenChange={(open) => !open && setViewingProposal(null)}
+        proposal={viewingProposal ? {
+          ...viewingProposal,
+          customerName: customer ? `${customer.first_name} ${customer.last_name}` : undefined,
+          address: selectedProject?.address || undefined,
+          city: selectedProject?.city || undefined,
+          state: selectedProject?.state || undefined,
+          system_size: selectedProject?.system_size,
+          panel_count: selectedProject?.panel_count,
+          panel_name: selectedProject?.panel_name,
+          subcontractorName: viewingProposal.subcontractors?.company_name,
+        } : null}
+      />
     </MainLayout>
   );
 }

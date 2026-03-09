@@ -6,6 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { ProposalDetailDialog } from "@/components/shared/ProposalDetailDialog";
 import { 
   FileText,
   CheckCircle2,
@@ -66,6 +67,7 @@ export function SubPortalProposals({ subcontractorCompanyId }: SubPortalProposal
   const [loading, setLoading] = useState(true);
   const [proposals, setProposals] = useState<Proposal[]>([]);
   const [selectedProposal, setSelectedProposal] = useState<Proposal | null>(null);
+  const [viewOnlyProposal, setViewOnlyProposal] = useState<Proposal | null>(null);
   const [rejectDialogOpen, setRejectDialogOpen] = useState(false);
   const [rejectionNotes, setRejectionNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -266,7 +268,7 @@ export function SubPortalProposals({ subcontractorCompanyId }: SubPortalProposal
             {respondedProposals.map((proposal) => {
               const StatusIcon = STATUS_COLORS[proposal.status]?.icon || FileText;
               return (
-                <Card key={proposal.id}>
+                <Card key={proposal.id} className="cursor-pointer hover:border-muted-foreground/30 transition-colors" onClick={() => setViewOnlyProposal(proposal)}>
                   <CardContent className="p-4">
                     <div className="flex items-start justify-between gap-4">
                       <div className="flex-1 min-w-0 space-y-1">
@@ -487,6 +489,22 @@ export function SubPortalProposals({ subcontractorCompanyId }: SubPortalProposal
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Read-only proposal detail for history items */}
+      <ProposalDetailDialog
+        open={!!viewOnlyProposal}
+        onOpenChange={(open) => !open && setViewOnlyProposal(null)}
+        proposal={viewOnlyProposal ? {
+          ...viewOnlyProposal,
+          customerName: `${viewOnlyProposal.project?.customers.first_name} ${viewOnlyProposal.project?.customers.last_name}`,
+          address: viewOnlyProposal.project?.address,
+          city: viewOnlyProposal.project?.city,
+          state: viewOnlyProposal.project?.state,
+          system_size: viewOnlyProposal.project?.system_size,
+          panel_count: viewOnlyProposal.project?.panel_count,
+          panel_name: viewOnlyProposal.project?.panel_name,
+        } : null}
+      />
     </div>
   );
 }
