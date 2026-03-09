@@ -184,7 +184,7 @@ export function LeadActivityFeed({ customerId }: LeadActivityFeedProps) {
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-sm font-medium">{getAuthorName(entry)}</span>
                       <Badge variant="outline" className="text-[10px] px-1.5 py-0">
-                        {entry.activity_type === "call_attempt" ? "Call Attempt" : "Note"}
+                        {entry.activity_type === "call" ? "Call Attempt" : "Note"}
                       </Badge>
                     </div>
                     {entry.activity_type !== "call_attempt" && (
