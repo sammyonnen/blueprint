@@ -930,6 +930,7 @@ export type Database = {
           id: string
           inspection_required: boolean | null
           inspection_result: string | null
+          is_sub_completed: boolean
           notes: string | null
           photos_uploaded_at: string | null
           project_id: string
@@ -947,6 +948,7 @@ export type Database = {
           id?: string
           inspection_required?: boolean | null
           inspection_result?: string | null
+          is_sub_completed?: boolean
           notes?: string | null
           photos_uploaded_at?: string | null
           project_id: string
@@ -964,6 +966,7 @@ export type Database = {
           id?: string
           inspection_required?: boolean | null
           inspection_result?: string | null
+          is_sub_completed?: boolean
           notes?: string | null
           photos_uploaded_at?: string | null
           project_id?: string
@@ -1304,6 +1307,7 @@ export type Database = {
           design_document_url: string | null
           design_rejection_reason: string | null
           discounts: number | null
+          drive_folder_url: string | null
           equipment: Json | null
           finance_type: string | null
           financing: Json | null
@@ -1379,6 +1383,7 @@ export type Database = {
           design_document_url?: string | null
           design_rejection_reason?: string | null
           discounts?: number | null
+          drive_folder_url?: string | null
           equipment?: Json | null
           finance_type?: string | null
           financing?: Json | null
@@ -1454,6 +1459,7 @@ export type Database = {
           design_document_url?: string | null
           design_rejection_reason?: string | null
           discounts?: number | null
+          drive_folder_url?: string | null
           equipment?: Json | null
           finance_type?: string | null
           financing?: Json | null

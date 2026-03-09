@@ -345,6 +345,10 @@ export default function CustomerRecord() {
   const [openSolarDialogOpen, setOpenSolarDialogOpen] = useState(false);
   const [openSolarUrl, setOpenSolarUrl] = useState("");
 
+  // Drive folder URL edit
+  const [driveFolderDialogOpen, setDriveFolderDialogOpen] = useState(false);
+  const [driveFolderUrl, setDriveFolderUrl] = useState("");
+
   // Project type edit dialog
   const [projectTypeDialogOpen, setProjectTypeDialogOpen] = useState(false);
   const [newProjectType, setNewProjectType] = useState("");
@@ -604,6 +608,21 @@ export default function CustomerRecord() {
               }),
             }).catch(err => console.error('Webhook error:', err));
           }
+        }
+      }
+
+      // Check for @sub mention — bridge to subcontractor project_messages
+      if (noteContent.toLowerCase().includes('@sub') && selectedProjectId) {
+        // Find subcontractor assigned to this project
+        const selectedProj = projects.find(p => p.id === selectedProjectId);
+        if (selectedProj?.assigned_subcontractor_id) {
+          await supabase.from('project_messages').insert({
+            project_id: selectedProjectId,
+            author_id: user.id,
+            author_type: 'internal',
+            content: noteContent,
+            is_visible_to_subcontractor: true,
+          });
         }
       }
 
@@ -1171,7 +1190,19 @@ export default function CustomerRecord() {
                 View in Subcontractor Hub
               </a>
             )}
-            
+
+            {selectedProject?.drive_folder_url && (
+              <a 
+                href={selectedProject.drive_folder_url} 
+                target="_blank" 
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 text-primary hover:underline"
+              >
+                <ExternalLink className="w-4 h-4" />
+                View Project Folder
+              </a>
+            )}
+
             {/* Admin-only deal status + delete buttons */}
             {isAdmin() && (
               <div className="flex items-center gap-2 ml-4">

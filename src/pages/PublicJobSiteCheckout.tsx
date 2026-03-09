@@ -21,7 +21,7 @@ function normalizeEventType(type: string): string {
 
 const STATUS_OPTIONS: Record<string, string[]> = {
   "Site Survey": ["Scheduled", "Attempted", "Completed"],
-  "Install": ["Scheduled", "In Progress", "Ready for Inspection", "Inspection Failed", "Inspection Passed"],
+  "Install": ["Scheduled", "In Progress", "Install Complete", "Inspection Failed", "Inspection Passed"],
   "Inspection": ["No Show", "Failed", "Passed"],
   "Service": ["Scheduled", "In Progress", "Complete"],
   "Correction": ["Scheduled", "In Progress", "Complete"],
@@ -44,7 +44,7 @@ function requiresNotes(eventType: string, status: string): boolean {
 }
 
 function showCustomerUpdate(eventType: string, status: string): boolean {
-  if (eventType === "Install" && ["In Progress", "Ready for Inspection"].includes(status)) return true;
+  if (eventType === "Install" && ["In Progress", "Install Complete"].includes(status)) return true;
   if (eventType === "Service" && ["In Progress", "Complete"].includes(status)) return true;
   return false;
 }
@@ -204,7 +204,7 @@ export default function PublicJobSiteCheckout() {
     if (!selectedEventId || !newStatus) return;
 
     // Validate photos
-    if (photosRequired && files.length === 0 && ["Ready for Inspection", "Inspection Passed", "Completed", "Complete", "Passed"].includes(newStatus)) {
+    if (photosRequired && files.length === 0 && ["Install Complete", "Inspection Passed", "Completed", "Complete", "Passed"].includes(newStatus)) {
       return;
     }
     if (needsNotes && !notes.trim()) return;
@@ -463,7 +463,7 @@ export default function PublicJobSiteCheckout() {
                     <div className="space-y-1.5">
                       <Label>
                         {newStatus === "Inspection Passed" || newStatus === "Passed" ? "Upload Proof of Passing Result" : "Upload Photos"}
-                        {photosRequired && ["Ready for Inspection", "Inspection Passed", "Completed", "Complete", "Passed"].includes(newStatus) ? " *" : ""}
+                        {photosRequired && ["Install Complete", "Inspection Passed", "Completed", "Complete", "Passed"].includes(newStatus) ? " *" : ""}
                       </Label>
                       <input type="file" ref={fileInputRef} multiple accept="image/*,.pdf" className="hidden" onChange={handleFileChange} />
                       <Button variant="outline" className="w-full h-12 text-base" onClick={() => fileInputRef.current?.click()}>

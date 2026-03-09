@@ -8,7 +8,8 @@ import {
   FileText, 
   LogOut,
   Menu,
-  X
+  X,
+  CheckCircle2
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
@@ -25,6 +26,7 @@ interface SubPortalLayoutProps {
 const navItems = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { id: "projects", label: "Projects", icon: FolderKanban },
+  { id: "completed", label: "Completed", icon: CheckCircle2 },
   { id: "calendar", label: "Calendar", icon: Calendar },
   { id: "proposals", label: "Proposals", icon: FileText },
 ];
@@ -40,7 +42,6 @@ export function SubPortalLayout({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [pendingProposalsCount, setPendingProposalsCount] = useState(0);
 
-  // Fetch pending proposals count
   useEffect(() => {
     const fetchPendingCount = async () => {
       if (!subcontractorCompanyId) return;
@@ -57,8 +58,6 @@ export function SubPortalLayout({
     };
 
     fetchPendingCount();
-    
-    // Refresh every 30 seconds
     const interval = setInterval(fetchPendingCount, 30000);
     return () => clearInterval(interval);
   }, [subcontractorCompanyId]);
@@ -178,7 +177,7 @@ export function SubPortalLayout({
               variant="ghost"
               size="sm"
               className={cn(
-                "flex-col gap-1 h-auto py-2 px-3 relative",
+                "flex-col gap-1 h-auto py-2 px-2 relative",
                 activeTab === item.id && "text-valoa-orange"
               )}
               onClick={() => handleNavClick(item.id)}
@@ -191,7 +190,7 @@ export function SubPortalLayout({
                   </Badge>
                 )}
               </div>
-              <span className="text-xs">{item.label}</span>
+              <span className="text-[10px]">{item.label}</span>
             </Button>
           ))}
         </nav>
