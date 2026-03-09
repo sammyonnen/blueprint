@@ -73,6 +73,8 @@ interface ActivityEntry {
   content: string;
   activity_type: string;
   created_at: string | null;
+  user_id: string | null;
+  author_name?: string;
 }
 
 interface SetterDashboardProps {
