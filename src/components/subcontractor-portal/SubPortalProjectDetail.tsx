@@ -343,6 +343,17 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
     }
   };
 
+  const handleSaveDriveUrl = async () => {
+    try {
+      await supabase.from('projects').update({ drive_folder_url: driveUrlValue.trim() || null }).eq('id', projectId);
+      toast({ title: "Project folder link updated" });
+      setEditingDriveUrl(false);
+      fetchProjectData();
+    } catch {
+      toast({ title: "Error saving link", variant: "destructive" });
+    }
+  };
+
   const getBillableAdders = (adders: Json | null): any[] => {
     if (!adders || !Array.isArray(adders)) return [];
     return (adders as any[]).filter((a) => {
