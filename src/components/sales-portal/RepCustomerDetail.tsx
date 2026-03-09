@@ -335,6 +335,90 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
   const upcomingEvents = events.filter(e => new Date(e.scheduled_start) >= new Date() && e.status !== 'Cancelled');
   const pastEvents = events.filter(e => new Date(e.scheduled_start) < new Date() || e.status === 'Cancelled');
 
+  const LeadDetailsCard = () => (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base flex items-center gap-2">
+          <FileText className="w-4 h-4 text-primary" /> Lead Details
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1.5">
+            <Label className="text-xs text-muted-foreground">Status</Label>
+            <Select value={editLeadStatus} onValueChange={setEditLeadStatus}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select status" />
+              </SelectTrigger>
+              <SelectContent>
+                {LEAD_STATUSES.map(s => (
+                  <SelectItem key={s} value={s}>{s}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs text-muted-foreground">Lead Source</Label>
+            <Select value={editLeadSourceId} onValueChange={setEditLeadSourceId}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select source" />
+              </SelectTrigger>
+              <SelectContent>
+                {leadSources.map(s => (
+                  <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Avg. Utility Bill</Label>
+          <Input value={leadAvgBill} onChange={e => setLeadAvgBill(e.target.value)} placeholder="$150/mo" />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Notes</Label>
+          <Textarea value={leadNotes} onChange={e => setLeadNotes(e.target.value)} placeholder="Lead notes..." rows={3} />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Utility Bill</Label>
+          {leadUtilityUrl ? (
+            <div className="flex items-center gap-2 p-2 bg-muted rounded-md text-sm">
+              <a href={leadUtilityUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-primary hover:underline truncate flex-1">
+                <ExternalLink className="w-3 h-3 flex-shrink-0" /> View uploaded bill
+              </a>
+              <Button variant="ghost" size="icon" className="h-6 w-6 flex-shrink-0" onClick={() => setLeadUtilityUrl(null)}>
+                <X className="w-4 h-4" />
+              </Button>
+            </div>
+          ) : (
+            <label className="flex items-center gap-2 p-3 border border-dashed border-border rounded-md cursor-pointer hover:bg-muted/50 transition-colors">
+              <Upload className="w-4 h-4 text-muted-foreground" />
+              <span className="text-sm text-muted-foreground">{uploadingBill ? 'Uploading...' : 'Click to upload'}</span>
+              <input
+                type="file"
+                className="hidden"
+                accept="image/*,.pdf"
+                disabled={uploadingBill}
+                onChange={e => {
+                  const file = e.target.files?.[0];
+                  if (file) handleUploadUtilityBill(file);
+                }}
+              />
+            </label>
+          )}
+        </div>
+
+        <Button className="w-full gap-2" onClick={handleSaveLeadDetails} disabled={savingLead}>
+          <Save className="w-4 h-4" />
+          {savingLead ? "Saving..." : "Save Lead Details"}
+        </Button>
+      </CardContent>
+    </Card>
+  );
+
   return (
     <div className="space-y-4 p-4 md:p-6 max-w-5xl mx-auto">
       <button onClick={onBack} className="text-sm text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1">
