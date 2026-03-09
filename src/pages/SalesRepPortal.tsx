@@ -889,7 +889,7 @@ export default function SalesRepPortal() {
                                 {lead.created_at ? format(parseISO(lead.created_at), 'MMM d, yyyy') : '—'}
                               </TableCell>
                               <TableCell className="text-right">
-                                <div className="flex items-center justify-end gap-1">
+                                <div className="flex items-center justify-end gap-1" onClick={e => e.stopPropagation()}>
                                   {lead.phone && (
                                     <a href={`tel:${lead.phone}`} className="p-2 hover:bg-muted rounded-md">
                                       <Phone className="w-4 h-4" />
@@ -899,6 +899,16 @@ export default function SalesRepPortal() {
                                     <a href={`mailto:${lead.email}`} className="p-2 hover:bg-muted rounded-md">
                                       <Mail className="w-4 h-4" />
                                     </a>
+                                  )}
+                                  {(lead as any).setter_id === user?.id && (
+                                    <>
+                                      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setEditingLead(lead)}>
+                                        <FileText className="w-4 h-4" />
+                                      </Button>
+                                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => setDeletingLeadId(lead.id)}>
+                                        <X className="w-4 h-4" />
+                                      </Button>
+                                    </>
                                   )}
                                 </div>
                               </TableCell>
