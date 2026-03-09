@@ -866,7 +866,7 @@ export default function SalesRepPortal() {
                             <TableHead>Customer</TableHead>
                             <TableHead className="hidden md:table-cell">Status</TableHead>
                             <TableHead className="hidden lg:table-cell">Created</TableHead>
-                            <TableHead className="text-right">Contact</TableHead>
+                            <TableHead className="text-right">Actions</TableHead>
                           </TableRow>
                         </TableHeader>
                         <TableBody>
