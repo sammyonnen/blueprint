@@ -227,12 +227,13 @@ export default function PublicJobSiteCheckout() {
           headers: { "apikey": supabaseKey, "Content-Type": "application/json" },
           body: JSON.stringify({
             event_id: selectedEventId,
-            new_status: newStatus,
+            new_status: isPhotosOnly ? "Photos Only" : newStatus,
             notes: notes.trim() || null,
             submitter_name: submitterName.trim(),
             expected_return_date: expectedReturnDate || null,
             customer_updated: customerUpdated,
             customer_update_message: customerUpdateMessage.trim() || null,
+            response_type: responseType,
           }),
         }
       );
