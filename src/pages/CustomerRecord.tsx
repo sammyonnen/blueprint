@@ -3092,6 +3092,11 @@ export default function CustomerRecord() {
             </div>
             <Input placeholder="County" value={editProjectData.county || ''} onChange={e => setEditProjectData(p => ({ ...p, county: e.target.value }))} />
 
+            <div className="space-y-2">
+              <Label>Utility Company</Label>
+              <Input placeholder="Utility company" value={editProjectData.utility_company_name || ''} onChange={e => setEditProjectData(p => ({ ...p, utility_company_name: e.target.value }))} />
+            </div>
+
             <Separator />
             <p className="text-sm font-medium text-muted-foreground">Equipment</p>
             <div className="grid grid-cols-2 gap-3">
