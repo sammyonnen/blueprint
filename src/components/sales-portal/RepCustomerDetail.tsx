@@ -572,8 +572,8 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
                   </CardContent>
                 </Card>
               )}
-              {/* Lead Details Card - shown for all leads */}
               {customer.is_lead && leadDetailsCardJsx}
+              {customer.is_lead && <LeadActivityFeed customerId={customer.id} />}
             </>
           ) : (
             <>
