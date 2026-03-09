@@ -45,6 +45,7 @@ const repNavItems = [
   { id: "proposal", label: "New Proposal", icon: ExternalLink, isExternal: true, externalUrl: "https://app.subcontractorhub.com/valoa-solar-llc/home" },
   { id: "projects", label: "Active Projects", icon: Briefcase },
   { id: "commissions", label: "Commissions", icon: DollarSign },
+  { id: "teams", label: "Microsoft Teams", icon: MessageSquare, isExternal: true, externalUrl: "https://teams.microsoft.com/v2/" },
 ];
 
 const managerNavItems = [
