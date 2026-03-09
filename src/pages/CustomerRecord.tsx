@@ -238,7 +238,7 @@ const FUNDING_MILESTONES: Record<string, string[]> = {
   cash: ['60% Due (Sale)', 'Pending Install', '30% Due (Ready for Install)', 'Pending PTO', '10% Due (PTO)', 'Complete']
 };
 
-const PROJECT_TYPES = ['valoa', 'subcontract', 'service'];
+const PROJECT_TYPES = ['valoa', 'partner', 'subcontract', 'service'];
 
 // Status progress calculation
 const getStatusProgress = (currentStatus: string, statusList: string[]): number => {
