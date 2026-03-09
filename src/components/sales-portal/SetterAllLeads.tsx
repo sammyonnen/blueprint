@@ -284,10 +284,14 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
 
   const handleChangeStatus = async (lead: SetterLead, newStatus: string) => {
     const oldStatus = lead.lead_status;
-    await supabase.from("customers").update({
+    const { error } = await supabase.from("customers").update({
       lead_status: newStatus,
       last_contacted_at: new Date().toISOString(),
     }).eq("id", lead.id);
+    if (error) {
+      toast({ title: "Failed to update status", description: error.message, variant: "destructive" });
+      return;
+    }
     await supabase.from("activities").insert({
       customer_id: lead.id,
       user_id: userId,
@@ -298,6 +302,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
     fetchData();
     if (selectedLead?.id === lead.id) {
       setSelectedLead({ ...lead, lead_status: newStatus });
+      await fetchLeadActivities(lead.id);
     }
   };
 
