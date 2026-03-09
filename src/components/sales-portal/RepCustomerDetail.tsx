@@ -212,7 +212,7 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
     }
   };
 
-  const LEAD_STATUSES = ['Scheduled', 'Re-Scheduled', 'Virtual', 'Sat', 'Credit Fail', 'DQ', 'No Show', 'No Sale', 'Canceled', 'Sale'];
+  const LEAD_STATUSES = ['New Lead', 'Scheduled', 'Re-Scheduled', 'Virtual', 'Sat', 'Credit Fail', 'DQ', 'No Show', 'No Sale', 'Canceled', 'Sale'];
 
   const handleSaveLeadDetails = async () => {
     if (!customer) return;
@@ -335,7 +335,7 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
   const upcomingEvents = events.filter(e => new Date(e.scheduled_start) >= new Date() && e.status !== 'Cancelled');
   const pastEvents = events.filter(e => new Date(e.scheduled_start) < new Date() || e.status === 'Cancelled');
 
-  const LeadDetailsCard = () => (
+  const leadDetailsCardJsx = (
     <Card>
       <CardHeader>
         <CardTitle className="text-base flex items-center gap-2">
@@ -575,7 +575,7 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
                 </Card>
               )}
               {/* Lead Details Card - shown for all leads */}
-              {customer.is_lead && <LeadDetailsCard />}
+              {customer.is_lead && leadDetailsCardJsx}
             </>
           ) : (
             <>
@@ -585,7 +585,7 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
                 </CardContent>
               </Card>
               {/* Lead Details Card for leads without projects */}
-              {customer.is_lead && <LeadDetailsCard />}
+              {customer.is_lead && leadDetailsCardJsx}
               {/* Tasks Card even for leads without project */}
               {customerTasks.length > 0 && (
                 <Card>
