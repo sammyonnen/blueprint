@@ -848,7 +848,7 @@ export default function SalesRepPortal() {
                   <h2 className="text-xl font-bold">My Leads</h2>
                   <Badge variant="secondary">{leads.length}</Badge>
                   <div className="ml-auto">
-                    <CreateLeadDialog userId={user?.id} onLeadCreated={() => { /* refresh handled by realtime or manual */ }} />
+                    <CreateLeadDialog userId={user?.id} onLeadCreated={() => fetchAllData()} />
                   </div>
                 </div>
 
