@@ -585,7 +585,7 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
                 </CardContent>
               </Card>
               {/* Lead Details Card for leads without projects */}
-              {customer.is_lead && <LeadDetailsCard />}
+              {customer.is_lead && leadDetailsCardJsx}
               {/* Tasks Card even for leads without project */}
               {customerTasks.length > 0 && (
                 <Card>
