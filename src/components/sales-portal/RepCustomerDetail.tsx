@@ -107,6 +107,18 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
   const [loading, setLoading] = useState(true);
   const [outcomeDialogOpen, setOutcomeDialogOpen] = useState(false);
   const [selectedAppointmentId, setSelectedAppointmentId] = useState<string | null>(null);
+  
+  // Lead detail states
+  const [leadSources, setLeadSources] = useState<{ id: string; name: string }[]>([]);
+  const [leadNotes, setLeadNotes] = useState("");
+  const [leadAvgBill, setLeadAvgBill] = useState("");
+  const [leadUtilityUrl, setLeadUtilityUrl] = useState<string | null>(null);
+  const [leadActivityId, setLeadActivityId] = useState<string | null>(null);
+  const [editLeadStatus, setEditLeadStatus] = useState("");
+  const [editLeadSourceId, setEditLeadSourceId] = useState("");
+  const [savingLead, setSavingLead] = useState(false);
+  const [uploadingBill, setUploadingBill] = useState(false);
+  
   const { user } = useAuth();
   const { toast } = useToast();
 
