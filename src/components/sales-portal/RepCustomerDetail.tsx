@@ -378,10 +378,7 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
           <Input value={leadAvgBill} onChange={e => setLeadAvgBill(e.target.value)} placeholder="$150/mo" />
         </div>
 
-        <div className="space-y-1.5">
-          <Label className="text-xs text-muted-foreground">Notes</Label>
-          <Textarea value={leadNotes} onChange={e => setLeadNotes(e.target.value)} placeholder="Lead notes..." rows={3} />
-        </div>
+        {/* Notes section replaced by LeadActivityFeed below */}
 
         <div className="space-y-1.5">
           <Label className="text-xs text-muted-foreground">Utility Bill</Label>
