@@ -4,6 +4,9 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { 
   Search,
@@ -19,7 +22,10 @@ import {
   MapPin,
   ExternalLink,
   Zap,
-  FileText
+  FileText,
+  X,
+  Pencil,
+  Trash2
 } from "lucide-react";
 import { format, startOfMonth, startOfYear, isAfter, isBefore, parseISO, isSameMonth, isSameYear, isToday, startOfWeek, endOfWeek, addWeeks } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
@@ -109,6 +115,132 @@ interface RepLead {
   created_at: string | null;
   last_contacted_at: string | null;
   is_lead: boolean | null;
+  setter_id: string | null;
+}
+
+// Inline Edit Lead component
+function EditLeadInline({ lead, onClose, onSaved }: { lead: RepLead; onClose: () => void; onSaved: () => void }) {
+  const [firstName, setFirstName] = useState(lead.first_name);
+  const [lastName, setLastName] = useState(lead.last_name);
+  const [email, setEmail] = useState(lead.email || "");
+  const [phone, setPhone] = useState(lead.phone || "");
+  const [address, setAddress] = useState(lead.address || "");
+  const [city, setCity] = useState(lead.city || "");
+  const [state, setState] = useState(lead.state || "");
+  const [zip, setZip] = useState(lead.zip || "");
+  const [saving, setSaving] = useState(false);
+  const { toast } = useToast();
+
+  const handleSave = async () => {
+    if (!firstName.trim() || !lastName.trim()) return;
+    setSaving(true);
+    const { error } = await supabase.from('customers').update({
+      first_name: firstName.trim(),
+      last_name: lastName.trim(),
+      email: email.trim() || null,
+      phone: phone.trim() || null,
+      address: address.trim(),
+      city: city.trim() || null,
+      state: state.trim() || null,
+      zip: zip.trim() || null,
+    }).eq('id', lead.id);
+    setSaving(false);
+    if (error) {
+      toast({ title: "Error updating lead", description: error.message, variant: "destructive" });
+    } else {
+      toast({ title: "Lead updated" });
+      onSaved();
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={() => onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Edit Lead</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Label>First Name</Label>
+              <Input value={firstName} onChange={e => setFirstName(e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label>Last Name</Label>
+              <Input value={lastName} onChange={e => setLastName(e.target.value)} />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Label>Email</Label>
+              <Input value={email} onChange={e => setEmail(e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label>Phone</Label>
+              <Input value={phone} onChange={e => setPhone(e.target.value)} />
+            </div>
+          </div>
+          <div className="space-y-1">
+            <Label>Address</Label>
+            <Input value={address} onChange={e => setAddress(e.target.value)} />
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <div className="space-y-1">
+              <Label>City</Label>
+              <Input value={city} onChange={e => setCity(e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label>State</Label>
+              <Input value={state} onChange={e => setState(e.target.value)} maxLength={2} />
+            </div>
+            <div className="space-y-1">
+              <Label>Zip</Label>
+              <Input value={zip} onChange={e => setZip(e.target.value)} maxLength={10} />
+            </div>
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={handleSave} disabled={saving}>{saving ? "Saving..." : "Save"}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// Inline Delete Lead confirm
+function DeleteLeadConfirm({ leadId, onClose, onDeleted }: { leadId: string; onClose: () => void; onDeleted: () => void }) {
+  const [deleting, setDeleting] = useState(false);
+  const { toast } = useToast();
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    const { error } = await supabase.from('customers').delete().eq('id', leadId);
+    setDeleting(false);
+    if (error) {
+      toast({ title: "Error deleting lead", description: error.message, variant: "destructive" });
+    } else {
+      toast({ title: "Lead deleted" });
+      onDeleted();
+    }
+  };
+
+  return (
+    <AlertDialog open onOpenChange={() => onClose()}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Delete Lead</AlertDialogTitle>
+          <AlertDialogDescription>Are you sure? This will permanently remove this lead and any associated data.</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel onClick={onClose}>Cancel</AlertDialogCancel>
+          <AlertDialogAction onClick={handleDelete} disabled={deleting} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+            {deleting ? "Deleting..." : "Delete"}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
 }
 
 interface RepAppointment {
@@ -158,6 +290,8 @@ export default function SalesRepPortal() {
   // Search states
   const [leadSearch, setLeadSearch] = useState("");
   const [projectSearch, setProjectSearch] = useState("");
+  const [editingLead, setEditingLead] = useState<RepLead | null>(null);
+  const [deletingLeadId, setDeletingLeadId] = useState<string | null>(null);
 
   // Selected project for detail view (used in both projects and commissions tabs)
   const [selectedProject, setSelectedProject] = useState<RepProject | null>(null);
@@ -288,10 +422,20 @@ export default function SalesRepPortal() {
       });
 
       const repCustomerIds = new Set(myAppointments.map(a => a.customer?.id).filter(Boolean));
+      
+      // Also fetch leads created by this user (setter_id or assigned_rep_id)
+      const { data: createdLeads } = await supabase
+        .from('customers')
+        .select('id, first_name, last_name, email, phone, address, city, state, zip, lead_status, created_at, last_contacted_at, is_lead, setter_id')
+        .or(`setter_id.eq.${user!.id},assigned_rep_id.eq.${user!.id}`)
+        .eq('is_lead', true);
+      
+      (createdLeads || []).forEach(l => repCustomerIds.add(l.id));
+
       if (repCustomerIds.size > 0) {
         const { data: leadsData } = await supabase
           .from('customers')
-          .select('id, first_name, last_name, email, phone, address, city, state, zip, lead_status, created_at, last_contacted_at, is_lead')
+          .select('id, first_name, last_name, email, phone, address, city, state, zip, lead_status, created_at, last_contacted_at, is_lead, setter_id')
           .in('id', Array.from(repCustomerIds))
           .order('created_at', { ascending: false });
         
@@ -838,7 +982,7 @@ export default function SalesRepPortal() {
                   <h2 className="text-xl font-bold">My Leads</h2>
                   <Badge variant="secondary">{leads.length}</Badge>
                   <div className="ml-auto">
-                    <CreateLeadDialog userId={user?.id} onLeadCreated={() => { /* refresh handled by realtime or manual */ }} />
+                    <CreateLeadDialog userId={user?.id} onLeadCreated={() => fetchAllData()} />
                   </div>
                 </div>
 
@@ -856,7 +1000,7 @@ export default function SalesRepPortal() {
                             <TableHead>Customer</TableHead>
                             <TableHead className="hidden md:table-cell">Status</TableHead>
                             <TableHead className="hidden lg:table-cell">Created</TableHead>
-                            <TableHead className="text-right">Contact</TableHead>
+                            <TableHead className="text-right">Actions</TableHead>
                           </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -879,7 +1023,7 @@ export default function SalesRepPortal() {
                                 {lead.created_at ? format(parseISO(lead.created_at), 'MMM d, yyyy') : '—'}
                               </TableCell>
                               <TableCell className="text-right">
-                                <div className="flex items-center justify-end gap-1">
+                                <div className="flex items-center justify-end gap-1" onClick={e => e.stopPropagation()}>
                                   {lead.phone && (
                                     <a href={`tel:${lead.phone}`} className="p-2 hover:bg-muted rounded-md">
                                       <Phone className="w-4 h-4" />
@@ -890,6 +1034,16 @@ export default function SalesRepPortal() {
                                       <Mail className="w-4 h-4" />
                                     </a>
                                   )}
+                                  {(lead as any).setter_id === user?.id && (
+                                    <>
+                                      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setEditingLead(lead)}>
+                                        <Pencil className="w-4 h-4" />
+                                      </Button>
+                                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => setDeletingLeadId(lead.id)}>
+                                        <Trash2 className="w-4 h-4" />
+                                      </Button>
+                                    </>
+                                  )}
                                 </div>
                               </TableCell>
                             </TableRow>
@@ -899,6 +1053,24 @@ export default function SalesRepPortal() {
                     </div>
                   </CardContent>
                 </Card>
+
+                {/* Edit Lead Dialog */}
+                {editingLead && (
+                  <EditLeadInline
+                    lead={editingLead}
+                    onClose={() => setEditingLead(null)}
+                    onSaved={() => { setEditingLead(null); fetchAllData(); }}
+                  />
+                )}
+
+                {/* Delete Lead Confirm */}
+                {deletingLeadId && (
+                  <DeleteLeadConfirm
+                    leadId={deletingLeadId}
+                    onClose={() => setDeletingLeadId(null)}
+                    onDeleted={() => { setDeletingLeadId(null); fetchAllData(); }}
+                  />
+                )}
               </div>
             )}
 
