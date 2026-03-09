@@ -38,7 +38,7 @@ export function LeadActivityFeed({ customerId }: LeadActivityFeedProps) {
       .from("activities")
       .select("id, activity_type, content, created_at, metadata, user_id")
       .eq("customer_id", customerId)
-      .in("activity_type", ["lead_note", "call_attempt"])
+      .in("activity_type", ["note", "call"])
       .order("created_at", { ascending: false });
 
     if (data && data.length > 0) {
