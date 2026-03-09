@@ -463,7 +463,7 @@ export default function PublicJobSiteCheckout() {
                     <div className="space-y-1.5">
                       <Label>
                         {newStatus === "Inspection Passed" || newStatus === "Passed" ? "Upload Proof of Passing Result" : "Upload Photos"}
-                        {photosRequired && ["Ready for Inspection", "Inspection Passed", "Completed", "Complete", "Passed"].includes(newStatus) ? " *" : ""}
+                        {photosRequired && ["Install Complete", "Inspection Passed", "Completed", "Complete", "Passed"].includes(newStatus) ? " *" : ""}
                       </Label>
                       <input type="file" ref={fileInputRef} multiple accept="image/*,.pdf" className="hidden" onChange={handleFileChange} />
                       <Button variant="outline" className="w-full h-12 text-base" onClick={() => fileInputRef.current?.click()}>
