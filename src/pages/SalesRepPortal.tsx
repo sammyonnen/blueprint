@@ -19,7 +19,10 @@ import {
   MapPin,
   ExternalLink,
   Zap,
-  FileText
+  FileText,
+  X,
+  Pencil,
+  Trash2
 } from "lucide-react";
 import { format, startOfMonth, startOfYear, isAfter, isBefore, parseISO, isSameMonth, isSameYear, isToday, startOfWeek, endOfWeek, addWeeks } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
