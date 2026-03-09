@@ -112,6 +112,7 @@ interface RepLead {
   created_at: string | null;
   last_contacted_at: string | null;
   is_lead: boolean | null;
+  setter_id: string | null;
 }
 
 interface RepAppointment {
