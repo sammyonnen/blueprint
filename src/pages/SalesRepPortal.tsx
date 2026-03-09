@@ -1245,6 +1245,64 @@ export default function SalesRepPortal() {
               )
             )}
 
+            {/* ============ MANAGER ALL LEADS TAB ============ */}
+            {activeTab === "manager-leads" && isManager && (
+              <SetterAllLeads userId={user?.id || ''} userEmail={user?.email || ''} />
+            )}
+
+            {/* ============ MANAGER ALL APPOINTMENTS TAB ============ */}
+            {activeTab === "manager-appointments" && isManager && (
+              <div className="space-y-4 w-full max-w-full overflow-hidden">
+                <div className="flex items-center gap-3">
+                  <CalendarIcon className="w-5 h-5 text-primary" />
+                  <h2 className="text-xl font-bold">All Appointments</h2>
+                  <Badge variant="secondary">{allAppointments.length}</Badge>
+                </div>
+
+                <div className="space-y-6 w-full max-h-[calc(100vh-220px)] overflow-y-auto pr-1">
+                  {(() => {
+                    const now = new Date();
+                    const weekEnd = endOfWeek(now, { weekStartsOn: 1 });
+                    const today: RepAppointment[] = [];
+                    const thisWeek: RepAppointment[] = [];
+                    const upcoming: RepAppointment[] = [];
+                    const past: RepAppointment[] = [];
+
+                    allAppointments.forEach((a: any) => {
+                      if (!a.customer) return;
+                      const date = parseISO(a.scheduled_at);
+                      if (isBefore(date, now) && !isToday(date)) {
+                        past.push(a);
+                      } else if (isToday(date)) {
+                        today.push(a);
+                      } else if (isBefore(date, weekEnd)) {
+                        thisWeek.push(a);
+                      } else {
+                        upcoming.push(a);
+                      }
+                    });
+                    past.sort((a, b) => parseISO(b.scheduled_at).getTime() - parseISO(a.scheduled_at).getTime());
+
+                    if (today.length === 0 && thisWeek.length === 0 && upcoming.length === 0 && past.length === 0) {
+                      return (
+                        <Card>
+                          <CardContent className="py-8 text-center text-muted-foreground">No appointments found</CardContent>
+                        </Card>
+                      );
+                    }
+                    return (
+                      <>
+                        {renderAppointmentSection("Today", today)}
+                        {renderAppointmentSection("This Week", thisWeek)}
+                        {renderAppointmentSection("Upcoming", upcoming)}
+                        {renderAppointmentSection("Past", past)}
+                      </>
+                    );
+                  })()}
+                </div>
+              </div>
+            )}
+
             {/* ============ MANAGER DASHBOARD TAB ============ */}
             {activeTab === "manager-dashboard" && isManager && (
               <ManagerDashboard

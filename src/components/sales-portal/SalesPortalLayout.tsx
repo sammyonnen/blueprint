@@ -57,6 +57,8 @@ const repNavItems = [
 
 const managerNavItems = [
   { id: "manager-dashboard", label: "Team Dashboard", icon: BarChart3 },
+  { id: "manager-leads", label: "All Leads", icon: Users },
+  { id: "manager-appointments", label: "All Appointments", icon: Calendar },
   { id: "manager-tasks", label: "Team Tasks", icon: UserCog },
   { id: "manager-setter-activity", label: "Setter Activity", icon: Users },
   { id: "manager-calendar", label: "Team Calendar", icon: Calendar },
