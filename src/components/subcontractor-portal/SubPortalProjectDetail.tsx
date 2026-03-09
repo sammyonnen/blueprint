@@ -260,6 +260,7 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
       const customerName = cust ? `${cust.first_name} ${cust.last_name}` : 'Unknown';
       const senderName = profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : 'Subcontractor';
       const msgContent = newMessage.trim();
+      const fullAddress = [cust?.address, cust?.city, cust?.state, cust?.zip].filter(Boolean).join(', ');
 
       const { error: activityError } = await supabase.from('activities').insert({
         customer_id: project?.customer_id,
@@ -273,7 +274,6 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
       if (activityError) {
         console.error('Activity insert failed:', activityError);
         // Fallback: post via edge function that uses service role
-        const fullAddress = [cust?.address, cust?.city, cust?.state, cust?.zip].filter(Boolean).join(', ');
         await supabase.functions.invoke('subcontractor-notify', {
           body: {
             type: 'message_added',
@@ -291,7 +291,6 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
       }
 
       // Send to Zapier webhook
-      const fullAddress = [cust?.address, cust?.city, cust?.state, cust?.zip].filter(Boolean).join(', ');
       fetch(ZAPIER_SUB_MSG_WEBHOOK, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain' },
