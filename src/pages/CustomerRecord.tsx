@@ -1249,17 +1249,31 @@ export default function CustomerRecord() {
             </Card>
 
             {/* Status Change Card - role restricted */}
-            {(() => {
-              const canSeeInstall = isAdmin() || hasRole('field_ops');
-              const canSeePermitting = isAdmin() || hasRole('permitting');
-              const canSeeFunding = isAdmin() || hasRole('funding');
-              const allowedDepts = ((['Install', 'Permitting', 'Funding'] as const).filter(d =>
-                d === 'Install' ? canSeeInstall :
-                d === 'Permitting' ? canSeePermitting :
-                canSeeFunding
-              ));
-              if (allowedDepts.length === 0) return null;
-              return (
+             {(() => {
+               const canSeeInstall = isAdmin() || hasRole('field_ops');
+               const canSeePermitting = isAdmin() || hasRole('permitting');
+               const canSeeFunding = isAdmin() || hasRole('funding');
+               const allowedDepts = ((['Install', 'Permitting', 'Funding'] as const).filter(d =>
+                 d === 'Install' ? canSeeInstall :
+                 d === 'Permitting' ? canSeePermitting :
+                 canSeeFunding
+               ));
+               if (allowedDepts.length === 0) return null;
+               // Auto-select first allowed department if current selection isn't allowed
+               const effectiveDept = allowedDepts.includes(statusDepartment) ? statusDepartment : allowedDepts[0];
+               if (effectiveDept !== statusDepartment) {
+                 // Schedule state update for next render
+                 setTimeout(() => {
+                   setStatusDepartment(effectiveDept);
+                   setNewStatusValue(
+                     effectiveDept === 'Install' ? (selectedProject.install_status || '') :
+                     effectiveDept === 'Permitting' ? (selectedProject.permitting_status || '') :
+                     (selectedProject.funding_milestone || '')
+                   );
+                 }, 0);
+               }
+               const activeDept = effectiveDept;
+               return (
             <Card className="h-fit">
               <CardHeader className="pb-2 pt-3 px-4">
                 <CardTitle className="text-base font-semibold flex items-center gap-2">
