@@ -880,6 +880,8 @@ export default function CustomerRecord() {
       city: selectedProject.city || '',
       state: selectedProject.state || '',
       zip: selectedProject.zip || '',
+      county: selectedProject.county || '',
+      utility_company_name: selectedProject.utility_company_name || '',
       system_size: selectedProject.system_size ?? '',
       contract_value: selectedProject.contract_value ?? '',
       finance_type: selectedProject.finance_type || '',
