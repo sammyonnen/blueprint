@@ -35,6 +35,7 @@ import { RepTaskCard } from "@/components/sales-portal/RepTaskCard";
 import { AddRepTaskDialog } from "@/components/sales-portal/AddRepTaskDialog";
 import { LogOutcomeDialog } from "@/components/sales-portal/LogOutcomeDialog";
 import { SetterAllLeads } from "@/components/sales-portal/SetterAllLeads";
+import { CreateLeadDialog } from "@/components/sales-portal/CreateLeadDialog";
 import { SetterDashboardPage } from "@/components/sales-portal/SetterDashboardPage";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
