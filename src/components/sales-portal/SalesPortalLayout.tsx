@@ -35,6 +35,7 @@ const setterNavItems = [
   { id: "setter-dashboard", label: "Setter Dashboard", icon: LayoutDashboard },
   { id: "all-leads", label: "All Leads", icon: Users },
   { id: "bookings", label: "Bookings", icon: ExternalLink, isExternal: true, externalUrl: "https://outlook.office.com/book/EnergyProgramConsultation1@valoasolar.com/" },
+  { id: "teams", label: "Microsoft Teams", icon: MessageSquare, isExternal: true, externalUrl: "https://teams.microsoft.com/v2/" },
 ];
 
 const repNavItems = [
