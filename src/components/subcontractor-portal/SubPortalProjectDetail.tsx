@@ -21,7 +21,8 @@ import {
   FolderOpen,
   Edit,
   RotateCcw,
-  FileText
+  FileText,
+  ChevronRight
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -380,9 +381,18 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
 
       {/* Google Drive Link */}
       {project.drive_folder_url && (
-        <a href={project.drive_folder_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm text-blue-400 hover:underline">
-          <FolderOpen className="w-4 h-4" /> View Project Folder
-        </a>
+        <Card className="border-blue-500/30 hover:border-blue-500/50 transition-colors cursor-pointer" onClick={() => window.open(project.drive_folder_url, '_blank')}>
+          <CardContent className="p-3 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-blue-500/10 flex items-center justify-center flex-shrink-0">
+              <FolderOpen className="w-5 h-5 text-blue-400" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-medium text-foreground">Project Folder</p>
+              <p className="text-xs text-muted-foreground truncate">Open in Google Drive</p>
+            </div>
+            <ChevronRight className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+          </CardContent>
+        </Card>
       )}
 
       <div className="flex flex-col lg:flex-row gap-4">
