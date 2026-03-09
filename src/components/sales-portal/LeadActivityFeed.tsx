@@ -90,14 +90,15 @@ export function LeadActivityFeed({ customerId }: LeadActivityFeedProps) {
     if (!user) return;
     setLoggingCall(true);
     try {
-      await supabase.from("activities").insert({
+      const { error } = await supabase.from("activities").insert({
         customer_id: customerId,
         user_id: user.id,
         activity_type: "call_attempt",
         content: "Call attempt logged",
       });
+      if (error) throw error;
       toast({ title: "Call attempt logged" });
-      fetchActivities();
+      await fetchActivities();
     } catch (err: any) {
       toast({ title: "Error", description: err.message, variant: "destructive" });
     } finally {

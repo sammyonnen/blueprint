@@ -142,7 +142,7 @@ export function MarketingLeadsTab() {
                   <TableRow
                     key={lead.id}
                     className="cursor-pointer hover:bg-muted/50"
-                    onClick={() => navigate(`/customer/${lead.id}`)}
+                    onClick={() => navigate(`/customers/${lead.id}`)}
                   >
                     <TableCell className="font-medium">
                       {lead.first_name} {lead.last_name}
