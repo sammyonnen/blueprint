@@ -1162,6 +1162,51 @@ export default function CustomerRecord() {
               ) : (
                 <p className="text-muted-foreground">{customer.email || customer.phone || 'No contact info'}</p>
               )}
+              {/* Deal Status - visible to all, editable by admins */}
+              {selectedProject && (
+                <div className="flex items-center gap-2 mt-1">
+                  {isAdmin() ? (
+                    <Select
+                      value={selectedProject.deal_status || 'Active'}
+                      onValueChange={async (value) => {
+                        const { error } = await supabase
+                          .from('projects')
+                          .update({ deal_status: value })
+                          .eq('id', selectedProject.id);
+                        if (error) {
+                          toast({ title: "Failed to update status", description: error.message, variant: "destructive" });
+                        } else {
+                          toast({ title: `Deal status changed to ${value}` });
+                          fetchData();
+                        }
+                      }}
+                    >
+                      <SelectTrigger className="w-[130px] h-6 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Active">Active</SelectItem>
+                        <SelectItem value="Voided">Voided</SelectItem>
+                        <SelectItem value="Cancelled">Cancelled</SelectItem>
+                        <SelectItem value="Complete">Complete</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <Badge 
+                      variant="outline" 
+                      className={cn(
+                        "text-xs",
+                        (selectedProject.deal_status || 'Active') === 'Active' && "bg-emerald-500/20 text-emerald-400 border-emerald-500/30",
+                        (selectedProject.deal_status || 'Active') === 'Voided' && "bg-destructive/20 text-destructive border-destructive/30",
+                        (selectedProject.deal_status || 'Active') === 'Cancelled' && "bg-orange-500/20 text-orange-400 border-orange-500/30",
+                        (selectedProject.deal_status || 'Active') === 'Complete' && "bg-blue-500/20 text-blue-400 border-blue-500/30",
+                      )}
+                    >
+                      {selectedProject.deal_status || 'Active'}
+                    </Badge>
+                  )}
+                </div>
+              )}
             </div>
           </div>
           
