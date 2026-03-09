@@ -27,6 +27,7 @@ import {
   CUSTOMER_MILESTONES
 } from "@/lib/customerMilestones";
 import { LogOutcomeDialog } from "./LogOutcomeDialog";
+import { LeadActivityFeed } from "./LeadActivityFeed";
 
 interface RepCustomerDetailProps {
   customerId: string;
