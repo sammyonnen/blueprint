@@ -118,6 +118,131 @@ interface RepLead {
   setter_id: string | null;
 }
 
+// Inline Edit Lead component
+function EditLeadInline({ lead, onClose, onSaved }: { lead: RepLead; onClose: () => void; onSaved: () => void }) {
+  const [firstName, setFirstName] = useState(lead.first_name);
+  const [lastName, setLastName] = useState(lead.last_name);
+  const [email, setEmail] = useState(lead.email || "");
+  const [phone, setPhone] = useState(lead.phone || "");
+  const [address, setAddress] = useState(lead.address || "");
+  const [city, setCity] = useState(lead.city || "");
+  const [state, setState] = useState(lead.state || "");
+  const [zip, setZip] = useState(lead.zip || "");
+  const [saving, setSaving] = useState(false);
+  const { toast } = useToast();
+
+  const handleSave = async () => {
+    if (!firstName.trim() || !lastName.trim()) return;
+    setSaving(true);
+    const { error } = await supabase.from('customers').update({
+      first_name: firstName.trim(),
+      last_name: lastName.trim(),
+      email: email.trim() || null,
+      phone: phone.trim() || null,
+      address: address.trim(),
+      city: city.trim() || null,
+      state: state.trim() || null,
+      zip: zip.trim() || null,
+    }).eq('id', lead.id);
+    setSaving(false);
+    if (error) {
+      toast({ title: "Error updating lead", description: error.message, variant: "destructive" });
+    } else {
+      toast({ title: "Lead updated" });
+      onSaved();
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={() => onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Edit Lead</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Label>First Name</Label>
+              <Input value={firstName} onChange={e => setFirstName(e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label>Last Name</Label>
+              <Input value={lastName} onChange={e => setLastName(e.target.value)} />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Label>Email</Label>
+              <Input value={email} onChange={e => setEmail(e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label>Phone</Label>
+              <Input value={phone} onChange={e => setPhone(e.target.value)} />
+            </div>
+          </div>
+          <div className="space-y-1">
+            <Label>Address</Label>
+            <Input value={address} onChange={e => setAddress(e.target.value)} />
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <div className="space-y-1">
+              <Label>City</Label>
+              <Input value={city} onChange={e => setCity(e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label>State</Label>
+              <Input value={state} onChange={e => setState(e.target.value)} maxLength={2} />
+            </div>
+            <div className="space-y-1">
+              <Label>Zip</Label>
+              <Input value={zip} onChange={e => setZip(e.target.value)} maxLength={10} />
+            </div>
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={handleSave} disabled={saving}>{saving ? "Saving..." : "Save"}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// Inline Delete Lead confirm
+function DeleteLeadConfirm({ leadId, onClose, onDeleted }: { leadId: string; onClose: () => void; onDeleted: () => void }) {
+  const [deleting, setDeleting] = useState(false);
+  const { toast } = useToast();
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    const { error } = await supabase.from('customers').delete().eq('id', leadId);
+    setDeleting(false);
+    if (error) {
+      toast({ title: "Error deleting lead", description: error.message, variant: "destructive" });
+    } else {
+      toast({ title: "Lead deleted" });
+      onDeleted();
+    }
+  };
+
+  return (
+    <AlertDialog open onOpenChange={() => onClose()}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Delete Lead</AlertDialogTitle>
+          <AlertDialogDescription>Are you sure? This will permanently remove this lead and any associated data.</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel onClick={onClose}>Cancel</AlertDialogCancel>
+          <AlertDialogAction onClick={handleDelete} disabled={deleting} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+            {deleting ? "Deleting..." : "Delete"}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
 interface RepAppointment {
   id: string;
   scheduled_at: string;

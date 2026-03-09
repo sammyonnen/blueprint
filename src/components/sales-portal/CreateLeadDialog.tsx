@@ -88,6 +88,7 @@ export function CreateLeadDialog({ userId, leadSources: externalLeadSources, onL
         is_lead: true,
         lead_status: "New Lead",
         setter_id: userId,
+        assigned_rep_id: userId,
       }).select("id").single();
 
       if (error) throw error;
