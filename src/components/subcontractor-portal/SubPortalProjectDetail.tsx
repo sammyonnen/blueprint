@@ -356,7 +356,10 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
 
   const handleSaveDriveUrl = async () => {
     try {
-      await supabase.from('projects').update({ drive_folder_url: driveUrlValue.trim() || null }).eq('id', projectId);
+      const { data, error } = await supabase.functions.invoke('update-drive-link', {
+        body: { project_id: projectId, drive_folder_url: driveUrlValue.trim() || null }
+      });
+      if (error) throw error;
       toast({ title: "Project folder link updated" });
       setEditingDriveUrl(false);
       fetchProjectData();
