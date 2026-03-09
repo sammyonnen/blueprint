@@ -1296,7 +1296,7 @@ export default function CustomerRecord() {
                         );
                       }}
                       className={`flex-1 text-xs py-1.5 px-2 rounded-md font-medium transition-colors ${
-                        statusDepartment === dept
+                        activeDept === dept
                           ? 'bg-primary text-primary-foreground'
                           : 'bg-muted text-muted-foreground hover:bg-muted/80'
                       }`}
