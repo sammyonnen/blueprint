@@ -258,20 +258,43 @@ export function SalesPortalLayout({
                 </Button>
               </div>
               <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
-                {isSetter && setterNavItems.map((item) => (
+                {/* Quick Links */}
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest px-3 py-2">Quick Links</p>
+                {currentQuickLinks.map((item) => (
                   <Button
                     key={item.id}
-                    variant={activeTab === item.id ? "secondary" : "ghost"}
-                    className={cn(
-                      "w-full justify-start gap-3 text-lg py-6",
-                      activeTab === item.id && "bg-valoa-gold/10 text-valoa-gold"
-                    )}
+                    variant="ghost"
+                    className="w-full justify-start gap-3 text-lg py-6"
                     onClick={() => handleNavClick(item)}
                   >
                     <item.icon className="w-6 h-6" />
                     {item.label}
+                    <ExternalLink className="w-4 h-4 ml-auto opacity-50" />
                   </Button>
                 ))}
+
+                <Separator className="my-3" />
+
+                {/* Setter or Rep */}
+                {isSetter && (
+                  <>
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest px-3 py-2">Setter</p>
+                    {setterNavItems.map((item) => (
+                      <Button
+                        key={item.id}
+                        variant={activeTab === item.id ? "secondary" : "ghost"}
+                        className={cn(
+                          "w-full justify-start gap-3 text-lg py-6",
+                          activeTab === item.id && "bg-valoa-gold/10 text-valoa-gold"
+                        )}
+                        onClick={() => handleNavClick(item)}
+                      >
+                        <item.icon className="w-6 h-6" />
+                        {item.label}
+                      </Button>
+                    ))}
+                  </>
+                )}
                 {isRep && !isSetter && repNavItems.map((item) => (
                   <Button
                     key={item.id}
@@ -289,12 +312,11 @@ export function SalesPortalLayout({
                         {taskCount}
                       </span>
                     )}
-                    {item.isExternal && <ExternalLink className="w-4 h-4 ml-auto opacity-50" />}
                   </Button>
                 ))}
                 {isManager && (
                   <>
-                    {isRep && <Separator className="my-3" />}
+                    <Separator className="my-3" />
                     <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest px-3 py-2">Manager</p>
                     {managerNavItems.map((item) => (
                       <Button
