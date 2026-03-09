@@ -204,7 +204,7 @@ export default function PublicJobSiteCheckout() {
     if (!selectedEventId || !newStatus) return;
 
     // Validate photos
-    if (photosRequired && files.length === 0 && ["Ready for Inspection", "Inspection Passed", "Completed", "Complete", "Passed"].includes(newStatus)) {
+    if (photosRequired && files.length === 0 && ["Install Complete", "Inspection Passed", "Completed", "Complete", "Passed"].includes(newStatus)) {
       return;
     }
     if (needsNotes && !notes.trim()) return;
