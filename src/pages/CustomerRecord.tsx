@@ -238,7 +238,7 @@ const FUNDING_MILESTONES: Record<string, string[]> = {
   cash: ['60% Due (Sale)', 'Pending Install', '30% Due (Ready for Install)', 'Pending PTO', '10% Due (PTO)', 'Complete']
 };
 
-const PROJECT_TYPES = ['valoa', 'subcontract', 'service'];
+const PROJECT_TYPES = ['valoa', 'partner', 'subcontract', 'service'];
 
 // Status progress calculation
 const getStatusProgress = (currentStatus: string, statusList: string[]): number => {
@@ -643,7 +643,8 @@ export default function CustomerRecord() {
 
     try {
       const updateData: Record<string, unknown> = { 
-        type: newProjectType
+        type: newProjectType,
+        project_type: newProjectType,
       };
 
       const { error } = await supabase
@@ -1248,17 +1249,31 @@ export default function CustomerRecord() {
             </Card>
 
             {/* Status Change Card - role restricted */}
-            {(() => {
-              const canSeeInstall = isAdmin() || hasRole('field_ops');
-              const canSeePermitting = isAdmin() || hasRole('permitting');
-              const canSeeFunding = isAdmin() || hasRole('funding');
-              const allowedDepts = ((['Install', 'Permitting', 'Funding'] as const).filter(d =>
-                d === 'Install' ? canSeeInstall :
-                d === 'Permitting' ? canSeePermitting :
-                canSeeFunding
-              ));
-              if (allowedDepts.length === 0) return null;
-              return (
+             {(() => {
+               const canSeeInstall = isAdmin() || hasRole('field_ops');
+               const canSeePermitting = isAdmin() || hasRole('permitting');
+               const canSeeFunding = isAdmin() || hasRole('funding');
+               const allowedDepts = ((['Install', 'Permitting', 'Funding'] as const).filter(d =>
+                 d === 'Install' ? canSeeInstall :
+                 d === 'Permitting' ? canSeePermitting :
+                 canSeeFunding
+               ));
+               if (allowedDepts.length === 0) return null;
+               // Auto-select first allowed department if current selection isn't allowed
+               const effectiveDept = allowedDepts.includes(statusDepartment) ? statusDepartment : allowedDepts[0];
+               if (effectiveDept !== statusDepartment) {
+                 // Schedule state update for next render
+                 setTimeout(() => {
+                   setStatusDepartment(effectiveDept);
+                   setNewStatusValue(
+                     effectiveDept === 'Install' ? (selectedProject.install_status || '') :
+                     effectiveDept === 'Permitting' ? (selectedProject.permitting_status || '') :
+                     (selectedProject.funding_milestone || '')
+                   );
+                 }, 0);
+               }
+               const activeDept = effectiveDept;
+               return (
             <Card className="h-fit">
               <CardHeader className="pb-2 pt-3 px-4">
                 <CardTitle className="text-base font-semibold flex items-center gap-2">
@@ -1281,7 +1296,7 @@ export default function CustomerRecord() {
                         );
                       }}
                       className={`flex-1 text-xs py-1.5 px-2 rounded-md font-medium transition-colors ${
-                        statusDepartment === dept
+                        activeDept === dept
                           ? 'bg-primary text-primary-foreground'
                           : 'bg-muted text-muted-foreground hover:bg-muted/80'
                       }`}
@@ -1293,9 +1308,9 @@ export default function CustomerRecord() {
 
                 {/* Current status */}
                 <div className="text-xs text-muted-foreground">
-                  Current: <span className="font-medium text-foreground">
-                    {statusDepartment === 'Install' ? installStatusRaw :
-                     statusDepartment === 'Permitting' ? permittingStatusRaw :
+                   Current: <span className="font-medium text-foreground">
+                    {activeDept === 'Install' ? installStatusRaw :
+                     activeDept === 'Permitting' ? permittingStatusRaw :
                      fundingMilestoneRaw || 'Not set'}
                   </span>
                 </div>
@@ -1306,13 +1321,13 @@ export default function CustomerRecord() {
                     <SelectValue placeholder="Select new status..." />
                   </SelectTrigger>
                   <SelectContent>
-                    {statusDepartment === 'Install' && INSTALL_STATUSES.map(s => (
+                    {activeDept === 'Install' && INSTALL_STATUSES.map(s => (
                       <SelectItem key={s} value={s}>{s}</SelectItem>
                     ))}
-                    {statusDepartment === 'Permitting' && PERMITTING_STATUSES.map(s => (
+                    {activeDept === 'Permitting' && PERMITTING_STATUSES.map(s => (
                       <SelectItem key={s} value={s}>{s}</SelectItem>
                     ))}
-                    {statusDepartment === 'Funding' && (() => {
+                    {activeDept === 'Funding' && (() => {
                       const milestones = FUNDING_MILESTONES[financeTypeRaw] || FUNDING_MILESTONES.lightreach;
                       return milestones.map(s => (
                         <SelectItem key={s} value={s}>{s}</SelectItem>
@@ -1336,8 +1351,8 @@ export default function CustomerRecord() {
                     if (!selectedProjectId || !newStatusValue) return;
                     setUpdatingStatus(true);
                     try {
-                      const field = statusDepartment === 'Install' ? 'install_status'
-                        : statusDepartment === 'Permitting' ? 'permitting_status'
+                      const field = activeDept === 'Install' ? 'install_status'
+                        : activeDept === 'Permitting' ? 'permitting_status'
                         : 'funding_milestone';
                       const { error } = await supabase.from('projects').update({
                         [field]: newStatusValue,
@@ -1350,7 +1365,7 @@ export default function CustomerRecord() {
                         project_id: selectedProjectId,
                         user_id: user?.id,
                         activity_type: 'status_change',
-                        content: `${statusDepartment} status updated to "${newStatusValue}"${skipReason ? ` — ${skipReason}` : ''}`,
+                        content: `${activeDept} status updated to "${newStatusValue}"${skipReason ? ` — ${skipReason}` : ''}`,
                       });
                       toast({ title: "Status updated" });
                       setSkipReason("");
