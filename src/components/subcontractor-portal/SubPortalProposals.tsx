@@ -489,6 +489,22 @@ export function SubPortalProposals({ subcontractorCompanyId }: SubPortalProposal
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Read-only proposal detail for history items */}
+      <ProposalDetailDialog
+        open={!!viewOnlyProposal}
+        onOpenChange={(open) => !open && setViewOnlyProposal(null)}
+        proposal={viewOnlyProposal ? {
+          ...viewOnlyProposal,
+          customerName: `${viewOnlyProposal.project?.customers.first_name} ${viewOnlyProposal.project?.customers.last_name}`,
+          address: viewOnlyProposal.project?.address,
+          city: viewOnlyProposal.project?.city,
+          state: viewOnlyProposal.project?.state,
+          system_size: viewOnlyProposal.project?.system_size,
+          panel_count: viewOnlyProposal.project?.panel_count,
+          panel_name: viewOnlyProposal.project?.panel_name,
+        } : null}
+      />
     </div>
   );
 }
