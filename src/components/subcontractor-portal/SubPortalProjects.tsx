@@ -2,14 +2,18 @@ import { useEffect, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { 
   Search, 
   ChevronRight,
   MapPin,
-  Zap
+  Calendar,
+  Shield,
+  ArrowUpDown
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SubPortalProjectDetail } from "./SubPortalProjectDetail";
+import { format, parseISO } from "date-fns";
 
 interface SubPortalProjectsProps {
   subcontractorCompanyId: string;
@@ -28,9 +32,12 @@ interface EventWithProject {
   state: string | null;
   system_size: number | null;
   panel_name: string | null;
+  inspection_required: boolean;
+  is_sub_completed: boolean;
+  created_at: string;
 }
 
-const STATUS_ORDER = ['Scheduled', 'In Progress', 'Ready for Inspection', 'Inspection Passed', 'Correction Required'];
+const STATUS_ORDER = ['Scheduled', 'In Progress', 'Install Complete', 'Inspection Passed', 'Correction Required'];
 const EVENT_TYPE_ORDER = ['Install', 'Service', 'Site Survey', 'Correction', 'Inspection'];
 
 const EVENT_TYPE_COLORS: Record<string, string> = {
@@ -49,7 +56,7 @@ const EVENT_TYPE_COLORS: Record<string, string> = {
 const STATUS_COLORS: Record<string, string> = {
   'Scheduled': 'bg-blue-500/20 text-blue-400 border-blue-500/30',
   'In Progress': 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30',
-  'Ready for Inspection': 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30',
+  'Install Complete': 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30',
   'Inspection Passed': 'bg-green-500/20 text-green-400 border-green-500/30',
   'Correction Required': 'bg-red-500/20 text-red-400 border-red-500/30',
 };
@@ -65,11 +72,20 @@ function normalizeEventType(type: string): string {
   return map[type.toLowerCase()] || type;
 }
 
+function normalizeStatus(status: string): string {
+  if (status === 'Ready for Inspection') return 'Install Complete';
+  return status;
+}
+
+type SortOption = 'scheduled_asc' | 'scheduled_desc' | 'created_asc' | 'created_desc';
+
 export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsProps) {
   const [loading, setLoading] = useState(true);
   const [events, setEvents] = useState<EventWithProject[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const [filterType, setFilterType] = useState<string>("all");
+  const [sortBy, setSortBy] = useState<SortOption>("scheduled_asc");
 
   useEffect(() => {
     fetchEvents();
@@ -78,11 +94,10 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
   const fetchEvents = async () => {
     setLoading(true);
     try {
-      // Get events assigned to this subcontractor company
       const { data: eventData, error: eventError } = await supabase
         .from('project_events')
         .select(`
-          id, event_type, status, scheduled_start, scheduled_end, project_id,
+          id, event_type, status, scheduled_start, scheduled_end, project_id, inspection_required, is_sub_completed, created_at,
           project:projects!inner(
             address, city, state, system_size, panel_name,
             customers!inner(first_name, last_name)
@@ -93,11 +108,10 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
 
       if (eventError) throw eventError;
 
-      // Also get events from projects assigned to this subcontractor
       const { data: projectEventData, error: projectEventError } = await supabase
         .from('project_events')
         .select(`
-          id, event_type, status, scheduled_start, scheduled_end, project_id,
+          id, event_type, status, scheduled_start, scheduled_end, project_id, inspection_required, is_sub_completed, created_at,
           project:projects!inner(
             address, city, state, system_size, panel_name, assigned_subcontractor_id,
             customers!inner(first_name, last_name)
@@ -106,7 +120,6 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
         .eq('project.assigned_subcontractor_id', subcontractorCompanyId)
         .order('scheduled_start', { ascending: true });
 
-      // Merge and deduplicate
       const allEvents = [...(eventData || []), ...(projectEventError ? [] : projectEventData || [])];
       const seen = new Set<string>();
       const deduped: EventWithProject[] = [];
@@ -120,7 +133,7 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
         deduped.push({
           id: e.id,
           event_type: e.event_type,
-          status: e.status || 'Scheduled',
+          status: normalizeStatus(e.status || 'Scheduled'),
           scheduled_start: e.scheduled_start,
           scheduled_end: e.scheduled_end,
           project_id: e.project_id,
@@ -130,6 +143,9 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
           state: proj?.state,
           system_size: proj?.system_size,
           panel_name: proj?.panel_name,
+          inspection_required: e.inspection_required ?? false,
+          is_sub_completed: e.is_sub_completed ?? false,
+          created_at: e.created_at,
         });
       }
 
@@ -141,17 +157,35 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
     }
   };
 
-  const filtered = events.filter(e => {
+  // Filter out completed events
+  const activeEvents = events.filter(e => !e.is_sub_completed);
+
+  const filtered = activeEvents.filter(e => {
     const term = searchTerm.toLowerCase();
-    return !term || 
+    const matchesSearch = !term || 
       e.customer_name.toLowerCase().includes(term) ||
       e.address.toLowerCase().includes(term) ||
       (e.city || '').toLowerCase().includes(term);
+    
+    const matchesType = filterType === 'all' || normalizeEventType(e.event_type) === filterType;
+    
+    return matchesSearch && matchesType;
+  });
+
+  // Sort
+  const sorted = [...filtered].sort((a, b) => {
+    switch (sortBy) {
+      case 'scheduled_asc': return new Date(a.scheduled_start).getTime() - new Date(b.scheduled_start).getTime();
+      case 'scheduled_desc': return new Date(b.scheduled_start).getTime() - new Date(a.scheduled_start).getTime();
+      case 'created_asc': return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+      case 'created_desc': return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      default: return 0;
+    }
   });
 
   // Group by event type, then by status
   const grouped: Record<string, Record<string, EventWithProject[]>> = {};
-  for (const e of filtered) {
+  for (const e of sorted) {
     const type = normalizeEventType(e.event_type);
     if (!grouped[type]) grouped[type] = {};
     const status = e.status || 'Scheduled';
@@ -194,7 +228,35 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
         />
       </div>
 
-      {filtered.length === 0 ? (
+      {/* Filter & Sort Controls */}
+      <div className="flex flex-wrap gap-2">
+        <Select value={filterType} onValueChange={setFilterType}>
+          <SelectTrigger className="w-[140px]">
+            <SelectValue placeholder="Filter type..." />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Types</SelectItem>
+            {EVENT_TYPE_ORDER.map(type => (
+              <SelectItem key={type} value={type}>{type}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortOption)}>
+          <SelectTrigger className="w-[180px]">
+            <ArrowUpDown className="w-3 h-3 mr-1" />
+            <SelectValue placeholder="Sort by..." />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="scheduled_asc">Scheduled ↑</SelectItem>
+            <SelectItem value="scheduled_desc">Scheduled ↓</SelectItem>
+            <SelectItem value="created_asc">Created ↑</SelectItem>
+            <SelectItem value="created_desc">Created ↓</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      {sorted.length === 0 ? (
         <Card>
           <CardContent className="p-8 text-center">
             <p className="text-muted-foreground">No projects found.</p>
@@ -218,7 +280,7 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
                   <span className={`w-2 h-2 rounded-full inline-block ${
                     status === 'Scheduled' ? 'bg-blue-500' :
                     status === 'In Progress' ? 'bg-yellow-500' :
-                    status === 'Ready for Inspection' ? 'bg-emerald-500' :
+                    status === 'Install Complete' ? 'bg-emerald-500' :
                     status === 'Inspection Passed' ? 'bg-green-500' :
                     'bg-red-500'
                   }`} />
@@ -241,23 +303,17 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
                             <MapPin className="w-3 h-3 flex-shrink-0" />
                             <span className="truncate">{event.address}{event.city ? `, ${event.city}` : ''}</span>
                           </div>
+                          <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <Calendar className="w-3 h-3 flex-shrink-0" />
+                            <span>{format(parseISO(event.scheduled_start), "MMM d, yyyy h:mm a")}</span>
+                          </div>
                           <div className="flex flex-wrap items-center gap-1">
-                            {event.system_size && (
-                              <Badge variant="outline" className="gap-0.5 text-[10px] px-1 py-0 h-5">
-                                <Zap className="w-2.5 h-2.5" />
-                                {event.system_size}kW
-                              </Badge>
-                            )}
-                            {event.panel_name && (
-                              <Badge variant="outline" className="text-[10px] px-1 py-0 h-5">
-                                {event.panel_name}
-                              </Badge>
-                            )}
                             <Badge className={`${EVENT_TYPE_COLORS[event.event_type] || 'bg-muted'} text-[10px] px-1 py-0 h-5`}>
                               {normalizeEventType(event.event_type)}
                             </Badge>
-                            <Badge variant="outline" className={`${STATUS_COLORS[event.status] || ''} text-[10px] px-1 py-0 h-5`}>
-                              {event.status}
+                            <Badge variant="outline" className="text-[10px] px-1 py-0 h-5 gap-0.5">
+                              <Shield className="w-2.5 h-2.5" />
+                              {event.inspection_required ? 'Yes' : 'No'}
                             </Badge>
                           </div>
                         </div>

@@ -266,7 +266,7 @@ export const INSTALL_STATUSES: Record<InstallStatusKey, StatusDef> = {
   // 12) READY_FOR_INSPECTION
   READY_FOR_INSPECTION: {
     key: 'READY_FOR_INSPECTION',
-    label: 'Ready for Inspection',
+    label: 'Install Complete',
     order: 12,
     requirements: [],
     transition: {
