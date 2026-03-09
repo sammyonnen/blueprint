@@ -519,8 +519,11 @@ export default function CustomerRecord() {
             proposed_amount,
             status,
             created_at,
+            updated_at,
             effective_event_id,
             assigned_subcontractor_company_id,
+            line_items,
+            rejection_notes,
             subcontractors:assigned_subcontractor_company_id(company_name)
           `)
           .in('project_id', projectIds)
