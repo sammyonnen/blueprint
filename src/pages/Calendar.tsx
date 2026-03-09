@@ -13,11 +13,15 @@ import {
   MapPin,
   User,
   Filter,
-  Plus
+  Plus,
+  Trash2
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { format, parseISO, startOfMonth, endOfMonth, isSameDay, addMonths, subMonths } from "date-fns";
 import { ScheduleEventDialog } from "@/components/installs/ScheduleEventDialog";
+import { useAuth } from "@/hooks/useAuth";
+import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
+import { toast } from "sonner";
 
 const EVENT_TYPE_COLORS: Record<string, string> = {
   'install': 'bg-valoa-teal text-white',
@@ -89,6 +93,8 @@ interface Customer {
 }
 
 export default function CalendarPage() {
+  const { hasRole } = useAuth();
+  const isAdmin = hasRole('admin');
   const [loading, setLoading] = useState(true);
   const [events, setEvents] = useState<EventWithProject[]>([]);
   const [subcontractors, setSubcontractors] = useState<Subcontractor[]>([]);
@@ -102,6 +108,29 @@ export default function CalendarPage() {
   
   // Schedule dialog
   const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false);
+
+  // Delete state
+  const [deleteEventId, setDeleteEventId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleDeleteEvent = async () => {
+    if (!deleteEventId) return;
+    setDeleting(true);
+    try {
+      const { error } = await supabase
+        .from('project_events')
+        .delete()
+        .eq('id', deleteEventId);
+      if (error) throw error;
+      toast.success("Event deleted successfully");
+      setDeleteEventId(null);
+      fetchData();
+    } catch (err: any) {
+      toast.error("Failed to delete event: " + err.message);
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   useEffect(() => {
     fetchData();
@@ -407,6 +436,20 @@ export default function CalendarPage() {
                         Note: {event.notes}
                       </p>
                     )}
+
+                    {isAdmin && (
+                      <div className="flex justify-end pt-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-destructive hover:text-destructive hover:bg-destructive/10 h-7 px-2"
+                          onClick={() => setDeleteEventId(event.id)}
+                        >
+                          <Trash2 className="w-3.5 h-3.5 mr-1" />
+                          Delete
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 ))
               )}
@@ -422,6 +465,16 @@ export default function CalendarPage() {
         onSuccess={fetchData}
         customers={customers}
         subcontractors={subcontractors}
+      />
+
+      {/* Delete Confirmation */}
+      <DeleteConfirmDialog
+        open={!!deleteEventId}
+        onOpenChange={(open) => !open && setDeleteEventId(null)}
+        onConfirm={handleDeleteEvent}
+        title="Delete Event"
+        description="This will permanently delete this event. It will be removed from both the internal calendar and the subcontractor portal. This action cannot be undone."
+        loading={deleting}
       />
     </MainLayout>
   );

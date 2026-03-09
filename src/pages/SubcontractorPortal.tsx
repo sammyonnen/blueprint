@@ -83,7 +83,7 @@ export default function SubcontractorPortal() {
         <SubPortalProjects subcontractorCompanyId={profile.subcontractor_company_id} />
       )}
       {activeTab === "calendar" && (
-        <SubPortalCalendar subcontractorCompanyId={profile.subcontractor_company_id} />
+        <SubPortalCalendar subcontractorCompanyId={profile.subcontractor_company_id} userEmail={profile.email} />
       )}
       {activeTab === "proposals" && (
         <SubPortalProposals subcontractorCompanyId={profile.subcontractor_company_id} />
