@@ -1351,8 +1351,8 @@ export default function CustomerRecord() {
                     if (!selectedProjectId || !newStatusValue) return;
                     setUpdatingStatus(true);
                     try {
-                      const field = statusDepartment === 'Install' ? 'install_status'
-                        : statusDepartment === 'Permitting' ? 'permitting_status'
+                      const field = activeDept === 'Install' ? 'install_status'
+                        : activeDept === 'Permitting' ? 'permitting_status'
                         : 'funding_milestone';
                       const { error } = await supabase.from('projects').update({
                         [field]: newStatusValue,
@@ -1365,7 +1365,7 @@ export default function CustomerRecord() {
                         project_id: selectedProjectId,
                         user_id: user?.id,
                         activity_type: 'status_change',
-                        content: `${statusDepartment} status updated to "${newStatusValue}"${skipReason ? ` — ${skipReason}` : ''}`,
+                        content: `${activeDept} status updated to "${newStatusValue}"${skipReason ? ` — ${skipReason}` : ''}`,
                       });
                       toast({ title: "Status updated" });
                       setSkipReason("");
