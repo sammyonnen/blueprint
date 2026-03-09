@@ -833,10 +833,13 @@ export default function SalesRepPortal() {
             {/* ============ LEADS TAB ============ */}
             {activeTab === "leads" && (
               <div className="space-y-4">
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 flex-wrap">
                   <Users className="w-5 h-5 text-primary" />
                   <h2 className="text-xl font-bold">My Leads</h2>
                   <Badge variant="secondary">{leads.length}</Badge>
+                  <div className="ml-auto">
+                    <CreateLeadDialog userId={user?.id} onLeadCreated={() => { /* refresh handled by realtime or manual */ }} />
+                  </div>
                 </div>
 
                 <div className="relative max-w-md">
