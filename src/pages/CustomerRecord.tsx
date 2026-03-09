@@ -643,7 +643,8 @@ export default function CustomerRecord() {
 
     try {
       const updateData: Record<string, unknown> = { 
-        type: newProjectType
+        type: newProjectType,
+        project_type: newProjectType,
       };
 
       const { error } = await supabase
