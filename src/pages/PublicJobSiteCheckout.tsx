@@ -44,7 +44,7 @@ function requiresNotes(eventType: string, status: string): boolean {
 }
 
 function showCustomerUpdate(eventType: string, status: string): boolean {
-  if (eventType === "Install" && ["In Progress", "Ready for Inspection"].includes(status)) return true;
+  if (eventType === "Install" && ["In Progress", "Install Complete"].includes(status)) return true;
   if (eventType === "Service" && ["In Progress", "Complete"].includes(status)) return true;
   return false;
 }
