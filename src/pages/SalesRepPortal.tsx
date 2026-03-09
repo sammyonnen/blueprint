@@ -925,6 +925,24 @@ export default function SalesRepPortal() {
                     </div>
                   </CardContent>
                 </Card>
+
+                {/* Edit Lead Dialog */}
+                {editingLead && (
+                  <EditLeadInline
+                    lead={editingLead}
+                    onClose={() => setEditingLead(null)}
+                    onSaved={() => { setEditingLead(null); fetchAllData(); }}
+                  />
+                )}
+
+                {/* Delete Lead Confirm */}
+                {deletingLeadId && (
+                  <DeleteLeadConfirm
+                    leadId={deletingLeadId}
+                    onClose={() => setDeletingLeadId(null)}
+                    onDeleted={() => { setDeletingLeadId(null); fetchAllData(); }}
+                  />
+                )}
               </div>
             )}
 
