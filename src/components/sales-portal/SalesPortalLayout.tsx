@@ -12,7 +12,8 @@ import {
   Sun,
   LayoutDashboard,
   BarChart3,
-  UserCog
+  UserCog,
+  MessageSquare
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Separator } from "@/components/ui/separator";
@@ -34,6 +35,7 @@ const setterNavItems = [
   { id: "setter-dashboard", label: "Setter Dashboard", icon: LayoutDashboard },
   { id: "all-leads", label: "All Leads", icon: Users },
   { id: "bookings", label: "Bookings", icon: ExternalLink, isExternal: true, externalUrl: "https://outlook.office.com/book/EnergyProgramConsultation1@valoasolar.com/" },
+  { id: "teams", label: "Microsoft Teams", icon: MessageSquare, isExternal: true, externalUrl: "https://teams.microsoft.com/v2/" },
 ];
 
 const repNavItems = [
@@ -43,6 +45,7 @@ const repNavItems = [
   { id: "proposal", label: "New Proposal", icon: ExternalLink, isExternal: true, externalUrl: "https://app.subcontractorhub.com/valoa-solar-llc/home" },
   { id: "projects", label: "Active Projects", icon: Briefcase },
   { id: "commissions", label: "Commissions", icon: DollarSign },
+  { id: "teams", label: "Microsoft Teams", icon: MessageSquare, isExternal: true, externalUrl: "https://teams.microsoft.com/v2/" },
 ];
 
 const managerNavItems = [

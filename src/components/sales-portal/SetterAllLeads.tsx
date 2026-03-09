@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { BookAppointmentDialog } from "./BookAppointmentDialog";
+import { CreateLeadDialog } from "./CreateLeadDialog";
 import {
   Phone, PhoneCall, Calendar as CalendarIcon, TrendingUp, BarChart3,
   Users, Target, Search, ChevronRight, ExternalLink, StickyNote,
@@ -331,14 +332,17 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
 
   return (
     <div className="flex flex-col h-[calc(100vh-80px)] p-4 md:p-6 space-y-4 overflow-hidden">
-      {/* Call Next Lead Button */}
-      <Button
-        size="lg"
-        className="w-full md:w-auto gradient-valoa text-primary-foreground font-semibold text-base gap-2 flex-shrink-0"
-        onClick={callNextLead}
-      >
-        <ArrowRight className="w-5 h-5" /> Call Next Lead
-      </Button>
+      {/* Top Action Row */}
+      <div className="flex flex-wrap gap-3 items-center flex-shrink-0">
+        <Button
+          size="lg"
+          className="gradient-valoa text-primary-foreground font-semibold text-base gap-2"
+          onClick={callNextLead}
+        >
+          <ArrowRight className="w-5 h-5" /> Call Next Lead
+        </Button>
+        <CreateLeadDialog userId={userId} leadSources={leadSources} onLeadCreated={fetchData} />
+      </div>
 
       {/* Filters */}
       <div className="flex flex-wrap gap-3 items-center">
