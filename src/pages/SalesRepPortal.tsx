@@ -288,10 +288,20 @@ export default function SalesRepPortal() {
       });
 
       const repCustomerIds = new Set(myAppointments.map(a => a.customer?.id).filter(Boolean));
+      
+      // Also fetch leads created by this user (setter_id or assigned_rep_id)
+      const { data: createdLeads } = await supabase
+        .from('customers')
+        .select('id, first_name, last_name, email, phone, address, city, state, zip, lead_status, created_at, last_contacted_at, is_lead, setter_id')
+        .or(`setter_id.eq.${user!.id},assigned_rep_id.eq.${user!.id}`)
+        .eq('is_lead', true);
+      
+      (createdLeads || []).forEach(l => repCustomerIds.add(l.id));
+
       if (repCustomerIds.size > 0) {
         const { data: leadsData } = await supabase
           .from('customers')
-          .select('id, first_name, last_name, email, phone, address, city, state, zip, lead_status, created_at, last_contacted_at, is_lead')
+          .select('id, first_name, last_name, email, phone, address, city, state, zip, lead_status, created_at, last_contacted_at, is_lead, setter_id')
           .in('id', Array.from(repCustomerIds))
           .order('created_at', { ascending: false });
         
