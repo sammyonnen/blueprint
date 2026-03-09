@@ -38,8 +38,7 @@ export function LeadActivityFeed({ customerId }: LeadActivityFeedProps) {
       .from("activities")
       .select("id, activity_type, content, created_at, metadata, user_id")
       .eq("customer_id", customerId)
-      .in("activity_type", ["note", "call"])
-      .order("created_at", { ascending: false });
+      .in("activity_type", ["note", "callder("created_at", { ascending: false });
 
     if (data && data.length > 0) {
       // Fetch profiles for user_ids
@@ -73,7 +72,7 @@ export function LeadActivityFeed({ customerId }: LeadActivityFeedProps) {
         customer_id: customerId,
         user_id: user.id,
         activity_type: "lead_note",
-        content: newNote.trim(),
+   content: newNote.trim(),
       });
       if (error) throw error;
       setNewNote("");
