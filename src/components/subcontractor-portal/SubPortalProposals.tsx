@@ -268,7 +268,7 @@ export function SubPortalProposals({ subcontractorCompanyId }: SubPortalProposal
             {respondedProposals.map((proposal) => {
               const StatusIcon = STATUS_COLORS[proposal.status]?.icon || FileText;
               return (
-                <Card key={proposal.id}>
+                <Card key={proposal.id} className="cursor-pointer hover:border-muted-foreground/30 transition-colors" onClick={() => setViewOnlyProposal(proposal)}>
                   <CardContent className="p-4">
                     <div className="flex items-start justify-between gap-4">
                       <div className="flex-1 min-w-0 space-y-1">
