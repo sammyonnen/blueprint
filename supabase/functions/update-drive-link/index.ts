@@ -13,9 +13,9 @@ Deno.serve(async (req) => {
   try {
     const { project_id, drive_folder_url } = await req.json();
 
-    if (!project_id || !drive_folder_url) {
+    if (!project_id) {
       return new Response(
-        JSON.stringify({ error: "project_id and drive_folder_url are required" }),
+        JSON.stringify({ error: "project_id is required" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
