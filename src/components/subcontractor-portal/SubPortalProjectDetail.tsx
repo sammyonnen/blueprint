@@ -380,20 +380,23 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
       </h2>
 
       {/* Google Drive Link */}
-      {project.drive_folder_url && (
-        <Card className="border-blue-500/30 hover:border-blue-500/50 transition-colors cursor-pointer" onClick={() => window.open(project.drive_folder_url, '_blank')}>
-          <CardContent className="p-3 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-blue-500/10 flex items-center justify-center flex-shrink-0">
-              <FolderOpen className="w-5 h-5 text-blue-400" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-foreground">Project Folder</p>
-              <p className="text-xs text-muted-foreground truncate">Open in Google Drive</p>
-            </div>
-            <ChevronRight className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-          </CardContent>
-        </Card>
-      )}
+      <Card 
+        className={`transition-colors ${project.drive_folder_url ? 'border-blue-500/30 hover:border-blue-500/50 cursor-pointer' : 'border-border opacity-60'}`}
+        onClick={() => project.drive_folder_url && window.open(project.drive_folder_url, '_blank')}
+      >
+        <CardContent className="p-3 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-lg bg-blue-500/10 flex items-center justify-center flex-shrink-0">
+            <FolderOpen className="w-5 h-5 text-blue-400" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-medium text-foreground">Project Folder</p>
+            <p className="text-xs text-muted-foreground truncate">
+              {project.drive_folder_url ? 'Open in Google Drive' : 'No folder linked yet'}
+            </p>
+          </div>
+          {project.drive_folder_url && <ChevronRight className="w-4 h-4 text-muted-foreground flex-shrink-0" />}
+        </CardContent>
+      </Card>
 
       <div className="flex flex-col lg:flex-row gap-4">
         {/* Left: Event List */}
