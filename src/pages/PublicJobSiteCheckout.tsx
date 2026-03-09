@@ -203,15 +203,17 @@ export default function PublicJobSiteCheckout() {
 
   const handleSubmit = async () => {
     if (!submitterName.trim()) return;
-    if (!selectedEventId || !newStatus) return;
+    if (!selectedEventId) return;
 
-    // Validate photos
-    if (photosRequired && files.length === 0 && ["Install Complete", "Inspection Passed", "Completed", "Complete", "Passed"].includes(newStatus)) {
-      return;
+    if (isPhotosOnly) {
+      if (files.length === 0) return;
+    } else {
+      if (!newStatus) return;
+      if (photosRequired && files.length === 0 && ["Install Complete", "Inspection Passed", "Completed", "Complete", "Passed"].includes(newStatus)) return;
+      if (needsNotes && !notes.trim()) return;
+      if (needsReturnDate && !expectedReturnDate) return;
+      if (showCustUpdate && !customerUpdated && !customerUpdateMessage.trim()) return;
     }
-    if (needsNotes && !notes.trim()) return;
-    if (needsReturnDate && !expectedReturnDate) return;
-    if (showCustUpdate && !customerUpdated && !customerUpdateMessage.trim()) return;
 
     setSubmitting(true);
     try {
