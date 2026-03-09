@@ -317,14 +317,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
     });
     toast({ title: "Note added" });
     setNoteText("");
-    // Refresh activities
-    const { data } = await supabase
-      .from("activities")
-      .select("id, content, activity_type, created_at")
-      .eq("customer_id", selectedLead.id)
-      .order("created_at", { ascending: false })
-      .limit(50);
-    setLeadActivities(data || []);
+    await fetchLeadActivities(selectedLead.id);
     setSavingNote(false);
   };
 
