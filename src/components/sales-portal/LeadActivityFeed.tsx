@@ -174,7 +174,7 @@ export function LeadActivityFeed({ customerId }: LeadActivityFeedProps) {
                   <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
                     entry.activity_type === "call" ? "bg-green-500/20" : "bg-primary/20"
                   }`}>
-                    {entry.activity_type === "call_attempt" ? (
+                    {entry.activity_type === "call" ? (
                       <Phone className="w-4 h-4 text-green-400" />
                     ) : (
                       <MessageSquare className="w-4 h-4 text-primary" />
