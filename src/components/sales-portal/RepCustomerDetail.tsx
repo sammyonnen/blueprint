@@ -129,17 +129,35 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [custRes, projRes, apptRes, tasksRes] = await Promise.all([
+      const [custRes, projRes, apptRes, tasksRes, leadSourcesRes, activityRes] = await Promise.all([
         supabase.from('customers').select('*').eq('id', customerId).maybeSingle(),
         supabase.from('projects').select('*').eq('customer_id', customerId),
         supabase.from('appointments').select('*').eq('customer_id', customerId).order('scheduled_at', { ascending: false }),
         supabase.from('project_tasks').select('id, title, description, status, created_at').eq('customer_id', customerId).in('status', ['open', 'in_progress']).order('created_at', { ascending: true }),
+        supabase.from('lead_sources').select('id, name').eq('is_active', true),
+        supabase.from('activities').select('id, content, metadata').eq('customer_id', customerId).eq('activity_type', 'lead_created').order('created_at', { ascending: false }).limit(1),
       ]);
 
-      setCustomer(custRes.data);
+      const cust = custRes.data;
+      setCustomer(cust);
       setProjects(projRes.data || []);
       setAppointments(apptRes.data || []);
       setCustomerTasks(tasksRes.data || []);
+      setLeadSources(leadSourcesRes.data || []);
+
+      // Set lead detail states from customer + activity
+      if (cust) {
+        setEditLeadStatus(cust.lead_status || '');
+        setEditLeadSourceId(cust.lead_source_id || '');
+      }
+      const activity = (activityRes.data || [])[0];
+      if (activity) {
+        setLeadActivityId(activity.id);
+        const meta = activity.metadata as any;
+        setLeadNotes(meta?.notes || '');
+        setLeadAvgBill(meta?.avg_utility_bill || '');
+        setLeadUtilityUrl(meta?.utility_bill_url || null);
+      }
 
       // Fetch redline from sales rep
       const proj = (projRes.data || [])[0];
