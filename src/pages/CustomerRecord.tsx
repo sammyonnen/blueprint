@@ -131,6 +131,7 @@ interface Project {
   term: number | null;
   tpo_rate: number | null;
   tpo_escalator: number | null;
+  deal_status: string | null;
 }
 
 interface ProjectEvent {
