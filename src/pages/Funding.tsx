@@ -227,6 +227,15 @@ export default function Funding() {
   const handleUpdateMilestone = async () => {
     if (!selectedProject || !newMilestone) return;
 
+    // Optimistic update: immediately reflect the change in local state
+    const previousProjects = projects;
+    setProjects(prev => prev.map(p => 
+      p.id === selectedProject.id 
+        ? { ...p, funding_milestone: newMilestone, last_status_change: new Date().toISOString() } 
+        : p
+    ));
+    setStatusDialogOpen(false);
+
     try {
       const { error } = await supabase
         .from('projects')
@@ -239,10 +248,12 @@ export default function Funding() {
       if (error) throw error;
 
       toast({ title: "Funding milestone updated" });
-      setStatusDialogOpen(false);
-      fetchProjects();
+      // Refetch to ensure consistency with DB
+      await fetchProjects();
     } catch (error) {
       console.error('Error updating milestone:', error);
+      // Rollback on error
+      setProjects(previousProjects);
       toast({ title: "Error updating milestone", variant: "destructive" });
     }
   };
