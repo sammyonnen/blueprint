@@ -67,6 +67,7 @@ export function SubPortalProposals({ subcontractorCompanyId }: SubPortalProposal
   const [loading, setLoading] = useState(true);
   const [proposals, setProposals] = useState<Proposal[]>([]);
   const [selectedProposal, setSelectedProposal] = useState<Proposal | null>(null);
+  const [viewOnlyProposal, setViewOnlyProposal] = useState<Proposal | null>(null);
   const [rejectDialogOpen, setRejectDialogOpen] = useState(false);
   const [rejectionNotes, setRejectionNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
