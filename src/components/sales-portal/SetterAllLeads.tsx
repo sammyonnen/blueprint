@@ -453,7 +453,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
       )}
 
       {/* Lead Queue — fixed height with scroll */}
-      <Card className="bg-card border-border flex-1 min-h-0 flex flex-col">
+      <Card className="bg-card border-border flex-1 min-h-[500px] flex flex-col">
         <CardHeader className="pb-3 flex-shrink-0">
           <CardTitle className="text-base">
             Lead Queue
