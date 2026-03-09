@@ -1308,9 +1308,9 @@ export default function CustomerRecord() {
 
                 {/* Current status */}
                 <div className="text-xs text-muted-foreground">
-                  Current: <span className="font-medium text-foreground">
-                    {statusDepartment === 'Install' ? installStatusRaw :
-                     statusDepartment === 'Permitting' ? permittingStatusRaw :
+                   Current: <span className="font-medium text-foreground">
+                    {activeDept === 'Install' ? installStatusRaw :
+                     activeDept === 'Permitting' ? permittingStatusRaw :
                      fundingMilestoneRaw || 'Not set'}
                   </span>
                 </div>
