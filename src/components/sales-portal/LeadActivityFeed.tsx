@@ -69,15 +69,16 @@ export function LeadActivityFeed({ customerId }: LeadActivityFeedProps) {
     if (!newNote.trim() || !user) return;
     setSubmitting(true);
     try {
-      await supabase.from("activities").insert({
+      const { error } = await supabase.from("activities").insert({
         customer_id: customerId,
         user_id: user.id,
         activity_type: "lead_note",
         content: newNote.trim(),
       });
+      if (error) throw error;
       setNewNote("");
       toast({ title: "Note added" });
-      fetchActivities();
+      await fetchActivities();
     } catch (err: any) {
       toast({ title: "Error", description: err.message, variant: "destructive" });
     } finally {
