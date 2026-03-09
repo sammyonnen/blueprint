@@ -370,13 +370,13 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
     <div className="overflow-x-auto">
       <Table>
         <TableHeader>
-          <TableRow>
-            <TableHead>Lead Name</TableHead>
-            <TableHead className="hidden md:table-cell">Phone</TableHead>
-            {showSource && <TableHead className="hidden md:table-cell">Source</TableHead>}
-            <TableHead>Status</TableHead>
-            <TableHead className="hidden md:table-cell">Last Contact</TableHead>
-            <TableHead className="text-right">Actions</TableHead>
+          <TableRow className="h-9">
+            <TableHead className="py-1">Lead Name</TableHead>
+            <TableHead className="hidden md:table-cell py-1">Phone</TableHead>
+            {showSource && <TableHead className="hidden md:table-cell py-1">Source</TableHead>}
+            <TableHead className="py-1">Status</TableHead>
+            <TableHead className="hidden md:table-cell py-1">Last Contact</TableHead>
+            <TableHead className="text-right py-1">Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -388,28 +388,28 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
             </TableRow>
           ) : (
             queueLeads.map(lead => (
-              <TableRow key={lead.id} className="cursor-pointer hover:bg-muted/50" onClick={() => openLeadDetail(lead)}>
-                <TableCell className="font-medium">{lead.first_name} {lead.last_name}</TableCell>
-                <TableCell className="hidden md:table-cell text-sm">{lead.phone || "—"}</TableCell>
-                {showSource && <TableCell className="hidden md:table-cell text-sm">{lead.lead_source_name || "—"}</TableCell>}
-                <TableCell>
+              <TableRow key={lead.id} className="cursor-pointer hover:bg-muted/50 h-10" onClick={() => openLeadDetail(lead)}>
+                <TableCell className="font-medium py-1.5">{lead.first_name} {lead.last_name}</TableCell>
+                <TableCell className="hidden md:table-cell text-sm py-1.5">{lead.phone || "—"}</TableCell>
+                {showSource && <TableCell className="hidden md:table-cell text-sm py-1.5">{lead.lead_source_name || "—"}</TableCell>}
+                <TableCell className="py-1.5">
                   <Badge variant="outline" className={cn("text-xs", getStatusColor(lead.lead_status))}>
                     {lead.lead_status || "New Lead"}
                   </Badge>
                 </TableCell>
-                <TableCell className="hidden md:table-cell text-sm text-muted-foreground">
+                <TableCell className="hidden md:table-cell text-sm text-muted-foreground py-1.5">
                   {lead.last_contacted_at ? format(parseISO(lead.last_contacted_at), "MMM d, h:mm a") : "—"}
                 </TableCell>
-                <TableCell className="text-right" onClick={e => e.stopPropagation()}>
+                <TableCell className="text-right py-1.5" onClick={e => e.stopPropagation()}>
                   <div className="flex items-center justify-end gap-1">
-                    <Button variant="ghost" size="icon" className="h-8 w-8" title="Call" onClick={() => handleCall(lead)}>
-                      <Phone className="w-4 h-4" />
+                    <Button variant="ghost" size="icon" className="h-7 w-7" title="Call" onClick={() => handleCall(lead)}>
+                      <Phone className="w-3.5 h-3.5" />
                     </Button>
-                    <Button variant="ghost" size="icon" className="h-8 w-8" title="Log Attempt" onClick={() => handleLogAttempt(lead)}>
-                      <PhoneCall className="w-4 h-4" />
+                    <Button variant="ghost" size="icon" className="h-7 w-7" title="Log Attempt" onClick={() => handleLogAttempt(lead)}>
+                      <PhoneCall className="w-3.5 h-3.5" />
                     </Button>
-                    <Button variant="ghost" size="icon" className="h-8 w-8" title="Book Appointment" onClick={() => handleBookAppointment(lead)}>
-                      <CalendarIcon className="w-4 h-4" />
+                    <Button variant="ghost" size="icon" className="h-7 w-7" title="Book Appointment" onClick={() => handleBookAppointment(lead)}>
+                      <CalendarIcon className="w-3.5 h-3.5" />
                     </Button>
                   </div>
                 </TableCell>
