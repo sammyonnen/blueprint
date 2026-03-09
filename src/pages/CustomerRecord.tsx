@@ -607,6 +607,21 @@ export default function CustomerRecord() {
         }
       }
 
+      // Check for @sub mention — bridge to subcontractor project_messages
+      if (noteContent.toLowerCase().includes('@sub') && selectedProjectId) {
+        // Find subcontractor assigned to this project
+        const selectedProj = projects.find(p => p.id === selectedProjectId);
+        if (selectedProj?.assigned_subcontractor_id) {
+          await supabase.from('project_messages').insert({
+            project_id: selectedProjectId,
+            author_id: user.id,
+            author_type: 'internal',
+            content: noteContent,
+            is_visible_to_subcontractor: true,
+          });
+        }
+      }
+
       toast({ title: "Note added", description: "Your note has been saved" });
       setNewNote("");
       fetchData();
