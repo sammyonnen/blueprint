@@ -38,7 +38,7 @@ export function LeadActivityFeed({ customerId }: LeadActivityFeedProps) {
       .from("activities")
       .select("id, activity_type, content, created_at, metadata, user_id")
       .eq("customer_id", customerId)
-      .in("activity_type", ["lead_note", "call_attempt"])
+      .in("activity_type", ["note", "call"])
       .order("created_at", { ascending: false });
 
     if (data && data.length > 0) {
@@ -72,7 +72,7 @@ export function LeadActivityFeed({ customerId }: LeadActivityFeedProps) {
       const { error } = await supabase.from("activities").insert({
         customer_id: customerId,
         user_id: user.id,
-        activity_type: "lead_note",
+        activity_type: "note",
         content: newNote.trim(),
       });
       if (error) throw error;
@@ -93,7 +93,7 @@ export function LeadActivityFeed({ customerId }: LeadActivityFeedProps) {
       const { error } = await supabase.from("activities").insert({
         customer_id: customerId,
         user_id: user.id,
-        activity_type: "call_attempt",
+        activity_type: "call",
         content: "Call attempt logged",
       });
       if (error) throw error;
@@ -173,9 +173,9 @@ export function LeadActivityFeed({ customerId }: LeadActivityFeedProps) {
               {activities.map(entry => (
                 <div key={entry.id} className="flex gap-3 p-3 rounded-lg bg-muted/30">
                   <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
-                    entry.activity_type === "call_attempt" ? "bg-green-500/20" : "bg-primary/20"
+                    entry.activity_type === "call" ? "bg-green-500/20" : "bg-primary/20"
                   }`}>
-                    {entry.activity_type === "call_attempt" ? (
+                    {entry.activity_type === "call" ? (
                       <Phone className="w-4 h-4 text-green-400" />
                     ) : (
                       <MessageSquare className="w-4 h-4 text-primary" />
@@ -185,10 +185,10 @@ export function LeadActivityFeed({ customerId }: LeadActivityFeedProps) {
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-sm font-medium">{getAuthorName(entry)}</span>
                       <Badge variant="outline" className="text-[10px] px-1.5 py-0">
-                        {entry.activity_type === "call_attempt" ? "Call Attempt" : "Note"}
+                        {entry.activity_type === "call" ? "Call Attempt" : "Note"}
                       </Badge>
                     </div>
-                    {entry.activity_type !== "call_attempt" && (
+                    {entry.activity_type !== "call" && (
                       <p className="text-sm text-muted-foreground mt-1 whitespace-pre-wrap">{entry.content}</p>
                     )}
                     <p className="text-xs text-muted-foreground mt-1">
