@@ -161,6 +161,8 @@ export default function SalesRepPortal() {
   // Search states
   const [leadSearch, setLeadSearch] = useState("");
   const [projectSearch, setProjectSearch] = useState("");
+  const [editingLead, setEditingLead] = useState<RepLead | null>(null);
+  const [deletingLeadId, setDeletingLeadId] = useState<string | null>(null);
 
   // Selected project for detail view (used in both projects and commissions tabs)
   const [selectedProject, setSelectedProject] = useState<RepProject | null>(null);
