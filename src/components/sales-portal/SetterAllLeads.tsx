@@ -474,7 +474,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
       </Card>
 
       {/* 2. Lead Queue */}
-      <Card className="bg-card border-border h-[250px] flex flex-col">
+      <Card className="bg-card border-border h-[380px] flex flex-col">
         <CardHeader className="pb-3 flex-shrink-0">
           <CardTitle className="text-base flex items-center gap-2">
             Lead Queue
