@@ -259,27 +259,47 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
       const cust = project?.customers;
       const customerName = cust ? `${cust.first_name} ${cust.last_name}` : 'Unknown';
       const senderName = profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : 'Subcontractor';
+      const msgContent = newMessage.trim();
+      const fullAddress = [cust?.address, cust?.city, cust?.state, cust?.zip].filter(Boolean).join(', ');
 
-      await supabase.from('activities').insert({
+      const { error: activityError } = await supabase.from('activities').insert({
         customer_id: project?.customer_id,
         project_id: projectId,
         user_id: user.id,
         activity_type: 'comment',
-        content: `[Sub Message from ${senderName}] ${newMessage.trim()}`,
-        metadata: { source: 'subcontractor_portal', subcontractor_company: subcompanyName },
+        content: `[Sub Message from ${senderName}] ${msgContent}`,
+        metadata: { source: 'subcontractor_portal', subcontractor_company: subcompanyName } as any,
       });
 
+      if (activityError) {
+        console.error('Activity insert failed:', activityError);
+        // Fallback: post via edge function that uses service role
+        await supabase.functions.invoke('subcontractor-notify', {
+          body: {
+            type: 'message_added',
+            subcontractor_company_id: subcontractorCompanyId,
+            project_id: projectId,
+            data: {
+              preview: msgContent,
+              sender_name: senderName,
+              customer_name: customerName,
+              customer_address: fullAddress,
+              user_id: user.id,
+            }
+          }
+        });
+      }
+
       // Send to Zapier webhook
-      const fullAddress = [cust?.address, cust?.city, cust?.state, cust?.zip].filter(Boolean).join(', ');
       fetch(ZAPIER_SUB_MSG_WEBHOOK, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'text/plain' },
         mode: 'no-cors',
         body: JSON.stringify({
           customer_name: customerName,
           customer_address: fullAddress,
           subcontractor_name: subcompanyName,
-          message: newMessage.trim(),
+          message: msgContent,
           timestamp: new Date().toISOString(),
         }),
       }).catch(err => console.error('Webhook error:', err));

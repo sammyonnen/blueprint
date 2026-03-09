@@ -57,7 +57,7 @@ serve(async (req) => {
     // Get project info
     const { data: project } = await supabase
       .from('projects')
-      .select('address, city, state, customers!inner(first_name, last_name)')
+      .select('address, city, state, customer_id, customers!inner(first_name, last_name)')
       .eq('id', project_id)
       .single();
 
@@ -118,6 +118,19 @@ serve(async (req) => {
           <p>${data?.preview ? `<em>"${data.preview}"</em>` : ''}</p>
           <p><a href="${portalUrl}">View in Portal</a></p>
         `;
+
+        // Insert activity using service role (bypasses RLS)
+        if (data?.preview && data?.user_id) {
+          const senderName = data.sender_name || 'Subcontractor';
+          await supabase.from('activities').insert({
+            customer_id: (project as any)?.customer_id || null,
+            project_id: project_id,
+            user_id: data.user_id,
+            activity_type: 'comment',
+            content: `[Sub Message from ${senderName}] ${data.preview}`,
+            metadata: { source: 'subcontractor_portal', subcontractor_company: subcontractor.company_name },
+          });
+        }
         break;
 
       default:
