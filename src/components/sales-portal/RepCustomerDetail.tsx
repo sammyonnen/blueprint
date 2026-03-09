@@ -46,6 +46,8 @@ interface CustomerData {
   zip: string | null;
   lead_status: string | null;
   is_lead: boolean | null;
+  lead_source_id: string | null;
+  setter_id: string | null;
 }
 
 interface ProjectData {
