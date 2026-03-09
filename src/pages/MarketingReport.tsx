@@ -844,6 +844,12 @@ export default function Marketing() {
             )}
           </>
         )}
+          </TabsContent>
+
+          <TabsContent value="leads">
+            <MarketingLeadsTab />
+          </TabsContent>
+        </Tabs>
         
         {/* Schedule Appointment Dialog */}
         <ScheduleAppointmentDialog 
