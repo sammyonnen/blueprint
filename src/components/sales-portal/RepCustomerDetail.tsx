@@ -490,6 +490,8 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
                   </CardContent>
                 </Card>
               )}
+              {/* Lead Details Card - shown for all leads */}
+              {customer.is_lead && <LeadDetailsCard />}
             </>
           ) : (
             <>
@@ -498,6 +500,8 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
                   No project found for this customer. This is a lead without an active project yet.
                 </CardContent>
               </Card>
+              {/* Lead Details Card for leads without projects */}
+              {customer.is_lead && <LeadDetailsCard />}
               {/* Tasks Card even for leads without project */}
               {customerTasks.length > 0 && (
                 <Card>
