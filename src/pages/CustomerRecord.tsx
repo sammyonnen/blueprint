@@ -133,6 +133,8 @@ interface Project {
   tpo_rate: number | null;
   tpo_escalator: number | null;
   deal_status: string | null;
+  utility_company_name: string | null;
+  county: string | null;
 }
 
 interface ProjectEvent {
@@ -878,6 +880,8 @@ export default function CustomerRecord() {
       city: selectedProject.city || '',
       state: selectedProject.state || '',
       zip: selectedProject.zip || '',
+      county: selectedProject.county || '',
+      utility_company_name: selectedProject.utility_company_name || '',
       system_size: selectedProject.system_size ?? '',
       contract_value: selectedProject.contract_value ?? '',
       finance_type: selectedProject.finance_type || '',
@@ -915,6 +919,8 @@ export default function CustomerRecord() {
         city: d.city || null,
         state: d.state || null,
         zip: d.zip || null,
+        county: d.county || null,
+        utility_company_name: d.utility_company_name || null,
         system_size: d.system_size !== '' ? Number(d.system_size) : null,
         contract_value: d.contract_value !== '' ? Number(d.contract_value) : null,
         gross_ppw: d.gross_ppw !== '' ? Number(d.gross_ppw) : null,
@@ -1729,6 +1735,10 @@ export default function CustomerRecord() {
                         <div>
                           <p className="text-sm text-muted-foreground">System Type</p>
                           <p className="font-medium">{(selectedProject.equipment as Record<string, unknown>)?.panel_manufacturer as string || '-'}</p>
+                        </div>
+                        <div>
+                          <p className="text-sm text-muted-foreground">Utility</p>
+                          <p className="font-medium">{selectedProject.utility_company_name || '-'}</p>
                         </div>
                         <div className="sm:col-span-3">
                           <p className="text-sm text-muted-foreground">Assigned Subcontractor</p>
@@ -3079,6 +3089,12 @@ export default function CustomerRecord() {
               <Input placeholder="City" value={editProjectData.city || ''} onChange={e => setEditProjectData(p => ({ ...p, city: e.target.value }))} />
               <Input placeholder="State" value={editProjectData.state || ''} onChange={e => setEditProjectData(p => ({ ...p, state: e.target.value }))} />
               <Input placeholder="Zip" value={editProjectData.zip || ''} onChange={e => setEditProjectData(p => ({ ...p, zip: e.target.value }))} />
+            </div>
+            <Input placeholder="County" value={editProjectData.county || ''} onChange={e => setEditProjectData(p => ({ ...p, county: e.target.value }))} />
+
+            <div className="space-y-2">
+              <Label>Utility Company</Label>
+              <Input placeholder="Utility company" value={editProjectData.utility_company_name || ''} onChange={e => setEditProjectData(p => ({ ...p, utility_company_name: e.target.value }))} />
             </div>
 
             <Separator />
