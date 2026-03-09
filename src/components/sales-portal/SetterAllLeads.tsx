@@ -198,17 +198,39 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
   }, [leads]);
 
   // Open lead detail
+  const fetchLeadActivities = async (customerId: string) => {
+    const { data } = await supabase
+      .from("activities")
+      .select("id, content, activity_type, created_at, user_id")
+      .eq("customer_id", customerId)
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (data && data.length > 0) {
+      const userIds = [...new Set(data.map(a => a.user_id).filter(Boolean))] as string[];
+      let profileMap: Record<string, string> = {};
+      if (userIds.length > 0) {
+        const { data: profiles } = await supabase
+          .from("profiles")
+          .select("id, first_name, last_name, email")
+          .in("id", userIds);
+        (profiles || []).forEach(p => {
+          const name = [p.first_name, p.last_name].filter(Boolean).join(" ");
+          profileMap[p.id] = name || p.email;
+        });
+      }
+      setLeadActivities(data.map(a => ({
+        ...a,
+        author_name: a.user_id ? profileMap[a.user_id] || "Unknown" : "System",
+      })));
+    } else {
+      setLeadActivities([]);
+    }
+  };
+
   const openLeadDetail = async (lead: SetterLead) => {
     setSelectedLead(lead);
     setPanelOpen(true);
-    // Fetch activities for this lead
-    const { data } = await supabase
-      .from("activities")
-      .select("id, content, activity_type, created_at")
-      .eq("customer_id", lead.id)
-      .order("created_at", { ascending: false })
-      .limit(50);
-    setLeadActivities(data || []);
+    await fetchLeadActivities(lead.id);
   };
 
   // Call Next Lead
