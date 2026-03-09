@@ -255,50 +255,31 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
       
       setMessages(prev => [...prev, { ...data, profiles: profile }]);
 
-      // Also post to admin activity feed
+      // Post to admin activity feed via edge function (uses service role to bypass RLS)
       const cust = project?.customers;
       const customerName = cust ? `${cust.first_name} ${cust.last_name}` : 'Unknown';
       const senderName = profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : 'Subcontractor';
       const msgContent = newMessage.trim();
       const fullAddress = [cust?.address, cust?.city, cust?.state, cust?.zip].filter(Boolean).join(', ');
 
-      console.log('Activity insert payload:', {
-        customer_id: project?.customer_id,
-        project_id: projectId,
-        user_id: user.id,
-        activity_type: 'comment',
-        content: `[Sub Message from ${senderName}] ${msgContent}`,
-      });
-
-      const { data: activityData, error: activityError } = await supabase.from('activities').insert({
-        customer_id: project?.customer_id,
-        project_id: projectId,
-        user_id: user.id,
-        activity_type: 'comment',
-        content: `[Sub Message from ${senderName}] ${msgContent}`,
-        metadata: { source: 'subcontractor_portal', subcontractor_company: subcompanyName } as any,
-      }).select();
-
-      console.log('Activity insert result:', { activityData, activityError });
-
-      if (activityError) {
-        console.error('Activity insert failed, using edge function fallback:', activityError);
-        const { data: fnData, error: fnError } = await supabase.functions.invoke('subcontractor-notify', {
-          body: {
-            type: 'message_added',
-            subcontractor_company_id: subcontractorCompanyId,
-            project_id: projectId,
-            data: {
-              preview: msgContent,
-              sender_name: senderName,
-              customer_name: customerName,
-              customer_address: fullAddress,
-              user_id: user.id,
-            }
+      // Always use edge function for activity insert (service role bypasses RLS)
+      supabase.functions.invoke('subcontractor-notify', {
+        body: {
+          type: 'message_added',
+          subcontractor_company_id: subcontractorCompanyId,
+          project_id: projectId,
+          data: {
+            preview: msgContent,
+            sender_name: senderName,
+            customer_name: customerName,
+            customer_address: fullAddress,
+            user_id: user.id,
+            customer_id: project?.customer_id,
           }
-        });
-        console.log('Edge function fallback result:', { fnData, fnError });
-      }
+        }
+      }).then(res => {
+        if (res.error) console.error('Activity edge function error:', res.error);
+      });
 
       // Send to Zapier webhook
       fetch(ZAPIER_SUB_MSG_WEBHOOK, {

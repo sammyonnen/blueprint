@@ -120,16 +120,27 @@ serve(async (req) => {
         `;
 
         // Insert activity using service role (bypasses RLS)
-        if (data?.preview && data?.user_id) {
+        if (data?.preview) {
           const senderName = data.sender_name || 'Subcontractor';
-          await supabase.from('activities').insert({
-            customer_id: (project as any)?.customer_id || null,
+          const activityCustomerId = data.customer_id || (project as any)?.customer_id || null;
+          const activityUserId = data.user_id || null;
+          
+          console.log('Inserting activity:', { activityCustomerId, project_id, activityUserId, senderName });
+          
+          const { data: insertedActivity, error: insertError } = await supabase.from('activities').insert({
+            customer_id: activityCustomerId,
             project_id: project_id,
-            user_id: data.user_id,
+            user_id: activityUserId,
             activity_type: 'comment',
             content: `[Sub Message from ${senderName}] ${data.preview}`,
             metadata: { source: 'subcontractor_portal', subcontractor_company: subcontractor.company_name },
-          });
+          }).select();
+          
+          if (insertError) {
+            console.error('Activity insert error:', insertError);
+          } else {
+            console.log('Activity inserted successfully:', insertedActivity);
+          }
         }
         break;
 
