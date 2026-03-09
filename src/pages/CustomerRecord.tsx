@@ -133,6 +133,8 @@ interface Project {
   tpo_rate: number | null;
   tpo_escalator: number | null;
   deal_status: string | null;
+  utility_company_name: string | null;
+  county: string | null;
 }
 
 interface ProjectEvent {
