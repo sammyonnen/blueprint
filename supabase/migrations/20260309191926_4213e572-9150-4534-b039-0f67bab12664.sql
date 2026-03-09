@@ -1,0 +1,1 @@
+ALTER TABLE public.customers ADD COLUMN lead_queue text NOT NULL DEFAULT 'lead_queue';

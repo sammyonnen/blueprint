@@ -533,6 +533,7 @@ export type Database = {
           last_contacted_at: string | null
           last_name: string
           lat: number | null
+          lead_queue: string
           lead_source_id: string | null
           lead_status: string | null
           lng: number | null
@@ -559,6 +560,7 @@ export type Database = {
           last_contacted_at?: string | null
           last_name: string
           lat?: number | null
+          lead_queue?: string
           lead_source_id?: string | null
           lead_status?: string | null
           lng?: number | null
@@ -585,6 +587,7 @@ export type Database = {
           last_contacted_at?: string | null
           last_name?: string
           lat?: number | null
+          lead_queue?: string
           lead_source_id?: string | null
           lead_status?: string | null
           lng?: number | null
