@@ -21,7 +21,7 @@ function normalizeEventType(type: string): string {
 
 const STATUS_OPTIONS: Record<string, string[]> = {
   "Site Survey": ["Scheduled", "Attempted", "Completed"],
-  "Install": ["Scheduled", "In Progress", "Ready for Inspection", "Inspection Failed", "Inspection Passed"],
+  "Install": ["Scheduled", "In Progress", "Install Complete", "Inspection Failed", "Inspection Passed"],
   "Inspection": ["No Show", "Failed", "Passed"],
   "Service": ["Scheduled", "In Progress", "Complete"],
   "Correction": ["Scheduled", "In Progress", "Complete"],
