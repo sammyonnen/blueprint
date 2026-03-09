@@ -11,14 +11,24 @@ import { useToast } from "@/hooks/use-toast";
 
 interface CreateLeadDialogProps {
   userId: string;
-  leadSources: { id: string; name: string }[];
+  leadSources?: { id: string; name: string }[];
   onLeadCreated: () => void;
 }
 
-export function CreateLeadDialog({ userId, leadSources, onLeadCreated }: CreateLeadDialogProps) {
+export function CreateLeadDialog({ userId, leadSources: externalLeadSources, onLeadCreated }: CreateLeadDialogProps) {
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [internalLeadSources, setInternalLeadSources] = useState<{ id: string; name: string }[]>([]);
+
+  const leadSources = externalLeadSources || internalLeadSources;
+
+  useEffect(() => {
+    if (externalLeadSources) return;
+    supabase.from('lead_sources').select('id, name').eq('is_active', true).then(({ data }) => {
+      if (data) setInternalLeadSources(data);
+    });
+  }, [externalLeadSources]);
 
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");

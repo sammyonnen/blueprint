@@ -31,29 +31,36 @@ interface SalesPortalLayoutProps {
   isSetter?: boolean;
 }
 
+// Quick Links - external tools
+const quickLinksItems = [
+  { id: "proposal", label: "New Proposal", icon: ExternalLink, isExternal: true, externalUrl: "https://app.subcontractorhub.com/valoa-solar-llc/home" },
+  { id: "teams", label: "Microsoft Teams", icon: MessageSquare, isExternal: true, externalUrl: "https://teams.microsoft.com/v2/" },
+];
+
+const setterQuickLinksItems = [
+  { id: "bookings", label: "Bookings", icon: ExternalLink, isExternal: true, externalUrl: "https://outlook.office.com/book/EnergyProgramConsultation1@valoasolar.com/" },
+  { id: "teams", label: "Microsoft Teams", icon: MessageSquare, isExternal: true, externalUrl: "https://teams.microsoft.com/v2/" },
+];
+
 const setterNavItems = [
   { id: "setter-dashboard", label: "Setter Dashboard", icon: LayoutDashboard },
   { id: "all-leads", label: "All Leads", icon: Users },
-  { id: "bookings", label: "Bookings", icon: ExternalLink, isExternal: true, externalUrl: "https://outlook.office.com/book/EnergyProgramConsultation1@valoasolar.com/" },
-  { id: "teams", label: "Microsoft Teams", icon: MessageSquare, isExternal: true, externalUrl: "https://teams.microsoft.com/v2/" },
 ];
 
 const repNavItems = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { id: "leads", label: "Leads", icon: Users },
   { id: "appointments", label: "Appointments", icon: Calendar },
-  { id: "proposal", label: "New Proposal", icon: ExternalLink, isExternal: true, externalUrl: "https://app.subcontractorhub.com/valoa-solar-llc/home" },
   { id: "projects", label: "Active Projects", icon: Briefcase },
   { id: "commissions", label: "Commissions", icon: DollarSign },
-  { id: "teams", label: "Microsoft Teams", icon: MessageSquare, isExternal: true, externalUrl: "https://teams.microsoft.com/v2/" },
 ];
 
 const managerNavItems = [
   { id: "manager-dashboard", label: "Team Dashboard", icon: BarChart3 },
-  { id: "manager-calendar", label: "Team Calendar", icon: Calendar },
   { id: "manager-tasks", label: "Team Tasks", icon: UserCog },
-  { id: "manager-reassign", label: "Assign Appointments", icon: UserCog },
   { id: "manager-setter-activity", label: "Setter Activity", icon: Users },
+  { id: "manager-calendar", label: "Team Calendar", icon: Calendar },
+  { id: "manager-reassign", label: "Assign Appointments", icon: UserCog },
 ];
 
 export function SalesPortalLayout({ 
@@ -93,18 +100,19 @@ export function SalesPortalLayout({
     setMobileMenuOpen(false);
   };
 
+  const currentQuickLinks = isSetter ? setterQuickLinksItems : quickLinksItems;
+
   // Build nav items based on roles
   const allNavItems = [
     ...(isSetter ? setterNavItems : []),
     ...(isRep && !isSetter ? repNavItems : []),
-    ...(isManager && isRep ? [{ id: "__separator", label: "", icon: Users }] : []),
     ...(isManager ? managerNavItems : []),
   ];
 
   // For bottom nav on mobile, show a condensed set
   const bottomNavItems = [
     ...(isSetter ? setterNavItems : []),
-    ...(isRep && !isSetter ? repNavItems.filter(i => !i.isExternal) : []),
+    ...(isRep && !isSetter ? repNavItems : []),
     ...(isManager ? managerNavItems.filter(i => i.id !== 'manager-reassign') : []),
   ];
 
@@ -127,6 +135,24 @@ export function SalesPortalLayout({
         </div>
         
         <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
+          {/* Quick Links */}
+          <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest px-3 pb-1">Quick Links</p>
+          {currentQuickLinks.map((item) => (
+            <Button
+              key={item.id}
+              variant="ghost"
+              className="w-full justify-start gap-3"
+              onClick={() => handleNavClick(item)}
+            >
+              <item.icon className="w-5 h-5" />
+              {item.label}
+              <ExternalLink className="w-3 h-3 ml-auto opacity-50" />
+            </Button>
+          ))}
+
+          <Separator className="my-3" />
+
+          {/* Setter or Rep section */}
           {isSetter && (
             <>
               <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest px-3 pb-1">Setter</p>
@@ -147,32 +173,33 @@ export function SalesPortalLayout({
             </>
           )}
           {isRep && !isSetter && (
-            <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest px-3 pb-1">Rep</p>
+            <>
+              <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest px-3 pb-1">Rep</p>
+              {repNavItems.map((item) => (
+                <Button
+                  key={item.id}
+                  variant={activeTab === item.id ? "secondary" : "ghost"}
+                  className={cn(
+                    "w-full justify-start gap-3 relative",
+                    activeTab === item.id && "bg-valoa-gold/10 text-valoa-gold hover:bg-valoa-gold/20"
+                  )}
+                  onClick={() => handleNavClick(item)}
+                >
+                  <item.icon className="w-5 h-5" />
+                  {item.label}
+                  {item.id === "dashboard" && taskCount > 0 && (
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 min-w-5 h-5 rounded-full bg-destructive text-destructive-foreground text-xs flex items-center justify-center px-1 font-semibold">
+                      {taskCount}
+                    </span>
+                  )}
+                </Button>
+              ))}
+            </>
           )}
-          {repNavItems.map((item) => isRep && !isSetter && (
-            <Button
-              key={item.id}
-              variant={activeTab === item.id ? "secondary" : "ghost"}
-              className={cn(
-                "w-full justify-start gap-3 relative",
-                activeTab === item.id && "bg-valoa-gold/10 text-valoa-gold hover:bg-valoa-gold/20"
-              )}
-              onClick={() => handleNavClick(item)}
-            >
-              <item.icon className="w-5 h-5" />
-              {item.label}
-              {item.id === "dashboard" && taskCount > 0 && (
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 min-w-5 h-5 rounded-full bg-destructive text-destructive-foreground text-xs flex items-center justify-center px-1 font-semibold">
-                  {taskCount}
-                </span>
-              )}
-              {item.isExternal && <ExternalLink className="w-3 h-3 ml-auto opacity-50" />}
-            </Button>
-          ))}
 
           {isManager && (
             <>
-              {isRep && <Separator className="my-3" />}
+              <Separator className="my-3" />
               <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest px-3 pb-1">Manager</p>
               {managerNavItems.map((item) => (
                 <Button
@@ -231,20 +258,43 @@ export function SalesPortalLayout({
                 </Button>
               </div>
               <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
-                {isSetter && setterNavItems.map((item) => (
+                {/* Quick Links */}
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest px-3 py-2">Quick Links</p>
+                {currentQuickLinks.map((item) => (
                   <Button
                     key={item.id}
-                    variant={activeTab === item.id ? "secondary" : "ghost"}
-                    className={cn(
-                      "w-full justify-start gap-3 text-lg py-6",
-                      activeTab === item.id && "bg-valoa-gold/10 text-valoa-gold"
-                    )}
+                    variant="ghost"
+                    className="w-full justify-start gap-3 text-lg py-6"
                     onClick={() => handleNavClick(item)}
                   >
                     <item.icon className="w-6 h-6" />
                     {item.label}
+                    <ExternalLink className="w-4 h-4 ml-auto opacity-50" />
                   </Button>
                 ))}
+
+                <Separator className="my-3" />
+
+                {/* Setter or Rep */}
+                {isSetter && (
+                  <>
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest px-3 py-2">Setter</p>
+                    {setterNavItems.map((item) => (
+                      <Button
+                        key={item.id}
+                        variant={activeTab === item.id ? "secondary" : "ghost"}
+                        className={cn(
+                          "w-full justify-start gap-3 text-lg py-6",
+                          activeTab === item.id && "bg-valoa-gold/10 text-valoa-gold"
+                        )}
+                        onClick={() => handleNavClick(item)}
+                      >
+                        <item.icon className="w-6 h-6" />
+                        {item.label}
+                      </Button>
+                    ))}
+                  </>
+                )}
                 {isRep && !isSetter && repNavItems.map((item) => (
                   <Button
                     key={item.id}
@@ -262,12 +312,11 @@ export function SalesPortalLayout({
                         {taskCount}
                       </span>
                     )}
-                    {item.isExternal && <ExternalLink className="w-4 h-4 ml-auto opacity-50" />}
                   </Button>
                 ))}
                 {isManager && (
                   <>
-                    {isRep && <Separator className="my-3" />}
+                    <Separator className="my-3" />
                     <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest px-3 py-2">Manager</p>
                     {managerNavItems.map((item) => (
                       <Button
