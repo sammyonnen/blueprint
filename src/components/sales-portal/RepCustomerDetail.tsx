@@ -335,7 +335,7 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
   const upcomingEvents = events.filter(e => new Date(e.scheduled_start) >= new Date() && e.status !== 'Cancelled');
   const pastEvents = events.filter(e => new Date(e.scheduled_start) < new Date() || e.status === 'Cancelled');
 
-  const LeadDetailsCard = () => (
+  const leadDetailsCardJsx = (
     <Card>
       <CardHeader>
         <CardTitle className="text-base flex items-center gap-2">
