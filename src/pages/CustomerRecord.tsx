@@ -919,6 +919,8 @@ export default function CustomerRecord() {
         city: d.city || null,
         state: d.state || null,
         zip: d.zip || null,
+        county: d.county || null,
+        utility_company_name: d.utility_company_name || null,
         system_size: d.system_size !== '' ? Number(d.system_size) : null,
         contract_value: d.contract_value !== '' ? Number(d.contract_value) : null,
         gross_ppw: d.gross_ppw !== '' ? Number(d.gross_ppw) : null,
