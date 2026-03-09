@@ -27,6 +27,7 @@ import {
   CUSTOMER_MILESTONES
 } from "@/lib/customerMilestones";
 import { LogOutcomeDialog } from "./LogOutcomeDialog";
+import { LeadActivityFeed } from "./LeadActivityFeed";
 
 interface RepCustomerDetailProps {
   customerId: string;
@@ -377,10 +378,7 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
           <Input value={leadAvgBill} onChange={e => setLeadAvgBill(e.target.value)} placeholder="$150/mo" />
         </div>
 
-        <div className="space-y-1.5">
-          <Label className="text-xs text-muted-foreground">Notes</Label>
-          <Textarea value={leadNotes} onChange={e => setLeadNotes(e.target.value)} placeholder="Lead notes..." rows={3} />
-        </div>
+        {/* Notes section replaced by LeadActivityFeed below */}
 
         <div className="space-y-1.5">
           <Label className="text-xs text-muted-foreground">Utility Bill</Label>
@@ -574,8 +572,8 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
                   </CardContent>
                 </Card>
               )}
-              {/* Lead Details Card - shown for all leads */}
               {customer.is_lead && leadDetailsCardJsx}
+              {customer.is_lead && <LeadActivityFeed customerId={customer.id} />}
             </>
           ) : (
             <>
@@ -586,6 +584,7 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
               </Card>
               {/* Lead Details Card for leads without projects */}
               {customer.is_lead && leadDetailsCardJsx}
+              {customer.is_lead && <LeadActivityFeed customerId={customer.id} />}
               {/* Tasks Card even for leads without project */}
               {customerTasks.length > 0 && (
                 <Card>

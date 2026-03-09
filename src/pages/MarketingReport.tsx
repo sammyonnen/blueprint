@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,7 @@ import { MobileStatusTickerSection } from "@/components/marketing/MobileStatusTi
 import { SummaryCard } from "@/components/marketing/SummaryCard";
 import { ScheduleAppointmentDialog } from "@/components/marketing/ScheduleAppointmentDialog";
 import { subDays, subWeeks, subMonths, startOfDay, startOfWeek, startOfMonth, format, parseISO, isSameDay, getDay } from "date-fns";
+import { MarketingLeadsTab } from "@/components/marketing/MarketingLeadsTab";
 import { Sun } from "lucide-react";
 import { ALL_STATUSES } from "@/components/marketing/StatusTicker";
 import { MARKETS } from "@/lib/constants";
@@ -500,6 +502,14 @@ export default function Marketing() {
           </div>
         </div>
 
+        <Tabs defaultValue="appointments" className="space-y-6">
+          <TabsList>
+            <TabsTrigger value="appointments">Appointments</TabsTrigger>
+            <TabsTrigger value="leads">Leads</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="appointments" className="space-y-6">
+
         {/* Summary Cards - Today, Total Appointments, Sat, Sold */}
         {!loading && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -834,6 +844,12 @@ export default function Marketing() {
             )}
           </>
         )}
+          </TabsContent>
+
+          <TabsContent value="leads">
+            <MarketingLeadsTab />
+          </TabsContent>
+        </Tabs>
         
         {/* Schedule Appointment Dialog */}
         <ScheduleAppointmentDialog 
