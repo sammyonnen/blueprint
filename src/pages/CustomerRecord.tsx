@@ -1321,13 +1321,13 @@ export default function CustomerRecord() {
                     <SelectValue placeholder="Select new status..." />
                   </SelectTrigger>
                   <SelectContent>
-                    {statusDepartment === 'Install' && INSTALL_STATUSES.map(s => (
+                    {activeDept === 'Install' && INSTALL_STATUSES.map(s => (
                       <SelectItem key={s} value={s}>{s}</SelectItem>
                     ))}
-                    {statusDepartment === 'Permitting' && PERMITTING_STATUSES.map(s => (
+                    {activeDept === 'Permitting' && PERMITTING_STATUSES.map(s => (
                       <SelectItem key={s} value={s}>{s}</SelectItem>
                     ))}
-                    {statusDepartment === 'Funding' && (() => {
+                    {activeDept === 'Funding' && (() => {
                       const milestones = FUNDING_MILESTONES[financeTypeRaw] || FUNDING_MILESTONES.lightreach;
                       return milestones.map(s => (
                         <SelectItem key={s} value={s}>{s}</SelectItem>
