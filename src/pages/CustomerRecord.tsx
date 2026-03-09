@@ -1186,7 +1186,19 @@ export default function CustomerRecord() {
                 View in Subcontractor Hub
               </a>
             )}
-            
+
+            {selectedProject?.drive_folder_url && (
+              <a 
+                href={selectedProject.drive_folder_url} 
+                target="_blank" 
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 text-primary hover:underline"
+              >
+                <ExternalLink className="w-4 h-4" />
+                View Project Folder
+              </a>
+            )}
+
             {/* Admin-only deal status + delete buttons */}
             {isAdmin() && (
               <div className="flex items-center gap-2 ml-4">
