@@ -1732,6 +1732,10 @@ export default function CustomerRecord() {
                           <p className="text-sm text-muted-foreground">System Type</p>
                           <p className="font-medium">{(selectedProject.equipment as Record<string, unknown>)?.panel_manufacturer as string || '-'}</p>
                         </div>
+                        <div>
+                          <p className="text-sm text-muted-foreground">Utility</p>
+                          <p className="font-medium">{selectedProject.utility_company_name || '-'}</p>
+                        </div>
                         <div className="sm:col-span-3">
                           <p className="text-sm text-muted-foreground">Assigned Subcontractor</p>
                           <p className="font-medium">{getSubcontractorName(selectedProject.assigned_subcontractor_id) || 'Not assigned'}</p>
