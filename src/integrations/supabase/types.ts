@@ -1295,6 +1295,7 @@ export type Database = {
           cost_ppw_full: number | null
           cost_ppw_gross: number | null
           cost_ppw_net: number | null
+          county: string | null
           created_at: string | null
           customer_estimated_completion: string | null
           customer_id: string
@@ -1371,6 +1372,7 @@ export type Database = {
           cost_ppw_full?: number | null
           cost_ppw_gross?: number | null
           cost_ppw_net?: number | null
+          county?: string | null
           created_at?: string | null
           customer_estimated_completion?: string | null
           customer_id: string
@@ -1447,6 +1449,7 @@ export type Database = {
           cost_ppw_full?: number | null
           cost_ppw_gross?: number | null
           cost_ppw_net?: number | null
+          county?: string | null
           created_at?: string | null
           customer_estimated_completion?: string | null
           customer_id?: string
