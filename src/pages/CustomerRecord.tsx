@@ -3387,6 +3387,22 @@ export default function CustomerRecord() {
           </div>
         </DialogContent>
       </Dialog>
+      {/* Proposal Detail Dialog */}
+      <ProposalDetailDialog
+        open={!!viewingProposal}
+        onOpenChange={(open) => !open && setViewingProposal(null)}
+        proposal={viewingProposal ? {
+          ...viewingProposal,
+          customerName: customer ? `${customer.first_name} ${customer.last_name}` : undefined,
+          address: selectedProject?.address || undefined,
+          city: selectedProject?.city || undefined,
+          state: selectedProject?.state || undefined,
+          system_size: selectedProject?.system_size,
+          panel_count: selectedProject?.panel_count,
+          panel_name: selectedProject?.panel_name,
+          subcontractorName: viewingProposal.subcontractors?.company_name,
+        } : null}
+      />
     </MainLayout>
   );
 }
