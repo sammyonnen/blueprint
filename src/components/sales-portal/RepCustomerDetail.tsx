@@ -212,6 +212,73 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
     }
   };
 
+  const LEAD_STATUSES = ['Scheduled', 'Re-Scheduled', 'Virtual', 'Sat', 'Credit Fail', 'DQ', 'No Show', 'No Sale', 'Canceled', 'Sale'];
+
+  const handleSaveLeadDetails = async () => {
+    if (!customer) return;
+    setSavingLead(true);
+    try {
+      // Update customer status & lead source
+      await supabase.from('customers').update({
+        lead_status: editLeadStatus || null,
+        lead_source_id: editLeadSourceId || null,
+      }).eq('id', customer.id);
+
+      // Update or create activity with notes/utility info
+      const meta = {
+        notes: leadNotes.trim() || null,
+        avg_utility_bill: leadAvgBill.trim() || null,
+        utility_bill_url: leadUtilityUrl,
+      };
+      const content = [
+        leadNotes.trim() ? `Notes: ${leadNotes.trim()}` : null,
+        leadAvgBill.trim() ? `Avg Utility Bill: ${leadAvgBill.trim()}` : null,
+        leadUtilityUrl ? `Utility Bill: ${leadUtilityUrl}` : null,
+      ].filter(Boolean).join(' | ');
+
+      if (leadActivityId) {
+        await supabase.from('activities').update({
+          content: content || 'Lead details updated.',
+          metadata: meta,
+        }).eq('id', leadActivityId);
+      } else if (content) {
+        const { data: newAct } = await supabase.from('activities').insert({
+          customer_id: customer.id,
+          user_id: user!.id,
+          activity_type: 'lead_created',
+          content: content || 'Lead details added.',
+          metadata: meta,
+        }).select('id').single();
+        if (newAct) setLeadActivityId(newAct.id);
+      }
+
+      toast({ title: "Lead details saved" });
+      fetchData();
+    } catch (err: any) {
+      toast({ title: "Error saving", description: err.message, variant: "destructive" });
+    } finally {
+      setSavingLead(false);
+    }
+  };
+
+  const handleUploadUtilityBill = async (file: File) => {
+    if (!customer) return;
+    setUploadingBill(true);
+    try {
+      const ext = file.name.split('.').pop();
+      const filePath = `utility-bills/${customer.id}/${Date.now()}.${ext}`;
+      const { error } = await supabase.storage.from('checkout-uploads').upload(filePath, file);
+      if (error) throw error;
+      const { data: urlData } = supabase.storage.from('checkout-uploads').getPublicUrl(filePath);
+      setLeadUtilityUrl(urlData.publicUrl);
+      toast({ title: "Utility bill uploaded" });
+    } catch (err: any) {
+      toast({ title: "Upload failed", description: err.message, variant: "destructive" });
+    } finally {
+      setUploadingBill(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="space-y-4 p-4">
