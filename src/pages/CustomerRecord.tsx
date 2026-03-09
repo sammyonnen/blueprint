@@ -1650,7 +1650,26 @@ export default function CustomerRecord() {
                               const proposalStatus = eventProposal?.status;
                               
                               return (
-                                <div key={event.id} className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
+                                <div 
+                                  key={event.id} 
+                                  className={cn(
+                                    "flex items-center justify-between p-3 rounded-lg bg-muted/50",
+                                    eventProposal && "cursor-pointer hover:bg-muted transition-colors"
+                                  )}
+                                  onClick={() => {
+                                    if (eventProposal) {
+                                      setViewingProposal({
+                                        ...eventProposal,
+                                        event: {
+                                          event_type: event.event_type,
+                                          inspection_required: event.inspection_required,
+                                          scheduled_start: event.scheduled_start,
+                                          scheduled_end: event.scheduled_end,
+                                        }
+                                      });
+                                    }
+                                  }}
+                                >
                                   <div className="flex-1">
                                     <p className="font-medium capitalize">{event.event_type.replace('_', ' ')}</p>
                                     <p className="text-sm text-muted-foreground">
