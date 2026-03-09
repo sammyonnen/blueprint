@@ -57,7 +57,7 @@ serve(async (req) => {
     // Get project info
     const { data: project } = await supabase
       .from('projects')
-      .select('address, city, state, customers!inner(first_name, last_name)')
+      .select('address, city, state, customer_id, customers!inner(first_name, last_name)')
       .eq('id', project_id)
       .single();
 
