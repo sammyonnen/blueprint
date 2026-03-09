@@ -19,6 +19,7 @@ import { MobileStatusTickerSection } from "@/components/marketing/MobileStatusTi
 import { SummaryCard } from "@/components/marketing/SummaryCard";
 import { ScheduleAppointmentDialog } from "@/components/marketing/ScheduleAppointmentDialog";
 import { subDays, subWeeks, subMonths, startOfDay, startOfWeek, startOfMonth, format, parseISO, isSameDay, getDay } from "date-fns";
+import { MarketingLeadsTab } from "@/components/marketing/MarketingLeadsTab";
 import { Sun } from "lucide-react";
 import { ALL_STATUSES } from "@/components/marketing/StatusTicker";
 import { MARKETS } from "@/lib/constants";
