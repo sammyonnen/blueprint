@@ -370,13 +370,13 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
     <div className="overflow-x-auto">
       <Table>
         <TableHeader>
-          <TableRow>
-            <TableHead>Lead Name</TableHead>
-            <TableHead className="hidden md:table-cell">Phone</TableHead>
-            {showSource && <TableHead className="hidden md:table-cell">Source</TableHead>}
-            <TableHead>Status</TableHead>
-            <TableHead className="hidden md:table-cell">Last Contact</TableHead>
-            <TableHead className="text-right">Actions</TableHead>
+          <TableRow className="h-9">
+            <TableHead className="py-1">Lead Name</TableHead>
+            <TableHead className="hidden md:table-cell py-1">Phone</TableHead>
+            {showSource && <TableHead className="hidden md:table-cell py-1">Source</TableHead>}
+            <TableHead className="py-1">Status</TableHead>
+            <TableHead className="hidden md:table-cell py-1">Last Contact</TableHead>
+            <TableHead className="text-right py-1">Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
