@@ -193,8 +193,8 @@ export default function Permitting() {
   const fetchTasks = async () => {
     if (!user) return;
     const [personalRes, deptRes] = await Promise.all([
-      supabase.from('project_tasks').select(`id, title, status, created_at, customer:customers(id, first_name, last_name)`).eq('assigned_to_id', user.id).eq('status', 'open').order('created_at', { ascending: false }),
-      supabase.from('project_tasks').select(`id, title, status, assigned_department, created_at, customer:customers(id, first_name, last_name)`).eq('assigned_department', 'permitting').eq('status', 'open').order('created_at', { ascending: false })
+      supabase.from('project_tasks').select(`id, title, description, status, created_at, customer:customers(id, first_name, last_name), created_by:profiles!project_tasks_created_by_id_fkey(first_name, last_name)`).eq('assigned_to_id', user.id).eq('status', 'open').order('created_at', { ascending: false }),
+      supabase.from('project_tasks').select(`id, title, description, status, assigned_department, created_at, customer:customers(id, first_name, last_name), created_by:profiles!project_tasks_created_by_id_fkey(first_name, last_name)`).eq('assigned_department', 'permitting').eq('status', 'open').order('created_at', { ascending: false })
     ]);
     setPersonalTasks(personalRes.data || []);
     setDeptTasks(deptRes.data || []);
@@ -607,11 +607,13 @@ export default function Permitting() {
               <div className="space-y-1">
                 {deptTasks.length === 0 ? <p className="text-xs text-muted-foreground">No department tasks</p> : deptTasks.map(task => {
                   const cust = task.customer as any;
+                  const createdBy = (task as any).created_by;
                   return (
                     <div key={task.id} className="flex items-center justify-between p-2 rounded-md bg-background/60 border gap-2 cursor-pointer hover:bg-muted/60 transition-colors" onClick={() => setSelectedTask(task)}>
                       <div className="flex-1 min-w-0">
                         <p className="text-xs font-medium truncate">{task.title}</p>
                         {cust && <p className="text-xs text-muted-foreground">{cust.first_name} {cust.last_name}</p>}
+                        {createdBy && (createdBy.first_name || createdBy.last_name) && <p className="text-[10px] text-muted-foreground/70">by {[createdBy.first_name, createdBy.last_name].filter(Boolean).join(' ')}</p>}
                       </div>
                       <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={(e) => { e.stopPropagation(); handleCompleteTask(task.id); }} title="Mark complete">
                         <CheckCircle2 className="w-3.5 h-3.5 text-green-500" />
