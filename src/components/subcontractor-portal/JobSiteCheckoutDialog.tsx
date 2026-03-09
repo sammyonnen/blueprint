@@ -32,16 +32,14 @@ function normalizeEventType(type: string): string {
   return map[type.toLowerCase()] || type;
 }
 
-// Status options per event type
 const STATUS_OPTIONS: Record<string, string[]> = {
   "Site Survey": ["Scheduled", "Attempted", "Completed"],
-  "Install": ["Scheduled", "In Progress", "Ready for Inspection", "Inspection Failed", "Inspection Passed"],
+  "Install": ["Scheduled", "In Progress", "Install Complete", "Inspection Failed", "Inspection Passed"],
   "Inspection": ["No Show", "Failed", "Passed"],
   "Service": ["Scheduled", "In Progress", "Complete"],
   "Correction": ["Scheduled", "In Progress", "Complete"],
 };
 
-// Which statuses require photos
 const PHOTOS_REQUIRED: Record<string, boolean> = {
   "Site Survey": true,
   "Install": true,
@@ -50,29 +48,28 @@ const PHOTOS_REQUIRED: Record<string, boolean> = {
   "Correction": true,
 };
 
-// Which statuses require return date
 function requiresReturnDate(eventType: string, status: string): boolean {
   if (status === "In Progress" && ["Install", "Service", "Correction"].includes(eventType)) return true;
   return false;
 }
 
-// Which statuses require notes
 function requiresNotes(eventType: string, status: string): boolean {
   if (status === "In Progress" && ["Install", "Service", "Correction"].includes(eventType)) return true;
   if (status === "Attempted" && eventType === "Site Survey") return true;
   if (status === "Failed" && eventType === "Inspection") return true;
-  if (eventType === "Correction") return true; // Notes always required for correction
+  if (eventType === "Correction") return true;
   return false;
 }
 
-// Which statuses show customer update toggle
 function showCustomerUpdate(eventType: string, status: string): boolean {
-  if (eventType === "Install" && ["In Progress", "Ready for Inspection"].includes(status)) return true;
+  if (eventType === "Install" && ["In Progress", "Install Complete"].includes(status)) return true;
   if (eventType === "Service" && ["In Progress", "Complete"].includes(status)) return true;
   return false;
 }
 
 const ZAPIER_CHECKOUT_WEBHOOK = "https://hooks.zapier.com/hooks/catch/20977365/u08zl3x/";
+
+type ResponseType = "report_photos" | "photos_only";
 
 export function JobSiteCheckoutDialog({
   open,
@@ -94,6 +91,7 @@ export function JobSiteCheckoutDialog({
   const [notes, setNotes] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [responseType, setResponseType] = useState<ResponseType>("report_photos");
 
   const selectedEvent = events.find((e) => e.id === selectedEventId);
   const eventType = selectedEvent ? normalizeEventType(selectedEvent.event_type) : "";
@@ -102,9 +100,10 @@ export function JobSiteCheckoutDialog({
 
   const statusOptions = eventType ? (STATUS_OPTIONS[eventType] || []) : [];
   const photosRequired = eventType ? (PHOTOS_REQUIRED[eventType] ?? true) : false;
-  const needsReturnDate = requiresReturnDate(eventType, newStatus);
-  const needsNotes = requiresNotes(eventType, newStatus);
-  const showCustUpdate = showCustomerUpdate(eventType, newStatus);
+  const needsReturnDate = responseType === "report_photos" && requiresReturnDate(eventType, newStatus);
+  const needsNotes = responseType === "report_photos" && requiresNotes(eventType, newStatus);
+  const showCustUpdate = responseType === "report_photos" && showCustomerUpdate(eventType, newStatus);
+  const isPhotosOnly = responseType === "photos_only";
 
   const resetForm = () => {
     setSelectedEventId("");
@@ -114,6 +113,7 @@ export function JobSiteCheckoutDialog({
     setCustomerUpdateMessage("");
     setNotes("");
     setFiles([]);
+    setResponseType("report_photos");
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -123,7 +123,6 @@ export function JobSiteCheckoutDialog({
   };
 
   const sendCheckoutWebhook = async () => {
-    // Upload files to storage and collect URLs
     const fileUrls: string[] = [];
     if (files.length > 0) {
       const timestamp = Date.now();
@@ -143,7 +142,6 @@ export function JobSiteCheckoutDialog({
       }
     }
 
-    // Fetch subcontractor name
     let subcontractorName = "";
     if (subcontractorCompanyId) {
       const { data: subData } = await supabase
@@ -167,7 +165,7 @@ export function JobSiteCheckoutDialog({
         event_type: eventType,
         subcontractor_name: subcontractorName,
         file_urls: fileUrls,
-        status: newStatus,
+        status: isPhotosOnly ? "Photos Only" : newStatus,
         notes: notes.trim() || "",
         expected_return_date: expectedReturnDate || "",
         customer_updated: customerUpdated ? "Yes" : "No",
@@ -177,13 +175,13 @@ export function JobSiteCheckoutDialog({
         project_id: project?.id || "",
         subcontractor_company_id: subcontractorCompanyId,
         timestamp: new Date().toISOString(),
+        response_type: responseType,
       }),
     });
 
     return fileUrls;
   };
 
-  // Post an activity feed comment
   const postActivity = async (content: string) => {
     if (!project?.customer_id || !user) return;
     await supabase.from("activities").insert({
@@ -195,7 +193,6 @@ export function JobSiteCheckoutDialog({
     });
   };
 
-  // Create a task assigned to a department
   const createDepartmentTask = async (title: string, department: string, description?: string) => {
     await supabase.from("project_tasks").insert({
       project_id: project?.id,
@@ -209,10 +206,8 @@ export function JobSiteCheckoutDialog({
     });
   };
 
-  // Run status sync automations
   const runAutomations = async () => {
     const notesText = notes.trim();
-    const lender = (project?.lender || "").toLowerCase();
 
     if (eventType === "Site Survey") {
       if (newStatus === "Attempted") {
@@ -231,19 +226,17 @@ export function JobSiteCheckoutDialog({
         }
       }
       if (newStatus === "Inspection Failed") {
-        // Update install status on admin side
         await supabase.from("projects").update({ install_status: "AHJ Inspection Failed" }).eq("id", project?.id);
         await postActivity(`@Field Ops — Install Inspection Failed.${notesText ? ` Notes: ${notesText}` : ""}`);
       }
-      if (newStatus === "Ready for Inspection") {
-        await postActivity(`@Field Ops — Install Ready for Inspection.${notesText ? ` Notes: ${notesText}` : ""}`);
+      if (newStatus === "Install Complete") {
+        await postActivity(`@Field Ops — Install Complete.${notesText ? ` Notes: ${notesText}` : ""}`);
         if (!customerUpdated) {
-          await createDepartmentTask("Mid-Install Update", "customer_service", `Install ready for inspection for ${customerName}. Customer has NOT been updated.`);
+          await createDepartmentTask("Mid-Install Update", "customer_service", `Install complete for ${customerName}. Customer has NOT been updated.`);
         }
       }
       if (newStatus === "Inspection Passed") {
         await postActivity(`@Field Ops — Install Inspection Passed.`);
-        // Lender-specific logic can be extended here
       }
     }
 
@@ -265,7 +258,6 @@ export function JobSiteCheckoutDialog({
         }
       }
       if (newStatus === "Complete") {
-        // Try to close linked service case
         if (project?.id) {
           await supabase.from("service_cases")
             .update({ status: "complete", completed_at: new Date().toISOString() })
@@ -286,33 +278,58 @@ export function JobSiteCheckoutDialog({
   };
 
   const handleSubmit = async () => {
+    // Photos-only mode: just need event and files
+    if (isPhotosOnly) {
+      if (!selectedEventId) {
+        toast({ title: "Please select an event", variant: "destructive" });
+        return;
+      }
+      if (files.length === 0) {
+        toast({ title: "Please upload at least one photo", variant: "destructive" });
+        return;
+      }
+      setSubmitting(true);
+      try {
+        const fileUrls = await sendCheckoutWebhook();
+        if (fileUrls.length > 0) {
+          await supabase.from("project_events").update({ photos_uploaded_at: new Date().toISOString() }).eq("id", selectedEventId);
+        }
+        await postActivity(`Job Site Checkout — Photos uploaded for ${eventType}.`);
+        toast({ title: "Photos uploaded successfully" });
+        resetForm();
+        onOpenChange(false);
+        onComplete();
+      } catch (error) {
+        toast({ title: "Error uploading photos", variant: "destructive" });
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
+    // Report + Photos mode
     if (!selectedEventId || !newStatus) {
       toast({ title: "Please fill in all required fields", variant: "destructive" });
       return;
     }
 
-    // Validate photos
     if (photosRequired && files.length === 0 && !["Scheduled", "In Progress", "Attempted", "No Show", "Failed"].includes(newStatus)) {
-      // Photos required for completion-type statuses
-      if (["Ready for Inspection", "Inspection Passed", "Completed", "Complete"].includes(newStatus)) {
+      if (["Install Complete", "Inspection Passed", "Completed", "Complete"].includes(newStatus)) {
         toast({ title: "Photos are required", variant: "destructive" });
         return;
       }
     }
 
-    // Validate notes
     if (needsNotes && !notes.trim()) {
       toast({ title: "Notes are required for this status", variant: "destructive" });
       return;
     }
 
-    // Validate return date
     if (needsReturnDate && !expectedReturnDate) {
       toast({ title: "Expected return date is required", variant: "destructive" });
       return;
     }
 
-    // Validate customer update message
     if (showCustUpdate && !customerUpdated && !customerUpdateMessage.trim()) {
       toast({ title: "Please provide an update for our rep to give to the customer", variant: "destructive" });
       return;
@@ -340,20 +357,16 @@ export function JobSiteCheckoutDialog({
 
       if (error) throw error;
 
-      // Send unified webhook and upload files
       const fileUrls = await sendCheckoutWebhook();
 
-      // Mark photos uploaded if files were sent
       if (fileUrls.length > 0) {
         await supabase.from("project_events").update({ photos_uploaded_at: new Date().toISOString() }).eq("id", selectedEventId);
       }
 
-      // Post notes to the activity feed (install side)
       if (notes.trim()) {
         await postActivity(`Job Site Checkout — ${eventType} → ${newStatus}. Notes: ${notes.trim()}`);
       }
 
-      // Customer update flag
       if (showCustUpdate && !customerUpdated && customerUpdateMessage.trim() && project?.customer_id) {
         await supabase.from("customers").update({
           next_call_needed: "Mid-Install Update",
@@ -361,7 +374,6 @@ export function JobSiteCheckoutDialog({
         }).eq("id", project.customer_id);
       }
 
-      // Run automations
       await runAutomations();
 
       toast({ title: "Job Site Checkout completed" });
@@ -409,8 +421,43 @@ export function JobSiteCheckoutDialog({
             </Select>
           </div>
 
-          {/* Status selection - dynamic per event type */}
-          {selectedEventId && statusOptions.length > 0 && (
+          {/* Response Type Toggle */}
+          {selectedEventId && (
+            <div className="space-y-1.5">
+              <Label>Response Type</Label>
+              <div className="flex rounded-lg border border-border overflow-hidden">
+                <button
+                  type="button"
+                  className={`flex-1 py-2 px-3 text-sm font-medium transition-colors ${responseType === 'report_photos' ? 'bg-valoa-orange text-white' : 'bg-muted/30 text-muted-foreground hover:bg-muted/50'}`}
+                  onClick={() => setResponseType('report_photos')}
+                >
+                  Report + Photos
+                </button>
+                <button
+                  type="button"
+                  className={`flex-1 py-2 px-3 text-sm font-medium transition-colors ${responseType === 'photos_only' ? 'bg-valoa-orange text-white' : 'bg-muted/30 text-muted-foreground hover:bg-muted/50'}`}
+                  onClick={() => { setResponseType('photos_only'); setNewStatus(""); }}
+                >
+                  Photos Only
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Photos Only Mode */}
+          {isPhotosOnly && selectedEventId && (
+            <div className="space-y-1.5 rounded-lg border p-4">
+              <Label>Upload Photos *</Label>
+              <input type="file" ref={fileInputRef} multiple accept="image/*,.pdf" className="hidden" onChange={handleFileChange} />
+              <Button variant="outline" className="w-full" onClick={() => fileInputRef.current?.click()}>
+                <Upload className="w-4 h-4 mr-2" />
+                {files.length > 0 ? `${files.length} file(s) selected` : "Select Files"}
+              </Button>
+            </div>
+          )}
+
+          {/* Report + Photos Mode */}
+          {!isPhotosOnly && selectedEventId && statusOptions.length > 0 && (
             <div className="space-y-1.5">
               <Label>What is the current status?</Label>
               <Select value={newStatus} onValueChange={setNewStatus}>
@@ -424,10 +471,9 @@ export function JobSiteCheckoutDialog({
             </div>
           )}
 
-          {/* Conditional fields */}
-          {newStatus && (
+          {/* Conditional fields for Report mode */}
+          {!isPhotosOnly && newStatus && (
             <div className="space-y-4 rounded-lg border p-4">
-              {/* Return date */}
               {needsReturnDate && (
                 <div className="space-y-1.5">
                   <Label>Expected Return Date *</Label>
@@ -435,7 +481,6 @@ export function JobSiteCheckoutDialog({
                 </div>
               )}
 
-              {/* Notes */}
               {(needsNotes || eventType === "Correction") && (
                 <div className="space-y-1.5">
                   <Label>Notes *</Label>
@@ -448,7 +493,6 @@ export function JobSiteCheckoutDialog({
                 </div>
               )}
 
-              {/* Optional notes for other statuses */}
               {!needsNotes && eventType !== "Correction" && (
                 <div className="space-y-1.5">
                   <Label>Notes</Label>
@@ -461,7 +505,6 @@ export function JobSiteCheckoutDialog({
                 </div>
               )}
 
-              {/* Customer update toggle */}
               {showCustUpdate && (
                 <>
                   <div className="flex items-center justify-between">
@@ -482,14 +525,13 @@ export function JobSiteCheckoutDialog({
                 </>
               )}
 
-              {/* File upload */}
               {(photosRequired || files.length > 0) && (
                 <div className="space-y-1.5">
                   <Label>
                     {newStatus === "Inspection Passed" || newStatus === "Passed"
                       ? "Upload Proof of Passing Result"
                       : "Upload Photos"}
-                    {photosRequired && ["Ready for Inspection", "Inspection Passed", "Completed", "Complete", "Passed"].includes(newStatus) ? " *" : ""}
+                    {photosRequired && ["Install Complete", "Inspection Passed", "Completed", "Complete", "Passed"].includes(newStatus) ? " *" : ""}
                   </Label>
                   <input type="file" ref={fileInputRef} multiple accept="image/*,.pdf" className="hidden" onChange={handleFileChange} />
                   <Button variant="outline" className="w-full" onClick={() => fileInputRef.current?.click()}>
@@ -502,7 +544,7 @@ export function JobSiteCheckoutDialog({
           )}
 
           {/* Submit */}
-          {newStatus && (
+          {(newStatus || isPhotosOnly) && selectedEventId && (
             <Button className="w-full gradient-valoa" onClick={handleSubmit} disabled={submitting}>
               {submitting ? "Submitting..." : "Complete Checkout"}
             </Button>

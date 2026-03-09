@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import { 
   ArrowLeft,
   MapPin,
@@ -16,7 +17,11 @@ import {
   Phone,
   Mail,
   Calendar,
-  ClipboardCheck
+  ClipboardCheck,
+  FolderOpen,
+  Edit,
+  RotateCcw,
+  FileText
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -30,7 +35,6 @@ interface SubPortalProjectDetailProps {
   subcontractorCompanyId: string;
   onBack: () => void;
 }
-
 
 const EVENT_TYPE_COLORS: Record<string, string> = {
   'Install': 'bg-valoa-teal text-white',
@@ -56,10 +60,14 @@ function normalizeEventType(type: string): string {
   return map[type.toLowerCase()] || type;
 }
 
-// Steps per event type
+function normalizeStatus(status: string): string {
+  if (status === 'Ready for Inspection') return 'Install Complete';
+  return status;
+}
+
 const STEPS_BY_TYPE: Record<string, string[]> = {
   "Site Survey": ["Scheduled", "Attempted", "Completed"],
-  "Install": ["Scheduled", "In Progress", "Ready for Inspection", "Inspection Passed"],
+  "Install": ["Scheduled", "In Progress", "Install Complete", "Inspection Passed"],
   "Inspection": ["No Show", "Failed", "Passed"],
   "Service": ["Scheduled", "In Progress", "Complete"],
   "Correction": ["Scheduled", "In Progress", "Complete"],
@@ -67,11 +75,11 @@ const STEPS_BY_TYPE: Record<string, string[]> = {
 
 function EventProgressBar({ status, eventType }: { status: string; eventType?: string }) {
   const normalized = eventType ? normalizeEventType(eventType) : "Install";
+  const displayStatus = normalizeStatus(status);
   const steps = STEPS_BY_TYPE[normalized] || STEPS_BY_TYPE["Install"];
-  const isFailed = ["Correction Required", "Inspection Failed", "Failed"].includes(status);
-  const isComplete = ["Inspection Passed", "Completed", "Complete", "Passed"].includes(status);
-
-  const activeStep = steps.indexOf(status);
+  const isFailed = ["Correction Required", "Inspection Failed", "Failed"].includes(displayStatus);
+  const isComplete = ["Inspection Passed", "Completed", "Complete", "Passed"].includes(displayStatus);
+  const activeStep = steps.indexOf(displayStatus);
 
   return (
     <div className="space-y-2">
@@ -79,7 +87,6 @@ function EventProgressBar({ status, eventType }: { status: string; eventType?: s
         {steps.map((step, i) => {
           const isCompleted = !isFailed && (i < activeStep || (isComplete && i <= steps.length - 1));
           const isCurrent = !isFailed && i === activeStep && !isComplete;
-
           return (
             <div key={step} className="flex items-center flex-1 last:flex-none">
               <div className={`w-6 h-6 rounded-full flex items-center justify-center border-2 flex-shrink-0 ${
@@ -96,8 +103,7 @@ function EventProgressBar({ status, eventType }: { status: string; eventType?: s
               </div>
               {i < steps.length - 1 && (
                 <div className={`h-0.5 flex-1 mx-1 ${
-                  isFailed ? 'bg-red-500' :
-                  (i < activeStep) ? 'bg-green-500' : 'bg-border'
+                  isFailed ? 'bg-red-500' : (i < activeStep) ? 'bg-green-500' : 'bg-border'
                 }`} />
               )}
             </div>
@@ -110,21 +116,17 @@ function EventProgressBar({ status, eventType }: { status: string; eventType?: s
         ))}
       </div>
       <p className={`text-center text-sm font-semibold ${
-        isFailed ? 'text-red-500' :
-        isComplete ? 'text-green-500' :
-        status === 'In Progress' ? 'text-yellow-500' :
-        'text-foreground'
-      }`}>
-        {status}
-      </p>
+        isFailed ? 'text-red-500' : isComplete ? 'text-green-500' : displayStatus === 'In Progress' ? 'text-yellow-500' : 'text-foreground'
+      }`}>{displayStatus}</p>
     </div>
   );
 }
 
+const ZAPIER_SUB_MSG_WEBHOOK = "https://hooks.zapier.com/hooks/catch/20977365/uxmn2tk/";
+
 export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBack }: SubPortalProjectDetailProps) {
   const { user } = useAuth();
   const { toast } = useToast();
-  
   
   const [loading, setLoading] = useState(true);
   const [project, setProject] = useState<any>(null);
@@ -134,17 +136,30 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
   const [sendingMessage, setSendingMessage] = useState(false);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [checkoutLogs, setCheckoutLogs] = useState<any[]>([]);
+  const [editingDate, setEditingDate] = useState<string | null>(null);
+  const [newDateValue, setNewDateValue] = useState("");
+  const [subcompanyName, setSubcompanyName] = useState("");
 
   useEffect(() => {
     fetchProjectData();
+    fetchSubcompanyName();
   }, [projectId]);
 
-  // Auto-select first event
   useEffect(() => {
     if (events.length > 0 && !selectedEventId) {
       setSelectedEventId(events[0].id);
     }
   }, [events]);
+
+  const fetchSubcompanyName = async () => {
+    const { data } = await supabase
+      .from('subcontractors')
+      .select('company_name')
+      .eq('id', subcontractorCompanyId)
+      .maybeSingle();
+    setSubcompanyName(data?.company_name || '');
+  };
 
   const fetchProjectData = async () => {
     setLoading(true);
@@ -176,7 +191,6 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
         .eq('project_id', projectId)
         .order('created_at', { ascending: true });
 
-      // Fetch author profiles separately
       const authorIds = [...new Set((messagesData || []).map(m => m.author_id).filter(Boolean))];
       let profilesMap: Record<string, any> = {};
       if (authorIds.length > 0) {
@@ -194,6 +208,16 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
         ...m,
         profiles: m.author_id ? profilesMap[m.author_id] || null : null
       })));
+
+      // Fetch checkout logs from activities
+      const { data: activityLogs } = await supabase
+        .from('activities')
+        .select('*')
+        .eq('project_id', projectId)
+        .like('content', 'Job Site Checkout%')
+        .order('created_at', { ascending: false });
+      setCheckoutLogs(activityLogs || []);
+
     } catch (error) {
       console.error('Error fetching project:', error);
       toast({ title: "Error loading project", variant: "destructive" });
@@ -227,11 +251,92 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
         .single();
       
       setMessages(prev => [...prev, { ...data, profiles: profile }]);
+
+      // Also post to admin activity feed
+      const cust = project?.customers;
+      const customerName = cust ? `${cust.first_name} ${cust.last_name}` : 'Unknown';
+      const senderName = profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : 'Subcontractor';
+
+      await supabase.from('activities').insert({
+        customer_id: project?.customer_id,
+        project_id: projectId,
+        user_id: user.id,
+        activity_type: 'comment',
+        content: `[Sub Message from ${senderName}] ${newMessage.trim()}`,
+        metadata: { source: 'subcontractor_portal', subcontractor_company: subcompanyName },
+      });
+
+      // Send to Zapier webhook
+      const fullAddress = [cust?.address, cust?.city, cust?.state, cust?.zip].filter(Boolean).join(', ');
+      fetch(ZAPIER_SUB_MSG_WEBHOOK, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        mode: 'no-cors',
+        body: JSON.stringify({
+          customer_name: customerName,
+          customer_address: fullAddress,
+          subcontractor_name: subcompanyName,
+          message: newMessage.trim(),
+          timestamp: new Date().toISOString(),
+        }),
+      }).catch(err => console.error('Webhook error:', err));
+
       setNewMessage("");
     } catch (error) {
       toast({ title: "Error sending message", variant: "destructive" });
     } finally {
       setSendingMessage(false);
+    }
+  };
+
+  const handleMarkComplete = async () => {
+    if (!selectedEventId) return;
+    try {
+      await supabase.from('project_events').update({ is_sub_completed: true }).eq('id', selectedEventId);
+      toast({ title: "Marked as complete" });
+      onBack();
+    } catch {
+      toast({ title: "Error", variant: "destructive" });
+    }
+  };
+
+  const handleReactivate = async () => {
+    if (!selectedEventId) return;
+    try {
+      await supabase.from('project_events').update({ is_sub_completed: false }).eq('id', selectedEventId);
+      toast({ title: "Project re-activated" });
+      fetchProjectData();
+    } catch {
+      toast({ title: "Error", variant: "destructive" });
+    }
+  };
+
+  const handleSaveDate = async (eventId: string) => {
+    if (!newDateValue) return;
+    try {
+      const event = events.find(e => e.id === eventId);
+      if (!event) return;
+      // Preserve the time but change the date
+      const oldStart = parseISO(event.scheduled_start);
+      const oldEnd = parseISO(event.scheduled_end);
+      const duration = oldEnd.getTime() - oldStart.getTime();
+      
+      const [year, month, day] = newDateValue.split('-').map(Number);
+      const newStart = new Date(oldStart);
+      newStart.setFullYear(year, month - 1, day);
+      const newEnd = new Date(newStart.getTime() + duration);
+
+      await supabase.from('project_events').update({
+        scheduled_start: newStart.toISOString(),
+        scheduled_end: newEnd.toISOString(),
+      }).eq('id', eventId);
+
+      toast({ title: "Date updated" });
+      setEditingDate(null);
+      setNewDateValue("");
+      fetchProjectData();
+    } catch {
+      toast({ title: "Error updating date", variant: "destructive" });
     }
   };
 
@@ -273,7 +378,13 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
         {cust.first_name} {cust.last_name}
       </h2>
 
-      {/* Split screen: event list (left) + event detail (right) */}
+      {/* Google Drive Link */}
+      {project.drive_folder_url && (
+        <a href={project.drive_folder_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm text-blue-400 hover:underline">
+          <FolderOpen className="w-4 h-4" /> View Project Folder
+        </a>
+      )}
+
       <div className="flex flex-col lg:flex-row gap-4">
         {/* Left: Event List */}
         <div className="lg:w-1/3 space-y-2">
@@ -294,12 +405,40 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                     <Badge className={EVENT_TYPE_COLORS[event.event_type] || 'bg-muted'}>
                       {normalizeEventType(event.event_type)}
                     </Badge>
-                    <Badge variant="outline" className="text-[10px]">{event.status}</Badge>
+                    <Badge variant="outline" className="text-[10px]">{normalizeStatus(event.status)}</Badge>
                   </div>
-                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <Calendar className="w-3 h-3" />
-                    {format(parseISO(event.scheduled_start), "MMM d, yyyy h:mm a")}
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <Calendar className="w-3 h-3" />
+                      {format(parseISO(event.scheduled_start), "MMM d, yyyy h:mm a")}
+                    </div>
+                    {editingDate === event.id ? (
+                      <div className="flex items-center gap-1">
+                        <Input
+                          type="date"
+                          value={newDateValue}
+                          onChange={(e) => setNewDateValue(e.target.value)}
+                          className="h-6 text-xs w-32"
+                        />
+                        <Button size="sm" variant="ghost" className="h-6 px-1 text-xs" onClick={() => handleSaveDate(event.id)}>Save</Button>
+                        <Button size="sm" variant="ghost" className="h-6 px-1 text-xs" onClick={() => setEditingDate(null)}>✕</Button>
+                      </div>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-6 px-1"
+                        onClick={(e) => { e.stopPropagation(); setEditingDate(event.id); setNewDateValue(format(parseISO(event.scheduled_start), 'yyyy-MM-dd')); }}
+                      >
+                        <Edit className="w-3 h-3" />
+                      </Button>
+                    )}
                   </div>
+                  {event.is_sub_completed && (
+                    <Badge className="bg-green-500/20 text-green-400 border-green-500/30 text-[10px]">
+                      <CheckCircle2 className="w-2.5 h-2.5 mr-0.5" /> Completed
+                    </Badge>
+                  )}
                 </CardContent>
               </Card>
             ))
@@ -314,13 +453,24 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
               <Card>
                 <CardContent className="p-4 space-y-3">
                   <EventProgressBar status={selectedEvent.status} eventType={selectedEvent.event_type} />
-                  <Button 
-                    className="w-full gradient-valoa" 
-                    onClick={() => setCheckoutOpen(true)}
-                  >
-                    <ClipboardCheck className="w-4 h-4 mr-2" />
-                    Job Site Checkout
-                  </Button>
+                  <div className="flex gap-2">
+                    <Button 
+                      className="flex-1 gradient-valoa" 
+                      onClick={() => setCheckoutOpen(true)}
+                    >
+                      <ClipboardCheck className="w-4 h-4 mr-2" />
+                      Job Site Checkout
+                    </Button>
+                    {!selectedEvent.is_sub_completed ? (
+                      <Button variant="outline" className="text-green-500 border-green-500/30 hover:bg-green-500/10" onClick={handleMarkComplete}>
+                        <CheckCircle2 className="w-4 h-4 mr-1" /> Mark Complete
+                      </Button>
+                    ) : (
+                      <Button variant="outline" className="text-yellow-500 border-yellow-500/30 hover:bg-yellow-500/10" onClick={handleReactivate}>
+                        <RotateCcw className="w-4 h-4 mr-1" /> Re-Activate
+                      </Button>
+                    )}
+                  </div>
                 </CardContent>
               </Card>
 
@@ -384,6 +534,29 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
 
               {selectedEvent.notes && (
                 <p className="text-xs text-muted-foreground italic border rounded-lg p-3">Note: {selectedEvent.notes}</p>
+              )}
+
+              {/* Job Site Checkout Logs */}
+              {checkoutLogs.length > 0 && (
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm flex items-center gap-2">
+                      <FileText className="w-4 h-4" />
+                      Checkout Logs
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-2 max-h-48 overflow-y-auto">
+                    {checkoutLogs.map((log) => (
+                      <div key={log.id} className="p-2 rounded-lg bg-muted/50 text-xs">
+                        <div className="flex justify-between mb-0.5">
+                          <span className="font-medium">Job Site Checkout</span>
+                          <span className="text-muted-foreground">{format(parseISO(log.created_at), "MMM d, h:mm a")}</span>
+                        </div>
+                        <p className="text-muted-foreground">{log.content}</p>
+                      </div>
+                    ))}
+                  </CardContent>
+                </Card>
               )}
             </>
           ) : (
