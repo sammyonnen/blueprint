@@ -436,6 +436,20 @@ export default function CalendarPage() {
                         Note: {event.notes}
                       </p>
                     )}
+
+                    {isAdmin && (
+                      <div className="flex justify-end pt-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-destructive hover:text-destructive hover:bg-destructive/10 h-7 px-2"
+                          onClick={() => setDeleteEventId(event.id)}
+                        >
+                          <Trash2 className="w-3.5 h-3.5 mr-1" />
+                          Delete
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 ))
               )}
@@ -451,6 +465,16 @@ export default function CalendarPage() {
         onSuccess={fetchData}
         customers={customers}
         subcontractors={subcontractors}
+      />
+
+      {/* Delete Confirmation */}
+      <DeleteConfirmDialog
+        open={!!deleteEventId}
+        onOpenChange={(open) => !open && setDeleteEventId(null)}
+        onConfirm={handleDeleteEvent}
+        title="Delete Event"
+        description="This will permanently delete this event. It will be removed from both the internal calendar and the subcontractor portal. This action cannot be undone."
+        loading={deleting}
       />
     </MainLayout>
   );
