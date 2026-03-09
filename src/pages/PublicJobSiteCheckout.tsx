@@ -269,6 +269,7 @@ export default function PublicJobSiteCheckout() {
     setFiles([]);
     setSubmitted(false);
     setSubmitResult(null);
+    setResponseType("report_photos");
   };
 
   if (loading) {
