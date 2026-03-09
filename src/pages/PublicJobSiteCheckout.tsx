@@ -105,9 +105,10 @@ export default function PublicJobSiteCheckout() {
   const eventType = selectedEvent ? normalizeEventType(selectedEvent.event_type) : "";
   const statusOptions = eventType ? (STATUS_OPTIONS[eventType] || []) : [];
   const photosRequired = eventType ? (PHOTOS_REQUIRED[eventType] ?? true) : false;
-  const needsReturnDate = requiresReturnDate(eventType, newStatus);
-  const needsNotes = requiresNotes(eventType, newStatus);
-  const showCustUpdate = showCustomerUpdate(eventType, newStatus);
+  const isPhotosOnly = responseType === "photos_only";
+  const needsReturnDate = !isPhotosOnly && requiresReturnDate(eventType, newStatus);
+  const needsNotes = !isPhotosOnly && requiresNotes(eventType, newStatus);
+  const showCustUpdate = !isPhotosOnly && showCustomerUpdate(eventType, newStatus);
   const selectedProject = projects.find(p => p.id === selectedProjectId);
 
   useEffect(() => {
