@@ -135,6 +135,24 @@ export function SalesPortalLayout({
         </div>
         
         <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
+          {/* Quick Links */}
+          <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest px-3 pb-1">Quick Links</p>
+          {currentQuickLinks.map((item) => (
+            <Button
+              key={item.id}
+              variant="ghost"
+              className="w-full justify-start gap-3"
+              onClick={() => handleNavClick(item)}
+            >
+              <item.icon className="w-5 h-5" />
+              {item.label}
+              <ExternalLink className="w-3 h-3 ml-auto opacity-50" />
+            </Button>
+          ))}
+
+          <Separator className="my-3" />
+
+          {/* Setter or Rep section */}
           {isSetter && (
             <>
               <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest px-3 pb-1">Setter</p>
@@ -155,32 +173,33 @@ export function SalesPortalLayout({
             </>
           )}
           {isRep && !isSetter && (
-            <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest px-3 pb-1">Rep</p>
+            <>
+              <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest px-3 pb-1">Rep</p>
+              {repNavItems.map((item) => (
+                <Button
+                  key={item.id}
+                  variant={activeTab === item.id ? "secondary" : "ghost"}
+                  className={cn(
+                    "w-full justify-start gap-3 relative",
+                    activeTab === item.id && "bg-valoa-gold/10 text-valoa-gold hover:bg-valoa-gold/20"
+                  )}
+                  onClick={() => handleNavClick(item)}
+                >
+                  <item.icon className="w-5 h-5" />
+                  {item.label}
+                  {item.id === "dashboard" && taskCount > 0 && (
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 min-w-5 h-5 rounded-full bg-destructive text-destructive-foreground text-xs flex items-center justify-center px-1 font-semibold">
+                      {taskCount}
+                    </span>
+                  )}
+                </Button>
+              ))}
+            </>
           )}
-          {repNavItems.map((item) => isRep && !isSetter && (
-            <Button
-              key={item.id}
-              variant={activeTab === item.id ? "secondary" : "ghost"}
-              className={cn(
-                "w-full justify-start gap-3 relative",
-                activeTab === item.id && "bg-valoa-gold/10 text-valoa-gold hover:bg-valoa-gold/20"
-              )}
-              onClick={() => handleNavClick(item)}
-            >
-              <item.icon className="w-5 h-5" />
-              {item.label}
-              {item.id === "dashboard" && taskCount > 0 && (
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 min-w-5 h-5 rounded-full bg-destructive text-destructive-foreground text-xs flex items-center justify-center px-1 font-semibold">
-                  {taskCount}
-                </span>
-              )}
-              {item.isExternal && <ExternalLink className="w-3 h-3 ml-auto opacity-50" />}
-            </Button>
-          ))}
 
           {isManager && (
             <>
-              {isRep && <Separator className="my-3" />}
+              <Separator className="my-3" />
               <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest px-3 pb-1">Manager</p>
               {managerNavItems.map((item) => (
                 <Button
