@@ -73,6 +73,8 @@ interface ActivityEntry {
   content: string;
   activity_type: string;
   created_at: string | null;
+  user_id: string | null;
+  author_name?: string;
 }
 
 interface SetterDashboardProps {
@@ -196,17 +198,39 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
   }, [leads]);
 
   // Open lead detail
+  const fetchLeadActivities = async (customerId: string) => {
+    const { data } = await supabase
+      .from("activities")
+      .select("id, content, activity_type, created_at, user_id")
+      .eq("customer_id", customerId)
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (data && data.length > 0) {
+      const userIds = [...new Set(data.map(a => a.user_id).filter(Boolean))] as string[];
+      let profileMap: Record<string, string> = {};
+      if (userIds.length > 0) {
+        const { data: profiles } = await supabase
+          .from("profiles")
+          .select("id, first_name, last_name, email")
+          .in("id", userIds);
+        (profiles || []).forEach(p => {
+          const name = [p.first_name, p.last_name].filter(Boolean).join(" ");
+          profileMap[p.id] = name || p.email;
+        });
+      }
+      setLeadActivities(data.map(a => ({
+        ...a,
+        author_name: a.user_id ? profileMap[a.user_id] || "Unknown" : "System",
+      })));
+    } else {
+      setLeadActivities([]);
+    }
+  };
+
   const openLeadDetail = async (lead: SetterLead) => {
     setSelectedLead(lead);
     setPanelOpen(true);
-    // Fetch activities for this lead
-    const { data } = await supabase
-      .from("activities")
-      .select("id, content, activity_type, created_at")
-      .eq("customer_id", lead.id)
-      .order("created_at", { ascending: false })
-      .limit(50);
-    setLeadActivities(data || []);
+    await fetchLeadActivities(lead.id);
   };
 
   // Call Next Lead
@@ -260,10 +284,14 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
 
   const handleChangeStatus = async (lead: SetterLead, newStatus: string) => {
     const oldStatus = lead.lead_status;
-    await supabase.from("customers").update({
+    const { error } = await supabase.from("customers").update({
       lead_status: newStatus,
       last_contacted_at: new Date().toISOString(),
     }).eq("id", lead.id);
+    if (error) {
+      toast({ title: "Failed to update status", description: error.message, variant: "destructive" });
+      return;
+    }
     await supabase.from("activities").insert({
       customer_id: lead.id,
       user_id: userId,
@@ -274,6 +302,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
     fetchData();
     if (selectedLead?.id === lead.id) {
       setSelectedLead({ ...lead, lead_status: newStatus });
+      await fetchLeadActivities(lead.id);
     }
   };
 
@@ -288,14 +317,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
     });
     toast({ title: "Note added" });
     setNoteText("");
-    // Refresh activities
-    const { data } = await supabase
-      .from("activities")
-      .select("id, content, activity_type, created_at")
-      .eq("customer_id", selectedLead.id)
-      .order("created_at", { ascending: false })
-      .limit(50);
-    setLeadActivities(data || []);
+    await fetchLeadActivities(selectedLead.id);
     setSavingNote(false);
   };
 
@@ -431,7 +453,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
       )}
 
       {/* Lead Queue — fixed height with scroll */}
-      <Card className="bg-card border-border flex-1 min-h-0 flex flex-col">
+      <Card className="bg-card border-border flex-1 min-h-[500px] flex flex-col">
         <CardHeader className="pb-3 flex-shrink-0">
           <CardTitle className="text-base">
             Lead Queue
@@ -617,6 +639,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
                             {act.created_at ? format(parseISO(act.created_at), "h:mm a") : "—"}
                           </div>
                           <div>
+                            <p className="text-xs font-medium text-primary">{act.author_name || "System"}</p>
                             <p className="text-foreground">{act.content}</p>
                             {act.created_at && (
                               <p className="text-[10px] text-muted-foreground">
