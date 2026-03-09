@@ -12,7 +12,8 @@ import {
   Sun,
   LayoutDashboard,
   BarChart3,
-  UserCog
+  UserCog,
+  MessageSquare
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Separator } from "@/components/ui/separator";
