@@ -193,8 +193,8 @@ export default function Permitting() {
   const fetchTasks = async () => {
     if (!user) return;
     const [personalRes, deptRes] = await Promise.all([
-      supabase.from('project_tasks').select(`id, title, status, created_at, customer:customers(id, first_name, last_name)`).eq('assigned_to_id', user.id).eq('status', 'open').order('created_at', { ascending: false }),
-      supabase.from('project_tasks').select(`id, title, status, assigned_department, created_at, customer:customers(id, first_name, last_name)`).eq('assigned_department', 'permitting').eq('status', 'open').order('created_at', { ascending: false })
+      supabase.from('project_tasks').select(`id, title, description, status, created_at, customer:customers(id, first_name, last_name), created_by:profiles!project_tasks_created_by_id_fkey(first_name, last_name)`).eq('assigned_to_id', user.id).eq('status', 'open').order('created_at', { ascending: false }),
+      supabase.from('project_tasks').select(`id, title, description, status, assigned_department, created_at, customer:customers(id, first_name, last_name), created_by:profiles!project_tasks_created_by_id_fkey(first_name, last_name)`).eq('assigned_department', 'permitting').eq('status', 'open').order('created_at', { ascending: false })
     ]);
     setPersonalTasks(personalRes.data || []);
     setDeptTasks(deptRes.data || []);

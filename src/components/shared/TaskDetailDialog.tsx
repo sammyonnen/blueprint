@@ -6,7 +6,7 @@ import {
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { CheckCircle2, User, Building2, Calendar } from "lucide-react";
+import { CheckCircle2, User, Building2, Calendar, UserPen } from "lucide-react";
 import { format } from "date-fns";
 
 interface Task {
@@ -18,6 +18,7 @@ interface Task {
   assigned_department?: string | null;
   created_at?: string | null;
   customer?: { id: string; first_name: string; last_name: string } | null;
+  created_by?: { first_name: string | null; last_name: string | null } | null;
 }
 
 interface TaskDetailDialogProps {
@@ -32,6 +33,7 @@ export function TaskDetailDialog({ task, open, onOpenChange, onComplete }: TaskD
 
   const cust = task.customer as any;
   const assignedTo = task.assigned_department || task.department || null;
+  const createdBy = task.created_by as any;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -62,6 +64,14 @@ export function TaskDetailDialog({ task, open, onOpenChange, onComplete }: TaskD
               </span>
             )}
           </div>
+
+          {/* Created by */}
+          {createdBy && (createdBy.first_name || createdBy.last_name) && (
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <UserPen className="w-3 h-3" />
+              <span>Created by {[createdBy.first_name, createdBy.last_name].filter(Boolean).join(' ')}</span>
+            </div>
+          )}
 
           {/* Description */}
           <div className="rounded-lg bg-muted/60 p-3 min-h-[80px]">

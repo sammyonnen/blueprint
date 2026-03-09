@@ -130,14 +130,14 @@ export default function Installs() {
     const [personalRes, deptRes] = await Promise.all([
       supabase
         .from('project_tasks')
-        .select(`id, title, description, status, department, created_at, due_date, customer:customers(id, first_name, last_name)`)
+        .select(`id, title, description, status, department, created_at, due_date, customer:customers(id, first_name, last_name), created_by:profiles!project_tasks_created_by_id_fkey(first_name, last_name)`)
         .eq('assigned_to_id', user.id)
         .eq('status', 'open')
         .order('due_date', { ascending: true, nullsFirst: false })
         .order('created_at', { ascending: false }),
       supabase
         .from('project_tasks')
-        .select(`id, title, description, status, department, assigned_department, created_at, due_date, customer:customers(id, first_name, last_name)`)
+        .select(`id, title, description, status, department, assigned_department, created_at, due_date, customer:customers(id, first_name, last_name), created_by:profiles!project_tasks_created_by_id_fkey(first_name, last_name)`)
         .eq('assigned_department', 'field_ops')
         .eq('status', 'open')
         .order('due_date', { ascending: true, nullsFirst: false })
