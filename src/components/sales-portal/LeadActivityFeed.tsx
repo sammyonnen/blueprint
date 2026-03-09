@@ -187,7 +187,7 @@ export function LeadActivityFeed({ customerId }: LeadActivityFeedProps) {
                         {entry.activity_type === "call" ? "Call Attempt" : "Note"}
                       </Badge>
                     </div>
-                    {entry.activity_type !== "call_attempt" && (
+                    {entry.activity_type !== "call" && (
                       <p className="text-sm text-muted-foreground mt-1 whitespace-pre-wrap">{entry.content}</p>
                     )}
                     <p className="text-xs text-muted-foreground mt-1">
