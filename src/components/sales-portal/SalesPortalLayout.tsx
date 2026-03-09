@@ -100,18 +100,19 @@ export function SalesPortalLayout({
     setMobileMenuOpen(false);
   };
 
+  const currentQuickLinks = isSetter ? setterQuickLinksItems : quickLinksItems;
+
   // Build nav items based on roles
   const allNavItems = [
     ...(isSetter ? setterNavItems : []),
     ...(isRep && !isSetter ? repNavItems : []),
-    ...(isManager && isRep ? [{ id: "__separator", label: "", icon: Users }] : []),
     ...(isManager ? managerNavItems : []),
   ];
 
   // For bottom nav on mobile, show a condensed set
   const bottomNavItems = [
     ...(isSetter ? setterNavItems : []),
-    ...(isRep && !isSetter ? repNavItems.filter(i => !i.isExternal) : []),
+    ...(isRep && !isSetter ? repNavItems : []),
     ...(isManager ? managerNavItems.filter(i => i.id !== 'manager-reassign') : []),
   ];
 
