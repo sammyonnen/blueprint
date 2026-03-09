@@ -262,19 +262,28 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
       const msgContent = newMessage.trim();
       const fullAddress = [cust?.address, cust?.city, cust?.state, cust?.zip].filter(Boolean).join(', ');
 
-      const { error: activityError } = await supabase.from('activities').insert({
+      console.log('Activity insert payload:', {
+        customer_id: project?.customer_id,
+        project_id: projectId,
+        user_id: user.id,
+        activity_type: 'comment',
+        content: `[Sub Message from ${senderName}] ${msgContent}`,
+      });
+
+      const { data: activityData, error: activityError } = await supabase.from('activities').insert({
         customer_id: project?.customer_id,
         project_id: projectId,
         user_id: user.id,
         activity_type: 'comment',
         content: `[Sub Message from ${senderName}] ${msgContent}`,
         metadata: { source: 'subcontractor_portal', subcontractor_company: subcompanyName } as any,
-      });
+      }).select();
+
+      console.log('Activity insert result:', { activityData, activityError });
 
       if (activityError) {
-        console.error('Activity insert failed:', activityError);
-        // Fallback: post via edge function that uses service role
-        await supabase.functions.invoke('subcontractor-notify', {
+        console.error('Activity insert failed, using edge function fallback:', activityError);
+        const { data: fnData, error: fnError } = await supabase.functions.invoke('subcontractor-notify', {
           body: {
             type: 'message_added',
             subcontractor_company_id: subcontractorCompanyId,
@@ -288,6 +297,7 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
             }
           }
         });
+        console.log('Edge function fallback result:', { fnData, fnError });
       }
 
       // Send to Zapier webhook
