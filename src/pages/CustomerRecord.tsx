@@ -306,6 +306,7 @@ export default function CustomerRecord() {
   const [allProfiles, setAllProfiles] = useState<Profile[]>([]);
   const [subcontractors, setSubcontractors] = useState<Subcontractor[]>([]);
   const [proposals, setProposals] = useState<any[]>([]);
+  const [viewingProposal, setViewingProposal] = useState<any>(null);
   const [serviceCases, setServiceCases] = useState<Array<{
     id: string;
     status: string;
