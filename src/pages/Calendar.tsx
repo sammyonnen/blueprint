@@ -93,6 +93,8 @@ interface Customer {
 }
 
 export default function CalendarPage() {
+  const { hasRole } = useAuth();
+  const isAdmin = hasRole('admin');
   const [loading, setLoading] = useState(true);
   const [events, setEvents] = useState<EventWithProject[]>([]);
   const [subcontractors, setSubcontractors] = useState<Subcontractor[]>([]);
@@ -106,6 +108,29 @@ export default function CalendarPage() {
   
   // Schedule dialog
   const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false);
+
+  // Delete state
+  const [deleteEventId, setDeleteEventId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleDeleteEvent = async () => {
+    if (!deleteEventId) return;
+    setDeleting(true);
+    try {
+      const { error } = await supabase
+        .from('project_events')
+        .delete()
+        .eq('id', deleteEventId);
+      if (error) throw error;
+      toast.success("Event deleted successfully");
+      setDeleteEventId(null);
+      fetchData();
+    } catch (err: any) {
+      toast.error("Failed to delete event: " + err.message);
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   useEffect(() => {
     fetchData();
