@@ -2,10 +2,15 @@ import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
-  ArrowLeft, Phone, Mail, MapPin, Calendar, Clock, User, Zap, FileText, CheckCircle2, ListTodo
+  ArrowLeft, Phone, Mail, MapPin, Calendar, Clock, User, Zap, FileText, CheckCircle2, ListTodo,
+  Save, ExternalLink, Upload, X
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -41,6 +46,8 @@ interface CustomerData {
   zip: string | null;
   lead_status: string | null;
   is_lead: boolean | null;
+  lead_source_id: string | null;
+  setter_id: string | null;
 }
 
 interface ProjectData {
@@ -100,6 +107,18 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
   const [loading, setLoading] = useState(true);
   const [outcomeDialogOpen, setOutcomeDialogOpen] = useState(false);
   const [selectedAppointmentId, setSelectedAppointmentId] = useState<string | null>(null);
+  
+  // Lead detail states
+  const [leadSources, setLeadSources] = useState<{ id: string; name: string }[]>([]);
+  const [leadNotes, setLeadNotes] = useState("");
+  const [leadAvgBill, setLeadAvgBill] = useState("");
+  const [leadUtilityUrl, setLeadUtilityUrl] = useState<string | null>(null);
+  const [leadActivityId, setLeadActivityId] = useState<string | null>(null);
+  const [editLeadStatus, setEditLeadStatus] = useState("");
+  const [editLeadSourceId, setEditLeadSourceId] = useState("");
+  const [savingLead, setSavingLead] = useState(false);
+  const [uploadingBill, setUploadingBill] = useState(false);
+  
   const { user } = useAuth();
   const { toast } = useToast();
 
@@ -110,17 +129,35 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [custRes, projRes, apptRes, tasksRes] = await Promise.all([
+      const [custRes, projRes, apptRes, tasksRes, leadSourcesRes, activityRes] = await Promise.all([
         supabase.from('customers').select('*').eq('id', customerId).maybeSingle(),
         supabase.from('projects').select('*').eq('customer_id', customerId),
         supabase.from('appointments').select('*').eq('customer_id', customerId).order('scheduled_at', { ascending: false }),
         supabase.from('project_tasks').select('id, title, description, status, created_at').eq('customer_id', customerId).in('status', ['open', 'in_progress']).order('created_at', { ascending: true }),
+        supabase.from('lead_sources').select('id, name').eq('is_active', true),
+        supabase.from('activities').select('id, content, metadata').eq('customer_id', customerId).eq('activity_type', 'lead_created').order('created_at', { ascending: false }).limit(1),
       ]);
 
-      setCustomer(custRes.data);
+      const cust = custRes.data;
+      setCustomer(cust);
       setProjects(projRes.data || []);
       setAppointments(apptRes.data || []);
       setCustomerTasks(tasksRes.data || []);
+      setLeadSources(leadSourcesRes.data || []);
+
+      // Set lead detail states from customer + activity
+      if (cust) {
+        setEditLeadStatus(cust.lead_status || '');
+        setEditLeadSourceId(cust.lead_source_id || '');
+      }
+      const activity = (activityRes.data || [])[0];
+      if (activity) {
+        setLeadActivityId(activity.id);
+        const meta = activity.metadata as any;
+        setLeadNotes(meta?.notes || '');
+        setLeadAvgBill(meta?.avg_utility_bill || '');
+        setLeadUtilityUrl(meta?.utility_bill_url || null);
+      }
 
       // Fetch redline from sales rep
       const proj = (projRes.data || [])[0];
@@ -172,6 +209,73 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
     } catch (err: any) {
       console.error("Error creating reschedule request:", err);
       toast({ title: "Failed to send request", description: err.message, variant: "destructive" });
+    }
+  };
+
+  const LEAD_STATUSES = ['Scheduled', 'Re-Scheduled', 'Virtual', 'Sat', 'Credit Fail', 'DQ', 'No Show', 'No Sale', 'Canceled', 'Sale'];
+
+  const handleSaveLeadDetails = async () => {
+    if (!customer) return;
+    setSavingLead(true);
+    try {
+      // Update customer status & lead source
+      await supabase.from('customers').update({
+        lead_status: editLeadStatus || null,
+        lead_source_id: editLeadSourceId || null,
+      }).eq('id', customer.id);
+
+      // Update or create activity with notes/utility info
+      const meta = {
+        notes: leadNotes.trim() || null,
+        avg_utility_bill: leadAvgBill.trim() || null,
+        utility_bill_url: leadUtilityUrl,
+      };
+      const content = [
+        leadNotes.trim() ? `Notes: ${leadNotes.trim()}` : null,
+        leadAvgBill.trim() ? `Avg Utility Bill: ${leadAvgBill.trim()}` : null,
+        leadUtilityUrl ? `Utility Bill: ${leadUtilityUrl}` : null,
+      ].filter(Boolean).join(' | ');
+
+      if (leadActivityId) {
+        await supabase.from('activities').update({
+          content: content || 'Lead details updated.',
+          metadata: meta,
+        }).eq('id', leadActivityId);
+      } else if (content) {
+        const { data: newAct } = await supabase.from('activities').insert({
+          customer_id: customer.id,
+          user_id: user!.id,
+          activity_type: 'lead_created',
+          content: content || 'Lead details added.',
+          metadata: meta,
+        }).select('id').single();
+        if (newAct) setLeadActivityId(newAct.id);
+      }
+
+      toast({ title: "Lead details saved" });
+      fetchData();
+    } catch (err: any) {
+      toast({ title: "Error saving", description: err.message, variant: "destructive" });
+    } finally {
+      setSavingLead(false);
+    }
+  };
+
+  const handleUploadUtilityBill = async (file: File) => {
+    if (!customer) return;
+    setUploadingBill(true);
+    try {
+      const ext = file.name.split('.').pop();
+      const filePath = `utility-bills/${customer.id}/${Date.now()}.${ext}`;
+      const { error } = await supabase.storage.from('checkout-uploads').upload(filePath, file);
+      if (error) throw error;
+      const { data: urlData } = supabase.storage.from('checkout-uploads').getPublicUrl(filePath);
+      setLeadUtilityUrl(urlData.publicUrl);
+      toast({ title: "Utility bill uploaded" });
+    } catch (err: any) {
+      toast({ title: "Upload failed", description: err.message, variant: "destructive" });
+    } finally {
+      setUploadingBill(false);
     }
   };
 
@@ -230,6 +334,90 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
 
   const upcomingEvents = events.filter(e => new Date(e.scheduled_start) >= new Date() && e.status !== 'Cancelled');
   const pastEvents = events.filter(e => new Date(e.scheduled_start) < new Date() || e.status === 'Cancelled');
+
+  const LeadDetailsCard = () => (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base flex items-center gap-2">
+          <FileText className="w-4 h-4 text-primary" /> Lead Details
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1.5">
+            <Label className="text-xs text-muted-foreground">Status</Label>
+            <Select value={editLeadStatus} onValueChange={setEditLeadStatus}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select status" />
+              </SelectTrigger>
+              <SelectContent>
+                {LEAD_STATUSES.map(s => (
+                  <SelectItem key={s} value={s}>{s}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs text-muted-foreground">Lead Source</Label>
+            <Select value={editLeadSourceId} onValueChange={setEditLeadSourceId}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select source" />
+              </SelectTrigger>
+              <SelectContent>
+                {leadSources.map(s => (
+                  <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Avg. Utility Bill</Label>
+          <Input value={leadAvgBill} onChange={e => setLeadAvgBill(e.target.value)} placeholder="$150/mo" />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Notes</Label>
+          <Textarea value={leadNotes} onChange={e => setLeadNotes(e.target.value)} placeholder="Lead notes..." rows={3} />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Utility Bill</Label>
+          {leadUtilityUrl ? (
+            <div className="flex items-center gap-2 p-2 bg-muted rounded-md text-sm">
+              <a href={leadUtilityUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-primary hover:underline truncate flex-1">
+                <ExternalLink className="w-3 h-3 flex-shrink-0" /> View uploaded bill
+              </a>
+              <Button variant="ghost" size="icon" className="h-6 w-6 flex-shrink-0" onClick={() => setLeadUtilityUrl(null)}>
+                <X className="w-4 h-4" />
+              </Button>
+            </div>
+          ) : (
+            <label className="flex items-center gap-2 p-3 border border-dashed border-border rounded-md cursor-pointer hover:bg-muted/50 transition-colors">
+              <Upload className="w-4 h-4 text-muted-foreground" />
+              <span className="text-sm text-muted-foreground">{uploadingBill ? 'Uploading...' : 'Click to upload'}</span>
+              <input
+                type="file"
+                className="hidden"
+                accept="image/*,.pdf"
+                disabled={uploadingBill}
+                onChange={e => {
+                  const file = e.target.files?.[0];
+                  if (file) handleUploadUtilityBill(file);
+                }}
+              />
+            </label>
+          )}
+        </div>
+
+        <Button className="w-full gap-2" onClick={handleSaveLeadDetails} disabled={savingLead}>
+          <Save className="w-4 h-4" />
+          {savingLead ? "Saving..." : "Save Lead Details"}
+        </Button>
+      </CardContent>
+    </Card>
+  );
 
   return (
     <div className="space-y-4 p-4 md:p-6 max-w-5xl mx-auto">
@@ -386,6 +574,8 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
                   </CardContent>
                 </Card>
               )}
+              {/* Lead Details Card - shown for all leads */}
+              {customer.is_lead && <LeadDetailsCard />}
             </>
           ) : (
             <>
@@ -394,6 +584,8 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
                   No project found for this customer. This is a lead without an active project yet.
                 </CardContent>
               </Card>
+              {/* Lead Details Card for leads without projects */}
+              {customer.is_lead && <LeadDetailsCard />}
               {/* Tasks Card even for leads without project */}
               {customerTasks.length > 0 && (
                 <Card>
