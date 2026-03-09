@@ -93,6 +93,7 @@ export default function PublicJobSiteCheckout() {
   const [notes, setNotes] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [responseType, setResponseType] = useState<"report_photos" | "photos_only">("report_photos");
 
   // Submission result
   const [submitted, setSubmitted] = useState(false);
@@ -104,9 +105,10 @@ export default function PublicJobSiteCheckout() {
   const eventType = selectedEvent ? normalizeEventType(selectedEvent.event_type) : "";
   const statusOptions = eventType ? (STATUS_OPTIONS[eventType] || []) : [];
   const photosRequired = eventType ? (PHOTOS_REQUIRED[eventType] ?? true) : false;
-  const needsReturnDate = requiresReturnDate(eventType, newStatus);
-  const needsNotes = requiresNotes(eventType, newStatus);
-  const showCustUpdate = showCustomerUpdate(eventType, newStatus);
+  const isPhotosOnly = responseType === "photos_only";
+  const needsReturnDate = !isPhotosOnly && requiresReturnDate(eventType, newStatus);
+  const needsNotes = !isPhotosOnly && requiresNotes(eventType, newStatus);
+  const showCustUpdate = !isPhotosOnly && showCustomerUpdate(eventType, newStatus);
   const selectedProject = projects.find(p => p.id === selectedProjectId);
 
   useEffect(() => {
@@ -201,15 +203,17 @@ export default function PublicJobSiteCheckout() {
 
   const handleSubmit = async () => {
     if (!submitterName.trim()) return;
-    if (!selectedEventId || !newStatus) return;
+    if (!selectedEventId) return;
 
-    // Validate photos
-    if (photosRequired && files.length === 0 && ["Install Complete", "Inspection Passed", "Completed", "Complete", "Passed"].includes(newStatus)) {
-      return;
+    if (isPhotosOnly) {
+      if (files.length === 0) return;
+    } else {
+      if (!newStatus) return;
+      if (photosRequired && files.length === 0 && ["Install Complete", "Inspection Passed", "Completed", "Complete", "Passed"].includes(newStatus)) return;
+      if (needsNotes && !notes.trim()) return;
+      if (needsReturnDate && !expectedReturnDate) return;
+      if (showCustUpdate && !customerUpdated && !customerUpdateMessage.trim()) return;
     }
-    if (needsNotes && !notes.trim()) return;
-    if (needsReturnDate && !expectedReturnDate) return;
-    if (showCustUpdate && !customerUpdated && !customerUpdateMessage.trim()) return;
 
     setSubmitting(true);
     try {
@@ -223,12 +227,13 @@ export default function PublicJobSiteCheckout() {
           headers: { "apikey": supabaseKey, "Content-Type": "application/json" },
           body: JSON.stringify({
             event_id: selectedEventId,
-            new_status: newStatus,
+            new_status: isPhotosOnly ? "Photos Only" : newStatus,
             notes: notes.trim() || null,
             submitter_name: submitterName.trim(),
             expected_return_date: expectedReturnDate || null,
             customer_updated: customerUpdated,
             customer_update_message: customerUpdateMessage.trim() || null,
+            response_type: responseType,
           }),
         }
       );
@@ -267,6 +272,7 @@ export default function PublicJobSiteCheckout() {
     setFiles([]);
     setSubmitted(false);
     setSubmitResult(null);
+    setResponseType("report_photos");
   };
 
   if (loading) {
@@ -394,8 +400,54 @@ export default function PublicJobSiteCheckout() {
           </CardContent>
         </Card>
 
-        {/* Checkout Form */}
+        {/* Response Type Toggle */}
         {selectedEventId && (
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base">Response Type</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex rounded-lg border border-border overflow-hidden">
+                <button
+                  type="button"
+                  className={`flex-1 py-3 px-3 text-sm font-medium transition-colors ${responseType === 'report_photos' ? 'bg-primary text-primary-foreground' : 'bg-muted/30 text-muted-foreground hover:bg-muted/50'}`}
+                  onClick={() => setResponseType('report_photos')}
+                >
+                  Report + Photos
+                </button>
+                <button
+                  type="button"
+                  className={`flex-1 py-3 px-3 text-sm font-medium transition-colors ${responseType === 'photos_only' ? 'bg-primary text-primary-foreground' : 'bg-muted/30 text-muted-foreground hover:bg-muted/50'}`}
+                  onClick={() => { setResponseType('photos_only'); setNewStatus(""); }}
+                >
+                  Photos Only
+                </button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Photos Only Mode */}
+        {isPhotosOnly && selectedEventId && (
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base">Upload Photos</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-1.5">
+                <Label>Upload Photos *</Label>
+                <input type="file" ref={fileInputRef} multiple accept="image/*,.pdf" className="hidden" onChange={handleFileChange} />
+                <Button variant="outline" className="w-full h-12 text-base" onClick={() => fileInputRef.current?.click()}>
+                  <Upload className="w-4 h-4 mr-2" />
+                  {files.length > 0 ? `${files.length} file(s) selected` : "Select Files"}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Checkout Form - Report + Photos mode */}
+        {!isPhotosOnly && selectedEventId && (
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="text-base">Checkout Details</CardTitle>
@@ -479,7 +531,7 @@ export default function PublicJobSiteCheckout() {
         )}
 
         {/* Submit button - sticky at bottom on mobile */}
-        {newStatus && submitterName.trim() && (
+        {((isPhotosOnly && files.length > 0) || (!isPhotosOnly && newStatus)) && submitterName.trim() && (
           <div className="sticky bottom-4 pb-2">
             <Button
               className="w-full h-14 text-base font-semibold"
