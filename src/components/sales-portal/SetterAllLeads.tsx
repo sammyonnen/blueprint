@@ -16,7 +16,7 @@ import { CreateLeadDialog } from "./CreateLeadDialog";
 import {
   Phone, PhoneCall, Calendar as CalendarIcon, TrendingUp, BarChart3,
   Users, Target, Search, ChevronRight, ExternalLink, StickyNote,
-  XCircle, Clock, CheckCircle2, ArrowRight
+  XCircle, Clock, CheckCircle2, ArrowRight, RotateCcw
 } from "lucide-react";
 import { format, isToday, parseISO, startOfDay } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -24,7 +24,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 
-// Bookings URL kept for reference but no longer used for auto-open
 const MS_BOOKINGS_URL = "https://outlook.office.com/book/EnergyProgramConsultation1@valoasolar.com/";
 
 const SETTER_STATUSES = [
@@ -34,7 +33,6 @@ const SETTER_STATUSES = [
   "Appointment Set",
   "Confirmed Appointment",
   "Needs to Reschedule",
-  "Follow Up Later",
   "Follow Up",
   "Still Pitching",
   "Left VM",
@@ -47,6 +45,14 @@ const SETTER_STATUSES = [
 
 type SetterStatus = typeof SETTER_STATUSES[number];
 
+type LeadQueue = "lead_queue" | "follow_up" | "attempted";
+
+const QUEUE_LABELS: Record<LeadQueue, string> = {
+  lead_queue: "Lead Queue",
+  follow_up: "Follow-Up Queue",
+  attempted: "Attempted",
+};
+
 interface SetterLead {
   id: string;
   first_name: string;
@@ -58,6 +64,7 @@ interface SetterLead {
   state: string | null;
   zip: string | null;
   lead_status: string | null;
+  lead_queue: string;
   created_at: string | null;
   last_contacted_at: string | null;
   lead_source_id: string | null;
@@ -82,18 +89,22 @@ interface SetterDashboardProps {
   userEmail: string;
 }
 
+/** Determine target queue based on new status */
+function queueForStatus(newStatus: string): LeadQueue {
+  if (newStatus === "New Lead") return "lead_queue";
+  if (newStatus === "Follow Up") return "follow_up";
+  return "attempted";
+}
+
 export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [leads, setLeads] = useState<SetterLead[]>([]);
   const [callLogs, setCallLogs] = useState<any[]>([]);
-  const [activities, setActivities] = useState<ActivityEntry[]>([]);
   const [leadSources, setLeadSources] = useState<{ id: string; name: string }[]>([]);
   const [salesReps, setSalesReps] = useState<{ id: string; name: string; email: string | null }[]>([]);
 
   // Filters
-  const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [sourceFilter, setSourceFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
 
   // Side panel
@@ -115,7 +126,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
       const [leadsRes, callLogsRes, sourcesRes, repsRes] = await Promise.all([
         supabase
           .from("customers")
-          .select("id, first_name, last_name, email, phone, address, city, state, zip, lead_status, created_at, last_contacted_at, lead_source_id, next_call_needed, next_call_notes, setter_id")
+          .select("id, first_name, last_name, email, phone, address, city, state, zip, lead_status, lead_queue, created_at, last_contacted_at, lead_source_id, next_call_needed, next_call_notes, setter_id")
           .eq("is_lead", true)
           .order("created_at", { ascending: false }),
         supabase
@@ -131,10 +142,10 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
       setLeadSources(sources);
       setSalesReps(repsRes.data || []);
 
-      // Enrich leads with source name
       const sourceMap = new Map(sources.map(s => [s.id, s.name]));
       const enrichedLeads = (leadsRes.data || []).map(l => ({
         ...l,
+        lead_queue: l.lead_queue || "lead_queue",
         lead_source_name: l.lead_source_id ? sourceMap.get(l.lead_source_id) || "Unknown" : undefined,
       }));
       setLeads(enrichedLeads as SetterLead[]);
@@ -151,53 +162,23 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
     fetchData();
   }, [fetchData]);
 
-  // Performance stats
-  const stats = useMemo(() => {
-    const todayLogs = callLogs.filter(l => l.called_at && isToday(parseISO(l.called_at)));
-    const todayLeads = leads.filter(l => l.setter_id === userId && l.created_at && isToday(parseISO(l.created_at)));
-    const todayAppointments = leads.filter(
-      l => l.lead_status === "Appointment Set" && l.last_contacted_at && isToday(parseISO(l.last_contacted_at))
+  // Filter by search across all queues
+  const filterBySearch = useCallback((list: SetterLead[]) => {
+    if (!searchQuery) return list;
+    const q = searchQuery.toLowerCase();
+    return list.filter(l =>
+      `${l.first_name} ${l.last_name}`.toLowerCase().includes(q) ||
+      l.phone?.includes(q) ||
+      l.address?.toLowerCase().includes(q)
     );
-    const contactedToday = todayLogs.filter(l => l.script_type !== "call_attempt");
-    const contactRate = todayLogs.length > 0 ? (contactedToday.length / todayLogs.length) * 100 : 0;
-    const setRate = contactedToday.length > 0 ? (todayAppointments.length / contactedToday.length) * 100 : 0;
+  }, [searchQuery]);
 
-    return {
-      leadsAssigned: todayLeads.length,
-      callsLogged: todayLogs.length,
-      appointmentsSet: todayAppointments.length,
-      contactRate: Math.round(contactRate),
-      setRate: Math.round(setRate),
-    };
-  }, [leads, callLogs, userId]);
+  // Three queues
+  const leadQueueLeads = useMemo(() => filterBySearch(leads.filter(l => l.lead_queue === "lead_queue")), [leads, filterBySearch]);
+  const followUpLeads = useMemo(() => filterBySearch(leads.filter(l => l.lead_queue === "follow_up")), [leads, filterBySearch]);
+  const attemptedLeads = useMemo(() => filterBySearch(leads.filter(l => l.lead_queue === "attempted")), [leads, filterBySearch]);
 
-  // Filtered leads — setters see ALL leads
-  const filteredLeads = useMemo(() => {
-    let result = leads;
-    if (statusFilter !== "all") {
-      result = result.filter(l => l.lead_status === statusFilter);
-    }
-    if (sourceFilter !== "all") {
-      result = result.filter(l => l.lead_source_id === sourceFilter);
-    }
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      result = result.filter(l =>
-        `${l.first_name} ${l.last_name}`.toLowerCase().includes(q) ||
-        l.phone?.includes(q) ||
-        l.address?.toLowerCase().includes(q)
-      );
-    }
-    return result;
-  }, [leads, statusFilter, sourceFilter, searchQuery]);
-
-  // Follow-up queue — all leads needing follow-up
-  const followUpLeads = useMemo(() => {
-    return leads
-      .filter(l => l.lead_status === "Attempted" || l.lead_status === "Follow Up Later" || l.lead_status === "Follow Up" || l.lead_status === "Left VM");
-  }, [leads]);
-
-  // Open lead detail
+  // Activity helpers
   const fetchLeadActivities = async (customerId: string) => {
     const { data } = await supabase
       .from("activities")
@@ -233,13 +214,13 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
     await fetchLeadActivities(lead.id);
   };
 
-  // Call Next Lead
+  // Call Next Lead — pulls from Lead Queue only
   const callNextLead = () => {
-    const next = filteredLeads.find(l => l.lead_status === "New Lead" || l.lead_status === "Attempted");
+    const next = leadQueueLeads[0];
     if (next) {
       openLeadDetail(next);
     } else {
-      toast({ title: "No leads in queue", description: "All leads have been contacted." });
+      toast({ title: "No leads in queue", description: "Lead Queue is empty." });
     }
   };
 
@@ -260,13 +241,15 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
       called_by_id: userId,
       notes: "Call attempt logged",
     });
-    // Update status if New Lead
     if (lead.lead_status === "New Lead" || lead.lead_status === "Scheduled") {
-      await supabase.from("customers").update({ lead_status: "Attempted", last_contacted_at: new Date().toISOString() }).eq("id", lead.id);
+      await supabase.from("customers").update({
+        lead_status: "Attempted",
+        lead_queue: "attempted",
+        last_contacted_at: new Date().toISOString(),
+      }).eq("id", lead.id);
     } else {
       await supabase.from("customers").update({ last_contacted_at: new Date().toISOString() }).eq("id", lead.id);
     }
-    // Log activity
     await supabase.from("activities").insert({
       customer_id: lead.id,
       user_id: userId,
@@ -284,8 +267,10 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
 
   const handleChangeStatus = async (lead: SetterLead, newStatus: string) => {
     const oldStatus = lead.lead_status;
+    const newQueue = queueForStatus(newStatus);
     const { error } = await supabase.from("customers").update({
       lead_status: newStatus,
+      lead_queue: newQueue,
       last_contacted_at: new Date().toISOString(),
     }).eq("id", lead.id);
     if (error) {
@@ -301,9 +286,50 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
     toast({ title: `Status updated to ${newStatus}` });
     fetchData();
     if (selectedLead?.id === lead.id) {
-      setSelectedLead({ ...lead, lead_status: newStatus });
+      setSelectedLead({ ...lead, lead_status: newStatus, lead_queue: newQueue });
       await fetchLeadActivities(lead.id);
     }
+  };
+
+  /** Move lead to a specific queue without changing status */
+  const handleMoveQueue = async (lead: SetterLead, targetQueue: LeadQueue) => {
+    if (lead.lead_queue === targetQueue) return;
+    const { error } = await supabase.from("customers").update({
+      lead_queue: targetQueue,
+    }).eq("id", lead.id);
+    if (error) {
+      toast({ title: "Failed to move lead", description: error.message, variant: "destructive" });
+      return;
+    }
+    await supabase.from("activities").insert({
+      customer_id: lead.id,
+      user_id: userId,
+      activity_type: "queue_move",
+      content: `Moved from ${QUEUE_LABELS[lead.lead_queue as LeadQueue] || lead.lead_queue} to ${QUEUE_LABELS[targetQueue]}`,
+    });
+    toast({ title: `Moved to ${QUEUE_LABELS[targetQueue]}` });
+    fetchData();
+    if (selectedLead?.id === lead.id) {
+      setSelectedLead({ ...lead, lead_queue: targetQueue });
+    }
+  };
+
+  /** Recycle all attempted leads back to Lead Queue (keep status) */
+  const handleRecycleAll = async () => {
+    const attemptedIds = leads.filter(l => l.lead_queue === "attempted").map(l => l.id);
+    if (attemptedIds.length === 0) {
+      toast({ title: "No leads to recycle" });
+      return;
+    }
+    const { error } = await supabase.from("customers").update({
+      lead_queue: "lead_queue",
+    }).in("id", attemptedIds);
+    if (error) {
+      toast({ title: "Failed to recycle", description: error.message, variant: "destructive" });
+      return;
+    }
+    toast({ title: `${attemptedIds.length} leads recycled to Lead Queue` });
+    fetchData();
   };
 
   const handleAddNote = async () => {
@@ -331,7 +357,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
       case "Attempted": return "bg-amber-500/20 text-amber-400 border-amber-500/30";
       case "Contacted": return "bg-emerald-500/20 text-emerald-400 border-emerald-500/30";
       case "Appointment Set": return "bg-green-500/20 text-green-400 border-green-500/30";
-      case "Follow Up Later": return "bg-purple-500/20 text-purple-400 border-purple-500/30";
+      case "Follow Up": return "bg-purple-500/20 text-purple-400 border-purple-500/30";
       case "Not Interested": return "bg-red-500/20 text-red-400 border-red-500/30";
       case "Bad Number": return "bg-red-500/20 text-red-400 border-red-500/30";
       case "Do Not Call": return "bg-destructive/20 text-destructive border-destructive/30";
@@ -339,15 +365,70 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
     }
   };
 
+  // Shared table renderer
+  const renderLeadTable = (queueLeads: SetterLead[], showSource = true) => (
+    <div className="overflow-x-auto">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Lead Name</TableHead>
+            <TableHead className="hidden md:table-cell">Phone</TableHead>
+            {showSource && <TableHead className="hidden md:table-cell">Source</TableHead>}
+            <TableHead>Status</TableHead>
+            <TableHead className="hidden md:table-cell">Last Contact</TableHead>
+            <TableHead className="text-right">Actions</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {queueLeads.length === 0 ? (
+            <TableRow>
+              <TableCell colSpan={showSource ? 6 : 5} className="text-center text-muted-foreground py-8">
+                No leads
+              </TableCell>
+            </TableRow>
+          ) : (
+            queueLeads.map(lead => (
+              <TableRow key={lead.id} className="cursor-pointer hover:bg-muted/50" onClick={() => openLeadDetail(lead)}>
+                <TableCell className="font-medium">{lead.first_name} {lead.last_name}</TableCell>
+                <TableCell className="hidden md:table-cell text-sm">{lead.phone || "—"}</TableCell>
+                {showSource && <TableCell className="hidden md:table-cell text-sm">{lead.lead_source_name || "—"}</TableCell>}
+                <TableCell>
+                  <Badge variant="outline" className={cn("text-xs", getStatusColor(lead.lead_status))}>
+                    {lead.lead_status || "New Lead"}
+                  </Badge>
+                </TableCell>
+                <TableCell className="hidden md:table-cell text-sm text-muted-foreground">
+                  {lead.last_contacted_at ? format(parseISO(lead.last_contacted_at), "MMM d, h:mm a") : "—"}
+                </TableCell>
+                <TableCell className="text-right" onClick={e => e.stopPropagation()}>
+                  <div className="flex items-center justify-end gap-1">
+                    <Button variant="ghost" size="icon" className="h-8 w-8" title="Call" onClick={() => handleCall(lead)}>
+                      <Phone className="w-4 h-4" />
+                    </Button>
+                    <Button variant="ghost" size="icon" className="h-8 w-8" title="Log Attempt" onClick={() => handleLogAttempt(lead)}>
+                      <PhoneCall className="w-4 h-4" />
+                    </Button>
+                    <Button variant="ghost" size="icon" className="h-8 w-8" title="Book Appointment" onClick={() => handleBookAppointment(lead)}>
+                      <CalendarIcon className="w-4 h-4" />
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))
+          )}
+        </TableBody>
+      </Table>
+    </div>
+  );
+
   if (loading) {
     return (
       <div className="p-4 md:p-6 space-y-6">
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <Skeleton key={i} className="h-24 rounded-xl" />
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <Skeleton key={i} className="h-64 rounded-xl" />
           ))}
         </div>
-        <Skeleton className="h-96 rounded-xl" />
       </div>
     );
   }
@@ -366,30 +447,8 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
         <CreateLeadDialog userId={userId} leadSources={leadSources} onLeadCreated={fetchData} />
       </div>
 
-      {/* Filters */}
+      {/* Search */}
       <div className="flex flex-wrap gap-3 items-center">
-        <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-[160px] h-9">
-            <SelectValue placeholder="Status" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Statuses</SelectItem>
-            {SETTER_STATUSES.map(s => (
-              <SelectItem key={s} value={s}>{s}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={sourceFilter} onValueChange={setSourceFilter}>
-          <SelectTrigger className="w-[160px] h-9">
-            <SelectValue placeholder="Lead Source" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Sources</SelectItem>
-            {leadSources.map(s => (
-              <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
         <div className="relative flex-1 min-w-[200px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input
@@ -401,141 +460,53 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
         </div>
       </div>
 
-      {/* Follow-Up Queue (above Lead Queue) */}
-      {followUpLeads.length > 0 && (
-        <Card className="bg-card border-border flex-shrink-0 max-h-[300px] flex flex-col">
-          <CardHeader className="pb-3 flex-shrink-0">
-            <CardTitle className="text-base">
-              Follow-Up Queue
-              <Badge variant="secondary" className="ml-2">{followUpLeads.length}</Badge>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-0 overflow-auto flex-1">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Lead Name</TableHead>
-                  <TableHead>Phone</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Last Contact</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {followUpLeads.map(lead => (
-                  <TableRow key={lead.id} className="cursor-pointer hover:bg-muted/50" onClick={() => openLeadDetail(lead)}>
-                    <TableCell className="font-medium">{lead.first_name} {lead.last_name}</TableCell>
-                    <TableCell className="text-sm">{lead.phone || "—"}</TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className={cn("text-xs", getStatusColor(lead.lead_status))}>
-                        {lead.lead_status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      {lead.last_contacted_at ? format(parseISO(lead.last_contacted_at), "MMM d, h:mm a") : "—"}
-                    </TableCell>
-                    <TableCell className="text-right" onClick={e => e.stopPropagation()}>
-                      <div className="flex items-center justify-end gap-1">
-                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleCall(lead)}>
-                          <Phone className="w-4 h-4" />
-                        </Button>
-                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleLogAttempt(lead)}>
-                          <PhoneCall className="w-4 h-4" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Lead Queue — fixed height with scroll */}
-      <Card className="bg-card border-border flex-1 min-h-[500px] flex flex-col">
+      {/* 1. Lead Queue */}
+      <Card className="bg-card border-border min-h-[400px] flex flex-col">
         <CardHeader className="pb-3 flex-shrink-0">
-          <CardTitle className="text-base">
+          <CardTitle className="text-base flex items-center gap-2">
             Lead Queue
-            <Badge variant="secondary" className="ml-2">{filteredLeads.length}</Badge>
+            <Badge variant="secondary">{leadQueueLeads.length}</Badge>
           </CardTitle>
         </CardHeader>
         <CardContent className="p-0 overflow-auto flex-1">
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Lead Name</TableHead>
-                  <TableHead className="hidden md:table-cell">Phone</TableHead>
-                  <TableHead className="hidden lg:table-cell">Address</TableHead>
-                  <TableHead className="hidden md:table-cell">Source</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="hidden md:table-cell">Last Attempt</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredLeads.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
-                      No leads found
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  filteredLeads.map(lead => (
-                    <TableRow
-                      key={lead.id}
-                      className="cursor-pointer hover:bg-muted/50"
-                      onClick={() => openLeadDetail(lead)}
-                    >
-                      <TableCell className="font-medium">
-                        {lead.first_name} {lead.last_name}
-                      </TableCell>
-                      <TableCell className="hidden md:table-cell text-sm">
-                        {lead.phone || "—"}
-                      </TableCell>
-                      <TableCell className="hidden lg:table-cell text-sm text-muted-foreground max-w-[200px] truncate">
-                        {lead.address}
-                      </TableCell>
-                      <TableCell className="hidden md:table-cell text-sm">
-                        {lead.lead_source_name || "—"}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className={cn("text-xs", getStatusColor(lead.lead_status))}>
-                          {lead.lead_status || "New Lead"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="hidden md:table-cell text-sm text-muted-foreground">
-                        {lead.last_contacted_at
-                          ? format(parseISO(lead.last_contacted_at), "MMM d, h:mm a")
-                          : "—"}
-                      </TableCell>
-                      <TableCell className="text-right" onClick={e => e.stopPropagation()}>
-                        <div className="flex items-center justify-end gap-1">
-                          <Button variant="ghost" size="icon" className="h-8 w-8" title="Call" onClick={() => handleCall(lead)}>
-                            <Phone className="w-4 h-4" />
-                          </Button>
-                          <Button variant="ghost" size="icon" className="h-8 w-8" title="Log Attempt" onClick={() => handleLogAttempt(lead)}>
-                            <PhoneCall className="w-4 h-4" />
-                          </Button>
-                          <Button variant="ghost" size="icon" className="h-8 w-8" title="Book Appointment" onClick={() => handleBookAppointment(lead)}>
-                            <CalendarIcon className="w-4 h-4" />
-                          </Button>
-                          <Button variant="ghost" size="icon" className="h-8 w-8" title="Mark DQ" onClick={() => handleMarkDQ(lead)}>
-                            <XCircle className="w-4 h-4" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
+          {renderLeadTable(leadQueueLeads)}
         </CardContent>
       </Card>
 
-      {/* (Follow-Up Queue moved above Lead Queue) */}
+      {/* 2. Follow-Up Queue */}
+      <Card className="bg-card border-border min-h-[300px] flex flex-col">
+        <CardHeader className="pb-3 flex-shrink-0">
+          <CardTitle className="text-base flex items-center gap-2">
+            Follow-Up Queue
+            <Badge variant="secondary">{followUpLeads.length}</Badge>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="p-0 overflow-auto flex-1">
+          {renderLeadTable(followUpLeads)}
+        </CardContent>
+      </Card>
+
+      {/* 3. Attempted */}
+      <Card className="bg-card border-border min-h-[300px] flex flex-col">
+        <CardHeader className="pb-3 flex-shrink-0 flex flex-row items-center justify-between">
+          <CardTitle className="text-base flex items-center gap-2">
+            Attempted
+            <Badge variant="secondary">{attemptedLeads.length}</Badge>
+          </CardTitle>
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5"
+            onClick={handleRecycleAll}
+            disabled={attemptedLeads.length === 0}
+          >
+            <RotateCcw className="w-3.5 h-3.5" /> Recycle All to Lead Queue
+          </Button>
+        </CardHeader>
+        <CardContent className="p-0 overflow-auto flex-1">
+          {renderLeadTable(attemptedLeads)}
+        </CardContent>
+      </Card>
 
       {/* Book Appointment Dialog */}
       <BookAppointmentDialog
@@ -546,7 +517,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
         onSuccess={fetchData}
       />
 
-      {/* SECTION 4 — Lead Detail Side Panel */}
+      {/* Lead Detail Side Panel */}
       <Sheet open={panelOpen} onOpenChange={setPanelOpen}>
         <SheetContent className="w-full sm:max-w-lg overflow-y-auto">
           {selectedLead && (
@@ -588,6 +559,22 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
                         {SETTER_STATUSES.map(s => (
                           <SelectItem key={s} value={s}>{s}</SelectItem>
                         ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground text-xs">Queue</p>
+                    <Select
+                      value={selectedLead.lead_queue || "lead_queue"}
+                      onValueChange={(val) => handleMoveQueue(selectedLead, val as LeadQueue)}
+                    >
+                      <SelectTrigger className="h-8 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="lead_queue">Lead Queue</SelectItem>
+                        <SelectItem value="follow_up">Follow-Up Queue</SelectItem>
+                        <SelectItem value="attempted">Attempted</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
