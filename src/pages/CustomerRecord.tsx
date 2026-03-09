@@ -345,6 +345,10 @@ export default function CustomerRecord() {
   const [openSolarDialogOpen, setOpenSolarDialogOpen] = useState(false);
   const [openSolarUrl, setOpenSolarUrl] = useState("");
 
+  // Drive folder URL edit
+  const [driveFolderDialogOpen, setDriveFolderDialogOpen] = useState(false);
+  const [driveFolderUrl, setDriveFolderUrl] = useState("");
+
   // Project type edit dialog
   const [projectTypeDialogOpen, setProjectTypeDialogOpen] = useState(false);
   const [newProjectType, setNewProjectType] = useState("");
