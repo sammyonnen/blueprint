@@ -353,7 +353,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-80px)] p-4 md:p-6 space-y-4 overflow-hidden">
+    <div className="flex flex-col min-h-[calc(100vh-80px)] p-4 md:p-6 space-y-4 overflow-y-auto">
       {/* Top Action Row */}
       <div className="flex flex-wrap gap-3 items-center flex-shrink-0">
         <Button
