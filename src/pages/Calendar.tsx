@@ -1,5 +1,6 @@
 import { MainLayout } from "@/components/layout/MainLayout";
 import { Card, CardContent } from "@/components/ui/card";
+import { useAuth } from "@/hooks/useAuth";
 
 const CALENDARS = [
   { id: "c_efb226d83139f9d65717a1eb53a236709ca7f84ab93189e6358c35d2d2fda318@group.calendar.google.com", color: "%238E24AA" }, // Grape (Purple)
@@ -9,8 +10,12 @@ const CALENDARS = [
 ];
 
 export default function CalendarPage() {
+  const { profile } = useAuth();
+  const userEmail = profile?.email || '';
+
   const srcParams = CALENDARS.map(c => `src=${encodeURIComponent(c.id)}&color=${c.color}`).join("&");
-  const calendarSrc = `https://calendar.google.com/calendar/embed?${srcParams}&ctz=America/Chicago&mode=WEEK&showTitle=0&showNav=1&showDate=1&showPrint=0&showTabs=1&showCalendars=1`;
+  const userParam = userEmail ? `&src=${encodeURIComponent(userEmail)}&color=%234285F4` : '';
+  const calendarSrc = `https://calendar.google.com/calendar/embed?${srcParams}${userParam}&ctz=America/Chicago&mode=WEEK&showTitle=0&showNav=1&showDate=1&showPrint=0&showTabs=1&showCalendars=1`;
 
   return (
     <MainLayout title="Calendar">
