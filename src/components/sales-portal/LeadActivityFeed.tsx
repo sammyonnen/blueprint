@@ -72,8 +72,8 @@ export function LeadActivityFeed({ customerId }: LeadActivityFeedProps) {
       const { error } = await supabase.from("activities").insert({
         customer_id: customerId,
         user_id: user.id,
-        activity_type: "lead_note",
-   content: ne.trim(),
+        activity_type: "note",
+        content: newNote.trim(),
       });
       if (error) throw error;
       setNewNote("");
