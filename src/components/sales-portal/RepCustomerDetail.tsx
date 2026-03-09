@@ -212,7 +212,7 @@ export function RepCustomerDetail({ customerId, initialTab = "overview", onBack 
     }
   };
 
-  const LEAD_STATUSES = ['Scheduled', 'Re-Scheduled', 'Virtual', 'Sat', 'Credit Fail', 'DQ', 'No Show', 'No Sale', 'Canceled', 'Sale'];
+  const LEAD_STATUSES = ['New Lead', 'Scheduled', 'Re-Scheduled', 'Virtual', 'Sat', 'Credit Fail', 'DQ', 'No Show', 'No Sale', 'Canceled', 'Sale'];
 
   const handleSaveLeadDetails = async () => {
     if (!customer) return;
