@@ -639,6 +639,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
                             {act.created_at ? format(parseISO(act.created_at), "h:mm a") : "—"}
                           </div>
                           <div>
+                            <p className="text-xs font-medium text-primary">{act.author_name || "System"}</p>
                             <p className="text-foreground">{act.content}</p>
                             {act.created_at && (
                               <p className="text-[10px] text-muted-foreground">
