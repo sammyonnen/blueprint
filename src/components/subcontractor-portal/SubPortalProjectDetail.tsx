@@ -141,6 +141,8 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
   const [editingDate, setEditingDate] = useState<string | null>(null);
   const [newDateValue, setNewDateValue] = useState("");
   const [subcompanyName, setSubcompanyName] = useState("");
+  const [editingDriveUrl, setEditingDriveUrl] = useState(false);
+  const [driveUrlValue, setDriveUrlValue] = useState("");
 
   useEffect(() => {
     fetchProjectData();
