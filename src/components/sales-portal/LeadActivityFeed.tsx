@@ -172,7 +172,7 @@ export function LeadActivityFeed({ customerId }: LeadActivityFeedProps) {
               {activities.map(entry => (
                 <div key={entry.id} className="flex gap-3 p-3 rounded-lg bg-muted/30">
                   <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
-                    entry.activity_type === "call_attempt" ? "bg-green-500/20" : "bg-primary/20"
+                    entry.activity_type === "call" ? "bg-green-500/20" : "bg-primary/20"
                   }`}>
                     {entry.activity_type === "call_attempt" ? (
                       <Phone className="w-4 h-4 text-green-400" />
