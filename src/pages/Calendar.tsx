@@ -13,11 +13,15 @@ import {
   MapPin,
   User,
   Filter,
-  Plus
+  Plus,
+  Trash2
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { format, parseISO, startOfMonth, endOfMonth, isSameDay, addMonths, subMonths } from "date-fns";
 import { ScheduleEventDialog } from "@/components/installs/ScheduleEventDialog";
+import { useAuth } from "@/hooks/useAuth";
+import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
+import { toast } from "sonner";
 
 const EVENT_TYPE_COLORS: Record<string, string> = {
   'install': 'bg-valoa-teal text-white',
