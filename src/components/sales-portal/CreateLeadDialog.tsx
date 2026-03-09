@@ -29,9 +29,6 @@ export function CreateLeadDialog({ userId, leadSources: externalLeadSources, onL
       if (data) setInternalLeadSources(data);
     });
   }, [externalLeadSources]);
-  const { toast } = useToast();
-  const [open, setOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
 
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
