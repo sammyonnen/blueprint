@@ -141,6 +141,8 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
   const [editingDate, setEditingDate] = useState<string | null>(null);
   const [newDateValue, setNewDateValue] = useState("");
   const [subcompanyName, setSubcompanyName] = useState("");
+  const [editingDriveUrl, setEditingDriveUrl] = useState(false);
+  const [driveUrlValue, setDriveUrlValue] = useState("");
 
   useEffect(() => {
     fetchProjectData();
@@ -341,6 +343,17 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
     }
   };
 
+  const handleSaveDriveUrl = async () => {
+    try {
+      await supabase.from('projects').update({ drive_folder_url: driveUrlValue.trim() || null }).eq('id', projectId);
+      toast({ title: "Project folder link updated" });
+      setEditingDriveUrl(false);
+      fetchProjectData();
+    } catch {
+      toast({ title: "Error saving link", variant: "destructive" });
+    }
+  };
+
   const getBillableAdders = (adders: Json | null): any[] => {
     if (!adders || !Array.isArray(adders)) return [];
     return (adders as any[]).filter((a) => {
@@ -379,24 +392,6 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
         {cust.first_name} {cust.last_name}
       </h2>
 
-      {/* Google Drive Link */}
-      <Card 
-        className={`transition-colors ${project.drive_folder_url ? 'border-blue-500/30 hover:border-blue-500/50 cursor-pointer' : 'border-border opacity-60'}`}
-        onClick={() => project.drive_folder_url && window.open(project.drive_folder_url, '_blank')}
-      >
-        <CardContent className="p-3 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-blue-500/10 flex items-center justify-center flex-shrink-0">
-            <FolderOpen className="w-5 h-5 text-blue-400" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-foreground">Project Folder</p>
-            <p className="text-xs text-muted-foreground truncate">
-              {project.drive_folder_url ? 'Open in Google Drive' : 'No folder linked yet'}
-            </p>
-          </div>
-          {project.drive_folder_url && <ChevronRight className="w-4 h-4 text-muted-foreground flex-shrink-0" />}
-        </CardContent>
-      </Card>
 
       <div className="flex flex-col lg:flex-row gap-4">
         {/* Left: Event List */}
@@ -514,7 +509,55 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                 </CardContent>
               </Card>
 
-              {/* Project Info */}
+              {/* Project Folder */}
+              <Card className="border-blue-500/20">
+                <CardHeader className="pb-2">
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-sm flex items-center gap-2">
+                      <FolderOpen className="w-4 h-4 text-blue-400" />
+                      Project Folder
+                    </CardTitle>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-6 px-2 text-xs"
+                      onClick={() => { setEditingDriveUrl(!editingDriveUrl); setDriveUrlValue(project.drive_folder_url || ''); }}
+                    >
+                      <Edit className="w-3 h-3 mr-1" />
+                      {project.drive_folder_url ? 'Edit' : 'Add'}
+                    </Button>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  {editingDriveUrl ? (
+                    <div className="space-y-2">
+                      <Input
+                        placeholder="Paste Google Drive folder URL..."
+                        value={driveUrlValue}
+                        onChange={(e) => setDriveUrlValue(e.target.value)}
+                        className="text-sm"
+                      />
+                      <div className="flex gap-2">
+                        <Button size="sm" className="gradient-valoa" onClick={handleSaveDriveUrl}>Save</Button>
+                        <Button size="sm" variant="ghost" onClick={() => setEditingDriveUrl(false)}>Cancel</Button>
+                      </div>
+                    </div>
+                  ) : project.drive_folder_url ? (
+                    <Button
+                      variant="outline"
+                      className="w-full justify-start gap-2 text-sm border-blue-500/30 hover:border-blue-500/50"
+                      onClick={() => window.open(project.drive_folder_url, '_blank')}
+                    >
+                      <FolderOpen className="w-4 h-4 text-blue-400" />
+                      Open in Google Drive
+                      <ChevronRight className="w-4 h-4 ml-auto text-muted-foreground" />
+                    </Button>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">No folder linked yet. Click "Add" to set one.</p>
+                  )}
+                </CardContent>
+              </Card>
+
               <Card>
                 <CardHeader className="pb-2"><CardTitle className="text-sm">Project Info</CardTitle></CardHeader>
                 <CardContent className="space-y-2 text-sm">
