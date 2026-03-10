@@ -216,9 +216,12 @@ export default function PublicJobSiteCheckout() {
       if (files.length === 0) return;
     } else {
       if (!newStatus) return;
-      if (photosRequired && files.length === 0 && ["Install Complete", "Inspection Passed", "Completed", "Complete", "Passed"].includes(newStatus)) return;
       if (needsNotes && !notes.trim()) return;
-      if (needsReturnDate && !expectedReturnDate) return;
+      if (needsReturnDate && !returnDateUnknown && !expectedReturnDate) return;
+      if (needsReturnDate && returnDateUnknown && !returnDateUnknownReason.trim()) return;
+      if (isInspectionFailed && !inspectionClientNotes.trim()) return;
+      if (isInspectionFailed && !inspectionReturnUnknown && !inspectionReturnDate) return;
+      if (isInspectionFailed && inspectionReturnUnknown && !inspectionReturnUnknownReason.trim()) return;
       if (showCustUpdate && !customerUpdated && !customerUpdateMessage.trim()) return;
     }
 
