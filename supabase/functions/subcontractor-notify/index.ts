@@ -6,8 +6,8 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-// Email notification types
-type NotificationType = 'proposal_sent' | 'proposal_revised' | 'message_added';
+// Notification types
+type NotificationType = 'proposal_sent' | 'proposal_revised' | 'message_added' | 'checkout_activity';
 
 interface NotificationPayload {
   type: NotificationType;
