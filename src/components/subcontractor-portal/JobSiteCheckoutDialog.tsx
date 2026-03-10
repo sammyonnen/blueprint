@@ -396,8 +396,36 @@ export function JobSiteCheckoutDialog({
         await supabase.from("project_events").update({ photos_uploaded_at: new Date().toISOString() }).eq("id", selectedEventId);
       }
 
-      if (notes.trim()) {
-        await postActivity(`Job Site Checkout — ${eventType} → ${newStatus}. Notes: ${notes.trim()}`);
+      // Always post a checkout activity so the report card can find it
+      const checkoutContent = notes.trim()
+        ? `Job Site Checkout — ${eventType} → ${newStatus}. Notes: ${notes.trim()}`
+        : `Job Site Checkout — ${eventType} → ${newStatus}.`;
+      
+      // Include metadata for the report card
+      if (!project?.customer_id || !user) {
+        // fallback: just post without metadata
+      } else {
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('first_name, last_name')
+          .eq('id', user.id)
+          .single();
+        const submitterName = profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : 'Unknown';
+        
+        await supabase.from("activities").insert({
+          customer_id: project.customer_id,
+          project_id: project.id,
+          user_id: user.id,
+          activity_type: "comment",
+          content: checkoutContent,
+          metadata: {
+            submitter_name: submitterName,
+            inspection_result: updatePayload.inspection_result || null,
+            expected_return_date: expectedReturnDate || inspectionReturnDate || null,
+            event_type: eventType,
+            new_status: newStatus,
+          },
+        });
       }
 
       if (showCustUpdate && !customerUpdated && customerUpdateMessage.trim() && project?.customer_id) {
