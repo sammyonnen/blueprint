@@ -28,7 +28,7 @@ Deno.serve(async (req) => {
     // Validate subcontractor
     const { data: sub, error: subErr } = await client
       .from('subcontractors')
-      .select('id, company_name, slug, public_token')
+      .select('id, company_name, slug, public_token, email, primary_email')
       .eq('slug', slug)
       .eq('public_token', token)
       .eq('is_active', true)
