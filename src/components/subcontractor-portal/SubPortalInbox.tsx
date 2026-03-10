@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Inbox, MessageSquare, ArrowLeft, Send, Clock } from "lucide-react";
+import { Inbox, Send, ArrowLeft, Clock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
@@ -57,7 +57,6 @@ export function SubPortalInbox({ subcontractorCompanyId }: SubPortalInboxProps) 
         .select('id, address, city, state, customers!inner(first_name, last_name)')
         .eq('assigned_subcontractor_id', subcontractorCompanyId);
 
-      // Also get projects via events
       const { data: eventProjects } = await supabase
         .from('project_events')
         .select('project_id, project:projects!inner(id, address, city, state, customers!inner(first_name, last_name))')
@@ -101,6 +100,18 @@ export function SubPortalInbox({ subcontractorCompanyId }: SubPortalInboxProps) 
         .eq('is_visible_to_subcontractor', true)
         .order('created_at', { ascending: false });
 
+      // Get read timestamps for current user
+      const { data: reads } = await supabase
+        .from('subcontractor_message_reads')
+        .select('project_id, last_read_at')
+        .eq('user_id', user?.id || '')
+        .in('project_id', projectIds);
+
+      const readMap = new Map<string, string>();
+      for (const r of reads || []) {
+        readMap.set(r.project_id, r.last_read_at);
+      }
+
       // Get author profiles
       const authorIds = [...new Set((messagesData || []).map(m => m.author_id).filter(Boolean))];
       let profilesMap: Record<string, string> = {};
@@ -116,8 +127,18 @@ export function SubPortalInbox({ subcontractorCompanyId }: SubPortalInboxProps) 
 
       // Group by project — only show latest message NOT from the current user
       const threadMap = new Map<string, InboxThread>();
+      // Count unread per project (messages not from user, after last_read_at)
+      const unreadCounts = new Map<string, number>();
+
       for (const msg of messagesData || []) {
-        if (msg.author_id === user?.id) continue; // skip own messages
+        if (msg.author_id !== user?.id) {
+          const lastRead = readMap.get(msg.project_id);
+          if (!lastRead || new Date(msg.created_at) > new Date(lastRead)) {
+            unreadCounts.set(msg.project_id, (unreadCounts.get(msg.project_id) || 0) + 1);
+          }
+        }
+
+        if (msg.author_id === user?.id) continue;
         if (!threadMap.has(msg.project_id)) {
           const proj = projectMap.get(msg.project_id);
           if (!proj) continue;
@@ -129,9 +150,14 @@ export function SubPortalInbox({ subcontractorCompanyId }: SubPortalInboxProps) 
             latest_at: msg.created_at,
             sender_name: msg.author_id ? (profilesMap[msg.author_id] || 'Unknown') : 'Unknown',
             sender_type: msg.author_type,
-            unread_count: 0,
+            unread_count: unreadCounts.get(msg.project_id) || 0,
           });
         }
+      }
+
+      // Update unread counts on already-built threads
+      for (const [pid, thread] of threadMap) {
+        thread.unread_count = unreadCounts.get(pid) || 0;
       }
 
       setThreads(Array.from(threadMap.values()).sort((a, b) => 
@@ -144,9 +170,42 @@ export function SubPortalInbox({ subcontractorCompanyId }: SubPortalInboxProps) 
     }
   };
 
+  const markThreadAsRead = async (projectId: string) => {
+    if (!user) return;
+    const now = new Date().toISOString();
+
+    // Upsert the read record
+    const { data: existing } = await supabase
+      .from('subcontractor_message_reads')
+      .select('id')
+      .eq('user_id', user.id)
+      .eq('project_id', projectId)
+      .maybeSingle();
+
+    if (existing) {
+      await supabase
+        .from('subcontractor_message_reads')
+        .update({ last_read_at: now })
+        .eq('id', existing.id);
+    } else {
+      await supabase
+        .from('subcontractor_message_reads')
+        .insert({ user_id: user.id, project_id: projectId, last_read_at: now });
+    }
+
+    // Update local thread state
+    setThreads(prev => prev.map(t => 
+      t.project_id === projectId ? { ...t, unread_count: 0 } : t
+    ));
+  };
+
   const openThread = async (thread: InboxThread) => {
     setSelectedThread(thread);
     setLoadingThread(true);
+
+    // Mark as read
+    markThreadAsRead(thread.project_id);
+
     try {
       const { data: msgs } = await supabase
         .from('project_messages')
@@ -215,6 +274,9 @@ export function SubPortalInbox({ subcontractorCompanyId }: SubPortalInboxProps) 
         author_name: authorName,
       }]);
       setNewMessage("");
+
+      // Update read timestamp after sending
+      markThreadAsRead(selectedThread.project_id);
     } catch {
       toast({ title: "Error sending message", variant: "destructive" });
     } finally {
@@ -314,14 +376,21 @@ export function SubPortalInbox({ subcontractorCompanyId }: SubPortalInboxProps) 
           {threads.map((thread) => (
             <Card
               key={thread.project_id}
-              className="cursor-pointer hover:border-valoa-orange/50 transition-colors"
+              className={`cursor-pointer hover:border-valoa-orange/50 transition-colors ${
+                thread.unread_count > 0 ? 'border-valoa-orange/40 bg-valoa-orange/5' : ''
+              }`}
               onClick={() => openThread(thread)}
             >
               <CardContent className="p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex-1 min-w-0 space-y-1">
                     <div className="flex items-center gap-2">
-                      <p className="font-semibold text-foreground text-sm truncate">
+                      {thread.unread_count > 0 && (
+                        <div className="w-2 h-2 rounded-full bg-valoa-orange flex-shrink-0" />
+                      )}
+                      <p className={`text-sm truncate ${
+                        thread.unread_count > 0 ? 'font-bold text-foreground' : 'font-semibold text-foreground'
+                      }`}>
                         {thread.customer_name}
                       </p>
                       <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-5 flex-shrink-0">
@@ -329,7 +398,9 @@ export function SubPortalInbox({ subcontractorCompanyId }: SubPortalInboxProps) 
                       </Badge>
                     </div>
                     <p className="text-xs text-muted-foreground truncate">{thread.address}</p>
-                    <p className="text-xs text-muted-foreground line-clamp-2 break-words whitespace-normal">
+                    <p className={`text-xs line-clamp-2 break-words whitespace-normal ${
+                      thread.unread_count > 0 ? 'text-foreground font-medium' : 'text-muted-foreground'
+                    }`}>
                       <span className="font-medium text-foreground">{thread.sender_name}:</span>{" "}
                       {thread.latest_message}
                     </p>
@@ -339,6 +410,11 @@ export function SubPortalInbox({ subcontractorCompanyId }: SubPortalInboxProps) 
                       <Clock className="w-3 h-3" />
                       {format(parseISO(thread.latest_at), "MMM d, h:mm a")}
                     </span>
+                    {thread.unread_count > 0 && (
+                      <Badge className="bg-valoa-orange text-white text-[10px] px-1.5 py-0 min-w-[20px] h-5 flex items-center justify-center">
+                        {thread.unread_count}
+                      </Badge>
+                    )}
                   </div>
                 </div>
               </CardContent>
