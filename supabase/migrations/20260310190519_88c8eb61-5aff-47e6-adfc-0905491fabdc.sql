@@ -1,0 +1,1 @@
+UPDATE project_events SET status = 'Scheduled' WHERE id = '04f7936e-64d0-4270-8b5d-566d1c82b86d' AND status = 'Photos Only';
