@@ -86,8 +86,15 @@ export function JobSiteCheckoutDialog({
   const [selectedEventId, setSelectedEventId] = useState("");
   const [newStatus, setNewStatus] = useState("");
   const [expectedReturnDate, setExpectedReturnDate] = useState("");
+  const [returnDateUnknown, setReturnDateUnknown] = useState(false);
+  const [returnDateUnknownReason, setReturnDateUnknownReason] = useState("");
   const [customerUpdated, setCustomerUpdated] = useState(false);
   const [customerUpdateMessage, setCustomerUpdateMessage] = useState("");
+  const [inspectionClientUpdated, setInspectionClientUpdated] = useState(false);
+  const [inspectionClientNotes, setInspectionClientNotes] = useState("");
+  const [inspectionReturnDate, setInspectionReturnDate] = useState("");
+  const [inspectionReturnUnknown, setInspectionReturnUnknown] = useState(false);
+  const [inspectionReturnUnknownReason, setInspectionReturnUnknownReason] = useState("");
   const [notes, setNotes] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
