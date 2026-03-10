@@ -197,11 +197,11 @@ export default function Admin() {
   const [deletingUser, setDeletingUser] = useState<UserWithRoles | null>(null);
   const [deletingUserLoading, setDeletingUserLoading] = useState(false);
 
-  // Send password link state
-  const [sendingPasswordLink, setSendingPasswordLink] = useState<string | null>(null);
-  const [generatedPasswordLink, setGeneratedPasswordLink] = useState<string | null>(null);
-  const [passwordLinkDialogOpen, setPasswordLinkDialogOpen] = useState(false);
-  const [passwordLinkEmail, setPasswordLinkEmail] = useState("");
+  // Set temp password state
+  const [tempPasswordDialogOpen, setTempPasswordDialogOpen] = useState(false);
+  const [tempPasswordUser, setTempPasswordUser] = useState<UserWithRoles | null>(null);
+  const [tempPasswordValue, setTempPasswordValue] = useState("");
+  const [settingTempPassword, setSettingTempPassword] = useState(false);
 
   useEffect(() => {
     fetchData();
