@@ -281,19 +281,7 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
         if (res.error) console.error('Activity edge function error:', res.error);
       });
 
-      // Send to Zapier webhook
-      fetch(ZAPIER_SUB_MSG_WEBHOOK, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain' },
-        mode: 'no-cors',
-        body: JSON.stringify({
-          customer_name: customerName,
-          customer_address: fullAddress,
-          subcontractor_name: subcompanyName,
-          message: msgContent,
-          timestamp: new Date().toISOString(),
-        }),
-      }).catch(err => console.error('Webhook error:', err));
+      // Zapier webhook is now sent server-side via the subcontractor-notify edge function
 
       setNewMessage("");
     } catch (error) {
