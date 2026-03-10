@@ -112,7 +112,7 @@ export function SubcontractorMessagesCard({ projectId, customerId, customerName 
         .insert({
           project_id: projectId,
           author_id: user.id,
-          author_type: 'admin',
+          author_type: 'internal',
           content: newMessage.trim(),
           is_visible_to_subcontractor: true,
         });
