@@ -116,12 +116,21 @@ export function JobSiteCheckoutDialog({
     setSelectedEventId("");
     setNewStatus("");
     setExpectedReturnDate("");
+    setReturnDateUnknown(false);
+    setReturnDateUnknownReason("");
     setCustomerUpdated(false);
     setCustomerUpdateMessage("");
+    setInspectionClientUpdated(false);
+    setInspectionClientNotes("");
+    setInspectionReturnDate("");
+    setInspectionReturnUnknown(false);
+    setInspectionReturnUnknownReason("");
     setNotes("");
     setFiles([]);
     setResponseType("report_photos");
   };
+
+  const isInspectionFailed = newStatus === "Inspection Failed" || newStatus === "Failed";
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
