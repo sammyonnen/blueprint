@@ -27,7 +27,7 @@ const STATUS_OPTIONS: Record<string, string[]> = {
 };
 
 const PHOTOS_REQUIRED: Record<string, boolean> = {
-  "Site Survey": true, "Install": true, "Inspection": false, "Service": true, "Correction": true,
+  "Site Survey": false, "Install": false, "Inspection": false, "Service": false, "Correction": false,
 };
 
 function requiresReturnDate(eventType: string, status: string): boolean {
