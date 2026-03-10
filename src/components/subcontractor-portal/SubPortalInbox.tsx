@@ -114,9 +114,10 @@ export function SubPortalInbox({ subcontractorCompanyId }: SubPortalInboxProps) 
         }
       }
 
-      // Group by project
+      // Group by project — only show latest message NOT from the current user
       const threadMap = new Map<string, InboxThread>();
       for (const msg of messagesData || []) {
+        if (msg.author_id === user?.id) continue; // skip own messages
         if (!threadMap.has(msg.project_id)) {
           const proj = projectMap.get(msg.project_id);
           if (!proj) continue;
