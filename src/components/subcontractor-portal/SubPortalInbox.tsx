@@ -329,7 +329,7 @@ export function SubPortalInbox({ subcontractorCompanyId }: SubPortalInboxProps) 
                       </Badge>
                     </div>
                     <p className="text-xs text-muted-foreground truncate">{thread.address}</p>
-                    <p className="text-xs text-muted-foreground truncate">
+                    <p className="text-xs text-muted-foreground line-clamp-2 break-words whitespace-normal">
                       <span className="font-medium text-foreground">{thread.sender_name}:</span>{" "}
                       {thread.latest_message}
                     </p>
