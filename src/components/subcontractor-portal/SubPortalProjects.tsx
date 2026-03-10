@@ -37,7 +37,7 @@ interface EventWithProject {
   created_at: string;
 }
 
-const STATUS_ORDER = ['Scheduled', 'In Progress', 'Install Complete', 'Inspection Passed', 'Correction Required'];
+const STATUS_ORDER = ['Scheduled', 'In Progress', 'Install Complete', 'Inspection Passed', 'Correction Required', 'Photos Only'];
 const EVENT_TYPE_ORDER = ['Install', 'Service', 'Site Survey', 'Correction', 'Inspection'];
 
 const EVENT_TYPE_COLORS: Record<string, string> = {
