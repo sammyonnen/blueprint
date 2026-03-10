@@ -183,7 +183,7 @@ export function JobSiteCheckoutDialog({
         event_type: eventType,
         subcontractor_name: subcontractorName,
         file_urls: fileUrls,
-        status: isPhotosOnly ? currentEventStatus : newStatus,
+        status: isPhotosOnly ? (selectedEvent?.status || "Scheduled") : newStatus,
         notes: notes.trim() || "",
         expected_return_date: expectedReturnDate || "",
         customer_updated: customerUpdated ? "Yes" : "No",
