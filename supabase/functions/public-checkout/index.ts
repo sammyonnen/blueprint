@@ -99,6 +99,7 @@ Deno.serve(async (req) => {
           state: p.state,
           customer_name: p.customers ? `${(p.customers as any).first_name} ${(p.customers as any).last_name}` : 'Unknown',
           customer_id: p.customer_id,
+          project_type: p.project_type || '',
         })),
         events: events.map(e => ({
           id: e.id,
