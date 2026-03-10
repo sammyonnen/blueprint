@@ -13,14 +13,32 @@ export default function ResetPassword() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [verifying, setVerifying] = useState(true);
-  const [verified, setVerified] = useState(false);
+  const [ready, setReady] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isForceReset, setIsForceReset] = useState(false);
   const { toast } = useToast();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
   useEffect(() => {
-    const verifyToken = async () => {
+    const init = async () => {
+      const force = searchParams.get("force") === "true";
+
+      if (force) {
+        // User logged in with temp password — verify they're authenticated
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) {
+          setErrorMsg("You must be logged in to change your password.");
+          setVerifying(false);
+          return;
+        }
+        setIsForceReset(true);
+        setReady(true);
+        setVerifying(false);
+        return;
+      }
+
+      // Legacy token-based flow
       const tokenHash = searchParams.get("token_hash");
       const type = searchParams.get("type") || "recovery";
 
@@ -41,11 +59,11 @@ export default function ResetPassword() {
         return;
       }
 
-      setVerified(true);
+      setReady(true);
       setVerifying(false);
     };
 
-    verifyToken();
+    init();
   }, [searchParams]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -66,9 +84,26 @@ export default function ResetPassword() {
       const { error } = await supabase.auth.updateUser({ password });
       if (error) throw error;
 
-      toast({ title: "Password updated successfully", description: "You can now log in with your new password." });
-      await supabase.auth.signOut();
-      navigate("/auth");
+      // Clear the must_reset_password flag
+      if (isForceReset) {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          await supabase
+            .from('profiles')
+            .update({ must_reset_password: false })
+            .eq('id', user.id);
+        }
+      }
+
+      toast({ title: "Password updated successfully", description: "Redirecting you now..." });
+      
+      if (isForceReset) {
+        // Redirect to home — they're already authenticated
+        navigate("/");
+      } else {
+        await supabase.auth.signOut();
+        navigate("/auth");
+      }
     } catch (error: any) {
       toast({ title: error.message || "Error updating password", variant: "destructive" });
     } finally {
@@ -83,16 +118,18 @@ export default function ResetPassword() {
           <div className="mx-auto mb-3 w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center">
             <Lock className="w-6 h-6 text-primary" />
           </div>
-          <CardTitle>Set Your Password</CardTitle>
+          <CardTitle>{isForceReset ? "Create Your Password" : "Set Your Password"}</CardTitle>
           <CardDescription>
             {verifying
-              ? "Verifying your link… please wait."
+              ? "Verifying… please wait."
               : errorMsg
                 ? errorMsg
-                : "Enter your new password below."}
+                : isForceReset
+                  ? "You're using a temporary password. Please create your own password to continue."
+                  : "Enter your new password below."}
           </CardDescription>
         </CardHeader>
-        {verified && (
+        {ready && (
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">

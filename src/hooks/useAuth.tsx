@@ -26,6 +26,7 @@ interface Profile {
   phone: string | null;
   is_active: boolean;
   subcontractor_company_id: string | null;
+  must_reset_password: boolean;
 }
 
 interface AuthContextType {
