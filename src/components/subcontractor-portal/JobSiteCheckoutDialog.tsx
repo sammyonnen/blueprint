@@ -159,13 +159,15 @@ export function JobSiteCheckoutDialog({
     }
 
     let subcontractorName = "";
+    let subcontractorEmail = "";
     if (subcontractorCompanyId) {
       const { data: subData } = await supabase
         .from("subcontractors")
-        .select("company_name")
+        .select("company_name, email, primary_email")
         .eq("id", subcontractorCompanyId)
         .maybeSingle();
       subcontractorName = subData?.company_name || "";
+      subcontractorEmail = subData?.primary_email || subData?.email || "";
     }
 
     const fullAddress = [project?.address, project?.city, project?.state, project?.zip]
