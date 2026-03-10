@@ -310,8 +310,7 @@ export function JobSiteCheckoutDialog({
         if (fileUrls.length > 0) {
           await supabase.from("project_events").update({ photos_uploaded_at: new Date().toISOString() }).eq("id", selectedEventId);
         }
-        queueActivity(`Job Site Checkout — Photos uploaded for ${eventType}.`);
-        await flushActivitiesAndTasks();
+        await insertActivity(`Job Site Checkout — Photos uploaded for ${eventType}.`);
         toast({ title: "Photos uploaded successfully" });
         resetForm();
         onOpenChange(false);
