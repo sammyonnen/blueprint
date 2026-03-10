@@ -1,0 +1,2 @@
+ALTER TABLE public.call_logs DROP CONSTRAINT call_logs_incoming_type_check;
+ALTER TABLE public.call_logs ADD CONSTRAINT call_logs_incoming_type_check CHECK (incoming_type = ANY (ARRAY['complaint'::text, 'service_request'::text, 'service'::text, 'sales_inquiry'::text, 'sales'::text, 'marketing'::text, 'general'::text, 'other'::text]));
