@@ -329,21 +329,34 @@ export function JobSiteCheckoutDialog({
       return;
     }
 
-    if (photosRequired && files.length === 0 && !["Scheduled", "In Progress", "Attempted", "No Show", "Failed"].includes(newStatus)) {
-      if (["Install Complete", "Inspection Passed", "Completed", "Complete"].includes(newStatus)) {
-        toast({ title: "Photos are required", variant: "destructive" });
-        return;
-      }
-    }
-
     if (needsNotes && !notes.trim()) {
       toast({ title: "Notes are required for this status", variant: "destructive" });
       return;
     }
 
-    if (needsReturnDate && !expectedReturnDate) {
+    if (needsReturnDate && !returnDateUnknown && !expectedReturnDate) {
       toast({ title: "Expected return date is required", variant: "destructive" });
       return;
+    }
+
+    if (needsReturnDate && returnDateUnknown && !returnDateUnknownReason.trim()) {
+      toast({ title: "Please provide a reason why return date is unknown", variant: "destructive" });
+      return;
+    }
+
+    if (isInspectionFailed) {
+      if (!inspectionClientNotes.trim()) {
+        toast({ title: "Please provide notes for the client", variant: "destructive" });
+        return;
+      }
+      if (!inspectionReturnUnknown && !inspectionReturnDate) {
+        toast({ title: "Please provide a return date", variant: "destructive" });
+        return;
+      }
+      if (inspectionReturnUnknown && !inspectionReturnUnknownReason.trim()) {
+        toast({ title: "Please provide a reason why return date is unknown", variant: "destructive" });
+        return;
+      }
     }
 
     if (showCustUpdate && !customerUpdated && !customerUpdateMessage.trim()) {
