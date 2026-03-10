@@ -91,7 +91,7 @@ Deno.serve(async (req) => {
       }
 
       return new Response(JSON.stringify({
-        subcontractor: { id: sub.id, company_name: sub.company_name },
+        subcontractor: { id: sub.id, company_name: sub.company_name, email: sub.primary_email || sub.email || '' },
         projects: (projects || []).map(p => ({
           id: p.id,
           address: p.address,
