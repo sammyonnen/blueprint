@@ -144,6 +144,43 @@ serve(async (req) => {
         }
         break;
 
+      case 'checkout_activity': {
+        // Insert one or more activities for checkout (bypasses RLS for subcontractors)
+        const activities = data?.activities || [];
+        for (const act of activities) {
+          const { error: actErr } = await supabase.from('activities').insert({
+            customer_id: act.customer_id,
+            project_id: act.project_id,
+            user_id: act.user_id,
+            activity_type: act.activity_type || 'comment',
+            content: act.content,
+            metadata: act.metadata || {},
+          });
+          if (actErr) console.error('Checkout activity insert error:', actErr);
+        }
+        
+        // Also handle tasks if provided
+        const tasks = data?.tasks || [];
+        for (const task of tasks) {
+          const { error: taskErr } = await supabase.from('project_tasks').insert({
+            project_id: task.project_id,
+            customer_id: task.customer_id,
+            title: task.title,
+            description: task.description || null,
+            department: task.department,
+            assigned_department: task.department,
+            status: 'open',
+            created_by_id: task.created_by_id,
+          });
+          if (taskErr) console.error('Checkout task insert error:', taskErr);
+        }
+
+        return new Response(JSON.stringify({ success: true, message: 'Checkout activities inserted' }), {
+          status: 200,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+
       default:
         return new Response(JSON.stringify({ error: 'Invalid notification type' }), {
           status: 400,
