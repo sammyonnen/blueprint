@@ -274,7 +274,7 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
               </span>
             </h3>
 
-            {STATUS_ORDER.filter(status => grouped[type][status]).map(status => (
+            {[...STATUS_ORDER, ...Object.keys(grouped[type]).filter(s => !STATUS_ORDER.includes(s))].filter(status => grouped[type][status]).map(status => (
               <div key={status} className="space-y-2 ml-2">
                 <p className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                   <span className={`w-2 h-2 rounded-full inline-block ${

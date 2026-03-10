@@ -202,52 +202,32 @@ export function JobSiteCheckoutDialog({
     return fileUrls;
   };
 
-  // Collect activities and tasks to batch-insert via edge function (bypasses RLS)
-  const pendingActivities: Array<{ customer_id: string; project_id: string; user_id: string; activity_type: string; content: string; metadata?: any }> = [];
-  const pendingTasks: Array<{ project_id: string; customer_id: string; title: string; description?: string; department: string; created_by_id?: string }> = [];
-
-  const queueActivity = (content: string, metadata?: any) => {
+  // Direct insert helpers (RLS now has permissive policies for authenticated users)
+  const insertActivity = async (content: string, metadata?: any) => {
     if (!project?.customer_id || !user) return;
-    pendingActivities.push({
+    const { error } = await supabase.from('activities').insert({
       customer_id: project.customer_id,
       project_id: project.id,
       user_id: user.id,
       activity_type: "comment",
       content,
-      metadata,
+      metadata: metadata || {},
     });
+    if (error) console.error('Activity insert error:', error);
   };
 
-  const queueTask = (title: string, department: string, description?: string) => {
-    pendingTasks.push({
+  const insertTask = async (title: string, department: string, description?: string) => {
+    const { error } = await supabase.from('project_tasks').insert({
       project_id: project?.id,
       customer_id: project?.customer_id,
       title,
-      description: description || undefined,
+      description: description || null,
       department,
+      assigned_department: department,
+      status: 'open',
       created_by_id: user?.id,
     });
-  };
-
-  const flushActivitiesAndTasks = async () => {
-    if (pendingActivities.length === 0 && pendingTasks.length === 0) return;
-    try {
-      await supabase.functions.invoke('subcontractor-notify', {
-        body: {
-          type: 'checkout_activity',
-          subcontractor_company_id: subcontractorCompanyId,
-          project_id: project?.id,
-          data: {
-            activities: pendingActivities,
-            tasks: pendingTasks,
-          },
-        },
-      });
-    } catch (err) {
-      console.error('Edge function error for checkout activities:', err);
-    }
-    pendingActivities.length = 0;
-    pendingTasks.length = 0;
+    if (error) console.error('Task insert error:', error);
   };
 
   const runAutomations = () => {
