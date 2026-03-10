@@ -212,21 +212,26 @@ Deno.serve(async (req) => {
       const eventType = eventTypeMap[event.event_type.toLowerCase()] || event.event_type
 
       // Post activity for audit trail
+      const activityContent = isPhotosOnly
+        ? `Job Site Checkout — Photos uploaded for ${eventType}. Submitted via public checkout link by ${submitter_name.trim()}. (${sub.company_name})`
+        : `@Field Ops — ${eventType} ${new_status}. Submitted via public checkout link by ${submitter_name.trim()}. (${sub.company_name})`
+
       await client.from('activities').insert({
         customer_id: proj?.customer_id,
         project_id: event.project_id,
         activity_type: 'comment',
-        content: `@Field Ops — ${eventType} ${new_status}. Submitted via public checkout link by ${submitter_name.trim()}. (${sub.company_name})`,
+        content: activityContent,
         metadata: {
           submission_source: 'public_link',
           subcontractor_id: sub.id,
           submitter_name: submitter_name.trim(),
           public_link_used: true,
+          response_type: isPhotosOnly ? 'photos_only' : 'report_photos',
         },
       })
 
-      // Install-specific automations
-      if (eventType === 'Install') {
+      // Skip automations for photos-only submissions
+      if (!isPhotosOnly) {
         if (new_status === 'Inspection Failed') {
           await client.from('projects').update({ install_status: 'AHJ Inspection Failed' }).eq('id', event.project_id)
         }
