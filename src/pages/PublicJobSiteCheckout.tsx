@@ -378,18 +378,18 @@ export default function PublicJobSiteCheckout() {
             {selectedProjectId && filteredEvents.length > 0 && (
               <div className="space-y-1.5">
                 <Label>Event / Appointment</Label>
-                <Select value={selectedEventId} onValueChange={(v) => { setSelectedEventId(v); setNewStatus(""); setFiles([]); setNotes(""); setExpectedReturnDate(""); setCustomerUpdated(false); setCustomerUpdateMessage(""); }}>
-                  <SelectTrigger className="text-base h-12">
-                    <SelectValue placeholder="Select event..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {filteredEvents.map((e) => (
-                      <SelectItem key={e.id} value={e.id} className="text-sm">
-                        {normalizeEventType(e.event_type)} — {format(parseISO(e.scheduled_start), "MMM d, yyyy h:mm a")} ({e.status})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <select
+                  value={selectedEventId}
+                  onChange={(e) => { setSelectedEventId(e.target.value); setNewStatus(""); setFiles([]); setNotes(""); setExpectedReturnDate(""); setCustomerUpdated(false); setCustomerUpdateMessage(""); }}
+                  className="flex h-12 w-full items-center rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+                >
+                  <option value="">Select event...</option>
+                  {filteredEvents.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {normalizeEventType(e.event_type)} — {format(parseISO(e.scheduled_start), "MMM d, yyyy h:mm a")} ({e.status})
+                    </option>
+                  ))}
+                </select>
               </div>
             )}
 
