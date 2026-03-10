@@ -60,13 +60,19 @@ export default function Auth() {
     try {
       await signIn(loginEmail, loginPassword);
       
-      // Fetch user roles to determine redirect
+      // Fetch user roles and profile to determine redirect
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
-        const { data: roles } = await supabase
-          .from('user_roles')
-          .select('role')
-          .eq('user_id', user.id);
+        const [{ data: roles }, { data: profileData }] = await Promise.all([
+          supabase.from('user_roles').select('role').eq('user_id', user.id),
+          supabase.from('profiles').select('must_reset_password').eq('id', user.id).maybeSingle()
+        ]);
+
+        // Check if user must reset password
+        if (profileData?.must_reset_password) {
+          navigate("/reset-password?force=true");
+          return;
+        }
         
         const roleList = roles?.map(r => r.role) || [];
         const isAdmin = roleList.includes('admin');
