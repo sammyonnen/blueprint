@@ -202,97 +202,113 @@ export function JobSiteCheckoutDialog({
     return fileUrls;
   };
 
-  const postActivity = async (content: string) => {
+  // Collect activities and tasks to batch-insert via edge function (bypasses RLS)
+  const pendingActivities: Array<{ customer_id: string; project_id: string; user_id: string; activity_type: string; content: string; metadata?: any }> = [];
+  const pendingTasks: Array<{ project_id: string; customer_id: string; title: string; description?: string; department: string; created_by_id?: string }> = [];
+
+  const queueActivity = (content: string, metadata?: any) => {
     if (!project?.customer_id || !user) return;
-    await supabase.from("activities").insert({
+    pendingActivities.push({
       customer_id: project.customer_id,
       project_id: project.id,
       user_id: user.id,
       activity_type: "comment",
       content,
+      metadata,
     });
   };
 
-  const createDepartmentTask = async (title: string, department: string, description?: string) => {
-    await supabase.from("project_tasks").insert({
+  const queueTask = (title: string, department: string, description?: string) => {
+    pendingTasks.push({
       project_id: project?.id,
       customer_id: project?.customer_id,
       title,
-      description: description || null,
+      description: description || undefined,
       department,
-      assigned_department: department,
-      status: "open",
       created_by_id: user?.id,
     });
   };
 
-  const runAutomations = async () => {
+  const flushActivitiesAndTasks = async () => {
+    if (pendingActivities.length === 0 && pendingTasks.length === 0) return;
+    try {
+      await supabase.functions.invoke('subcontractor-notify', {
+        body: {
+          type: 'checkout_activity',
+          subcontractor_company_id: subcontractorCompanyId,
+          project_id: project?.id,
+          data: {
+            activities: pendingActivities,
+            tasks: pendingTasks,
+          },
+        },
+      });
+    } catch (err) {
+      console.error('Edge function error for checkout activities:', err);
+    }
+    pendingActivities.length = 0;
+    pendingTasks.length = 0;
+  };
+
+  const runAutomations = () => {
     const notesText = notes.trim();
 
     if (eventType === "Site Survey") {
       if (newStatus === "Attempted") {
-        await postActivity(`@Field Ops — Site Survey Attempted. Notes: ${notesText}`);
+        queueActivity(`@Field Ops — Site Survey Attempted. Notes: ${notesText}`);
       }
       if (newStatus === "Completed") {
-        await postActivity(`@Field Ops — Site Survey Completed.${notesText ? ` Notes: ${notesText}` : ""}`);
+        queueActivity(`@Field Ops — Site Survey Completed.${notesText ? ` Notes: ${notesText}` : ""}`);
       }
     }
 
     if (eventType === "Install") {
       if (newStatus === "In Progress") {
-        await postActivity(`@Field Ops — Install In Progress.${notesText ? ` Notes: ${notesText}` : ""}`);
+        queueActivity(`@Field Ops — Install In Progress.${notesText ? ` Notes: ${notesText}` : ""}`);
         if (!customerUpdated) {
-          await createDepartmentTask("Mid-Install Update", "customer_service", `Install in progress for ${customerName}. Customer has NOT been updated. Notes: ${notesText}`);
+          queueTask("Mid-Install Update", "customer_service", `Install in progress for ${customerName}. Customer has NOT been updated. Notes: ${notesText}`);
         }
       }
       if (newStatus === "Inspection Failed") {
-        await supabase.from("projects").update({ install_status: "AHJ Inspection Failed" }).eq("id", project?.id);
-        await postActivity(`@Field Ops — Install Inspection Failed.${notesText ? ` Notes: ${notesText}` : ""}`);
+        queueActivity(`@Field Ops — Install Inspection Failed.${notesText ? ` Notes: ${notesText}` : ""}`);
       }
       if (newStatus === "Install Complete") {
-        await postActivity(`@Field Ops — Install Complete.${notesText ? ` Notes: ${notesText}` : ""}`);
+        queueActivity(`@Field Ops — Install Complete.${notesText ? ` Notes: ${notesText}` : ""}`);
         if (!customerUpdated) {
-          await createDepartmentTask("Mid-Install Update", "customer_service", `Install complete for ${customerName}. Customer has NOT been updated.`);
+          queueTask("Mid-Install Update", "customer_service", `Install complete for ${customerName}. Customer has NOT been updated.`);
         }
       }
       if (newStatus === "Inspection Passed") {
-        await postActivity(`@Field Ops — Install Inspection Passed.`);
+        queueActivity(`@Field Ops — Install Inspection Passed.`);
       }
     }
 
     if (eventType === "Inspection") {
       if (newStatus === "Failed") {
-        await supabase.from("projects").update({ install_status: "AHJ Inspection Failed" }).eq("id", project?.id);
-        await postActivity(`@Field Ops — Inspection Failed.${notesText ? ` Notes: ${notesText}` : ""}`);
+        queueActivity(`@Field Ops — Inspection Failed.${notesText ? ` Notes: ${notesText}` : ""}`);
       }
       if (newStatus === "Passed") {
-        await postActivity(`@Field Ops — Inspection Passed.`);
+        queueActivity(`@Field Ops — Inspection Passed.`);
       }
     }
 
     if (eventType === "Service") {
       if (newStatus === "In Progress") {
-        await postActivity(`@Field Ops — Service In Progress.${notesText ? ` Notes: ${notesText}` : ""}`);
+        queueActivity(`@Field Ops — Service In Progress.${notesText ? ` Notes: ${notesText}` : ""}`);
         if (!customerUpdated) {
-          await createDepartmentTask("Mid-Install Update", "customer_service", `Service in progress for ${customerName}. Customer has NOT been updated. Notes: ${notesText}`);
+          queueTask("Mid-Install Update", "customer_service", `Service in progress for ${customerName}. Customer has NOT been updated. Notes: ${notesText}`);
         }
       }
       if (newStatus === "Complete") {
-        if (project?.id) {
-          await supabase.from("service_cases")
-            .update({ status: "complete", completed_at: new Date().toISOString() })
-            .eq("project_id", project.id)
-            .in("status", ["open", "in_progress"]);
-        }
         if (!customerUpdated) {
-          await createDepartmentTask("Service Close-out", "customer_service", `Service completed for ${customerName}. Customer has NOT been updated.`);
+          queueTask("Service Close-out", "customer_service", `Service completed for ${customerName}. Customer has NOT been updated.`);
         }
       }
     }
 
     if (eventType === "Correction") {
       if (newStatus === "In Progress" || newStatus === "Complete") {
-        await postActivity(`@Field Ops — Correction ${newStatus}.${notesText ? ` Notes: ${notesText}` : ""}`);
+        queueActivity(`@Field Ops — Correction ${newStatus}.${notesText ? ` Notes: ${notesText}` : ""}`);
       }
     }
   };
