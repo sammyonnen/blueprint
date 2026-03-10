@@ -230,65 +230,65 @@ export function JobSiteCheckoutDialog({
     if (error) console.error('Task insert error:', error);
   };
 
-  const runAutomations = () => {
+  const runAutomations = async () => {
     const notesText = notes.trim();
 
     if (eventType === "Site Survey") {
       if (newStatus === "Attempted") {
-        queueActivity(`@Field Ops — Site Survey Attempted. Notes: ${notesText}`);
+        await insertActivity(`@Field Ops — Site Survey Attempted. Notes: ${notesText}`);
       }
       if (newStatus === "Completed") {
-        queueActivity(`@Field Ops — Site Survey Completed.${notesText ? ` Notes: ${notesText}` : ""}`);
+        await insertActivity(`@Field Ops — Site Survey Completed.${notesText ? ` Notes: ${notesText}` : ""}`);
       }
     }
 
     if (eventType === "Install") {
       if (newStatus === "In Progress") {
-        queueActivity(`@Field Ops — Install In Progress.${notesText ? ` Notes: ${notesText}` : ""}`);
+        await insertActivity(`@Field Ops — Install In Progress.${notesText ? ` Notes: ${notesText}` : ""}`);
         if (!customerUpdated) {
-          queueTask("Mid-Install Update", "customer_service", `Install in progress for ${customerName}. Customer has NOT been updated. Notes: ${notesText}`);
+          await insertTask("Mid-Install Update", "customer_service", `Install in progress for ${customerName}. Customer has NOT been updated. Notes: ${notesText}`);
         }
       }
       if (newStatus === "Inspection Failed") {
-        queueActivity(`@Field Ops — Install Inspection Failed.${notesText ? ` Notes: ${notesText}` : ""}`);
+        await insertActivity(`@Field Ops — Install Inspection Failed.${notesText ? ` Notes: ${notesText}` : ""}`);
       }
       if (newStatus === "Install Complete") {
-        queueActivity(`@Field Ops — Install Complete.${notesText ? ` Notes: ${notesText}` : ""}`);
+        await insertActivity(`@Field Ops — Install Complete.${notesText ? ` Notes: ${notesText}` : ""}`);
         if (!customerUpdated) {
-          queueTask("Mid-Install Update", "customer_service", `Install complete for ${customerName}. Customer has NOT been updated.`);
+          await insertTask("Mid-Install Update", "customer_service", `Install complete for ${customerName}. Customer has NOT been updated.`);
         }
       }
       if (newStatus === "Inspection Passed") {
-        queueActivity(`@Field Ops — Install Inspection Passed.`);
+        await insertActivity(`@Field Ops — Install Inspection Passed.`);
       }
     }
 
     if (eventType === "Inspection") {
       if (newStatus === "Failed") {
-        queueActivity(`@Field Ops — Inspection Failed.${notesText ? ` Notes: ${notesText}` : ""}`);
+        await insertActivity(`@Field Ops — Inspection Failed.${notesText ? ` Notes: ${notesText}` : ""}`);
       }
       if (newStatus === "Passed") {
-        queueActivity(`@Field Ops — Inspection Passed.`);
+        await insertActivity(`@Field Ops — Inspection Passed.`);
       }
     }
 
     if (eventType === "Service") {
       if (newStatus === "In Progress") {
-        queueActivity(`@Field Ops — Service In Progress.${notesText ? ` Notes: ${notesText}` : ""}`);
+        await insertActivity(`@Field Ops — Service In Progress.${notesText ? ` Notes: ${notesText}` : ""}`);
         if (!customerUpdated) {
-          queueTask("Mid-Install Update", "customer_service", `Service in progress for ${customerName}. Customer has NOT been updated. Notes: ${notesText}`);
+          await insertTask("Mid-Install Update", "customer_service", `Service in progress for ${customerName}. Customer has NOT been updated. Notes: ${notesText}`);
         }
       }
       if (newStatus === "Complete") {
         if (!customerUpdated) {
-          queueTask("Service Close-out", "customer_service", `Service completed for ${customerName}. Customer has NOT been updated.`);
+          await insertTask("Service Close-out", "customer_service", `Service completed for ${customerName}. Customer has NOT been updated.`);
         }
       }
     }
 
     if (eventType === "Correction") {
       if (newStatus === "In Progress" || newStatus === "Complete") {
-        queueActivity(`@Field Ops — Correction ${newStatus}.${notesText ? ` Notes: ${notesText}` : ""}`);
+        await insertActivity(`@Field Ops — Correction ${newStatus}.${notesText ? ` Notes: ${notesText}` : ""}`);
       }
     }
   };
