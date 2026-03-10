@@ -85,56 +85,38 @@ Deno.serve(async (req) => {
       })
     }
 
-    // Handle send password reset link action
-    if (action === 'send_password_link') {
-      if (!email) {
-        return new Response(JSON.stringify({ error: 'email is required' }), {
+    // Handle set temp password action
+    if (action === 'set_temp_password') {
+      if (!user_id || !password) {
+        return new Response(JSON.stringify({ error: 'user_id and password are required' }), {
           status: 400,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         })
       }
 
-      const { data: linkData, error: resetError } = await adminClient.auth.admin.generateLink({
-        type: 'recovery',
-        email,
+      // Update the user's password via admin API
+      const { error: updateError } = await adminClient.auth.admin.updateUserById(user_id, {
+        password,
       })
 
-      if (resetError) {
-        return new Response(JSON.stringify({ error: resetError.message }), {
+      if (updateError) {
+        return new Response(JSON.stringify({ error: updateError.message }), {
           status: 400,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         })
       }
 
-      // Use hashed_token directly from the response (more reliable than URL parsing)
-      const hashedToken = linkData?.properties?.hashed_token
-      let tokenHash = hashedToken
-      
-      // Fallback: parse from action_link if hashed_token not available
-      if (!tokenHash) {
-        const actionLink = linkData?.properties?.action_link || ''
-        try {
-          const actionUrl = new URL(actionLink)
-          tokenHash = actionUrl.searchParams.get('token_hash') || actionUrl.searchParams.get('token')
-        } catch {
-          // If URL parsing fails, try to extract token from the link string
-          const match = actionLink.match(/[?&](?:token_hash|token)=([^&]+)/)
-          tokenHash = match ? match[1] : null
-        }
+      // Set must_reset_password flag on the profile
+      const { error: profileError } = await adminClient
+        .from('profiles')
+        .update({ must_reset_password: true })
+        .eq('id', user_id)
+
+      if (profileError) {
+        console.error('Error setting must_reset_password flag:', profileError)
       }
 
-      if (!tokenHash) {
-        console.error('Could not extract token from generateLink response:', JSON.stringify(linkData))
-        return new Response(JSON.stringify({ error: 'Failed to generate reset link - no token found' }), {
-          status: 500,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-        })
-      }
-
-      const appUrl = body.redirect_to || ''
-      const resetLink = `${appUrl}/reset-password?token_hash=${encodeURIComponent(tokenHash)}&type=recovery`
-
-      return new Response(JSON.stringify({ success: true, link: resetLink }), {
+      return new Response(JSON.stringify({ success: true }), {
         status: 200,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }
       })
@@ -166,13 +148,14 @@ Deno.serve(async (req) => {
       })
     }
 
-    // The trigger should create the profile, but let's update it with office
-    if (office) {
-      await adminClient
-        .from('profiles')
-        .update({ office })
-        .eq('id', newUser.user.id)
-    }
+    // The trigger should create the profile, but let's update it with office and must_reset_password
+    const profileUpdate: Record<string, unknown> = { must_reset_password: true }
+    if (office) profileUpdate.office = office
+
+    await adminClient
+      .from('profiles')
+      .update(profileUpdate)
+      .eq('id', newUser.user.id)
 
     // Assign roles if provided
     if (roles && Array.isArray(roles) && roles.length > 0) {
