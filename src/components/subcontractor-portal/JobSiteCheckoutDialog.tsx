@@ -595,21 +595,15 @@ export function JobSiteCheckoutDialog({
                 </>
               )}
 
-              {(photosRequired || files.length > 0) && (
-                <div className="space-y-1.5">
-                  <Label>
-                    {newStatus === "Inspection Passed" || newStatus === "Passed"
-                      ? "Upload Proof of Passing Result"
-                      : "Upload Photos"}
-                    {photosRequired && ["Install Complete", "Inspection Passed", "Completed", "Complete", "Passed"].includes(newStatus) ? " *" : ""}
-                  </Label>
-                  <input type="file" ref={fileInputRef} multiple accept="image/*,.pdf" className="hidden" onChange={handleFileChange} />
-                  <Button variant="outline" className="w-full" onClick={() => fileInputRef.current?.click()}>
-                    <Upload className="w-4 h-4 mr-2" />
-                    {files.length > 0 ? `${files.length} file(s) selected` : "Select Files"}
-                  </Button>
-                </div>
-              )}
+              {/* File upload - always optional */}
+              <div className="space-y-1.5">
+                <Label>Upload Photos</Label>
+                <input type="file" ref={fileInputRef} multiple accept="image/*,.pdf" className="hidden" onChange={handleFileChange} />
+                <Button variant="outline" className="w-full" onClick={() => fileInputRef.current?.click()}>
+                  <Upload className="w-4 h-4 mr-2" />
+                  {files.length > 0 ? `${files.length} file(s) selected` : "Select Files"}
+                </Button>
+              </div>
             </div>
           )}
 
