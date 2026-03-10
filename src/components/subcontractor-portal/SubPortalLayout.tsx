@@ -9,7 +9,8 @@ import {
   LogOut,
   Menu,
   X,
-  CheckCircle2
+  CheckCircle2,
+  Inbox
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
@@ -26,6 +27,7 @@ interface SubPortalLayoutProps {
 const navItems = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { id: "projects", label: "Projects", icon: FolderKanban },
+  { id: "inbox", label: "Inbox", icon: Inbox },
   { id: "completed", label: "Completed", icon: CheckCircle2 },
   { id: "calendar", label: "Calendar", icon: Calendar },
   { id: "proposals", label: "Proposals", icon: FileText },

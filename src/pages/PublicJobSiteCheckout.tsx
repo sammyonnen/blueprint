@@ -27,7 +27,7 @@ const STATUS_OPTIONS: Record<string, string[]> = {
 };
 
 const PHOTOS_REQUIRED: Record<string, boolean> = {
-  "Site Survey": true, "Install": true, "Inspection": false, "Service": true, "Correction": true,
+  "Site Survey": false, "Install": false, "Inspection": false, "Service": false, "Correction": false,
 };
 
 function requiresReturnDate(eventType: string, status: string): boolean {
@@ -87,8 +87,15 @@ export default function PublicJobSiteCheckout() {
   const [selectedEventId, setSelectedEventId] = useState("");
   const [newStatus, setNewStatus] = useState("");
   const [expectedReturnDate, setExpectedReturnDate] = useState("");
+  const [returnDateUnknown, setReturnDateUnknown] = useState(false);
+  const [returnDateUnknownReason, setReturnDateUnknownReason] = useState("");
   const [customerUpdated, setCustomerUpdated] = useState(false);
   const [customerUpdateMessage, setCustomerUpdateMessage] = useState("");
+  const [inspectionClientUpdated, setInspectionClientUpdated] = useState(false);
+  const [inspectionClientNotes, setInspectionClientNotes] = useState("");
+  const [inspectionReturnDate, setInspectionReturnDate] = useState("");
+  const [inspectionReturnUnknown, setInspectionReturnUnknown] = useState(false);
+  const [inspectionReturnUnknownReason, setInspectionReturnUnknownReason] = useState("");
   const [notes, setNotes] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
@@ -109,6 +116,7 @@ export default function PublicJobSiteCheckout() {
   const needsNotes = !isPhotosOnly && requiresNotes(eventType, newStatus);
   const showCustUpdate = !isPhotosOnly && showCustomerUpdate(eventType, newStatus);
   const selectedProject = projects.find(p => p.id === selectedProjectId);
+  const isInspectionFailed = newStatus === "Inspection Failed" || newStatus === "Failed";
 
   useEffect(() => {
     const fetchData = async () => {
@@ -208,9 +216,12 @@ export default function PublicJobSiteCheckout() {
       if (files.length === 0) return;
     } else {
       if (!newStatus) return;
-      if (photosRequired && files.length === 0 && ["Install Complete", "Inspection Passed", "Completed", "Complete", "Passed"].includes(newStatus)) return;
       if (needsNotes && !notes.trim()) return;
-      if (needsReturnDate && !expectedReturnDate) return;
+      if (needsReturnDate && !returnDateUnknown && !expectedReturnDate) return;
+      if (needsReturnDate && returnDateUnknown && !returnDateUnknownReason.trim()) return;
+      if (isInspectionFailed && !inspectionClientNotes.trim()) return;
+      if (isInspectionFailed && !inspectionReturnUnknown && !inspectionReturnDate) return;
+      if (isInspectionFailed && inspectionReturnUnknown && !inspectionReturnUnknownReason.trim()) return;
       if (showCustUpdate && !customerUpdated && !customerUpdateMessage.trim()) return;
     }
 
@@ -265,8 +276,15 @@ export default function PublicJobSiteCheckout() {
     setSelectedEventId("");
     setNewStatus("");
     setExpectedReturnDate("");
+    setReturnDateUnknown(false);
+    setReturnDateUnknownReason("");
     setCustomerUpdated(false);
     setCustomerUpdateMessage("");
+    setInspectionClientUpdated(false);
+    setInspectionClientNotes("");
+    setInspectionReturnDate("");
+    setInspectionReturnUnknown(false);
+    setInspectionReturnUnknownReason("");
     setNotes("");
     setFiles([]);
     setSubmitted(false);
@@ -476,7 +494,48 @@ export default function PublicJobSiteCheckout() {
                   {needsReturnDate && (
                     <div className="space-y-1.5">
                       <Label>Expected Return Date *</Label>
-                      <Input type="date" value={expectedReturnDate} onChange={(e) => setExpectedReturnDate(e.target.value)} className="text-base h-12" />
+                      <div className="flex items-center gap-2 mb-1">
+                        <input type="checkbox" id="pub-return-unknown" checked={returnDateUnknown} onChange={(e) => { setReturnDateUnknown(e.target.checked); if (e.target.checked) setExpectedReturnDate(""); }} />
+                        <label htmlFor="pub-return-unknown" className="text-sm text-muted-foreground cursor-pointer">Unknown</label>
+                      </div>
+                      {returnDateUnknown ? (
+                        <div className="space-y-1.5">
+                          <Label className="text-xs">Reason return date is unknown *</Label>
+                          <Textarea placeholder="Why is the return date unknown?" value={returnDateUnknownReason} onChange={(e) => setReturnDateUnknownReason(e.target.value)} rows={2} className="text-base" />
+                        </div>
+                      ) : (
+                        <Input type="date" value={expectedReturnDate} onChange={(e) => setExpectedReturnDate(e.target.value)} className="text-base h-12" />
+                      )}
+                    </div>
+                  )}
+
+                  {/* Inspection Failed workflow */}
+                  {isInspectionFailed && (
+                    <div className="space-y-3 rounded-lg border border-red-500/30 p-3">
+                      <p className="text-sm font-medium text-red-500">Inspection Failed Follow-up</p>
+                      <div className="flex items-center justify-between py-1">
+                        <Label className="text-sm">Has the client been updated?</Label>
+                        <Switch checked={inspectionClientUpdated} onCheckedChange={setInspectionClientUpdated} />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-sm">Notes for client *</Label>
+                        <Textarea placeholder="Notes for the client..." value={inspectionClientNotes} onChange={(e) => setInspectionClientNotes(e.target.value)} rows={2} className="text-base" />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-sm">Return Date *</Label>
+                        <div className="flex items-center gap-2 mb-1">
+                          <input type="checkbox" id="pub-insp-return-unknown" checked={inspectionReturnUnknown} onChange={(e) => { setInspectionReturnUnknown(e.target.checked); if (e.target.checked) setInspectionReturnDate(""); }} />
+                          <label htmlFor="pub-insp-return-unknown" className="text-sm text-muted-foreground cursor-pointer">Unknown</label>
+                        </div>
+                        {inspectionReturnUnknown ? (
+                          <div className="space-y-1.5">
+                            <Label className="text-xs">Reason return date is unknown *</Label>
+                            <Textarea placeholder="Why is the return date unknown?" value={inspectionReturnUnknownReason} onChange={(e) => setInspectionReturnUnknownReason(e.target.value)} rows={2} className="text-base" />
+                          </div>
+                        ) : (
+                          <Input type="date" value={inspectionReturnDate} onChange={(e) => setInspectionReturnDate(e.target.value)} className="text-base h-12" />
+                        )}
+                      </div>
                     </div>
                   )}
 
@@ -494,7 +553,7 @@ export default function PublicJobSiteCheckout() {
                   )}
 
                   {/* Customer update toggle */}
-                  {showCustUpdate && (
+                  {showCustUpdate && !isInspectionFailed && (
                     <>
                       <div className="flex items-center justify-between py-2">
                         <Label className="text-sm">Has the customer been updated?</Label>
@@ -509,20 +568,15 @@ export default function PublicJobSiteCheckout() {
                     </>
                   )}
 
-                  {/* File upload */}
-                  {(photosRequired || files.length > 0) && (
-                    <div className="space-y-1.5">
-                      <Label>
-                        {newStatus === "Inspection Passed" || newStatus === "Passed" ? "Upload Proof of Passing Result" : "Upload Photos"}
-                        {photosRequired && ["Install Complete", "Inspection Passed", "Completed", "Complete", "Passed"].includes(newStatus) ? " *" : ""}
-                      </Label>
-                      <input type="file" ref={fileInputRef} multiple accept="image/*,.pdf" className="hidden" onChange={handleFileChange} />
-                      <Button variant="outline" className="w-full h-12 text-base" onClick={() => fileInputRef.current?.click()}>
-                        <Upload className="w-4 h-4 mr-2" />
-                        {files.length > 0 ? `${files.length} file(s) selected` : "Select Files"}
-                      </Button>
-                    </div>
-                  )}
+                  {/* File upload - always optional */}
+                  <div className="space-y-1.5">
+                    <Label>Upload Photos</Label>
+                    <input type="file" ref={fileInputRef} multiple accept="image/*,.pdf" className="hidden" onChange={handleFileChange} />
+                    <Button variant="outline" className="w-full h-12 text-base" onClick={() => fileInputRef.current?.click()}>
+                      <Upload className="w-4 h-4 mr-2" />
+                      {files.length > 0 ? `${files.length} file(s) selected` : "Select Files"}
+                    </Button>
+                  </div>
                 </div>
               )}
             </CardContent>

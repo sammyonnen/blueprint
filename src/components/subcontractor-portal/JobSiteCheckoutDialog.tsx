@@ -41,11 +41,11 @@ const STATUS_OPTIONS: Record<string, string[]> = {
 };
 
 const PHOTOS_REQUIRED: Record<string, boolean> = {
-  "Site Survey": true,
-  "Install": true,
+  "Site Survey": false,
+  "Install": false,
   "Inspection": false,
-  "Service": true,
-  "Correction": true,
+  "Service": false,
+  "Correction": false,
 };
 
 function requiresReturnDate(eventType: string, status: string): boolean {
@@ -86,8 +86,15 @@ export function JobSiteCheckoutDialog({
   const [selectedEventId, setSelectedEventId] = useState("");
   const [newStatus, setNewStatus] = useState("");
   const [expectedReturnDate, setExpectedReturnDate] = useState("");
+  const [returnDateUnknown, setReturnDateUnknown] = useState(false);
+  const [returnDateUnknownReason, setReturnDateUnknownReason] = useState("");
   const [customerUpdated, setCustomerUpdated] = useState(false);
   const [customerUpdateMessage, setCustomerUpdateMessage] = useState("");
+  const [inspectionClientUpdated, setInspectionClientUpdated] = useState(false);
+  const [inspectionClientNotes, setInspectionClientNotes] = useState("");
+  const [inspectionReturnDate, setInspectionReturnDate] = useState("");
+  const [inspectionReturnUnknown, setInspectionReturnUnknown] = useState(false);
+  const [inspectionReturnUnknownReason, setInspectionReturnUnknownReason] = useState("");
   const [notes, setNotes] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
@@ -109,12 +116,21 @@ export function JobSiteCheckoutDialog({
     setSelectedEventId("");
     setNewStatus("");
     setExpectedReturnDate("");
+    setReturnDateUnknown(false);
+    setReturnDateUnknownReason("");
     setCustomerUpdated(false);
     setCustomerUpdateMessage("");
+    setInspectionClientUpdated(false);
+    setInspectionClientNotes("");
+    setInspectionReturnDate("");
+    setInspectionReturnUnknown(false);
+    setInspectionReturnUnknownReason("");
     setNotes("");
     setFiles([]);
     setResponseType("report_photos");
   };
+
+  const isInspectionFailed = newStatus === "Inspection Failed" || newStatus === "Failed";
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
@@ -313,21 +329,34 @@ export function JobSiteCheckoutDialog({
       return;
     }
 
-    if (photosRequired && files.length === 0 && !["Scheduled", "In Progress", "Attempted", "No Show", "Failed"].includes(newStatus)) {
-      if (["Install Complete", "Inspection Passed", "Completed", "Complete"].includes(newStatus)) {
-        toast({ title: "Photos are required", variant: "destructive" });
-        return;
-      }
-    }
-
     if (needsNotes && !notes.trim()) {
       toast({ title: "Notes are required for this status", variant: "destructive" });
       return;
     }
 
-    if (needsReturnDate && !expectedReturnDate) {
+    if (needsReturnDate && !returnDateUnknown && !expectedReturnDate) {
       toast({ title: "Expected return date is required", variant: "destructive" });
       return;
+    }
+
+    if (needsReturnDate && returnDateUnknown && !returnDateUnknownReason.trim()) {
+      toast({ title: "Please provide a reason why return date is unknown", variant: "destructive" });
+      return;
+    }
+
+    if (isInspectionFailed) {
+      if (!inspectionClientNotes.trim()) {
+        toast({ title: "Please provide notes for the client", variant: "destructive" });
+        return;
+      }
+      if (!inspectionReturnUnknown && !inspectionReturnDate) {
+        toast({ title: "Please provide a return date", variant: "destructive" });
+        return;
+      }
+      if (inspectionReturnUnknown && !inspectionReturnUnknownReason.trim()) {
+        toast({ title: "Please provide a reason why return date is unknown", variant: "destructive" });
+        return;
+      }
     }
 
     if (showCustUpdate && !customerUpdated && !customerUpdateMessage.trim()) {
@@ -477,7 +506,48 @@ export function JobSiteCheckoutDialog({
               {needsReturnDate && (
                 <div className="space-y-1.5">
                   <Label>Expected Return Date *</Label>
-                  <Input type="date" value={expectedReturnDate} onChange={(e) => setExpectedReturnDate(e.target.value)} />
+                  <div className="flex items-center gap-2 mb-1">
+                    <input type="checkbox" id="return-unknown" checked={returnDateUnknown} onChange={(e) => { setReturnDateUnknown(e.target.checked); if (e.target.checked) setExpectedReturnDate(""); }} />
+                    <label htmlFor="return-unknown" className="text-sm text-muted-foreground cursor-pointer">Unknown</label>
+                  </div>
+                  {returnDateUnknown ? (
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">Reason return date is unknown *</Label>
+                      <Textarea placeholder="Why is the return date unknown?" value={returnDateUnknownReason} onChange={(e) => setReturnDateUnknownReason(e.target.value)} rows={2} />
+                    </div>
+                  ) : (
+                    <Input type="date" value={expectedReturnDate} onChange={(e) => setExpectedReturnDate(e.target.value)} />
+                  )}
+                </div>
+              )}
+
+              {/* Inspection Failed workflow */}
+              {isInspectionFailed && (
+                <div className="space-y-3 rounded-lg border border-red-500/30 p-3">
+                  <p className="text-sm font-medium text-red-400">Inspection Failed Follow-up</p>
+                  <div className="flex items-center justify-between">
+                    <Label className="text-sm">Has the client been updated?</Label>
+                    <Switch checked={inspectionClientUpdated} onCheckedChange={setInspectionClientUpdated} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-sm">Notes for client *</Label>
+                    <Textarea placeholder="Notes for the client..." value={inspectionClientNotes} onChange={(e) => setInspectionClientNotes(e.target.value)} rows={2} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-sm">Return Date *</Label>
+                    <div className="flex items-center gap-2 mb-1">
+                      <input type="checkbox" id="insp-return-unknown" checked={inspectionReturnUnknown} onChange={(e) => { setInspectionReturnUnknown(e.target.checked); if (e.target.checked) setInspectionReturnDate(""); }} />
+                      <label htmlFor="insp-return-unknown" className="text-sm text-muted-foreground cursor-pointer">Unknown</label>
+                    </div>
+                    {inspectionReturnUnknown ? (
+                      <div className="space-y-1.5">
+                        <Label className="text-xs">Reason return date is unknown *</Label>
+                        <Textarea placeholder="Why is the return date unknown?" value={inspectionReturnUnknownReason} onChange={(e) => setInspectionReturnUnknownReason(e.target.value)} rows={2} />
+                      </div>
+                    ) : (
+                      <Input type="date" value={inspectionReturnDate} onChange={(e) => setInspectionReturnDate(e.target.value)} />
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -493,7 +563,7 @@ export function JobSiteCheckoutDialog({
                 </div>
               )}
 
-              {!needsNotes && eventType !== "Correction" && (
+              {!needsNotes && eventType !== "Correction" && !isInspectionFailed && (
                 <div className="space-y-1.5">
                   <Label>Notes</Label>
                   <Textarea
@@ -505,7 +575,7 @@ export function JobSiteCheckoutDialog({
                 </div>
               )}
 
-              {showCustUpdate && (
+              {showCustUpdate && !isInspectionFailed && (
                 <>
                   <div className="flex items-center justify-between">
                     <Label>Has the customer been updated?</Label>
@@ -525,21 +595,15 @@ export function JobSiteCheckoutDialog({
                 </>
               )}
 
-              {(photosRequired || files.length > 0) && (
-                <div className="space-y-1.5">
-                  <Label>
-                    {newStatus === "Inspection Passed" || newStatus === "Passed"
-                      ? "Upload Proof of Passing Result"
-                      : "Upload Photos"}
-                    {photosRequired && ["Install Complete", "Inspection Passed", "Completed", "Complete", "Passed"].includes(newStatus) ? " *" : ""}
-                  </Label>
-                  <input type="file" ref={fileInputRef} multiple accept="image/*,.pdf" className="hidden" onChange={handleFileChange} />
-                  <Button variant="outline" className="w-full" onClick={() => fileInputRef.current?.click()}>
-                    <Upload className="w-4 h-4 mr-2" />
-                    {files.length > 0 ? `${files.length} file(s) selected` : "Select Files"}
-                  </Button>
-                </div>
-              )}
+              {/* File upload - always optional */}
+              <div className="space-y-1.5">
+                <Label>Upload Photos</Label>
+                <input type="file" ref={fileInputRef} multiple accept="image/*,.pdf" className="hidden" onChange={handleFileChange} />
+                <Button variant="outline" className="w-full" onClick={() => fileInputRef.current?.click()}>
+                  <Upload className="w-4 h-4 mr-2" />
+                  {files.length > 0 ? `${files.length} file(s) selected` : "Select Files"}
+                </Button>
+              </div>
             </div>
           )}
 

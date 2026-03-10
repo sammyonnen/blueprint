@@ -8,6 +8,7 @@ import { SubPortalProjects } from "@/components/subcontractor-portal/SubPortalPr
 import { SubPortalCalendar } from "@/components/subcontractor-portal/SubPortalCalendar";
 import { SubPortalProposals } from "@/components/subcontractor-portal/SubPortalProposals";
 import { SubPortalCompleted } from "@/components/subcontractor-portal/SubPortalCompleted";
+import { SubPortalInbox } from "@/components/subcontractor-portal/SubPortalInbox";
 
 export default function SubcontractorPortal() {
   const { user, loading, hasRole, profile } = useAuth();
@@ -82,6 +83,9 @@ export default function SubcontractorPortal() {
       )}
       {activeTab === "projects" && (
         <SubPortalProjects subcontractorCompanyId={profile.subcontractor_company_id} />
+      )}
+      {activeTab === "inbox" && (
+        <SubPortalInbox subcontractorCompanyId={profile.subcontractor_company_id} />
       )}
       {activeTab === "completed" && (
         <SubPortalCompleted subcontractorCompanyId={profile.subcontractor_company_id} />
