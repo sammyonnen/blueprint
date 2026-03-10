@@ -273,8 +273,15 @@ export default function PublicJobSiteCheckout() {
     setSelectedEventId("");
     setNewStatus("");
     setExpectedReturnDate("");
+    setReturnDateUnknown(false);
+    setReturnDateUnknownReason("");
     setCustomerUpdated(false);
     setCustomerUpdateMessage("");
+    setInspectionClientUpdated(false);
+    setInspectionClientNotes("");
+    setInspectionReturnDate("");
+    setInspectionReturnUnknown(false);
+    setInspectionReturnUnknownReason("");
     setNotes("");
     setFiles([]);
     setSubmitted(false);
