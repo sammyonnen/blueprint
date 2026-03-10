@@ -360,18 +360,18 @@ export default function PublicJobSiteCheckout() {
             {/* Customer / Project */}
             <div className="space-y-1.5">
               <Label>Customer / Project</Label>
-              <Select value={selectedProjectId} onValueChange={(v) => { setSelectedProjectId(v); setSelectedEventId(""); setNewStatus(""); }}>
-                <SelectTrigger className="text-base h-12">
-                  <SelectValue placeholder="Select customer..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {projects.map((p) => (
-                    <SelectItem key={p.id} value={p.id} className="text-sm">
-                      {p.customer_name} — {p.address}{p.city ? `, ${p.city}` : ""}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <select
+                value={selectedProjectId}
+                onChange={(e) => { setSelectedProjectId(e.target.value); setSelectedEventId(""); setNewStatus(""); }}
+                className="flex h-12 w-full items-center rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+              >
+                <option value="">Select customer...</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.customer_name} — {p.address}{p.city ? `, ${p.city}` : ""}
+                  </option>
+                ))}
+              </select>
             </div>
 
             {/* Event */}
