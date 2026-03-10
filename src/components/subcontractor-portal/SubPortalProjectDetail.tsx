@@ -606,28 +606,70 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                 <p className="text-xs text-muted-foreground italic border rounded-lg p-3">Note: {selectedEvent.notes}</p>
               )}
 
-              {/* Job Site Checkout Logs */}
-              {checkoutLogs.length > 0 && (
-                <Card>
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm flex items-center gap-2">
-                      <FileText className="w-4 h-4" />
-                      Checkout Logs
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-2 max-h-48 overflow-y-auto">
-                    {checkoutLogs.map((log) => (
-                      <div key={log.id} className="p-2 rounded-lg bg-muted/50 text-xs">
-                        <div className="flex justify-between mb-0.5">
-                          <span className="font-medium">Job Site Checkout</span>
-                          <span className="text-muted-foreground">{format(parseISO(log.created_at), "MMM d, h:mm a")}</span>
-                        </div>
-                        <p className="text-muted-foreground">{log.content}</p>
-                      </div>
-                    ))}
-                  </CardContent>
-                </Card>
-              )}
+              {/* Job Site Checkout Report */}
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <ClipboardCheck className="w-4 h-4" />
+                    Job Site Checkout Report
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  {checkoutLogs.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">No Job Site Checkout report has been submitted yet.</p>
+                  ) : (
+                    <>
+                      {/* Latest report */}
+                      {(() => {
+                        const latest = checkoutLogs[0];
+                        const content = latest.content || '';
+                        const metadata = latest.metadata as any;
+                        return (
+                          <div className="p-3 rounded-lg bg-muted/50 space-y-2">
+                            <div className="flex justify-between items-center">
+                              <Badge variant="outline" className="text-[10px]">Latest Report</Badge>
+                              <span className="text-[10px] text-muted-foreground">
+                                {format(parseISO(latest.created_at), "MMM d, yyyy h:mm a")}
+                              </span>
+                            </div>
+                            <p className="text-xs whitespace-pre-wrap">{content}</p>
+                            {metadata?.submitter_name && (
+                              <p className="text-[10px] text-muted-foreground">Submitted by: {metadata.submitter_name}</p>
+                            )}
+                            {metadata?.inspection_result && (
+                              <Badge className={`text-[10px] ${metadata.inspection_result === 'Pass' ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>
+                                Inspection: {metadata.inspection_result}
+                              </Badge>
+                            )}
+                            {metadata?.expected_return_date && (
+                              <p className="text-[10px] text-muted-foreground">Expected Return: {metadata.expected_return_date}</p>
+                            )}
+                          </div>
+                        );
+                      })()}
+                      {/* Previous reports (collapsible) */}
+                      {checkoutLogs.length > 1 && (
+                        <details className="text-xs">
+                          <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+                            View {checkoutLogs.length - 1} previous report(s)
+                          </summary>
+                          <div className="mt-2 space-y-2 max-h-48 overflow-y-auto">
+                            {checkoutLogs.slice(1).map((log) => (
+                              <div key={log.id} className="p-2 rounded-lg bg-muted/30">
+                                <div className="flex justify-between mb-0.5">
+                                  <span className="font-medium">Checkout</span>
+                                  <span className="text-muted-foreground">{format(parseISO(log.created_at), "MMM d, h:mm a")}</span>
+                                </div>
+                                <p className="text-muted-foreground">{log.content}</p>
+                              </div>
+                            ))}
+                          </div>
+                        </details>
+                      )}
+                    </>
+                  )}
+                </CardContent>
+              </Card>
             </>
           ) : (
             <Card>
