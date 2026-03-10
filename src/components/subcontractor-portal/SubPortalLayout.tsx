@@ -9,7 +9,8 @@ import {
   LogOut,
   Menu,
   X,
-  CheckCircle2
+  CheckCircle2,
+  Inbox
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
