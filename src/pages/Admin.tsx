@@ -632,22 +632,27 @@ export default function Admin() {
     }
   };
 
-  const handleSendPasswordLink = async (userEmail: string) => {
-    setSendingPasswordLink(userEmail);
+  const handleSetTempPassword = async () => {
+    if (!tempPasswordUser || !tempPasswordValue) return;
+    if (tempPasswordValue.length < 6) {
+      toast({ title: "Password must be at least 6 characters", variant: "destructive" });
+      return;
+    }
+    setSettingTempPassword(true);
     try {
       const { data, error } = await supabase.functions.invoke('create-user', {
-        body: { action: 'send_password_link', email: userEmail, redirect_to: window.location.origin }
+        body: { action: 'set_temp_password', user_id: tempPasswordUser.id, password: tempPasswordValue }
       });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
-
-      setGeneratedPasswordLink(data.link);
-      setPasswordLinkEmail(userEmail);
-      setPasswordLinkDialogOpen(true);
+      toast({ title: "Temporary password set", description: `${tempPasswordUser.email} will be prompted to create a new password on next login.` });
+      setTempPasswordDialogOpen(false);
+      setTempPasswordValue("");
+      setTempPasswordUser(null);
     } catch (e: any) {
-      toast({ title: e.message || "Error generating password link", variant: "destructive" });
+      toast({ title: e.message || "Error setting password", variant: "destructive" });
     } finally {
-      setSendingPasswordLink(null);
+      setSettingTempPassword(false);
     }
   };
 
