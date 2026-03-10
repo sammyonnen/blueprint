@@ -1648,35 +1648,32 @@ export default function Admin() {
         description={`This will permanently delete the account for ${deletingUser?.first_name} ${deletingUser?.last_name} (${deletingUser?.email}). This action cannot be undone.`}
       />
 
-      {/* Password Link Dialog */}
-      <Dialog open={passwordLinkDialogOpen} onOpenChange={setPasswordLinkDialogOpen}>
-        <DialogContent className="max-w-lg">
+      {/* Set Temp Password Dialog */}
+      <Dialog open={tempPasswordDialogOpen} onOpenChange={setTempPasswordDialogOpen}>
+        <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Password Reset Link</DialogTitle>
+            <DialogTitle>Set Temporary Password</DialogTitle>
             <DialogDescription>
-              Copy the link below and send it to <span className="font-semibold">{passwordLinkEmail}</span>. They can use it to set or reset their password.
+              Set a temporary password for <span className="font-semibold">{tempPasswordUser?.email}</span>. They will be prompted to create their own password on next login.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
-            <div className="flex gap-2">
+            <div className="space-y-2">
+              <Label>Temporary Password</Label>
               <Input
-                readOnly
-                value={generatedPasswordLink || ''}
-                className="text-xs font-mono"
+                type="text"
+                value={tempPasswordValue}
+                onChange={(e) => setTempPasswordValue(e.target.value)}
+                placeholder="Min 6 characters"
               />
-              <Button
-                variant="outline"
-                onClick={() => {
-                  if (generatedPasswordLink) {
-                    navigator.clipboard.writeText(generatedPasswordLink);
-                    toast({ title: "Link copied to clipboard" });
-                  }
-                }}
-              >
-                Copy
-              </Button>
             </div>
-            <p className="text-xs text-muted-foreground">This link will expire. Generate a new one if needed.</p>
+            <Button
+              className="w-full"
+              disabled={settingTempPassword || tempPasswordValue.length < 6}
+              onClick={handleSetTempPassword}
+            >
+              {settingTempPassword ? "Setting..." : "Set Temporary Password"}
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
