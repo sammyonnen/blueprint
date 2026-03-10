@@ -57,6 +57,7 @@ interface ProjectOption {
   state: string;
   customer_name: string;
   customer_id: string;
+  project_type?: string;
 }
 
 interface EventOption {
