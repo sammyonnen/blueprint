@@ -433,11 +433,8 @@ export function JobSiteCheckoutDialog({
           .in("status", ["open", "in_progress"]);
       }
 
-      // Queue automation activities and tasks
-      runAutomations();
-
-      // Flush all queued activities and tasks via edge function (bypasses RLS)
-      await flushActivitiesAndTasks();
+      // Run automation activities and tasks
+      await runAutomations();
 
       toast({ title: "Job Site Checkout completed" });
       resetForm();
