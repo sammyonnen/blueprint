@@ -1894,6 +1894,35 @@ export type Database = {
         }
         Relationships: []
       }
+      subcontractor_message_reads: {
+        Row: {
+          id: string
+          last_read_at: string
+          project_id: string
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          last_read_at?: string
+          project_id: string
+          user_id: string
+        }
+        Update: {
+          id?: string
+          last_read_at?: string
+          project_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subcontractor_message_reads_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       subcontractors: {
         Row: {
           adder_rates: Json | null
