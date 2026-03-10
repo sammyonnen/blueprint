@@ -116,6 +116,7 @@ export default function PublicJobSiteCheckout() {
   const needsNotes = !isPhotosOnly && requiresNotes(eventType, newStatus);
   const showCustUpdate = !isPhotosOnly && showCustomerUpdate(eventType, newStatus);
   const selectedProject = projects.find(p => p.id === selectedProjectId);
+  const isInspectionFailed = newStatus === "Inspection Failed" || newStatus === "Failed";
 
   useEffect(() => {
     const fetchData = async () => {
