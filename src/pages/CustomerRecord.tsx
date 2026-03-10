@@ -64,6 +64,7 @@ import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 import { MentionTextarea } from "@/components/shared/MentionTextarea";
 import { ProposalDetailDialog } from "@/components/shared/ProposalDetailDialog";
 import { ConcentricStatusRings } from "@/components/customer/ConcentricStatusRings";
+import { SubcontractorMessagesCard } from "@/components/customer-record/SubcontractorMessagesCard";
 import { CustomerPortalActions } from "@/components/customer/CustomerPortalActions";
 import { getFundingStatus, getFundingStatuses, mapFundingMilestoneToKey, getFundingProgress as getFundingProgressFromWorkflow, normalizeFundingMilestone } from "@/lib/fundingWorkflow";
 import { getInstallProgress, getInstallStatusLabel, INSTALL_STATUS_KEYS, mapLegacyInstallStatus } from "@/lib/installWorkflow";
