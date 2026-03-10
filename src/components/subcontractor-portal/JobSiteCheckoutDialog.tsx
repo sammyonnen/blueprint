@@ -404,7 +404,7 @@ export function JobSiteCheckoutDialog({
         .single();
       const submitterName = profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : 'Unknown';
 
-      queueActivity(checkoutContent, {
+      await insertActivity(checkoutContent, {
         submitter_name: submitterName,
         inspection_result: updatePayload.inspection_result || null,
         expected_return_date: expectedReturnDate || inspectionReturnDate || null,
