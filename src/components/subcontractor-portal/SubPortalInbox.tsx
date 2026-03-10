@@ -114,9 +114,10 @@ export function SubPortalInbox({ subcontractorCompanyId }: SubPortalInboxProps) 
         }
       }
 
-      // Group by project
+      // Group by project — only show latest message NOT from the current user
       const threadMap = new Map<string, InboxThread>();
       for (const msg of messagesData || []) {
+        if (msg.author_id === user?.id) continue; // skip own messages
         if (!threadMap.has(msg.project_id)) {
           const proj = projectMap.get(msg.project_id);
           if (!proj) continue;
@@ -328,7 +329,7 @@ export function SubPortalInbox({ subcontractorCompanyId }: SubPortalInboxProps) 
                       </Badge>
                     </div>
                     <p className="text-xs text-muted-foreground truncate">{thread.address}</p>
-                    <p className="text-xs text-muted-foreground truncate">
+                    <p className="text-xs text-muted-foreground line-clamp-2 break-words whitespace-normal">
                       <span className="font-medium text-foreground">{thread.sender_name}:</span>{" "}
                       {thread.latest_message}
                     </p>
