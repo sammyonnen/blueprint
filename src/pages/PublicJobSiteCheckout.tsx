@@ -3,7 +3,6 @@ import { useParams, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -361,36 +360,36 @@ export default function PublicJobSiteCheckout() {
             {/* Customer / Project */}
             <div className="space-y-1.5">
               <Label>Customer / Project</Label>
-              <Select value={selectedProjectId} onValueChange={(v) => { setSelectedProjectId(v); setSelectedEventId(""); setNewStatus(""); }}>
-                <SelectTrigger className="text-base h-12">
-                  <SelectValue placeholder="Select customer..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {projects.map((p) => (
-                    <SelectItem key={p.id} value={p.id} className="text-sm">
-                      {p.customer_name} — {p.address}{p.city ? `, ${p.city}` : ""}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <select
+                value={selectedProjectId}
+                onChange={(e) => { setSelectedProjectId(e.target.value); setSelectedEventId(""); setNewStatus(""); }}
+                className="flex h-12 w-full items-center rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+              >
+                <option value="">Select customer...</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.customer_name} — {p.address}{p.city ? `, ${p.city}` : ""}
+                  </option>
+                ))}
+              </select>
             </div>
 
             {/* Event */}
             {selectedProjectId && filteredEvents.length > 0 && (
               <div className="space-y-1.5">
                 <Label>Event / Appointment</Label>
-                <Select value={selectedEventId} onValueChange={(v) => { setSelectedEventId(v); setNewStatus(""); setFiles([]); setNotes(""); setExpectedReturnDate(""); setCustomerUpdated(false); setCustomerUpdateMessage(""); }}>
-                  <SelectTrigger className="text-base h-12">
-                    <SelectValue placeholder="Select event..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {filteredEvents.map((e) => (
-                      <SelectItem key={e.id} value={e.id} className="text-sm">
-                        {normalizeEventType(e.event_type)} — {format(parseISO(e.scheduled_start), "MMM d, yyyy h:mm a")} ({e.status})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <select
+                  value={selectedEventId}
+                  onChange={(e) => { setSelectedEventId(e.target.value); setNewStatus(""); setFiles([]); setNotes(""); setExpectedReturnDate(""); setCustomerUpdated(false); setCustomerUpdateMessage(""); }}
+                  className="flex h-12 w-full items-center rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+                >
+                  <option value="">Select event...</option>
+                  {filteredEvents.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {normalizeEventType(e.event_type)} — {format(parseISO(e.scheduled_start), "MMM d, yyyy h:mm a")} ({e.status})
+                    </option>
+                  ))}
+                </select>
               </div>
             )}
 
@@ -457,16 +456,16 @@ export default function PublicJobSiteCheckout() {
               {statusOptions.length > 0 && (
                 <div className="space-y-1.5">
                   <Label>What is the current status? *</Label>
-                  <Select value={newStatus} onValueChange={setNewStatus}>
-                    <SelectTrigger className="text-base h-12">
-                      <SelectValue placeholder="Select status..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {statusOptions.filter(s => s !== "Scheduled").map((s) => (
-                        <SelectItem key={s} value={s}>{s}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <select
+                    value={newStatus}
+                    onChange={(e) => setNewStatus(e.target.value)}
+                    className="flex h-12 w-full items-center rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+                  >
+                    <option value="">Select status...</option>
+                    {statusOptions.filter(s => s !== "Scheduled").map((s) => (
+                      <option key={s} value={s}>{s}</option>
+                    ))}
+                  </select>
                 </div>
               )}
 
