@@ -1056,11 +1056,14 @@ export default function Admin() {
                                     <Button
                                       variant="outline"
                                       size="sm"
-                                      title="Send password reset link"
-                                      disabled={sendingPasswordLink === user.email}
-                                      onClick={() => handleSendPasswordLink(user.email)}
+                                      title="Set temporary password"
+                                      onClick={() => {
+                                        setTempPasswordUser(user);
+                                        setTempPasswordValue("");
+                                        setTempPasswordDialogOpen(true);
+                                      }}
                                     >
-                                      <Mail className="w-4 h-4" />
+                                      <Lock className="w-4 h-4" />
                                     </Button>
                                     <Button variant="outline" size="sm" onClick={() => openEditRoles(user)}>
                                       <Edit className="w-4 h-4 mr-1" />
