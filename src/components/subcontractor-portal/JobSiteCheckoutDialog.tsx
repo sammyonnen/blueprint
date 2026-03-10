@@ -159,13 +159,15 @@ export function JobSiteCheckoutDialog({
     }
 
     let subcontractorName = "";
+    let subcontractorEmail = "";
     if (subcontractorCompanyId) {
       const { data: subData } = await supabase
         .from("subcontractors")
-        .select("company_name")
+        .select("company_name, email, primary_email")
         .eq("id", subcontractorCompanyId)
         .maybeSingle();
       subcontractorName = subData?.company_name || "";
+      subcontractorEmail = subData?.primary_email || subData?.email || "";
     }
 
     const fullAddress = [project?.address, project?.city, project?.state, project?.zip]
@@ -189,7 +191,9 @@ export function JobSiteCheckoutDialog({
           : (newStatus === "Inspection Failed" || newStatus === "Failed") ? "Fail" : "",
         event_id: selectedEventId,
         project_id: project?.id || "",
+        project_type: project?.project_type || "",
         subcontractor_company_id: subcontractorCompanyId,
+        subcontractor_email: subcontractorEmail,
         timestamp: new Date().toISOString(),
         response_type: responseType,
       }),

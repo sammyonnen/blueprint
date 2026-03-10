@@ -28,7 +28,7 @@ Deno.serve(async (req) => {
     // Validate subcontractor
     const { data: sub, error: subErr } = await client
       .from('subcontractors')
-      .select('id, company_name, slug, public_token')
+      .select('id, company_name, slug, public_token, email, primary_email')
       .eq('slug', slug)
       .eq('public_token', token)
       .eq('is_active', true)
@@ -45,7 +45,7 @@ Deno.serve(async (req) => {
       // Get projects assigned to this subcontractor
       const { data: projects } = await client
         .from('projects')
-        .select('id, address, city, state, customer_id, system_size, customers(first_name, last_name)')
+        .select('id, address, city, state, customer_id, system_size, project_type, customers(first_name, last_name)')
         .eq('assigned_subcontractor_id', sub.id)
 
       // Get events assigned to this subcontractor (directly or via project)
@@ -81,7 +81,7 @@ Deno.serve(async (req) => {
             if (!projectIds.includes(de.project_id)) {
               const { data: extraProj } = await client
                 .from('projects')
-                .select('id, address, city, state, customer_id, system_size, customers(first_name, last_name)')
+                .select('id, address, city, state, customer_id, system_size, project_type, customers(first_name, last_name)')
                 .eq('id', de.project_id)
                 .maybeSingle()
               if (extraProj) projects?.push(extraProj)
@@ -91,7 +91,7 @@ Deno.serve(async (req) => {
       }
 
       return new Response(JSON.stringify({
-        subcontractor: { id: sub.id, company_name: sub.company_name },
+        subcontractor: { id: sub.id, company_name: sub.company_name, email: sub.primary_email || sub.email || '' },
         projects: (projects || []).map(p => ({
           id: p.id,
           address: p.address,
@@ -99,6 +99,7 @@ Deno.serve(async (req) => {
           state: p.state,
           customer_name: p.customers ? `${(p.customers as any).first_name} ${(p.customers as any).last_name}` : 'Unknown',
           customer_id: p.customer_id,
+          project_type: p.project_type || '',
         })),
         events: events.map(e => ({
           id: e.id,

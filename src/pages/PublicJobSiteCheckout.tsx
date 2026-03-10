@@ -57,6 +57,7 @@ interface ProjectOption {
   state: string;
   customer_name: string;
   customer_id: string;
+  project_type?: string;
 }
 
 interface EventOption {
@@ -77,7 +78,7 @@ export default function PublicJobSiteCheckout() {
   // Data state
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [subcontractor, setSubcontractor] = useState<{ id: string; company_name: string } | null>(null);
+  const [subcontractor, setSubcontractor] = useState<{ id: string; company_name: string; email?: string } | null>(null);
   const [projects, setProjects] = useState<ProjectOption[]>([]);
   const [events, setEvents] = useState<EventOption[]>([]);
 
@@ -198,7 +199,9 @@ export default function PublicJobSiteCheckout() {
           : (newStatus === "Inspection Failed" || newStatus === "Failed") ? "Fail" : "",
         event_id: eventId,
         project_id: projectId,
+        project_type: selectedProject?.project_type || "",
         subcontractor_company_id: subcontractor?.id,
+        subcontractor_email: subcontractor?.email || "",
         timestamp: new Date().toISOString(),
         submission_source: "public_link",
         submitter_name: submitterName.trim(),
