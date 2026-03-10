@@ -141,6 +141,27 @@ serve(async (req) => {
           } else {
             console.log('Activity inserted successfully:', insertedActivity);
           }
+
+          // Send to Zapier webhook (server-side, no CORS issues)
+          const zapierWebhookUrl = 'https://hooks.zapier.com/hooks/catch/20977365/uxmn2tk/';
+          try {
+            const webhookRes = await fetch(zapierWebhookUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                customer_name: data.customer_name || customerName,
+                customer_address: data.customer_address || projectAddress,
+                subcontractor_name: subcontractor.company_name,
+                message: data.preview,
+                sender_name: senderName,
+                project_id: project_id,
+                timestamp: new Date().toISOString(),
+              }),
+            });
+            console.log('Zapier webhook response:', webhookRes.status);
+          } catch (webhookErr) {
+            console.error('Zapier webhook error:', webhookErr);
+          }
         }
         break;
 
