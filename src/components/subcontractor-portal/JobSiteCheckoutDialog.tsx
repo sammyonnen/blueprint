@@ -418,32 +418,20 @@ export function JobSiteCheckoutDialog({
         ? `Job Site Checkout — ${eventType} → ${newStatus}. Notes: ${notes.trim()}`
         : `Job Site Checkout — ${eventType} → ${newStatus}.`;
       
-      // Include metadata for the report card
-      if (!project?.customer_id || !user) {
-        // fallback: just post without metadata
-      } else {
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('first_name, last_name')
-          .eq('id', user.id)
-          .single();
-        const submitterName = profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : 'Unknown';
-        
-        await supabase.from("activities").insert({
-          customer_id: project.customer_id,
-          project_id: project.id,
-          user_id: user.id,
-          activity_type: "comment",
-          content: checkoutContent,
-          metadata: {
-            submitter_name: submitterName,
-            inspection_result: updatePayload.inspection_result || null,
-            expected_return_date: expectedReturnDate || inspectionReturnDate || null,
-            event_type: eventType,
-            new_status: newStatus,
-          },
-        });
-      }
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('first_name, last_name')
+        .eq('id', user?.id || '')
+        .single();
+      const submitterName = profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : 'Unknown';
+
+      queueActivity(checkoutContent, {
+        submitter_name: submitterName,
+        inspection_result: updatePayload.inspection_result || null,
+        expected_return_date: expectedReturnDate || inspectionReturnDate || null,
+        event_type: eventType,
+        new_status: newStatus,
+      });
 
       if (showCustUpdate && !customerUpdated && customerUpdateMessage.trim() && project?.customer_id) {
         await supabase.from("customers").update({
@@ -452,7 +440,25 @@ export function JobSiteCheckoutDialog({
         }).eq("id", project.customer_id);
       }
 
-      await runAutomations();
+      // Handle project status updates that need direct DB calls
+      if (eventType === "Install" && newStatus === "Inspection Failed") {
+        await supabase.from("projects").update({ install_status: "AHJ Inspection Failed" }).eq("id", project?.id);
+      }
+      if (eventType === "Inspection" && newStatus === "Failed") {
+        await supabase.from("projects").update({ install_status: "AHJ Inspection Failed" }).eq("id", project?.id);
+      }
+      if (eventType === "Service" && newStatus === "Complete" && project?.id) {
+        await supabase.from("service_cases")
+          .update({ status: "complete", completed_at: new Date().toISOString() })
+          .eq("project_id", project.id)
+          .in("status", ["open", "in_progress"]);
+      }
+
+      // Queue automation activities and tasks
+      runAutomations();
+
+      // Flush all queued activities and tasks via edge function (bypasses RLS)
+      await flushActivitiesAndTasks();
 
       toast({ title: "Job Site Checkout completed" });
       resetForm();
