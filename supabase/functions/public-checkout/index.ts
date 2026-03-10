@@ -45,7 +45,7 @@ Deno.serve(async (req) => {
       // Get projects assigned to this subcontractor
       const { data: projects } = await client
         .from('projects')
-        .select('id, address, city, state, customer_id, system_size, customers(first_name, last_name)')
+        .select('id, address, city, state, customer_id, system_size, project_type, customers(first_name, last_name)')
         .eq('assigned_subcontractor_id', sub.id)
 
       // Get events assigned to this subcontractor (directly or via project)
