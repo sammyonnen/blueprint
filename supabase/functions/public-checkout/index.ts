@@ -117,10 +117,18 @@ Deno.serve(async (req) => {
     // POST: submit checkout
     if (req.method === 'POST') {
       const body = await req.json()
-      const { event_id, new_status, notes, submitter_name, expected_return_date, customer_updated, customer_update_message } = body
+      const { event_id, new_status, notes, submitter_name, expected_return_date, customer_updated, customer_update_message, response_type } = body
 
-      if (!event_id || !new_status || !submitter_name?.trim()) {
-        return new Response(JSON.stringify({ error: 'event_id, new_status, and submitter_name are required' }), {
+      if (!event_id || !submitter_name?.trim()) {
+        return new Response(JSON.stringify({ error: 'event_id and submitter_name are required' }), {
+          status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        })
+      }
+
+      const isPhotosOnly = new_status === 'photos_only' || response_type === 'photos_only'
+
+      if (!isPhotosOnly && !new_status) {
+        return new Response(JSON.stringify({ error: 'new_status is required for report submissions' }), {
           status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         })
       }
@@ -154,29 +162,37 @@ Deno.serve(async (req) => {
         })
       }
 
-      // Update event status
-      const updatePayload: any = {
-        status: new_status,
-        status_updated_at: new Date().toISOString(),
-        notes: notes?.trim() || null,
-      }
+      // For photos_only, only update photos_uploaded_at, do NOT change status
+      if (isPhotosOnly) {
+        await client
+          .from('project_events')
+          .update({ photos_uploaded_at: new Date().toISOString() })
+          .eq('id', event_id)
+      } else {
+        // Update event status for report submissions
+        const updatePayload: any = {
+          status: new_status,
+          status_updated_at: new Date().toISOString(),
+          notes: notes?.trim() || null,
+        }
 
-      if (new_status === 'Inspection Passed' || new_status === 'Passed') {
-        updatePayload.inspection_result = 'Pass'
-      }
-      if (new_status === 'Inspection Failed' || new_status === 'Failed') {
-        updatePayload.inspection_result = 'Fail'
-      }
+        if (new_status === 'Inspection Passed' || new_status === 'Passed') {
+          updatePayload.inspection_result = 'Pass'
+        }
+        if (new_status === 'Inspection Failed' || new_status === 'Failed') {
+          updatePayload.inspection_result = 'Fail'
+        }
 
-      const { error: updateErr } = await client
-        .from('project_events')
-        .update(updatePayload)
-        .eq('id', event_id)
+        const { error: updateErr } = await client
+          .from('project_events')
+          .update(updatePayload)
+          .eq('id', event_id)
 
-      if (updateErr) {
-        return new Response(JSON.stringify({ error: updateErr.message }), {
-          status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-        })
+        if (updateErr) {
+          return new Response(JSON.stringify({ error: updateErr.message }), {
+            status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          })
+        }
       }
 
       // Get customer name for activity
