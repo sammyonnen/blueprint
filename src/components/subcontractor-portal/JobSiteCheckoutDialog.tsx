@@ -506,7 +506,48 @@ export function JobSiteCheckoutDialog({
               {needsReturnDate && (
                 <div className="space-y-1.5">
                   <Label>Expected Return Date *</Label>
-                  <Input type="date" value={expectedReturnDate} onChange={(e) => setExpectedReturnDate(e.target.value)} />
+                  <div className="flex items-center gap-2 mb-1">
+                    <input type="checkbox" id="return-unknown" checked={returnDateUnknown} onChange={(e) => { setReturnDateUnknown(e.target.checked); if (e.target.checked) setExpectedReturnDate(""); }} />
+                    <label htmlFor="return-unknown" className="text-sm text-muted-foreground cursor-pointer">Unknown</label>
+                  </div>
+                  {returnDateUnknown ? (
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">Reason return date is unknown *</Label>
+                      <Textarea placeholder="Why is the return date unknown?" value={returnDateUnknownReason} onChange={(e) => setReturnDateUnknownReason(e.target.value)} rows={2} />
+                    </div>
+                  ) : (
+                    <Input type="date" value={expectedReturnDate} onChange={(e) => setExpectedReturnDate(e.target.value)} />
+                  )}
+                </div>
+              )}
+
+              {/* Inspection Failed workflow */}
+              {isInspectionFailed && (
+                <div className="space-y-3 rounded-lg border border-red-500/30 p-3">
+                  <p className="text-sm font-medium text-red-400">Inspection Failed Follow-up</p>
+                  <div className="flex items-center justify-between">
+                    <Label className="text-sm">Has the client been updated?</Label>
+                    <Switch checked={inspectionClientUpdated} onCheckedChange={setInspectionClientUpdated} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-sm">Notes for client *</Label>
+                    <Textarea placeholder="Notes for the client..." value={inspectionClientNotes} onChange={(e) => setInspectionClientNotes(e.target.value)} rows={2} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-sm">Return Date *</Label>
+                    <div className="flex items-center gap-2 mb-1">
+                      <input type="checkbox" id="insp-return-unknown" checked={inspectionReturnUnknown} onChange={(e) => { setInspectionReturnUnknown(e.target.checked); if (e.target.checked) setInspectionReturnDate(""); }} />
+                      <label htmlFor="insp-return-unknown" className="text-sm text-muted-foreground cursor-pointer">Unknown</label>
+                    </div>
+                    {inspectionReturnUnknown ? (
+                      <div className="space-y-1.5">
+                        <Label className="text-xs">Reason return date is unknown *</Label>
+                        <Textarea placeholder="Why is the return date unknown?" value={inspectionReturnUnknownReason} onChange={(e) => setInspectionReturnUnknownReason(e.target.value)} rows={2} />
+                      </div>
+                    ) : (
+                      <Input type="date" value={inspectionReturnDate} onChange={(e) => setInspectionReturnDate(e.target.value)} />
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -522,7 +563,7 @@ export function JobSiteCheckoutDialog({
                 </div>
               )}
 
-              {!needsNotes && eventType !== "Correction" && (
+              {!needsNotes && eventType !== "Correction" && !isInspectionFailed && (
                 <div className="space-y-1.5">
                   <Label>Notes</Label>
                   <Textarea
@@ -534,7 +575,7 @@ export function JobSiteCheckoutDialog({
                 </div>
               )}
 
-              {showCustUpdate && (
+              {showCustUpdate && !isInspectionFailed && (
                 <>
                   <div className="flex items-center justify-between">
                     <Label>Has the customer been updated?</Label>
