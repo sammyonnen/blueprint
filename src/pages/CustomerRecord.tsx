@@ -2545,6 +2545,15 @@ export default function CustomerRecord() {
               </CardContent>
             </Card>
 
+            {/* Subcontractor Messages */}
+            {selectedProjectId && selectedProject?.assigned_subcontractor_id && (
+              <SubcontractorMessagesCard
+                projectId={selectedProjectId}
+                customerId={customer.id}
+                customerName={`${customer.first_name} ${customer.last_name}`}
+              />
+            )}
+
             {/* Contact Card */}
             <Card>
               <CardHeader className="pb-3">
