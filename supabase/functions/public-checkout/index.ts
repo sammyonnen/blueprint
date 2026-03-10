@@ -81,7 +81,7 @@ Deno.serve(async (req) => {
             if (!projectIds.includes(de.project_id)) {
               const { data: extraProj } = await client
                 .from('projects')
-                .select('id, address, city, state, customer_id, system_size, customers(first_name, last_name)')
+                .select('id, address, city, state, customer_id, system_size, project_type, customers(first_name, last_name)')
                 .eq('id', de.project_id)
                 .maybeSingle()
               if (extraProj) projects?.push(extraProj)
