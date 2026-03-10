@@ -202,113 +202,93 @@ export function JobSiteCheckoutDialog({
     return fileUrls;
   };
 
-  // Collect activities and tasks to batch-insert via edge function (bypasses RLS)
-  const pendingActivities: Array<{ customer_id: string; project_id: string; user_id: string; activity_type: string; content: string; metadata?: any }> = [];
-  const pendingTasks: Array<{ project_id: string; customer_id: string; title: string; description?: string; department: string; created_by_id?: string }> = [];
-
-  const queueActivity = (content: string, metadata?: any) => {
+  // Direct insert helpers (RLS now has permissive policies for authenticated users)
+  const insertActivity = async (content: string, metadata?: any) => {
     if (!project?.customer_id || !user) return;
-    pendingActivities.push({
+    const { error } = await supabase.from('activities').insert({
       customer_id: project.customer_id,
       project_id: project.id,
       user_id: user.id,
       activity_type: "comment",
       content,
-      metadata,
+      metadata: metadata || {},
     });
+    if (error) console.error('Activity insert error:', error);
   };
 
-  const queueTask = (title: string, department: string, description?: string) => {
-    pendingTasks.push({
+  const insertTask = async (title: string, department: string, description?: string) => {
+    const { error } = await supabase.from('project_tasks').insert({
       project_id: project?.id,
       customer_id: project?.customer_id,
       title,
-      description: description || undefined,
+      description: description || null,
       department,
+      assigned_department: department,
+      status: 'open',
       created_by_id: user?.id,
     });
+    if (error) console.error('Task insert error:', error);
   };
 
-  const flushActivitiesAndTasks = async () => {
-    if (pendingActivities.length === 0 && pendingTasks.length === 0) return;
-    try {
-      await supabase.functions.invoke('subcontractor-notify', {
-        body: {
-          type: 'checkout_activity',
-          subcontractor_company_id: subcontractorCompanyId,
-          project_id: project?.id,
-          data: {
-            activities: pendingActivities,
-            tasks: pendingTasks,
-          },
-        },
-      });
-    } catch (err) {
-      console.error('Edge function error for checkout activities:', err);
-    }
-    pendingActivities.length = 0;
-    pendingTasks.length = 0;
-  };
-
-  const runAutomations = () => {
+  const runAutomations = async () => {
     const notesText = notes.trim();
 
     if (eventType === "Site Survey") {
       if (newStatus === "Attempted") {
-        queueActivity(`@Field Ops — Site Survey Attempted. Notes: ${notesText}`);
+        await insertActivity(`@Field Ops — Site Survey Attempted. Notes: ${notesText}`);
       }
       if (newStatus === "Completed") {
-        queueActivity(`@Field Ops — Site Survey Completed.${notesText ? ` Notes: ${notesText}` : ""}`);
+        await insertActivity(`@Field Ops — Site Survey Completed.${notesText ? ` Notes: ${notesText}` : ""}`);
       }
     }
 
     if (eventType === "Install") {
       if (newStatus === "In Progress") {
-        queueActivity(`@Field Ops — Install In Progress.${notesText ? ` Notes: ${notesText}` : ""}`);
+        await insertActivity(`@Field Ops — Install In Progress.${notesText ? ` Notes: ${notesText}` : ""}`);
         if (!customerUpdated) {
-          queueTask("Mid-Install Update", "customer_service", `Install in progress for ${customerName}. Customer has NOT been updated. Notes: ${notesText}`);
+          await insertTask("Mid-Install Update", "customer_service", `Install in progress for ${customerName}. Customer has NOT been updated. Notes: ${notesText}`);
         }
       }
       if (newStatus === "Inspection Failed") {
-        queueActivity(`@Field Ops — Install Inspection Failed.${notesText ? ` Notes: ${notesText}` : ""}`);
+        await insertActivity(`@Field Ops — Install Inspection Failed.${notesText ? ` Notes: ${notesText}` : ""}`);
       }
       if (newStatus === "Install Complete") {
-        queueActivity(`@Field Ops — Install Complete.${notesText ? ` Notes: ${notesText}` : ""}`);
+        await insertActivity(`@Field Ops — Install Complete.${notesText ? ` Notes: ${notesText}` : ""}`);
         if (!customerUpdated) {
-          queueTask("Mid-Install Update", "customer_service", `Install complete for ${customerName}. Customer has NOT been updated.`);
+          await insertTask("Mid-Install Update", "customer_service", `Install complete for ${customerName}. Customer has NOT been updated.`);
         }
       }
       if (newStatus === "Inspection Passed") {
-        queueActivity(`@Field Ops — Install Inspection Passed.`);
+        await insertActivity(`@Field Ops — Install Inspection Passed.`);
       }
     }
 
     if (eventType === "Inspection") {
       if (newStatus === "Failed") {
-        queueActivity(`@Field Ops — Inspection Failed.${notesText ? ` Notes: ${notesText}` : ""}`);
+        await insertActivity(`@Field Ops — Inspection Failed.${notesText ? ` Notes: ${notesText}` : ""}`);
       }
       if (newStatus === "Passed") {
-        queueActivity(`@Field Ops — Inspection Passed.`);
+        await insertActivity(`@Field Ops — Inspection Passed.`);
       }
     }
 
     if (eventType === "Service") {
       if (newStatus === "In Progress") {
-        queueActivity(`@Field Ops — Service In Progress.${notesText ? ` Notes: ${notesText}` : ""}`);
+        await insertActivity(`@Field Ops — Service In Progress.${notesText ? ` Notes: ${notesText}` : ""}`);
         if (!customerUpdated) {
-          queueTask("Mid-Install Update", "customer_service", `Service in progress for ${customerName}. Customer has NOT been updated. Notes: ${notesText}`);
+          await insertTask("Mid-Install Update", "customer_service", `Service in progress for ${customerName}. Customer has NOT been updated. Notes: ${notesText}`);
         }
       }
       if (newStatus === "Complete") {
         if (!customerUpdated) {
-          queueTask("Service Close-out", "customer_service", `Service completed for ${customerName}. Customer has NOT been updated.`);
+          await insertTask("Service Close-out", "customer_service", `Service completed for ${customerName}. Customer has NOT been updated.`);
         }
       }
     }
 
     if (eventType === "Correction") {
       if (newStatus === "In Progress" || newStatus === "Complete") {
-        queueActivity(`@Field Ops — Correction ${newStatus}.${notesText ? ` Notes: ${notesText}` : ""}`);
+        await insertActivity(`@Field Ops — Correction ${newStatus}.${notesText ? ` Notes: ${notesText}` : ""}`);
       }
     }
   };
@@ -330,8 +310,7 @@ export function JobSiteCheckoutDialog({
         if (fileUrls.length > 0) {
           await supabase.from("project_events").update({ photos_uploaded_at: new Date().toISOString() }).eq("id", selectedEventId);
         }
-        queueActivity(`Job Site Checkout — Photos uploaded for ${eventType}.`);
-        await flushActivitiesAndTasks();
+        await insertActivity(`Job Site Checkout — Photos uploaded for ${eventType}.`);
         toast({ title: "Photos uploaded successfully" });
         resetForm();
         onOpenChange(false);
@@ -425,7 +404,7 @@ export function JobSiteCheckoutDialog({
         .single();
       const submitterName = profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : 'Unknown';
 
-      queueActivity(checkoutContent, {
+      await insertActivity(checkoutContent, {
         submitter_name: submitterName,
         inspection_result: updatePayload.inspection_result || null,
         expected_return_date: expectedReturnDate || inspectionReturnDate || null,
@@ -454,11 +433,8 @@ export function JobSiteCheckoutDialog({
           .in("status", ["open", "in_progress"]);
       }
 
-      // Queue automation activities and tasks
-      runAutomations();
-
-      // Flush all queued activities and tasks via edge function (bypasses RLS)
-      await flushActivitiesAndTasks();
+      // Run automation activities and tasks
+      await runAutomations();
 
       toast({ title: "Job Site Checkout completed" });
       resetForm();
