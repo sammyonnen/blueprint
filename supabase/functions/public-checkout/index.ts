@@ -249,12 +249,12 @@ Deno.serve(async (req) => {
       }
 
       // Inspection automations
-      if (eventType === 'Inspection' && new_status === 'Failed') {
+      if (!isPhotosOnly && eventType === 'Inspection' && new_status === 'Failed') {
         await client.from('projects').update({ install_status: 'AHJ Inspection Failed' }).eq('id', event.project_id)
       }
 
       // Service close-out
-      if (eventType === 'Service' && new_status === 'Complete') {
+      if (!isPhotosOnly && eventType === 'Service' && new_status === 'Complete') {
         await client.from('service_cases')
           .update({ status: 'complete', completed_at: new Date().toISOString() })
           .eq('project_id', event.project_id)
