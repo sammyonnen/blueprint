@@ -835,6 +835,7 @@ export type Database = {
           id: string
           is_active: boolean | null
           last_name: string | null
+          must_reset_password: boolean
           office: string | null
           phone: string | null
           subcontractor_company_id: string | null
@@ -847,6 +848,7 @@ export type Database = {
           id: string
           is_active?: boolean | null
           last_name?: string | null
+          must_reset_password?: boolean
           office?: string | null
           phone?: string | null
           subcontractor_company_id?: string | null
@@ -859,6 +861,7 @@ export type Database = {
           id?: string
           is_active?: boolean | null
           last_name?: string | null
+          must_reset_password?: boolean
           office?: string | null
           phone?: string | null
           subcontractor_company_id?: string | null
