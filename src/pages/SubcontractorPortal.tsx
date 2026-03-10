@@ -84,6 +84,9 @@ export default function SubcontractorPortal() {
       {activeTab === "projects" && (
         <SubPortalProjects subcontractorCompanyId={profile.subcontractor_company_id} />
       )}
+      {activeTab === "inbox" && (
+        <SubPortalInbox subcontractorCompanyId={profile.subcontractor_company_id} />
+      )}
       {activeTab === "completed" && (
         <SubPortalCompleted subcontractorCompanyId={profile.subcontractor_company_id} />
       )}
