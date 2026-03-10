@@ -1532,7 +1532,7 @@ export default function CustomerRecord() {
                             <Upload className="w-5 h-5" />
                             Plans
                           </CardTitle>
-                          {isAdmin() && selectedProjectId && (
+                          {selectedProjectId && (
                             <Button
                               variant="outline"
                               size="sm"
