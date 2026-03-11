@@ -199,24 +199,28 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
   const stats = useMemo(() => {
     const targetDay = startOfDay(statsDate);
 
+    // Follow-ups scheduled for the selected day
     const followUpsForDay = leads.filter(l => {
       if (l.lead_queue !== "follow_up" || !l.next_call_needed) return false;
       try { return isSameDay(parseISO(l.next_call_needed), targetDay); } catch { return false; }
     }).length;
 
-    const appointmentsSetForDay = leads.filter(l => {
-      if (!["Appointment Set", "Confirmed Appointment", "Scheduled"].includes(l.lead_status || "")) return false;
-      if (!l.last_contacted_at) return false;
-      try { return isSameDay(parseISO(l.last_contacted_at), targetDay); } catch { return false; }
+    // Appointments Set: status_change activities by this user on this day containing "to Appointment Set"
+    const appointmentsSetForDay = statusActivities.filter(a => {
+      if (!a.created_at) return false;
+      try {
+        return isSameDay(parseISO(a.created_at), targetDay) && (a.content || "").includes("to Appointment Set");
+      } catch { return false; }
     }).length;
 
-    const callsMadeForDay = callLogs.filter(l => {
-      if (!l.called_at) return false;
-      try { return isSameDay(parseISO(l.called_at), targetDay); } catch { return false; }
+    // Calls Made: all status_change activities by this user on this day (each = a lead touched)
+    const callsMadeForDay = statusActivities.filter(a => {
+      if (!a.created_at) return false;
+      try { return isSameDay(parseISO(a.created_at), targetDay); } catch { return false; }
     }).length;
 
     return { followUpsToday: followUpsForDay, appointmentsSetToday: appointmentsSetForDay, callsMadeToday: callsMadeForDay };
-  }, [leads, callLogs, statsDate]);
+  }, [leads, statusActivities, statsDate]);
 
   // Activity helpers
   const fetchLeadActivities = async (customerId: string) => {
