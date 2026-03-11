@@ -7,9 +7,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   PhoneCall, Calendar as CalendarIcon, TrendingUp,
-  Users, Target, Clock, CheckCircle2, RefreshCw
+  Target, Clock, CheckCircle2, RefreshCw
 } from "lucide-react";
-import { format, isToday, parseISO } from "date-fns";
+import { format, isToday, isSameDay, parseISO, startOfDay } from "date-fns";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -22,8 +22,7 @@ interface SetterDashboardPageProps {
 export function SetterDashboardPage({ userId, userEmail }: SetterDashboardPageProps) {
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
-  const [callLogs, setCallLogs] = useState<any[]>([]);
-  const [leads, setLeads] = useState<any[]>([]);
+  const [statusActivities, setStatusActivities] = useState<{ id: string; content: string; created_at: string | null }[]>([]);
   const [appointments, setAppointments] = useState<any[]>([]);
   const [rescheduleRequests, setRescheduleRequests] = useState<any[]>([]);
   const [tasks, setTasks] = useState<any[]>([]);
@@ -31,16 +30,13 @@ export function SetterDashboardPage({ userId, userEmail }: SetterDashboardPagePr
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      const [callLogsRes, leadsRes, appointmentsRes, rescheduleRes, tasksRes] = await Promise.all([
+      const [statusActRes, appointmentsRes, rescheduleRes, tasksRes] = await Promise.all([
         supabase
-          .from("call_logs")
-          .select("id, customer_id, call_type, script_type, called_at, called_by_id")
-          .eq("called_by_id", userId)
-          .order("called_at", { ascending: false }),
-        supabase
-          .from("customers")
-          .select("id, first_name, last_name, lead_status, created_at, last_contacted_at, setter_id")
-          .eq("is_lead", true),
+          .from("activities")
+          .select("id, content, created_at")
+          .eq("user_id", userId)
+          .eq("activity_type", "status_change")
+          .order("created_at", { ascending: false }),
         supabase
           .from("appointments")
           .select("id, scheduled_at, status, assigned_rep, notes, customer_id, customer:customers(id, first_name, last_name)")
@@ -58,8 +54,7 @@ export function SetterDashboardPage({ userId, userEmail }: SetterDashboardPagePr
           .order("due_date", { ascending: true }),
       ]);
 
-      setCallLogs(callLogsRes.data || []);
-      setLeads(leadsRes.data || []);
+      setStatusActivities(statusActRes.data || []);
       setAppointments((appointmentsRes.data || []).map(a => ({
         ...a,
         customer: Array.isArray(a.customer) ? a.customer[0] : a.customer,
@@ -85,25 +80,50 @@ export function SetterDashboardPage({ userId, userEmail }: SetterDashboardPagePr
     fetchData();
   }, [fetchData]);
 
-  // Performance stats
+  // Performance stats derived from activities (same source as All Leads page)
   const stats = useMemo(() => {
-    const todayLogs = callLogs.filter(l => l.called_at && isToday(parseISO(l.called_at)));
-    const todayLeads = leads.filter(l => l.setter_id === userId && l.created_at && isToday(parseISO(l.created_at)));
-    const todayAppointments = leads.filter(
-      l => l.lead_status === "Appointment Set" && l.last_contacted_at && isToday(parseISO(l.last_contacted_at))
-    );
-    const contactedToday = todayLogs.filter(l => l.script_type !== "call_attempt");
-    const contactRate = todayLogs.length > 0 ? (contactedToday.length / todayLogs.length) * 100 : 0;
-    const setRate = contactedToday.length > 0 ? (todayAppointments.length / contactedToday.length) * 100 : 0;
+    const today = startOfDay(new Date());
+
+    // Calls Logged = total status changes by user today
+    const callsLogged = statusActivities.filter(a => {
+      if (!a.created_at) return false;
+      try { return isSameDay(parseISO(a.created_at), today); } catch { return false; }
+    }).length;
+
+    // Appointments Set = status changes to "Appointment Set" by user today
+    const appointmentsSet = statusActivities.filter(a => {
+      if (!a.created_at) return false;
+      try {
+        return isSameDay(parseISO(a.created_at), today) && (a.content || "").includes("to Appointment Set");
+      } catch { return false; }
+    }).length;
+
+    // Contact = status changed to something OTHER than "Left VM" or "Bad Number"
+    const contacts = statusActivities.filter(a => {
+      if (!a.created_at) return false;
+      try {
+        if (!isSameDay(parseISO(a.created_at), today)) return false;
+        const content = a.content || "";
+        return !content.includes("to Left VM") && !content.includes("to Bad Number");
+      } catch { return false; }
+    }).length;
+
+    // Non-contacts = Left VM or Bad Number
+    const nonContacts = callsLogged - contacts;
+
+    // Contact Rate = contacts / total calls
+    const contactRate = callsLogged > 0 ? Math.round((contacts / callsLogged) * 100) : 0;
+
+    // Set Rate = appointments / (calls total)
+    const setRate = callsLogged > 0 ? Math.round((appointmentsSet / callsLogged) * 100) : 0;
 
     return {
-      leadsAssigned: todayLeads.length,
-      callsLogged: todayLogs.length,
-      appointmentsSet: todayAppointments.length,
-      contactRate: Math.round(contactRate),
-      setRate: Math.round(setRate),
+      callsLogged,
+      appointmentsSet,
+      contactRate,
+      setRate,
     };
-  }, [leads, callLogs, userId]);
+  }, [statusActivities]);
 
   // Recent appointments set (by this setter via activity)
   const recentAppointments = useMemo(() => {
@@ -123,8 +143,8 @@ export function SetterDashboardPage({ userId, userEmail }: SetterDashboardPagePr
   if (loading) {
     return (
       <div className="p-4 md:p-6 space-y-6">
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-          {Array.from({ length: 5 }).map((_, i) => (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          {Array.from({ length: 4 }).map((_, i) => (
             <Skeleton key={i} className="h-24 rounded-xl" />
           ))}
         </div>
@@ -136,23 +156,14 @@ export function SetterDashboardPage({ userId, userEmail }: SetterDashboardPagePr
   return (
     <div className="p-4 md:p-6 space-y-6">
       {/* SECTION A — Performance Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-        <Card className="bg-card border-border">
-          <CardContent className="pt-4 pb-3 px-4">
-            <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
-              <Users className="w-3.5 h-3.5" /> Leads Assigned
-            </div>
-            <p className="text-2xl font-bold text-foreground">{stats.leadsAssigned}</p>
-            <p className="text-[10px] text-muted-foreground">Today</p>
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card className="bg-card border-border">
           <CardContent className="pt-4 pb-3 px-4">
             <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
               <PhoneCall className="w-3.5 h-3.5" /> Calls Logged
             </div>
             <p className="text-2xl font-bold text-foreground">{stats.callsLogged}</p>
-            <p className="text-[10px] text-muted-foreground">Today</p>
+            <p className="text-[10px] text-muted-foreground">Status changes today</p>
           </CardContent>
         </Card>
         <Card className="bg-card border-border">
@@ -170,7 +181,7 @@ export function SetterDashboardPage({ userId, userEmail }: SetterDashboardPagePr
               <TrendingUp className="w-3.5 h-3.5" /> Contact Rate
             </div>
             <p className="text-2xl font-bold text-foreground">{stats.contactRate}%</p>
-            <p className="text-[10px] text-muted-foreground">Contacts ÷ Attempts</p>
+            <p className="text-[10px] text-muted-foreground">Contacts ÷ Total Calls</p>
           </CardContent>
         </Card>
         <Card className="bg-card border-border">
@@ -179,7 +190,7 @@ export function SetterDashboardPage({ userId, userEmail }: SetterDashboardPagePr
               <Target className="w-3.5 h-3.5" /> Set Rate
             </div>
             <p className="text-2xl font-bold text-foreground">{stats.setRate}%</p>
-            <p className="text-[10px] text-muted-foreground">Appts ÷ Contacts</p>
+            <p className="text-[10px] text-muted-foreground">Appts ÷ Total Calls</p>
           </CardContent>
         </Card>
       </div>
