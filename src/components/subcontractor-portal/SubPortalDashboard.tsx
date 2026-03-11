@@ -9,8 +9,12 @@ import {
   ClipboardList,
   ChevronRight,
   Clock,
-  MapPin
+  MapPin,
+  Link2,
+  Copy,
+  Check
 } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { format, isAfter, parseISO } from "date-fns";
 
@@ -43,10 +47,34 @@ export function SubPortalDashboard({ subcontractorCompanyId, setActiveTab }: Sub
   const [projectsAwaitingAction, setProjectsAwaitingAction] = useState<ProjectWithEvents[]>([]);
   const [upcomingEvents, setUpcomingEvents] = useState<any[]>([]);
   const [eventTypeCounts, setEventTypeCounts] = useState<Record<string, number>>({});
+  const [checkoutLink, setCheckoutLink] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const { toast } = useToast();
 
   useEffect(() => {
     fetchDashboardData();
+    fetchCheckoutLink();
   }, [subcontractorCompanyId]);
+
+  const fetchCheckoutLink = async () => {
+    const { data } = await supabase
+      .from('subcontractors')
+      .select('slug, public_token')
+      .eq('id', subcontractorCompanyId)
+      .single();
+    if (data?.slug && data?.public_token) {
+      const origin = window.location.origin;
+      setCheckoutLink(`${origin}/public/job-site-checkout/${data.slug}?token=${data.public_token}`);
+    }
+  };
+
+  const handleCopyLink = () => {
+    if (!checkoutLink) return;
+    navigator.clipboard.writeText(checkoutLink);
+    setCopied(true);
+    toast({ title: "Link copied!", description: "Public checkout link copied to clipboard." });
+    setTimeout(() => setCopied(false), 2000);
+  };
 
   const fetchDashboardData = async () => {
     setLoading(true);
@@ -227,7 +255,32 @@ export function SubPortalDashboard({ subcontractorCompanyId, setActiveTab }: Sub
         </Card>
       </div>
 
-      {/* Event Type Breakdown */}
+      {/* Public Job Site Checkout Link */}
+      {checkoutLink && (
+        <Card className="border-valoa-teal/30">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Link2 className="w-5 h-5 text-valoa-teal" />
+              Public Job Site Checkout Link
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm text-muted-foreground mb-3">
+              Share this link with your crew so they can submit job site checkouts without logging in.
+            </p>
+            <div className="flex items-center gap-2">
+              <code className="flex-1 text-xs bg-muted px-3 py-2 rounded-md truncate select-all">
+                {checkoutLink}
+              </code>
+              <Button size="sm" variant="outline" onClick={handleCopyLink} className="flex-shrink-0">
+                {copied ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4" />}
+                {copied ? "Copied" : "Copy"}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-lg">Events by Type</CardTitle>
