@@ -157,15 +157,54 @@ export function SetterDashboardPage({ userId, userEmail }: SetterDashboardPagePr
 
   return (
     <div className="p-4 md:p-6 space-y-6">
+      {/* Date Range Picker */}
+      <div className="flex items-center gap-3 flex-wrap">
+        <span className="text-sm font-medium text-foreground">{rangeLabel}</span>
+        <div className="flex items-center gap-2">
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="outline" size="sm" className="text-xs">
+                <CalendarIcon className="w-3.5 h-3.5 mr-1" />
+                From: {format(rangeFrom, "MMM d")}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <Calendar
+                mode="single"
+                selected={rangeFrom}
+                onSelect={(d) => d && setRangeFrom(d)}
+                className="p-3 pointer-events-auto"
+              />
+            </PopoverContent>
+          </Popover>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="outline" size="sm" className="text-xs">
+                <CalendarIcon className="w-3.5 h-3.5 mr-1" />
+                To: {format(rangeTo, "MMM d")}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <Calendar
+                mode="single"
+                selected={rangeTo}
+                onSelect={(d) => d && setRangeTo(d)}
+                className="p-3 pointer-events-auto"
+              />
+            </PopoverContent>
+          </Popover>
+        </div>
+      </div>
+
       {/* SECTION A — Performance Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card className="bg-card border-border">
           <CardContent className="pt-4 pb-3 px-4">
             <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
-              <PhoneCall className="w-3.5 h-3.5" /> Calls Logged
+              <PhoneCall className="w-3.5 h-3.5" /> Total Calls
             </div>
             <p className="text-2xl font-bold text-foreground">{stats.callsLogged}</p>
-            <p className="text-[10px] text-muted-foreground">Status changes today</p>
+            <p className="text-[10px] text-muted-foreground">Status changes in period</p>
           </CardContent>
         </Card>
         <Card className="bg-card border-border">
@@ -174,13 +213,13 @@ export function SetterDashboardPage({ userId, userEmail }: SetterDashboardPagePr
               <CalendarIcon className="w-3.5 h-3.5" /> Appointments Set
             </div>
             <p className="text-2xl font-bold text-foreground">{stats.appointmentsSet}</p>
-            <p className="text-[10px] text-muted-foreground">Today</p>
+            <p className="text-[10px] text-muted-foreground">In period</p>
           </CardContent>
         </Card>
         <Card className="bg-card border-border">
           <CardContent className="pt-4 pb-3 px-4">
             <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
-              <TrendingUp className="w-3.5 h-3.5" /> Contact Rate
+              <TrendingUp className="w-3.5 h-3.5" /> Avg Contact Rate
             </div>
             <p className="text-2xl font-bold text-foreground">{stats.contactRate}%</p>
             <p className="text-[10px] text-muted-foreground">Contacts ÷ Total Calls</p>
@@ -189,7 +228,7 @@ export function SetterDashboardPage({ userId, userEmail }: SetterDashboardPagePr
         <Card className="bg-card border-border">
           <CardContent className="pt-4 pb-3 px-4">
             <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
-              <Target className="w-3.5 h-3.5" /> Set Rate
+              <Target className="w-3.5 h-3.5" /> Avg Set Rate
             </div>
             <p className="text-2xl font-bold text-foreground">{stats.setRate}%</p>
             <p className="text-[10px] text-muted-foreground">Appts ÷ Total Calls</p>
