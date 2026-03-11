@@ -19,9 +19,9 @@ import { CreateLeadDialog } from "./CreateLeadDialog";
 import {
   Phone, PhoneCall, Calendar as CalendarIcon, TrendingUp, BarChart3,
   Users, Target, Search, ChevronRight, ExternalLink, StickyNote,
-  XCircle, Clock, CheckCircle2, ArrowRight, RotateCcw
+  XCircle, Clock, CheckCircle2, ArrowRight, RotateCcw, ChevronLeft
 } from "lucide-react";
-import { format, isToday, parseISO, startOfDay } from "date-fns";
+import { format, isToday, isSameDay, parseISO, startOfDay, addDays, subDays } from "date-fns";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
