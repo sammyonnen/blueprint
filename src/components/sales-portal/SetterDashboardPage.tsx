@@ -392,6 +392,8 @@ export function SetterDashboardPage({ userId, userEmail }: SetterDashboardPagePr
           </ScrollArea>
         </CardContent>
       </Card>
+
+      <AddRepTaskDialog open={addTaskOpen} onOpenChange={setAddTaskOpen} onSuccess={fetchData} />
     </div>
   );
 }
