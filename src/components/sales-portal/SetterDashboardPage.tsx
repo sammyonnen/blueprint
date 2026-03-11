@@ -10,7 +10,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   PhoneCall, Calendar as CalendarIcon, TrendingUp,
-  Target, Clock, CheckCircle2, RefreshCw
+  Target, Clock, CheckCircle2, RefreshCw, Plus
 } from "lucide-react";
 import { format, parseISO, startOfMonth, endOfMonth, isWithinInterval, startOfDay } from "date-fns";
 import { cn } from "@/lib/utils";
