@@ -749,12 +749,33 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
                       </SelectContent>
                     </Select>
                   </div>
-                  {selectedLead.next_call_needed && (
-                    <div>
-                      <p className="text-muted-foreground text-xs">Follow-Up Date</p>
-                      <p className="font-medium">{format(parseISO(selectedLead.next_call_needed), "MMM d, yyyy")}</p>
-                    </div>
-                  )}
+                  <div>
+                    <p className="text-muted-foreground text-xs">Follow-Up Date</p>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button variant="outline" size="sm" className={cn("h-8 text-xs w-full justify-start font-normal", !selectedLead.next_call_needed && "text-muted-foreground")}>
+                          <CalendarIcon className="w-3.5 h-3.5 mr-1.5" />
+                          {selectedLead.next_call_needed ? format(parseISO(selectedLead.next_call_needed), "MMM d, yyyy") : "Set date"}
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0" align="start">
+                        <Calendar
+                          mode="single"
+                          selected={selectedLead.next_call_needed ? parseISO(selectedLead.next_call_needed) : undefined}
+                          onSelect={async (d) => {
+                            if (!d) return;
+                            const dateStr = format(d, "yyyy-MM-dd");
+                            await supabase.from("customers").update({ next_call_needed: dateStr }).eq("id", selectedLead.id);
+                            setSelectedLead({ ...selectedLead, next_call_needed: dateStr });
+                            toast({ title: "Follow-up date updated" });
+                            fetchData();
+                          }}
+                          initialFocus
+                          className="p-3 pointer-events-auto"
+                        />
+                      </PopoverContent>
+                    </Popover>
+                  </div>
                 </div>
               </div>
 
