@@ -295,13 +295,18 @@ export function SetterDashboardPage({ userId, userEmail }: SetterDashboardPagePr
         {/* SECTION C — Tasks */}
         <Card className="bg-card border-border">
           <CardHeader className="pb-3">
-            <CardTitle className="text-base flex items-center gap-2">
-              <Clock className="w-4 h-4" />
-              Tasks
-              {tasks.length > 0 && (
-                <Badge variant="secondary" className="ml-1">{tasks.length}</Badge>
-              )}
-            </CardTitle>
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Clock className="w-4 h-4" />
+                Tasks
+                {tasks.length > 0 && (
+                  <Badge variant="secondary" className="ml-1">{tasks.length}</Badge>
+                )}
+              </CardTitle>
+              <Button size="sm" variant="outline" onClick={() => setAddTaskOpen(true)}>
+                <Plus className="w-3.5 h-3.5 mr-1" /> Add Task
+              </Button>
+            </div>
           </CardHeader>
           <CardContent className="p-0">
             <ScrollArea className="max-h-[350px]">
