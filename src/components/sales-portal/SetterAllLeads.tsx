@@ -133,7 +133,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      const [leadsRes, callLogsRes, sourcesRes, repsRes] = await Promise.all([
+      const [leadsRes, callLogsRes, sourcesRes, repsRes, statusActRes] = await Promise.all([
         supabase
           .from("customers")
           .select("id, first_name, last_name, email, phone, address, city, state, zip, lead_status, lead_queue, created_at, last_contacted_at, lead_source_id, next_call_needed, next_call_notes, setter_id")
@@ -146,6 +146,12 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
           .order("called_at", { ascending: false }),
         supabase.from("lead_sources").select("id, name").eq("is_active", true),
         supabase.from("sales_reps").select("id, name, email").eq("is_active", true),
+        supabase
+          .from("activities")
+          .select("id, content, created_at")
+          .eq("user_id", userId)
+          .eq("activity_type", "status_change")
+          .order("created_at", { ascending: false }),
       ]);
 
       const sources = sourcesRes.data || [];
@@ -160,6 +166,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
       }));
       setLeads(enrichedLeads as SetterLead[]);
       setCallLogs(callLogsRes.data || []);
+      setStatusActivities(statusActRes.data || []);
     } catch (err) {
       console.error("Error fetching setter data:", err);
       toast({ title: "Error loading data", variant: "destructive" });
