@@ -5,11 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   PhoneCall, Calendar as CalendarIcon, TrendingUp,
   Target, Clock, CheckCircle2, RefreshCw
 } from "lucide-react";
-import { format, isToday, isSameDay, parseISO, startOfDay } from "date-fns";
+import { format, parseISO, startOfMonth, endOfMonth, isWithinInterval, startOfDay } from "date-fns";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
