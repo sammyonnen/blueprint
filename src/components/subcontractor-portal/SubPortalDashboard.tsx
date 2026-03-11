@@ -47,6 +47,9 @@ export function SubPortalDashboard({ subcontractorCompanyId, setActiveTab }: Sub
   const [projectsAwaitingAction, setProjectsAwaitingAction] = useState<ProjectWithEvents[]>([]);
   const [upcomingEvents, setUpcomingEvents] = useState<any[]>([]);
   const [eventTypeCounts, setEventTypeCounts] = useState<Record<string, number>>({});
+  const [checkoutLink, setCheckoutLink] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const { toast } = useToast();
 
   useEffect(() => {
     fetchDashboardData();
