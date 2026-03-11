@@ -19,9 +19,9 @@ import { CreateLeadDialog } from "./CreateLeadDialog";
 import {
   Phone, PhoneCall, Calendar as CalendarIcon, TrendingUp, BarChart3,
   Users, Target, Search, ChevronRight, ExternalLink, StickyNote,
-  XCircle, Clock, CheckCircle2, ArrowRight, RotateCcw
+  XCircle, Clock, CheckCircle2, ArrowRight, RotateCcw, ChevronLeft
 } from "lucide-react";
-import { format, isToday, parseISO, startOfDay } from "date-fns";
+import { format, isToday, isSameDay, parseISO, startOfDay, addDays, subDays } from "date-fns";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -109,7 +109,8 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
 
   // Filters
   const [searchQuery, setSearchQuery] = useState("");
-
+  const [statsDate, setStatsDate] = useState<Date>(new Date());
+  const [statsCalendarOpen, setStatsCalendarOpen] = useState(false);
   // Side panel
   const [selectedLead, setSelectedLead] = useState<SetterLead | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
@@ -188,29 +189,26 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
 
   // === Stat card calculations ===
   const stats = useMemo(() => {
-    // Follow-ups Today: leads in follow_up queue with next_call_needed = today
-    const followUpsToday = leads.filter(l => {
+    const targetDay = startOfDay(statsDate);
+
+    const followUpsForDay = leads.filter(l => {
       if (l.lead_queue !== "follow_up" || !l.next_call_needed) return false;
-      try {
-        return isToday(parseISO(l.next_call_needed));
-      } catch { return false; }
+      try { return isSameDay(parseISO(l.next_call_needed), targetDay); } catch { return false; }
     }).length;
 
-    // Appointments Set Today: leads with status "Appointment Set" or "Scheduled" that were last contacted today
-    const appointmentsSetToday = leads.filter(l => {
+    const appointmentsSetForDay = leads.filter(l => {
       if (!["Appointment Set", "Confirmed Appointment", "Scheduled"].includes(l.lead_status || "")) return false;
       if (!l.last_contacted_at) return false;
-      try { return isToday(parseISO(l.last_contacted_at)); } catch { return false; }
+      try { return isSameDay(parseISO(l.last_contacted_at), targetDay); } catch { return false; }
     }).length;
 
-    // Calls Made Today: call_logs by this user today
-    const callsMadeToday = callLogs.filter(l => {
+    const callsMadeForDay = callLogs.filter(l => {
       if (!l.called_at) return false;
-      try { return isToday(parseISO(l.called_at)); } catch { return false; }
+      try { return isSameDay(parseISO(l.called_at), targetDay); } catch { return false; }
     }).length;
 
-    return { followUpsToday, appointmentsSetToday, callsMadeToday };
-  }, [leads, callLogs]);
+    return { followUpsToday: followUpsForDay, appointmentsSetToday: appointmentsSetForDay, callsMadeToday: callsMadeForDay };
+  }, [leads, callLogs, statsDate]);
 
   // Activity helpers
   const fetchLeadActivities = async (customerId: string) => {
@@ -508,33 +506,59 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
 
   return (
     <div className="flex flex-col min-h-[calc(100vh-80px)] p-4 md:p-6 space-y-4 overflow-y-auto">
-      {/* Stat Cards */}
-      <div className="grid grid-cols-3 gap-4">
-        <Card className="bg-card border-border">
-          <CardContent className="pt-4 pb-3 px-4">
-            <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
-              <Clock className="w-3.5 h-3.5" /> Follow-Ups Today
-            </div>
-            <p className="text-2xl font-bold text-foreground">{stats.followUpsToday}</p>
-          </CardContent>
-        </Card>
-        <Card className="bg-card border-border">
-          <CardContent className="pt-4 pb-3 px-4">
-            <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
-              <CalendarIcon className="w-3.5 h-3.5" /> Appointments Set Today
-            </div>
-            <p className="text-2xl font-bold text-foreground">{stats.appointmentsSetToday}</p>
-          </CardContent>
-        </Card>
-        <Card className="bg-card border-border">
-          <CardContent className="pt-4 pb-3 px-4">
-            <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
-              <PhoneCall className="w-3.5 h-3.5" /> Calls Made
-            </div>
-            <p className="text-2xl font-bold text-foreground">{stats.callsMadeToday}</p>
-            <p className="text-[10px] text-muted-foreground">Today</p>
-          </CardContent>
-        </Card>
+      {/* Stat Cards with Date Navigation */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-center gap-2">
+          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setStatsDate(d => subDays(d, 1))}>
+            <ChevronLeft className="w-4 h-4" />
+          </Button>
+          <Popover open={statsCalendarOpen} onOpenChange={setStatsCalendarOpen}>
+            <PopoverTrigger asChild>
+              <Button variant="outline" size="sm" className="text-xs h-7 gap-1.5">
+                <CalendarIcon className="w-3.5 h-3.5" />
+                {isToday(statsDate) ? "Today" : format(statsDate, "MMM d, yyyy")}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="center">
+              <Calendar
+                mode="single"
+                selected={statsDate}
+                onSelect={(d) => { if (d) { setStatsDate(d); setStatsCalendarOpen(false); } }}
+                initialFocus
+                className="p-3 pointer-events-auto"
+              />
+            </PopoverContent>
+          </Popover>
+          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setStatsDate(d => addDays(d, 1))}>
+            <ChevronRight className="w-4 h-4" />
+          </Button>
+        </div>
+        <div className="grid grid-cols-3 gap-4">
+          <Card className="bg-card border-border">
+            <CardContent className="pt-4 pb-3 px-4">
+              <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
+                <Clock className="w-3.5 h-3.5" /> Follow-Ups
+              </div>
+              <p className="text-2xl font-bold text-foreground">{stats.followUpsToday}</p>
+            </CardContent>
+          </Card>
+          <Card className="bg-card border-border">
+            <CardContent className="pt-4 pb-3 px-4">
+              <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
+                <CalendarIcon className="w-3.5 h-3.5" /> Appointments Set
+              </div>
+              <p className="text-2xl font-bold text-foreground">{stats.appointmentsSetToday}</p>
+            </CardContent>
+          </Card>
+          <Card className="bg-card border-border">
+            <CardContent className="pt-4 pb-3 px-4">
+              <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
+                <PhoneCall className="w-3.5 h-3.5" /> Calls Made
+              </div>
+              <p className="text-2xl font-bold text-foreground">{stats.callsMadeToday}</p>
+            </CardContent>
+          </Card>
+        </div>
       </div>
 
       {/* Top Action Row */}
@@ -725,12 +749,33 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
                       </SelectContent>
                     </Select>
                   </div>
-                  {selectedLead.next_call_needed && (
-                    <div>
-                      <p className="text-muted-foreground text-xs">Follow-Up Date</p>
-                      <p className="font-medium">{format(parseISO(selectedLead.next_call_needed), "MMM d, yyyy")}</p>
-                    </div>
-                  )}
+                  <div>
+                    <p className="text-muted-foreground text-xs">Follow-Up Date</p>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button variant="outline" size="sm" className={cn("h-8 text-xs w-full justify-start font-normal", !selectedLead.next_call_needed && "text-muted-foreground")}>
+                          <CalendarIcon className="w-3.5 h-3.5 mr-1.5" />
+                          {selectedLead.next_call_needed ? format(parseISO(selectedLead.next_call_needed), "MMM d, yyyy") : "Set date"}
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0" align="start">
+                        <Calendar
+                          mode="single"
+                          selected={selectedLead.next_call_needed ? parseISO(selectedLead.next_call_needed) : undefined}
+                          onSelect={async (d) => {
+                            if (!d) return;
+                            const dateStr = format(d, "yyyy-MM-dd");
+                            await supabase.from("customers").update({ next_call_needed: dateStr }).eq("id", selectedLead.id);
+                            setSelectedLead({ ...selectedLead, next_call_needed: dateStr });
+                            toast({ title: "Follow-up date updated" });
+                            fetchData();
+                          }}
+                          initialFocus
+                          className="p-3 pointer-events-auto"
+                        />
+                      </PopoverContent>
+                    </Popover>
+                  </div>
                 </div>
               </div>
 
