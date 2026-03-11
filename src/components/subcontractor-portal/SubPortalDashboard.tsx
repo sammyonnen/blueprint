@@ -9,8 +9,12 @@ import {
   ClipboardList,
   ChevronRight,
   Clock,
-  MapPin
+  MapPin,
+  Link2,
+  Copy,
+  Check
 } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { format, isAfter, parseISO } from "date-fns";
 
