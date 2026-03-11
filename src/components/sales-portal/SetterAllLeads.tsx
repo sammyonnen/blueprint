@@ -189,29 +189,26 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
 
   // === Stat card calculations ===
   const stats = useMemo(() => {
-    // Follow-ups Today: leads in follow_up queue with next_call_needed = today
-    const followUpsToday = leads.filter(l => {
+    const targetDay = startOfDay(statsDate);
+
+    const followUpsForDay = leads.filter(l => {
       if (l.lead_queue !== "follow_up" || !l.next_call_needed) return false;
-      try {
-        return isToday(parseISO(l.next_call_needed));
-      } catch { return false; }
+      try { return isSameDay(parseISO(l.next_call_needed), targetDay); } catch { return false; }
     }).length;
 
-    // Appointments Set Today: leads with status "Appointment Set" or "Scheduled" that were last contacted today
-    const appointmentsSetToday = leads.filter(l => {
+    const appointmentsSetForDay = leads.filter(l => {
       if (!["Appointment Set", "Confirmed Appointment", "Scheduled"].includes(l.lead_status || "")) return false;
       if (!l.last_contacted_at) return false;
-      try { return isToday(parseISO(l.last_contacted_at)); } catch { return false; }
+      try { return isSameDay(parseISO(l.last_contacted_at), targetDay); } catch { return false; }
     }).length;
 
-    // Calls Made Today: call_logs by this user today
-    const callsMadeToday = callLogs.filter(l => {
+    const callsMadeForDay = callLogs.filter(l => {
       if (!l.called_at) return false;
-      try { return isToday(parseISO(l.called_at)); } catch { return false; }
+      try { return isSameDay(parseISO(l.called_at), targetDay); } catch { return false; }
     }).length;
 
-    return { followUpsToday, appointmentsSetToday, callsMadeToday };
-  }, [leads, callLogs]);
+    return { followUpsToday: followUpsForDay, appointmentsSetToday: appointmentsSetForDay, callsMadeToday: callsMadeForDay };
+  }, [leads, callLogs, statsDate]);
 
   // Activity helpers
   const fetchLeadActivities = async (customerId: string) => {
