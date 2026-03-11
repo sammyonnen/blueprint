@@ -506,33 +506,59 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
 
   return (
     <div className="flex flex-col min-h-[calc(100vh-80px)] p-4 md:p-6 space-y-4 overflow-y-auto">
-      {/* Stat Cards */}
-      <div className="grid grid-cols-3 gap-4">
-        <Card className="bg-card border-border">
-          <CardContent className="pt-4 pb-3 px-4">
-            <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
-              <Clock className="w-3.5 h-3.5" /> Follow-Ups Today
-            </div>
-            <p className="text-2xl font-bold text-foreground">{stats.followUpsToday}</p>
-          </CardContent>
-        </Card>
-        <Card className="bg-card border-border">
-          <CardContent className="pt-4 pb-3 px-4">
-            <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
-              <CalendarIcon className="w-3.5 h-3.5" /> Appointments Set Today
-            </div>
-            <p className="text-2xl font-bold text-foreground">{stats.appointmentsSetToday}</p>
-          </CardContent>
-        </Card>
-        <Card className="bg-card border-border">
-          <CardContent className="pt-4 pb-3 px-4">
-            <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
-              <PhoneCall className="w-3.5 h-3.5" /> Calls Made
-            </div>
-            <p className="text-2xl font-bold text-foreground">{stats.callsMadeToday}</p>
-            <p className="text-[10px] text-muted-foreground">Today</p>
-          </CardContent>
-        </Card>
+      {/* Stat Cards with Date Navigation */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-center gap-2">
+          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setStatsDate(d => subDays(d, 1))}>
+            <ChevronLeft className="w-4 h-4" />
+          </Button>
+          <Popover open={statsCalendarOpen} onOpenChange={setStatsCalendarOpen}>
+            <PopoverTrigger asChild>
+              <Button variant="outline" size="sm" className="text-xs h-7 gap-1.5">
+                <CalendarIcon className="w-3.5 h-3.5" />
+                {isToday(statsDate) ? "Today" : format(statsDate, "MMM d, yyyy")}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="center">
+              <Calendar
+                mode="single"
+                selected={statsDate}
+                onSelect={(d) => { if (d) { setStatsDate(d); setStatsCalendarOpen(false); } }}
+                initialFocus
+                className="p-3 pointer-events-auto"
+              />
+            </PopoverContent>
+          </Popover>
+          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setStatsDate(d => addDays(d, 1))}>
+            <ChevronRight className="w-4 h-4" />
+          </Button>
+        </div>
+        <div className="grid grid-cols-3 gap-4">
+          <Card className="bg-card border-border">
+            <CardContent className="pt-4 pb-3 px-4">
+              <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
+                <Clock className="w-3.5 h-3.5" /> Follow-Ups
+              </div>
+              <p className="text-2xl font-bold text-foreground">{stats.followUpsToday}</p>
+            </CardContent>
+          </Card>
+          <Card className="bg-card border-border">
+            <CardContent className="pt-4 pb-3 px-4">
+              <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
+                <CalendarIcon className="w-3.5 h-3.5" /> Appointments Set
+              </div>
+              <p className="text-2xl font-bold text-foreground">{stats.appointmentsSetToday}</p>
+            </CardContent>
+          </Card>
+          <Card className="bg-card border-border">
+            <CardContent className="pt-4 pb-3 px-4">
+              <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
+                <PhoneCall className="w-3.5 h-3.5" /> Calls Made
+              </div>
+              <p className="text-2xl font-bold text-foreground">{stats.callsMadeToday}</p>
+            </CardContent>
+          </Card>
+        </div>
       </div>
 
       {/* Top Action Row */}
