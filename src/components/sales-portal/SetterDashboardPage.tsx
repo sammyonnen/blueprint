@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
+import { AddRepTaskDialog } from "./AddRepTaskDialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -9,7 +10,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   PhoneCall, Calendar as CalendarIcon, TrendingUp,
-  Target, Clock, CheckCircle2, RefreshCw
+  Target, Clock, CheckCircle2, RefreshCw, Plus
 } from "lucide-react";
 import { format, parseISO, startOfMonth, endOfMonth, isWithinInterval, startOfDay } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -30,6 +31,7 @@ export function SetterDashboardPage({ userId, userEmail }: SetterDashboardPagePr
   const [appointments, setAppointments] = useState<any[]>([]);
   const [rescheduleRequests, setRescheduleRequests] = useState<any[]>([]);
   const [tasks, setTasks] = useState<any[]>([]);
+  const [addTaskOpen, setAddTaskOpen] = useState(false);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -293,13 +295,18 @@ export function SetterDashboardPage({ userId, userEmail }: SetterDashboardPagePr
         {/* SECTION C — Tasks */}
         <Card className="bg-card border-border">
           <CardHeader className="pb-3">
-            <CardTitle className="text-base flex items-center gap-2">
-              <Clock className="w-4 h-4" />
-              Tasks
-              {tasks.length > 0 && (
-                <Badge variant="secondary" className="ml-1">{tasks.length}</Badge>
-              )}
-            </CardTitle>
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Clock className="w-4 h-4" />
+                Tasks
+                {tasks.length > 0 && (
+                  <Badge variant="secondary" className="ml-1">{tasks.length}</Badge>
+                )}
+              </CardTitle>
+              <Button size="sm" variant="outline" onClick={() => setAddTaskOpen(true)}>
+                <Plus className="w-3.5 h-3.5 mr-1" /> Add Task
+              </Button>
+            </div>
           </CardHeader>
           <CardContent className="p-0">
             <ScrollArea className="max-h-[350px]">
@@ -385,6 +392,8 @@ export function SetterDashboardPage({ userId, userEmail }: SetterDashboardPagePr
           </ScrollArea>
         </CardContent>
       </Card>
+
+      <AddRepTaskDialog open={addTaskOpen} onOpenChange={setAddTaskOpen} onSuccess={fetchData} />
     </div>
   );
 }
