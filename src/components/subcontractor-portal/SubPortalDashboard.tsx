@@ -53,7 +53,28 @@ export function SubPortalDashboard({ subcontractorCompanyId, setActiveTab }: Sub
 
   useEffect(() => {
     fetchDashboardData();
+    fetchCheckoutLink();
   }, [subcontractorCompanyId]);
+
+  const fetchCheckoutLink = async () => {
+    const { data } = await supabase
+      .from('subcontractors')
+      .select('slug, public_token')
+      .eq('id', subcontractorCompanyId)
+      .single();
+    if (data?.slug && data?.public_token) {
+      const origin = window.location.origin;
+      setCheckoutLink(`${origin}/public/job-site-checkout/${data.slug}?token=${data.public_token}`);
+    }
+  };
+
+  const handleCopyLink = () => {
+    if (!checkoutLink) return;
+    navigator.clipboard.writeText(checkoutLink);
+    setCopied(true);
+    toast({ title: "Link copied!", description: "Public checkout link copied to clipboard." });
+    setTimeout(() => setCopied(false), 2000);
+  };
 
   const fetchDashboardData = async () => {
     setLoading(true);
