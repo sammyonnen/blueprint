@@ -104,6 +104,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
   const [loading, setLoading] = useState(true);
   const [leads, setLeads] = useState<SetterLead[]>([]);
   const [callLogs, setCallLogs] = useState<any[]>([]);
+  const [statusActivities, setStatusActivities] = useState<{ id: string; content: string; created_at: string | null }[]>([]);
   const [leadSources, setLeadSources] = useState<{ id: string; name: string }[]>([]);
   const [salesReps, setSalesReps] = useState<{ id: string; name: string; email: string | null }[]>([]);
 
