@@ -631,6 +631,25 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2">
+                  {/* Event-level timestamps (photos & status updates) */}
+                  {(selectedEvent.photos_uploaded_at || selectedEvent.status_updated_at) && (
+                    <div className="p-2 rounded-lg bg-muted/30 space-y-1">
+                      {selectedEvent.status_updated_at && (
+                        <div className="flex items-center gap-2 text-xs">
+                          <Clock className="w-3 h-3 text-muted-foreground" />
+                          <span className="text-muted-foreground">Last status update:</span>
+                          <span>{format(parseISO(selectedEvent.status_updated_at), "MMM d, yyyy h:mm a")}</span>
+                        </div>
+                      )}
+                      {selectedEvent.photos_uploaded_at && (
+                        <div className="flex items-center gap-2 text-xs">
+                          <Clock className="w-3 h-3 text-muted-foreground" />
+                          <span className="text-muted-foreground">Photos uploaded:</span>
+                          <span>{format(parseISO(selectedEvent.photos_uploaded_at), "MMM d, yyyy h:mm a")}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
                   {checkoutLogs.length === 0 ? (
                     <p className="text-xs text-muted-foreground">No Job Site Checkout report has been submitted yet.</p>
                   ) : (
