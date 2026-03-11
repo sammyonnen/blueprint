@@ -11,6 +11,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
 import { BookAppointmentDialog } from "./BookAppointmentDialog";
 import { CreateLeadDialog } from "./CreateLeadDialog";
 import {
@@ -116,6 +119,11 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
   const [bookingLead, setBookingLead] = useState<SetterLead | null>(null);
   const [bookingDialogOpen, setBookingDialogOpen] = useState(false);
 
+  // Follow-up date dialog
+  const [followUpDialogOpen, setFollowUpDialogOpen] = useState(false);
+  const [followUpDate, setFollowUpDate] = useState<Date | undefined>(undefined);
+  const [followUpPendingLead, setFollowUpPendingLead] = useState<SetterLead | null>(null);
+
   // Add note
   const [noteText, setNoteText] = useState("");
   const [savingNote, setSavingNote] = useState(false);
@@ -177,6 +185,32 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
   const leadQueueLeads = useMemo(() => filterBySearch(leads.filter(l => l.lead_queue === "lead_queue")), [leads, filterBySearch]);
   const followUpLeads = useMemo(() => filterBySearch(leads.filter(l => l.lead_queue === "follow_up")), [leads, filterBySearch]);
   const attemptedLeads = useMemo(() => filterBySearch(leads.filter(l => l.lead_queue === "attempted")), [leads, filterBySearch]);
+
+  // === Stat card calculations ===
+  const stats = useMemo(() => {
+    // Follow-ups Today: leads in follow_up queue with next_call_needed = today
+    const followUpsToday = leads.filter(l => {
+      if (l.lead_queue !== "follow_up" || !l.next_call_needed) return false;
+      try {
+        return isToday(parseISO(l.next_call_needed));
+      } catch { return false; }
+    }).length;
+
+    // Appointments Set Today: leads with status "Appointment Set" or "Scheduled" that were last contacted today
+    const appointmentsSetToday = leads.filter(l => {
+      if (!["Appointment Set", "Confirmed Appointment", "Scheduled"].includes(l.lead_status || "")) return false;
+      if (!l.last_contacted_at) return false;
+      try { return isToday(parseISO(l.last_contacted_at)); } catch { return false; }
+    }).length;
+
+    // Calls Made Today: call_logs by this user today
+    const callsMadeToday = callLogs.filter(l => {
+      if (!l.called_at) return false;
+      try { return isToday(parseISO(l.called_at)); } catch { return false; }
+    }).length;
+
+    return { followUpsToday, appointmentsSetToday, callsMadeToday };
+  }, [leads, callLogs]);
 
   // Activity helpers
   const fetchLeadActivities = async (customerId: string) => {
@@ -266,29 +300,56 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
   };
 
   const handleChangeStatus = async (lead: SetterLead, newStatus: string) => {
+    // If changing to "Follow Up", prompt for follow-up date first
+    if (newStatus === "Follow Up") {
+      setFollowUpPendingLead(lead);
+      setFollowUpDate(undefined);
+      setFollowUpDialogOpen(true);
+      return;
+    }
+
+    await executeStatusChange(lead, newStatus, null);
+  };
+
+  const executeStatusChange = async (lead: SetterLead, newStatus: string, followUpDateStr: string | null) => {
     const oldStatus = lead.lead_status;
     const newQueue = queueForStatus(newStatus);
-    const { error } = await supabase.from("customers").update({
+    const updatePayload: any = {
       lead_status: newStatus,
       lead_queue: newQueue,
       last_contacted_at: new Date().toISOString(),
-    }).eq("id", lead.id);
+    };
+    if (followUpDateStr !== null) {
+      updatePayload.next_call_needed = followUpDateStr;
+    }
+    const { error } = await supabase.from("customers").update(updatePayload).eq("id", lead.id);
     if (error) {
       toast({ title: "Failed to update status", description: error.message, variant: "destructive" });
       return;
     }
+    const activityContent = followUpDateStr
+      ? `Status changed from ${oldStatus || "none"} to ${newStatus} — Follow-up: ${followUpDateStr}`
+      : `Status changed from ${oldStatus || "none"} to ${newStatus}`;
     await supabase.from("activities").insert({
       customer_id: lead.id,
       user_id: userId,
       activity_type: "status_change",
-      content: `Status changed from ${oldStatus || "none"} to ${newStatus}`,
+      content: activityContent,
     });
     toast({ title: `Status updated to ${newStatus}` });
     fetchData();
     if (selectedLead?.id === lead.id) {
-      setSelectedLead({ ...lead, lead_status: newStatus, lead_queue: newQueue });
+      setSelectedLead({ ...lead, lead_status: newStatus, lead_queue: newQueue, next_call_needed: followUpDateStr || lead.next_call_needed });
       await fetchLeadActivities(lead.id);
     }
+  };
+
+  const handleFollowUpConfirm = async () => {
+    if (!followUpPendingLead) return;
+    const dateStr = followUpDate ? format(followUpDate, "yyyy-MM-dd") : null;
+    setFollowUpDialogOpen(false);
+    await executeStatusChange(followUpPendingLead, "Follow Up", dateStr);
+    setFollowUpPendingLead(null);
   };
 
   /** Move lead to a specific queue without changing status */
@@ -365,24 +426,24 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
     }
   };
 
-  // Shared table renderer
-  const renderLeadTable = (queueLeads: SetterLead[], showSource = true) => (
+  // Unified table renderer with optional follow-up date column
+  const renderLeadTable = (queueLeads: SetterLead[], showFollowUpDate = false) => (
     <div className="overflow-x-auto">
       <Table>
         <TableHeader>
           <TableRow className="h-9">
             <TableHead className="py-1">Lead Name</TableHead>
-            <TableHead className="hidden md:table-cell py-1">Phone</TableHead>
-            {showSource && <TableHead className="hidden md:table-cell py-1">Source</TableHead>}
+            <TableHead className="hidden md:table-cell py-1">Source</TableHead>
             <TableHead className="py-1">Status</TableHead>
             <TableHead className="hidden md:table-cell py-1">Last Contact</TableHead>
+            {showFollowUpDate && <TableHead className="hidden md:table-cell py-1">Follow-Up Date</TableHead>}
             <TableHead className="text-right py-1">Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {queueLeads.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={showSource ? 6 : 5} className="text-center text-muted-foreground py-8">
+              <TableCell colSpan={showFollowUpDate ? 6 : 5} className="text-center text-muted-foreground py-8">
                 No leads
               </TableCell>
             </TableRow>
@@ -390,8 +451,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
             queueLeads.map(lead => (
               <TableRow key={lead.id} className="cursor-pointer hover:bg-muted/50 h-10" onClick={() => openLeadDetail(lead)}>
                 <TableCell className="font-medium py-1.5">{lead.first_name} {lead.last_name}</TableCell>
-                <TableCell className="hidden md:table-cell text-sm py-1.5">{lead.phone || "—"}</TableCell>
-                {showSource && <TableCell className="hidden md:table-cell text-sm py-1.5">{lead.lead_source_name || "—"}</TableCell>}
+                <TableCell className="hidden md:table-cell text-sm py-1.5">{lead.lead_source_name || "—"}</TableCell>
                 <TableCell className="py-1.5">
                   <Badge variant="outline" className={cn("text-xs", getStatusColor(lead.lead_status))}>
                     {lead.lead_status || "New Lead"}
@@ -400,6 +460,19 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
                 <TableCell className="hidden md:table-cell text-sm text-muted-foreground py-1.5">
                   {lead.last_contacted_at ? format(parseISO(lead.last_contacted_at), "MMM d, h:mm a") : "—"}
                 </TableCell>
+                {showFollowUpDate && (
+                  <TableCell className="hidden md:table-cell text-sm py-1.5">
+                    {lead.next_call_needed ? (
+                      <Badge variant="outline" className={cn("text-xs",
+                        isToday(parseISO(lead.next_call_needed))
+                          ? "bg-orange-500/20 text-orange-400 border-orange-500/30"
+                          : "bg-muted text-muted-foreground border-border"
+                      )}>
+                        {format(parseISO(lead.next_call_needed), "MMM d, yyyy")}
+                      </Badge>
+                    ) : "—"}
+                  </TableCell>
+                )}
                 <TableCell className="text-right py-1.5" onClick={e => e.stopPropagation()}>
                   <div className="flex items-center justify-end gap-1">
                     <Button variant="ghost" size="icon" className="h-7 w-7" title="Call" onClick={() => handleCall(lead)}>
@@ -435,6 +508,35 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
 
   return (
     <div className="flex flex-col min-h-[calc(100vh-80px)] p-4 md:p-6 space-y-4 overflow-y-auto">
+      {/* Stat Cards */}
+      <div className="grid grid-cols-3 gap-4">
+        <Card className="bg-card border-border">
+          <CardContent className="pt-4 pb-3 px-4">
+            <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
+              <Clock className="w-3.5 h-3.5" /> Follow-Ups Today
+            </div>
+            <p className="text-2xl font-bold text-foreground">{stats.followUpsToday}</p>
+          </CardContent>
+        </Card>
+        <Card className="bg-card border-border">
+          <CardContent className="pt-4 pb-3 px-4">
+            <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
+              <CalendarIcon className="w-3.5 h-3.5" /> Appointments Set Today
+            </div>
+            <p className="text-2xl font-bold text-foreground">{stats.appointmentsSetToday}</p>
+          </CardContent>
+        </Card>
+        <Card className="bg-card border-border">
+          <CardContent className="pt-4 pb-3 px-4">
+            <div className="flex items-center gap-2 text-muted-foreground text-xs mb-1">
+              <PhoneCall className="w-3.5 h-3.5" /> Calls Made
+            </div>
+            <p className="text-2xl font-bold text-foreground">{stats.callsMadeToday}</p>
+            <p className="text-[10px] text-muted-foreground">Today</p>
+          </CardContent>
+        </Card>
+      </div>
+
       {/* Top Action Row */}
       <div className="flex flex-wrap gap-3 items-center flex-shrink-0">
         <Button
@@ -469,7 +571,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
           </CardTitle>
         </CardHeader>
         <CardContent className="p-0 overflow-auto flex-1">
-          {renderLeadTable(followUpLeads)}
+          {renderLeadTable(followUpLeads, true)}
         </CardContent>
       </Card>
 
@@ -507,6 +609,51 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
           {renderLeadTable(attemptedLeads)}
         </CardContent>
       </Card>
+
+      {/* Follow-Up Date Dialog */}
+      <Dialog open={followUpDialogOpen} onOpenChange={setFollowUpDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Set Follow-Up Date</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <p className="text-sm text-muted-foreground">
+              When should this lead be followed up?
+            </p>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  className={cn(
+                    "w-full justify-start text-left font-normal",
+                    !followUpDate && "text-muted-foreground"
+                  )}
+                >
+                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  {followUpDate ? format(followUpDate, "PPP") : "Pick a date"}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar
+                  mode="single"
+                  selected={followUpDate}
+                  onSelect={setFollowUpDate}
+                  initialFocus
+                  className={cn("p-3 pointer-events-auto")}
+                />
+              </PopoverContent>
+            </Popover>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setFollowUpDialogOpen(false); setFollowUpPendingLead(null); }}>
+              Cancel
+            </Button>
+            <Button onClick={handleFollowUpConfirm}>
+              Confirm
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Book Appointment Dialog */}
       <BookAppointmentDialog
@@ -578,6 +725,12 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
                       </SelectContent>
                     </Select>
                   </div>
+                  {selectedLead.next_call_needed && (
+                    <div>
+                      <p className="text-muted-foreground text-xs">Follow-Up Date</p>
+                      <p className="font-medium">{format(parseISO(selectedLead.next_call_needed), "MMM d, yyyy")}</p>
+                    </div>
+                  )}
                 </div>
               </div>
 
