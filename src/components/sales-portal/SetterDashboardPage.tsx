@@ -84,50 +84,48 @@ export function SetterDashboardPage({ userId, userEmail }: SetterDashboardPagePr
     fetchData();
   }, [fetchData]);
 
-  // Performance stats derived from activities (same source as All Leads page)
+  // Performance stats derived from activities for the selected date range
   const stats = useMemo(() => {
-    const today = startOfDay(new Date());
+    const from = startOfDay(rangeFrom);
+    const to = startOfDay(rangeTo);
+    // End of the "to" day
+    const toEnd = new Date(to.getTime() + 86400000 - 1);
 
-    // Calls Logged = total status changes by user today
-    const callsLogged = statusActivities.filter(a => {
-      if (!a.created_at) return false;
-      try { return isSameDay(parseISO(a.created_at), today); } catch { return false; }
-    }).length;
-
-    // Appointments Set = status changes to "Appointment Set" by user today
-    const appointmentsSet = statusActivities.filter(a => {
-      if (!a.created_at) return false;
+    const inRange = (dateStr: string | null) => {
+      if (!dateStr) return false;
       try {
-        return isSameDay(parseISO(a.created_at), today) && (a.content || "").includes("to Appointment Set");
+        const d = parseISO(dateStr);
+        return isWithinInterval(d, { start: from, end: toEnd });
       } catch { return false; }
+    };
+
+    const rangeActivities = statusActivities.filter(a => inRange(a.created_at));
+
+    const callsLogged = rangeActivities.length;
+
+    const appointmentsSet = rangeActivities.filter(a =>
+      (a.content || "").includes("to Appointment Set")
+    ).length;
+
+    const contacts = rangeActivities.filter(a => {
+      const content = a.content || "";
+      return !content.includes("to Left VM") && !content.includes("to Bad Number");
     }).length;
 
-    // Contact = status changed to something OTHER than "Left VM" or "Bad Number"
-    const contacts = statusActivities.filter(a => {
-      if (!a.created_at) return false;
-      try {
-        if (!isSameDay(parseISO(a.created_at), today)) return false;
-        const content = a.content || "";
-        return !content.includes("to Left VM") && !content.includes("to Bad Number");
-      } catch { return false; }
-    }).length;
-
-    // Non-contacts = Left VM or Bad Number
-    const nonContacts = callsLogged - contacts;
-
-    // Contact Rate = contacts / total calls
     const contactRate = callsLogged > 0 ? Math.round((contacts / callsLogged) * 100) : 0;
-
-    // Set Rate = appointments / (calls total)
     const setRate = callsLogged > 0 ? Math.round((appointmentsSet / callsLogged) * 100) : 0;
 
-    return {
-      callsLogged,
-      appointmentsSet,
-      contactRate,
-      setRate,
-    };
-  }, [statusActivities]);
+    return { callsLogged, appointmentsSet, contactRate, setRate };
+  }, [statusActivities, rangeFrom, rangeTo]);
+
+  const rangeLabel = useMemo(() => {
+    const sameMonth = rangeFrom.getMonth() === rangeTo.getMonth() && rangeFrom.getFullYear() === rangeTo.getFullYear();
+    const isFullMonth = sameMonth && rangeFrom.getDate() === 1 && rangeTo.getDate() === endOfMonth(rangeTo).getDate();
+    const isMTD = sameMonth && rangeFrom.getDate() === 1 && startOfDay(rangeTo).getTime() === startOfDay(new Date()).getTime();
+    if (isMTD) return `${format(rangeFrom, "MMMM yyyy")} (MTD)`;
+    if (isFullMonth) return format(rangeFrom, "MMMM yyyy");
+    return `${format(rangeFrom, "MMM d")} – ${format(rangeTo, "MMM d, yyyy")}`;
+  }, [rangeFrom, rangeTo]);
 
   // Recent appointments set (by this setter via activity)
   const recentAppointments = useMemo(() => {
