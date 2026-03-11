@@ -255,7 +255,32 @@ export function SubPortalDashboard({ subcontractorCompanyId, setActiveTab }: Sub
         </Card>
       </div>
 
-      {/* Event Type Breakdown */}
+      {/* Public Job Site Checkout Link */}
+      {checkoutLink && (
+        <Card className="border-valoa-teal/30">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Link2 className="w-5 h-5 text-valoa-teal" />
+              Public Job Site Checkout Link
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm text-muted-foreground mb-3">
+              Share this link with your crew so they can submit job site checkouts without logging in.
+            </p>
+            <div className="flex items-center gap-2">
+              <code className="flex-1 text-xs bg-muted px-3 py-2 rounded-md truncate select-all">
+                {checkoutLink}
+              </code>
+              <Button size="sm" variant="outline" onClick={handleCopyLink} className="flex-shrink-0">
+                {copied ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4" />}
+                {copied ? "Copied" : "Copy"}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-lg">Events by Type</CardTitle>
