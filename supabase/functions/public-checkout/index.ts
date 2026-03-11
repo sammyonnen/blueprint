@@ -219,7 +219,7 @@ Deno.serve(async (req) => {
       await client.from('activities').insert({
         customer_id: proj?.customer_id,
         project_id: event.project_id,
-        activity_type: 'comment',
+        activity_type: 'note',
         content: activityContent,
         metadata: {
           submission_source: 'public_link',
