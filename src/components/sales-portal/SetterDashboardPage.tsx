@@ -24,6 +24,8 @@ interface SetterDashboardPageProps {
 export function SetterDashboardPage({ userId, userEmail }: SetterDashboardPageProps) {
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
+  const [rangeFrom, setRangeFrom] = useState<Date>(startOfMonth(new Date()));
+  const [rangeTo, setRangeTo] = useState<Date>(new Date());
   const [statusActivities, setStatusActivities] = useState<{ id: string; content: string; created_at: string | null }[]>([]);
   const [appointments, setAppointments] = useState<any[]>([]);
   const [rescheduleRequests, setRescheduleRequests] = useState<any[]>([]);
