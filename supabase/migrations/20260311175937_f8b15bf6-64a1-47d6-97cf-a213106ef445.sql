@@ -1,0 +1,1 @@
+UPDATE public.profiles SET subcontractor_company_id = 'e2bcb92b-d10d-4d87-b77e-8d4a657b2f5d' WHERE id = 'c7fe757f-7e03-42e1-b813-3150870bd453'
