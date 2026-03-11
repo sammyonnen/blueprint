@@ -31,6 +31,7 @@ export function SetterDashboardPage({ userId, userEmail }: SetterDashboardPagePr
   const [appointments, setAppointments] = useState<any[]>([]);
   const [rescheduleRequests, setRescheduleRequests] = useState<any[]>([]);
   const [tasks, setTasks] = useState<any[]>([]);
+  const [addTaskOpen, setAddTaskOpen] = useState(false);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
