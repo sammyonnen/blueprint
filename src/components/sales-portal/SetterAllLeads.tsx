@@ -104,6 +104,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
   const [loading, setLoading] = useState(true);
   const [leads, setLeads] = useState<SetterLead[]>([]);
   const [callLogs, setCallLogs] = useState<any[]>([]);
+  const [statusActivities, setStatusActivities] = useState<{ id: string; content: string; created_at: string | null }[]>([]);
   const [leadSources, setLeadSources] = useState<{ id: string; name: string }[]>([]);
   const [salesReps, setSalesReps] = useState<{ id: string; name: string; email: string | null }[]>([]);
 
@@ -132,7 +133,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      const [leadsRes, callLogsRes, sourcesRes, repsRes] = await Promise.all([
+      const [leadsRes, callLogsRes, sourcesRes, repsRes, statusActRes] = await Promise.all([
         supabase
           .from("customers")
           .select("id, first_name, last_name, email, phone, address, city, state, zip, lead_status, lead_queue, created_at, last_contacted_at, lead_source_id, next_call_needed, next_call_notes, setter_id")
@@ -145,6 +146,12 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
           .order("called_at", { ascending: false }),
         supabase.from("lead_sources").select("id, name").eq("is_active", true),
         supabase.from("sales_reps").select("id, name, email").eq("is_active", true),
+        supabase
+          .from("activities")
+          .select("id, content, created_at")
+          .eq("user_id", userId)
+          .eq("activity_type", "status_change")
+          .order("created_at", { ascending: false }),
       ]);
 
       const sources = sourcesRes.data || [];
@@ -159,6 +166,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
       }));
       setLeads(enrichedLeads as SetterLead[]);
       setCallLogs(callLogsRes.data || []);
+      setStatusActivities(statusActRes.data || []);
     } catch (err) {
       console.error("Error fetching setter data:", err);
       toast({ title: "Error loading data", variant: "destructive" });
@@ -191,24 +199,28 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
   const stats = useMemo(() => {
     const targetDay = startOfDay(statsDate);
 
+    // Follow-ups scheduled for the selected day
     const followUpsForDay = leads.filter(l => {
       if (l.lead_queue !== "follow_up" || !l.next_call_needed) return false;
       try { return isSameDay(parseISO(l.next_call_needed), targetDay); } catch { return false; }
     }).length;
 
-    const appointmentsSetForDay = leads.filter(l => {
-      if (!["Appointment Set", "Confirmed Appointment", "Scheduled"].includes(l.lead_status || "")) return false;
-      if (!l.last_contacted_at) return false;
-      try { return isSameDay(parseISO(l.last_contacted_at), targetDay); } catch { return false; }
+    // Appointments Set: status_change activities by this user on this day containing "to Appointment Set"
+    const appointmentsSetForDay = statusActivities.filter(a => {
+      if (!a.created_at) return false;
+      try {
+        return isSameDay(parseISO(a.created_at), targetDay) && (a.content || "").includes("to Appointment Set");
+      } catch { return false; }
     }).length;
 
-    const callsMadeForDay = callLogs.filter(l => {
-      if (!l.called_at) return false;
-      try { return isSameDay(parseISO(l.called_at), targetDay); } catch { return false; }
+    // Calls Made: all status_change activities by this user on this day (each = a lead touched)
+    const callsMadeForDay = statusActivities.filter(a => {
+      if (!a.created_at) return false;
+      try { return isSameDay(parseISO(a.created_at), targetDay); } catch { return false; }
     }).length;
 
     return { followUpsToday: followUpsForDay, appointmentsSetToday: appointmentsSetForDay, callsMadeToday: callsMadeForDay };
-  }, [leads, callLogs, statsDate]);
+  }, [leads, statusActivities, statsDate]);
 
   // Activity helpers
   const fetchLeadActivities = async (customerId: string) => {
