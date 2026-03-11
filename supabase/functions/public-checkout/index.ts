@@ -214,12 +214,12 @@ Deno.serve(async (req) => {
       // Post activity for audit trail
       const activityContent = isPhotosOnly
         ? `Job Site Checkout — Photos uploaded for ${eventType}. Submitted via public checkout link by ${submitter_name.trim()}. (${sub.company_name})`
-        : `@Field Ops — ${eventType} ${new_status}. Submitted via public checkout link by ${submitter_name.trim()}. (${sub.company_name})`
+        : `Job Site Checkout — ${eventType} → ${new_status}. @Field Ops. Submitted via public checkout link by ${submitter_name.trim()}. (${sub.company_name})`
 
       await client.from('activities').insert({
         customer_id: proj?.customer_id,
         project_id: event.project_id,
-        activity_type: 'comment',
+        activity_type: 'note',
         content: activityContent,
         metadata: {
           submission_source: 'public_link',
