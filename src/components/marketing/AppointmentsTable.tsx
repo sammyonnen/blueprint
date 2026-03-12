@@ -196,7 +196,7 @@ export function AppointmentsTable({ appointments }: AppointmentsTableProps) {
     });
 
     return filtered;
-  }, [deduplicatedAppointments, searchTerm, statusFilter, sortField, sortDirection]);
+  }, [deduplicatedAppointments, searchTerm, statusFilter, repFilter, dateStart, dateEnd, sortField, sortDirection]);
 
   // Pagination
   const totalPages = Math.ceil(filteredAppointments.length / pageSize);
