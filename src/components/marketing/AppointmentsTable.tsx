@@ -237,8 +237,8 @@ export function AppointmentsTable({ appointments }: AppointmentsTableProps) {
       </CardHeader>
       <CardContent className="space-y-4">
         {/* Filters */}
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
+        <div className="flex flex-col sm:flex-row gap-3 flex-wrap">
+          <div className="relative flex-1 min-w-[200px]">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
               placeholder="Search by name, location, or rep..."
@@ -258,6 +258,19 @@ export function AppointmentsTable({ appointments }: AppointmentsTableProps) {
               ))}
             </SelectContent>
           </Select>
+          <Select value={repFilter} onValueChange={(v) => { setRepFilter(v); setPage(1); }}>
+            <SelectTrigger className="w-full sm:w-[180px]">
+              <SelectValue placeholder="All Reps" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Reps</SelectItem>
+              {uniqueReps.map(rep => (
+                <SelectItem key={rep} value={rep}>{rep}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Input type="date" value={dateStart} onChange={(e) => { setDateStart(e.target.value); setPage(1); }} className="w-[150px]" placeholder="Start" />
+          <Input type="date" value={dateEnd} onChange={(e) => { setDateEnd(e.target.value); setPage(1); }} className="w-[150px]" placeholder="End" />
         </div>
 
         {/* Table */}
