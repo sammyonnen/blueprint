@@ -289,6 +289,10 @@ export default function SalesRepPortal() {
 
   // Search states
   const [leadSearch, setLeadSearch] = useState("");
+  const [leadStatusFilter, setLeadStatusFilter] = useState("all");
+  const [leadDateSort, setLeadDateSort] = useState<"asc" | "desc">("desc");
+  const [apptStatusFilter, setApptStatusFilter] = useState("all");
+  const [apptDateSort, setApptDateSort] = useState<"asc" | "desc">("asc");
   const [projectSearch, setProjectSearch] = useState("");
   const [editingLead, setEditingLead] = useState<RepLead | null>(null);
   const [deletingLeadId, setDeletingLeadId] = useState<string | null>(null);
