@@ -1137,10 +1137,27 @@ export default function SalesRepPortal() {
                 <div className="flex items-center gap-3">
                   <CalendarIcon className="w-5 h-5 text-primary" />
                   <h2 className="text-xl font-bold">Appointments</h2>
-                  <Badge variant="secondary">{appointments.length}</Badge>
+                  <Badge variant="secondary">{filteredAppointments.length}</Badge>
                 </div>
 
-                <div className="space-y-6 w-full max-h-[calc(100vh-220px)] overflow-y-auto pr-1">
+                <div className="flex flex-col sm:flex-row gap-3 flex-wrap">
+                  <Select value={apptStatusFilter} onValueChange={setApptStatusFilter}>
+                    <SelectTrigger className="w-[160px]">
+                      <SelectValue placeholder="All Statuses" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Statuses</SelectItem>
+                      {apptStatuses.sort().map(s => (
+                        <SelectItem key={s} value={s}>{s}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Button variant="outline" size="sm" onClick={() => setApptDateSort(d => d === "asc" ? "desc" : "asc")}>
+                    Date {apptDateSort === "asc" ? "↑ Oldest" : "↓ Newest"}
+                  </Button>
+                </div>
+
+                <div className="space-y-6 w-full max-h-[calc(100vh-280px)] overflow-y-auto pr-1">
                   {groupedAppointments.today.length === 0 && groupedAppointments.thisWeek.length === 0 && 
                    groupedAppointments.upcoming.length === 0 && groupedAppointments.past.length === 0 ? (
                     <Card>
