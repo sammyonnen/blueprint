@@ -616,36 +616,6 @@ export default function SalesRepPortal() {
     return appointments.find(a => a.customer && isAfter(parseISO(a.scheduled_at), now));
   }, [appointments]);
 
-  // Appointment grouping
-  const groupedAppointments = useMemo(() => {
-    const now = new Date();
-    const weekEnd = endOfWeek(now, { weekStartsOn: 1 });
-    
-    const today: RepAppointment[] = [];
-    const thisWeek: RepAppointment[] = [];
-    const upcoming: RepAppointment[] = [];
-    const past: RepAppointment[] = [];
-
-    appointments.forEach(a => {
-      if (!a.customer) return;
-      const date = parseISO(a.scheduled_at);
-      if (isBefore(date, now) && !isToday(date)) {
-        past.push(a);
-      } else if (isToday(date)) {
-        today.push(a);
-      } else if (isBefore(date, weekEnd) || isToday(date)) {
-        thisWeek.push(a);
-      } else {
-        upcoming.push(a);
-      }
-    });
-
-    // Sort past descending, others ascending
-    past.sort((a, b) => parseISO(b.scheduled_at).getTime() - parseISO(a.scheduled_at).getTime());
-
-    return { today, thisWeek, upcoming, past };
-  }, [appointments]);
-
   // Unique lead statuses
   const leadStatuses = useMemo(() =>
     [...new Set(leads.map(l => l.lead_status).filter(Boolean))] as string[],
