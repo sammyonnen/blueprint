@@ -85,6 +85,11 @@ export function AppointmentsTable({ appointments }: AppointmentsTableProps) {
     return Array.from(statuses).sort();
   }, [appointments]);
 
+  const uniqueReps = useMemo(() => {
+    const reps = new Set(appointments.map(a => a.assigned_rep).filter(Boolean) as string[]);
+    return Array.from(reps).sort();
+  }, [appointments]);
+
   // Deduplicate by customer - show best record per customer
   const deduplicatedAppointments = useMemo(() => {
     // Filter out appointments without customer
