@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Loader2, Search, Users } from "lucide-react";
+import { ArrowUpDown, Loader2, Search, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { format, parseISO } from "date-fns";
 import { useNavigate } from "react-router-dom";
@@ -38,7 +38,11 @@ interface LeadRecord {
   office: string | null;
   created_at: string | null;
   lead_source?: { name: string } | null;
+  assigned_rep_name?: string | null;
 }
+
+type SortField = 'name' | 'created_at' | 'status';
+type SortDir = 'asc' | 'desc';
 
 export function MarketingLeadsTab() {
   const navigate = useNavigate();
@@ -46,6 +50,11 @@ export function MarketingLeadsTab() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [repFilter, setRepFilter] = useState("all");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [sortField, setSortField] = useState<SortField>("created_at");
+  const [sortDir, setSortDir] = useState<SortDir>("desc");
 
   useEffect(() => {
     fetchLeads();
@@ -53,27 +62,99 @@ export function MarketingLeadsTab() {
 
   const fetchLeads = async () => {
     setLoading(true);
-    const { data } = await supabase
-      .from("customers")
-      .select("id, first_name, last_name, address, city, state, phone, email, lead_status, office, created_at, lead_source:lead_sources(name)")
-      .eq("is_lead", true)
-      .order("created_at", { ascending: false })
-      .limit(500);
-    setLeads((data as any) || []);
+    // Fetch leads and their appointments to get assigned rep info
+    const [leadsRes, repsRes] = await Promise.all([
+      supabase
+        .from("customers")
+        .select("id, first_name, last_name, address, city, state, phone, email, lead_status, office, created_at, lead_source:lead_sources(name)")
+        .eq("is_lead", true)
+        .order("created_at", { ascending: false })
+        .limit(500),
+      supabase
+        .from("appointments")
+        .select("customer_id, assigned_rep")
+        .not("assigned_rep", "is", null),
+    ]);
+
+    // Build customer -> rep map (latest appointment rep)
+    const repMap = new Map<string, string>();
+    (repsRes.data || []).forEach((a: any) => {
+      if (a.customer_id && a.assigned_rep) {
+        repMap.set(a.customer_id, a.assigned_rep);
+      }
+    });
+
+    const enriched = ((leadsRes.data as any) || []).map((l: any) => ({
+      ...l,
+      assigned_rep_name: repMap.get(l.id) || null,
+    }));
+
+    setLeads(enriched);
     setLoading(false);
   };
 
-  const statuses = [...new Set(leads.map(l => l.lead_status).filter(Boolean))] as string[];
+  const statuses = useMemo(() =>
+    [...new Set(leads.map(l => l.lead_status).filter(Boolean))] as string[],
+    [leads]
+  );
 
-  const filtered = leads.filter(l => {
-    const matchSearch = !search ||
-      `${l.first_name} ${l.last_name}`.toLowerCase().includes(search.toLowerCase()) ||
-      l.address?.toLowerCase().includes(search.toLowerCase()) ||
-      l.phone?.includes(search) ||
-      l.email?.toLowerCase().includes(search.toLowerCase());
-    const matchStatus = statusFilter === "all" || l.lead_status === statusFilter;
-    return matchSearch && matchStatus;
-  });
+  const reps = useMemo(() =>
+    [...new Set(leads.map(l => l.assigned_rep_name).filter(Boolean))] as string[],
+    [leads]
+  );
+
+  const filtered = useMemo(() => {
+    let result = leads.filter(l => {
+      const matchSearch = !search ||
+        `${l.first_name} ${l.last_name}`.toLowerCase().includes(search.toLowerCase()) ||
+        l.address?.toLowerCase().includes(search.toLowerCase()) ||
+        l.phone?.includes(search) ||
+        l.email?.toLowerCase().includes(search.toLowerCase());
+      const matchStatus = statusFilter === "all" || l.lead_status === statusFilter;
+      const matchRep = repFilter === "all" || l.assigned_rep_name === repFilter;
+      let matchDate = true;
+      if (startDate && l.created_at) {
+        matchDate = l.created_at >= `${startDate}T00:00:00`;
+      }
+      if (matchDate && endDate && l.created_at) {
+        matchDate = l.created_at <= `${endDate}T23:59:59`;
+      }
+      return matchSearch && matchStatus && matchRep && matchDate;
+    });
+
+    // Sort
+    result.sort((a, b) => {
+      let aVal: string = "";
+      let bVal: string = "";
+      switch (sortField) {
+        case "name":
+          aVal = `${a.first_name} ${a.last_name}`;
+          bVal = `${b.first_name} ${b.last_name}`;
+          break;
+        case "created_at":
+          aVal = a.created_at || "";
+          bVal = b.created_at || "";
+          break;
+        case "status":
+          aVal = a.lead_status || "";
+          bVal = b.lead_status || "";
+          break;
+      }
+      const cmp = aVal.localeCompare(bVal);
+      return sortDir === "asc" ? cmp : -cmp;
+    });
+
+    return result;
+  }, [leads, search, statusFilter, repFilter, startDate, endDate, sortField, sortDir]);
+
+  const handleSort = (field: SortField) => {
+    if (sortField === field) {
+      setSortDir(d => d === "asc" ? "desc" : "asc");
+    } else {
+      setSortField(field);
+      setSortDir("asc");
+    }
+  };
 
   if (loading) {
     return (
@@ -94,8 +175,8 @@ export function MarketingLeadsTab() {
       </CardHeader>
       <CardContent className="space-y-4">
         {/* Filters */}
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
+        <div className="flex flex-col sm:flex-row gap-3 flex-wrap">
+          <div className="relative flex-1 min-w-[200px]">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
               placeholder="Search by name, address, phone, email..."
@@ -115,6 +196,19 @@ export function MarketingLeadsTab() {
               ))}
             </SelectContent>
           </Select>
+          <Select value={repFilter} onValueChange={setRepFilter}>
+            <SelectTrigger className="w-[180px]">
+              <SelectValue placeholder="All Reps" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Reps</SelectItem>
+              {reps.sort().map(r => (
+                <SelectItem key={r} value={r}>{r}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-[150px]" placeholder="Start date" />
+          <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-[150px]" placeholder="End date" />
         </div>
 
         {/* Table */}
@@ -122,18 +216,31 @@ export function MarketingLeadsTab() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Name</TableHead>
+                <TableHead>
+                  <Button variant="ghost" size="sm" className="h-8 px-2" onClick={() => handleSort("name")}>
+                    Name <ArrowUpDown className="ml-1 w-3 h-3" />
+                  </Button>
+                </TableHead>
                 <TableHead>Address</TableHead>
-                <TableHead>Status</TableHead>
+                <TableHead>
+                  <Button variant="ghost" size="sm" className="h-8 px-2" onClick={() => handleSort("status")}>
+                    Status <ArrowUpDown className="ml-1 w-3 h-3" />
+                  </Button>
+                </TableHead>
                 <TableHead>Source</TableHead>
+                <TableHead>Assigned Rep</TableHead>
                 <TableHead>Phone</TableHead>
-                <TableHead>Added</TableHead>
+                <TableHead>
+                  <Button variant="ghost" size="sm" className="h-8 px-2" onClick={() => handleSort("created_at")}>
+                    Added <ArrowUpDown className="ml-1 w-3 h-3" />
+                  </Button>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filtered.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                  <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
                     No leads found
                   </TableCell>
                 </TableRow>
@@ -164,6 +271,9 @@ export function MarketingLeadsTab() {
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
                       {(lead.lead_source as any)?.name || "—"}
+                    </TableCell>
+                    <TableCell className="text-sm text-muted-foreground">
+                      {lead.assigned_rep_name || "—"}
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
                       {lead.phone || "—"}

@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -289,6 +290,10 @@ export default function SalesRepPortal() {
 
   // Search states
   const [leadSearch, setLeadSearch] = useState("");
+  const [leadStatusFilter, setLeadStatusFilter] = useState("all");
+  const [leadDateSort, setLeadDateSort] = useState<"asc" | "desc">("desc");
+  const [apptStatusFilter, setApptStatusFilter] = useState("all");
+  const [apptDateSort, setApptDateSort] = useState<"asc" | "desc">("asc");
   const [projectSearch, setProjectSearch] = useState("");
   const [editingLead, setEditingLead] = useState<RepLead | null>(null);
   const [deletingLeadId, setDeletingLeadId] = useState<string | null>(null);
@@ -612,7 +617,55 @@ export default function SalesRepPortal() {
     return appointments.find(a => a.customer && isAfter(parseISO(a.scheduled_at), now));
   }, [appointments]);
 
-  // Appointment grouping
+  // Unique lead statuses
+  const leadStatuses = useMemo(() =>
+    [...new Set(leads.map(l => l.lead_status).filter(Boolean))] as string[],
+    [leads]
+  );
+
+  // Unique appointment statuses
+  const apptStatuses = useMemo(() =>
+    [...new Set(appointments.map(a => a.status).filter(Boolean))] as string[],
+    [appointments]
+  );
+
+  // Filtered leads
+  const filteredLeads = useMemo(() => {
+    let result = leads;
+    if (leadSearch) {
+      const s = leadSearch.toLowerCase();
+      result = result.filter(l =>
+        `${l.first_name} ${l.last_name}`.toLowerCase().includes(s) ||
+        l.email?.toLowerCase().includes(s) ||
+        l.address?.toLowerCase().includes(s)
+      );
+    }
+    if (leadStatusFilter !== "all") {
+      result = result.filter(l => l.lead_status === leadStatusFilter);
+    }
+    result = [...result].sort((a, b) => {
+      const aDate = a.created_at || "";
+      const bDate = b.created_at || "";
+      return leadDateSort === "asc" ? aDate.localeCompare(bDate) : bDate.localeCompare(aDate);
+    });
+    return result;
+  }, [leads, leadSearch, leadStatusFilter, leadDateSort]);
+
+  // Filtered appointments
+  const filteredAppointments = useMemo(() => {
+    let result = appointments;
+    if (apptStatusFilter !== "all") {
+      result = result.filter(a => a.status === apptStatusFilter);
+    }
+    result = [...result].sort((a, b) => {
+      return apptDateSort === "asc"
+        ? a.scheduled_at.localeCompare(b.scheduled_at)
+        : b.scheduled_at.localeCompare(a.scheduled_at);
+    });
+    return result;
+  }, [appointments, apptStatusFilter, apptDateSort]);
+
+  // Grouped appointments for display (use filtered)
   const groupedAppointments = useMemo(() => {
     const now = new Date();
     const weekEnd = endOfWeek(now, { weekStartsOn: 1 });
@@ -622,7 +675,7 @@ export default function SalesRepPortal() {
     const upcoming: RepAppointment[] = [];
     const past: RepAppointment[] = [];
 
-    appointments.forEach(a => {
+    filteredAppointments.forEach(a => {
       if (!a.customer) return;
       const date = parseISO(a.scheduled_at);
       if (isBefore(date, now) && !isToday(date)) {
@@ -636,22 +689,10 @@ export default function SalesRepPortal() {
       }
     });
 
-    // Sort past descending, others ascending
     past.sort((a, b) => parseISO(b.scheduled_at).getTime() - parseISO(a.scheduled_at).getTime());
 
     return { today, thisWeek, upcoming, past };
-  }, [appointments]);
-
-  // Filtered leads
-  const filteredLeads = useMemo(() => {
-    if (!leadSearch) return leads;
-    const s = leadSearch.toLowerCase();
-    return leads.filter(l =>
-      `${l.first_name} ${l.last_name}`.toLowerCase().includes(s) ||
-      l.email?.toLowerCase().includes(s) ||
-      l.address?.toLowerCase().includes(s)
-    );
-  }, [leads, leadSearch]);
+  }, [filteredAppointments]);
 
   // Filtered projects
   const filteredProjects = useMemo(() => {
@@ -986,9 +1027,25 @@ export default function SalesRepPortal() {
                   </div>
                 </div>
 
-                <div className="relative max-w-md">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                  <Input placeholder="Search leads..." value={leadSearch} onChange={e => setLeadSearch(e.target.value)} className="pl-10" />
+                <div className="flex flex-col sm:flex-row gap-3 flex-wrap">
+                  <div className="relative flex-1 min-w-[180px]">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                    <Input placeholder="Search leads..." value={leadSearch} onChange={e => setLeadSearch(e.target.value)} className="pl-10" />
+                  </div>
+                  <Select value={leadStatusFilter} onValueChange={setLeadStatusFilter}>
+                    <SelectTrigger className="w-[160px]">
+                      <SelectValue placeholder="All Statuses" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Statuses</SelectItem>
+                      {leadStatuses.sort().map(s => (
+                        <SelectItem key={s} value={s}>{s}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Button variant="outline" size="sm" onClick={() => setLeadDateSort(d => d === "asc" ? "desc" : "asc")}>
+                    Date {leadDateSort === "asc" ? "↑" : "↓"}
+                  </Button>
                 </div>
 
                 <Card>
@@ -1080,10 +1137,27 @@ export default function SalesRepPortal() {
                 <div className="flex items-center gap-3">
                   <CalendarIcon className="w-5 h-5 text-primary" />
                   <h2 className="text-xl font-bold">Appointments</h2>
-                  <Badge variant="secondary">{appointments.length}</Badge>
+                  <Badge variant="secondary">{filteredAppointments.length}</Badge>
                 </div>
 
-                <div className="space-y-6 w-full max-h-[calc(100vh-220px)] overflow-y-auto pr-1">
+                <div className="flex flex-col sm:flex-row gap-3 flex-wrap">
+                  <Select value={apptStatusFilter} onValueChange={setApptStatusFilter}>
+                    <SelectTrigger className="w-[160px]">
+                      <SelectValue placeholder="All Statuses" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Statuses</SelectItem>
+                      {apptStatuses.sort().map(s => (
+                        <SelectItem key={s} value={s}>{s}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Button variant="outline" size="sm" onClick={() => setApptDateSort(d => d === "asc" ? "desc" : "asc")}>
+                    Date {apptDateSort === "asc" ? "↑ Oldest" : "↓ Newest"}
+                  </Button>
+                </div>
+
+                <div className="space-y-6 w-full max-h-[calc(100vh-280px)] overflow-y-auto pr-1">
                   {groupedAppointments.today.length === 0 && groupedAppointments.thisWeek.length === 0 && 
                    groupedAppointments.upcoming.length === 0 && groupedAppointments.past.length === 0 ? (
                     <Card>

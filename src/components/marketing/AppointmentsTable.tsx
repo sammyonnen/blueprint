@@ -71,6 +71,9 @@ export function AppointmentsTable({ appointments }: AppointmentsTableProps) {
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [repFilter, setRepFilter] = useState<string>("all");
+  const [dateStart, setDateStart] = useState("");
+  const [dateEnd, setDateEnd] = useState("");
   const [sortField, setSortField] = useState<SortField>("scheduled_at");
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [page, setPage] = useState(1);
@@ -80,6 +83,11 @@ export function AppointmentsTable({ appointments }: AppointmentsTableProps) {
   const uniqueStatuses = useMemo(() => {
     const statuses = new Set(appointments.map(a => a.status).filter(Boolean) as string[]);
     return Array.from(statuses).sort();
+  }, [appointments]);
+
+  const uniqueReps = useMemo(() => {
+    const reps = new Set(appointments.map(a => a.assigned_rep).filter(Boolean) as string[]);
+    return Array.from(reps).sort();
   }, [appointments]);
 
   // Deduplicate by customer - show best record per customer
@@ -142,6 +150,19 @@ export function AppointmentsTable({ appointments }: AppointmentsTableProps) {
       filtered = filtered.filter(a => a.status === statusFilter);
     }
 
+    // Rep filter
+    if (repFilter !== "all") {
+      filtered = filtered.filter(a => a.assigned_rep === repFilter);
+    }
+
+    // Date range filter
+    if (dateStart) {
+      filtered = filtered.filter(a => a.scheduled_at >= `${dateStart}T00:00:00`);
+    }
+    if (dateEnd) {
+      filtered = filtered.filter(a => a.scheduled_at <= `${dateEnd}T23:59:59`);
+    }
+
     // Sort
     filtered.sort((a, b) => {
       let aVal: string | null = null;
@@ -175,7 +196,7 @@ export function AppointmentsTable({ appointments }: AppointmentsTableProps) {
     });
 
     return filtered;
-  }, [deduplicatedAppointments, searchTerm, statusFilter, sortField, sortDirection]);
+  }, [deduplicatedAppointments, searchTerm, statusFilter, repFilter, dateStart, dateEnd, sortField, sortDirection]);
 
   // Pagination
   const totalPages = Math.ceil(filteredAppointments.length / pageSize);
@@ -237,8 +258,8 @@ export function AppointmentsTable({ appointments }: AppointmentsTableProps) {
       </CardHeader>
       <CardContent className="space-y-4">
         {/* Filters */}
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
+        <div className="flex flex-col sm:flex-row gap-3 flex-wrap">
+          <div className="relative flex-1 min-w-[200px]">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
               placeholder="Search by name, location, or rep..."
@@ -258,6 +279,19 @@ export function AppointmentsTable({ appointments }: AppointmentsTableProps) {
               ))}
             </SelectContent>
           </Select>
+          <Select value={repFilter} onValueChange={(v) => { setRepFilter(v); setPage(1); }}>
+            <SelectTrigger className="w-full sm:w-[180px]">
+              <SelectValue placeholder="All Reps" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Reps</SelectItem>
+              {uniqueReps.map(rep => (
+                <SelectItem key={rep} value={rep}>{rep}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Input type="date" value={dateStart} onChange={(e) => { setDateStart(e.target.value); setPage(1); }} className="w-[150px]" placeholder="Start" />
+          <Input type="date" value={dateEnd} onChange={(e) => { setDateEnd(e.target.value); setPage(1); }} className="w-[150px]" placeholder="End" />
         </div>
 
         {/* Table */}
