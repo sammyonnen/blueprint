@@ -1026,9 +1026,25 @@ export default function SalesRepPortal() {
                   </div>
                 </div>
 
-                <div className="relative max-w-md">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                  <Input placeholder="Search leads..." value={leadSearch} onChange={e => setLeadSearch(e.target.value)} className="pl-10" />
+                <div className="flex flex-col sm:flex-row gap-3 flex-wrap">
+                  <div className="relative flex-1 min-w-[180px]">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                    <Input placeholder="Search leads..." value={leadSearch} onChange={e => setLeadSearch(e.target.value)} className="pl-10" />
+                  </div>
+                  <Select value={leadStatusFilter} onValueChange={setLeadStatusFilter}>
+                    <SelectTrigger className="w-[160px]">
+                      <SelectValue placeholder="All Statuses" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Statuses</SelectItem>
+                      {leadStatuses.sort().map(s => (
+                        <SelectItem key={s} value={s}>{s}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Button variant="outline" size="sm" onClick={() => setLeadDateSort(d => d === "asc" ? "desc" : "asc")}>
+                    Date {leadDateSort === "asc" ? "↑" : "↓"}
+                  </Button>
                 </div>
 
                 <Card>
