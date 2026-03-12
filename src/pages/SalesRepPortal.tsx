@@ -646,16 +646,82 @@ export default function SalesRepPortal() {
     return { today, thisWeek, upcoming, past };
   }, [appointments]);
 
+  // Unique lead statuses
+  const leadStatuses = useMemo(() =>
+    [...new Set(leads.map(l => l.lead_status).filter(Boolean))] as string[],
+    [leads]
+  );
+
+  // Unique appointment statuses
+  const apptStatuses = useMemo(() =>
+    [...new Set(appointments.map(a => a.status).filter(Boolean))] as string[],
+    [appointments]
+  );
+
   // Filtered leads
   const filteredLeads = useMemo(() => {
-    if (!leadSearch) return leads;
-    const s = leadSearch.toLowerCase();
-    return leads.filter(l =>
-      `${l.first_name} ${l.last_name}`.toLowerCase().includes(s) ||
-      l.email?.toLowerCase().includes(s) ||
-      l.address?.toLowerCase().includes(s)
-    );
-  }, [leads, leadSearch]);
+    let result = leads;
+    if (leadSearch) {
+      const s = leadSearch.toLowerCase();
+      result = result.filter(l =>
+        `${l.first_name} ${l.last_name}`.toLowerCase().includes(s) ||
+        l.email?.toLowerCase().includes(s) ||
+        l.address?.toLowerCase().includes(s)
+      );
+    }
+    if (leadStatusFilter !== "all") {
+      result = result.filter(l => l.lead_status === leadStatusFilter);
+    }
+    result = [...result].sort((a, b) => {
+      const aDate = a.created_at || "";
+      const bDate = b.created_at || "";
+      return leadDateSort === "asc" ? aDate.localeCompare(bDate) : bDate.localeCompare(aDate);
+    });
+    return result;
+  }, [leads, leadSearch, leadStatusFilter, leadDateSort]);
+
+  // Filtered appointments
+  const filteredAppointments = useMemo(() => {
+    let result = appointments;
+    if (apptStatusFilter !== "all") {
+      result = result.filter(a => a.status === apptStatusFilter);
+    }
+    result = [...result].sort((a, b) => {
+      return apptDateSort === "asc"
+        ? a.scheduled_at.localeCompare(b.scheduled_at)
+        : b.scheduled_at.localeCompare(a.scheduled_at);
+    });
+    return result;
+  }, [appointments, apptStatusFilter, apptDateSort]);
+
+  // Grouped appointments for display (use filtered)
+  const groupedAppointments = useMemo(() => {
+    const now = new Date();
+    const weekEnd = endOfWeek(now, { weekStartsOn: 1 });
+    
+    const today: RepAppointment[] = [];
+    const thisWeek: RepAppointment[] = [];
+    const upcoming: RepAppointment[] = [];
+    const past: RepAppointment[] = [];
+
+    filteredAppointments.forEach(a => {
+      if (!a.customer) return;
+      const date = parseISO(a.scheduled_at);
+      if (isBefore(date, now) && !isToday(date)) {
+        past.push(a);
+      } else if (isToday(date)) {
+        today.push(a);
+      } else if (isBefore(date, weekEnd) || isToday(date)) {
+        thisWeek.push(a);
+      } else {
+        upcoming.push(a);
+      }
+    });
+
+    past.sort((a, b) => parseISO(b.scheduled_at).getTime() - parseISO(a.scheduled_at).getTime());
+
+    return { today, thisWeek, upcoming, past };
+  }, [filteredAppointments]);
 
   // Filtered projects
   const filteredProjects = useMemo(() => {
