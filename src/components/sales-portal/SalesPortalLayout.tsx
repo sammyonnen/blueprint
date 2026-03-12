@@ -13,7 +13,8 @@ import {
   LayoutDashboard,
   BarChart3,
   UserCog,
-  MessageSquare
+  MessageSquare,
+  TrendingUp
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Separator } from "@/components/ui/separator";
@@ -57,6 +58,7 @@ const repNavItems = [
 
 const managerNavItems = [
   { id: "manager-dashboard", label: "Team Dashboard", icon: BarChart3 },
+  { id: "manager-marketing", label: "Marketing", icon: Sun, isInternal: true, internalUrl: "/marketing-report" },
   { id: "manager-leads", label: "All Leads", icon: Users },
   { id: "manager-appointments", label: "All Appointments", icon: Calendar },
   { id: "manager-tasks", label: "Team Tasks", icon: UserCog },
@@ -93,9 +95,13 @@ export function SalesPortalLayout({
     fetchTaskCount();
   }, [user]);
 
-  const handleNavClick = (item: { id: string; isExternal?: boolean; externalUrl?: string }) => {
+  const handleNavClick = (item: { id: string; isExternal?: boolean; externalUrl?: string; isInternal?: boolean; internalUrl?: string }) => {
     if (item.isExternal && item.externalUrl) {
       window.open(item.externalUrl, "_blank", "noopener,noreferrer");
+      return;
+    }
+    if (item.isInternal && item.internalUrl) {
+      window.location.href = item.internalUrl;
       return;
     }
     setActiveTab(item.id);

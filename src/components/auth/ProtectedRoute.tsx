@@ -37,7 +37,8 @@ export function ProtectedRoute({ children, requiredRoles, allowSubcontractor = f
 
   // Sales reps, sales rep managers, and setters (who are not admins) should always go to rep portal
   const isSalesRepOnly = (hasRole('sales_rep') || hasRole('sales_admin') || hasRole('sales_rep_manager') || hasRole('setter')) && !isAdmin() && !isSubcontractor && !isCustomer;
-  if (isSalesRepOnly && !isOnRepPortalRoute) {
+  const isManagerOnAllowedRoute = hasRole('sales_rep_manager') && location.pathname.startsWith('/marketing-report');
+  if (isSalesRepOnly && !isOnRepPortalRoute && !isManagerOnAllowedRoute) {
     return <Navigate to="/portal/rep" replace />;
   }
 
