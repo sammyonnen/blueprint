@@ -71,6 +71,9 @@ export function AppointmentsTable({ appointments }: AppointmentsTableProps) {
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [repFilter, setRepFilter] = useState<string>("all");
+  const [dateStart, setDateStart] = useState("");
+  const [dateEnd, setDateEnd] = useState("");
   const [sortField, setSortField] = useState<SortField>("scheduled_at");
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [page, setPage] = useState(1);
