@@ -94,9 +94,13 @@ export function SalesPortalLayout({
     fetchTaskCount();
   }, [user]);
 
-  const handleNavClick = (item: { id: string; isExternal?: boolean; externalUrl?: string }) => {
+  const handleNavClick = (item: { id: string; isExternal?: boolean; externalUrl?: string; isInternal?: boolean; internalUrl?: string }) => {
     if (item.isExternal && item.externalUrl) {
       window.open(item.externalUrl, "_blank", "noopener,noreferrer");
+      return;
+    }
+    if (item.isInternal && item.internalUrl) {
+      window.location.href = item.internalUrl;
       return;
     }
     setActiveTab(item.id);
