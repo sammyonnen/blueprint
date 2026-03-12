@@ -13,7 +13,8 @@ import {
   LayoutDashboard,
   BarChart3,
   UserCog,
-  MessageSquare
+  MessageSquare,
+  TrendingUp
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Separator } from "@/components/ui/separator";
