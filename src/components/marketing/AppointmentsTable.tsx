@@ -150,6 +150,19 @@ export function AppointmentsTable({ appointments }: AppointmentsTableProps) {
       filtered = filtered.filter(a => a.status === statusFilter);
     }
 
+    // Rep filter
+    if (repFilter !== "all") {
+      filtered = filtered.filter(a => a.assigned_rep === repFilter);
+    }
+
+    // Date range filter
+    if (dateStart) {
+      filtered = filtered.filter(a => a.scheduled_at >= `${dateStart}T00:00:00`);
+    }
+    if (dateEnd) {
+      filtered = filtered.filter(a => a.scheduled_at <= `${dateEnd}T23:59:59`);
+    }
+
     // Sort
     filtered.sort((a, b) => {
       let aVal: string | null = null;
