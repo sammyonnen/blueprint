@@ -35,6 +35,7 @@ const internalNavigation = [
   { name: "Service Cases", path: "/service-cases", icon: ClipboardCheck, pageKey: "service_cases" },
   { name: "Subcontractors", path: "/subcontractors", icon: Users, pageKey: "subcontractors" },
   { name: "Marketing", path: "/marketing-report", icon: BarChart3, pageKey: "marketing" },
+  { name: "Plan Set Generator", path: "/plan-set-generator", icon: FileCheck, pageKey: "plan_set_generator" },
   { name: "Admin", path: "/admin", icon: Settings, pageKey: "admin" },
 ];
 
