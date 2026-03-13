@@ -38,6 +38,7 @@ interface ProjectRecord {
 interface AHJRecord {
   id: string;
   ahj_name: string | null;
+  ahj_type: string | null;
   city: string;
   county: string;
   state: string;
@@ -47,6 +48,43 @@ interface AHJRecord {
   plan_set_requirements: string | null;
   structural_stamp: string | null;
   electrical_stamp: string | null;
+}
+
+// Known battery adder names (case-insensitive partial match)
+const BATTERY_PATTERNS = [
+  'IQ Battery 5P',
+  'IQ Battery 10C',
+  'Q Save 10',
+  'Q Save 15',
+  'UBAT-10K1PS0B',
+  'BAT-10K1PS0B',
+  'Powerwall',
+  'Battery (SolarEdge)',
+  'Battery',
+];
+
+function extractBatteryFromAdders(adders: unknown): { type: string; count: number } | null {
+  if (!adders || !Array.isArray(adders)) return null;
+
+  let batteryType = '';
+  let batteryCount = 0;
+
+  for (const adder of adders) {
+    const name = typeof adder === 'string' ? adder : (adder as Record<string, unknown>)?.name as string;
+    if (!name) continue;
+
+    const nameLower = name.toLowerCase();
+    const isBattery = BATTERY_PATTERNS.some(p => nameLower.includes(p.toLowerCase()));
+    if (isBattery) {
+      batteryCount++;
+      if (!batteryType) {
+        // Clean up the name for display
+        batteryType = name.replace(/-1P-NA-DOM/g, '').replace(/^Enphase:\s*/i, 'Enphase: ').trim();
+      }
+    }
+  }
+
+  return batteryCount > 0 ? { type: batteryType, count: batteryCount } : null;
 }
 
 export default function PlanSetGenerator() {
