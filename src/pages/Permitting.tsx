@@ -876,7 +876,7 @@ export default function Permitting() {
                 </Card>
               )}
 
-              <AHJDetailPanel ahj={selectedAHJ} />
+              <AHJDetailPanel ahj={selectedAHJ} onUpdated={() => { fetchData(); }} />
             </div>
           </TabsContent>
         </Tabs>
