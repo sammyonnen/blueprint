@@ -47,6 +47,7 @@ interface AHJRecord {
   nec: string | null;
   notes: string | null;
   plan_set_requirements: string | null;
+  other_permit_requirements: string | null;
   structural_stamp: string | null;
   electrical_stamp: string | null;
 }
@@ -121,7 +122,7 @@ export default function PlanSetGenerator() {
           .order("created_at", { ascending: false }),
         supabase
           .from("ahj_records")
-          .select("id, ahj_name, ahj_type, city, county, state, ibc, nec, notes, plan_set_requirements, structural_stamp, electrical_stamp")
+          .select("id, ahj_name, ahj_type, city, county, state, ibc, nec, notes, plan_set_requirements, other_permit_requirements, structural_stamp, electrical_stamp")
           .order("city"),
       ]);
 
@@ -207,7 +208,18 @@ export default function PlanSetGenerator() {
     if (selectedAhj) {
       setNecCode(selectedAhj.nec || "");
       setIbcCode(selectedAhj.ibc || "");
-      setSpecialInstructions(selectedAhj.notes || "");
+      // Build special instructions from AHJ permit/plan set requirements
+      const instrParts: string[] = [];
+      if (selectedAhj.other_permit_requirements) {
+        instrParts.push(`Other Permit Requirements: ${selectedAhj.other_permit_requirements}`);
+      }
+      if (selectedAhj.plan_set_requirements) {
+        instrParts.push(`Plan Set Requirements: ${selectedAhj.plan_set_requirements}`);
+      }
+      if (selectedAhj.notes) {
+        instrParts.push(selectedAhj.notes);
+      }
+      setSpecialInstructions(instrParts.join("\n\n"));
     } else {
       setNecCode("");
       setIbcCode("");
