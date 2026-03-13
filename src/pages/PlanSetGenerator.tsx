@@ -183,9 +183,22 @@ export default function PlanSetGenerator() {
     setPanelCount(String(selectedProject.panel_count || ""));
     setInverterType(selectedProject.inverter_name || "");
     setInverterCount(String(selectedProject.inverter_count || ""));
-    setBatteryType(selectedProject.battery_type || "");
-    setBatteryCount(String(selectedProject.battery_count || ""));
     setRoofMaterial(selectedProject.roof_material || "");
+
+    // Battery: prefer stored values, fallback to extracting from adders
+    if (selectedProject.battery_type) {
+      setBatteryType(selectedProject.battery_type);
+      setBatteryCount(String(selectedProject.battery_count || ""));
+    } else {
+      const extracted = extractBatteryFromAdders(selectedProject.adders);
+      if (extracted) {
+        setBatteryType(extracted.type);
+        setBatteryCount(String(extracted.count));
+      } else {
+        setBatteryType("");
+        setBatteryCount("");
+      }
+    }
   }, [selectedProjectId]);
 
   // Populate AHJ fields when AHJ changes
