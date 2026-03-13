@@ -47,6 +47,7 @@ interface AHJRecord {
   nec: string | null;
   notes: string | null;
   plan_set_requirements: string | null;
+  other_permit_requirements: string | null;
   structural_stamp: string | null;
   electrical_stamp: string | null;
 }
