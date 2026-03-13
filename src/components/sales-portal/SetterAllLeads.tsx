@@ -808,6 +808,18 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
                 <Button size="sm" variant="outline" onClick={() => handleBookAppointment(selectedLead)}>
                   <CalendarIcon className="w-4 h-4 mr-1" /> Book Appointment
                 </Button>
+                {(hasRole('sales_rep_manager') || hasRole('admin')) && (
+                  <Button size="sm" variant="outline" onClick={() => {
+                    setReassignLead(selectedLead);
+                    // Look up current rep from appointments
+                    supabase.from("appointments").select("assigned_rep").eq("customer_id", selectedLead.id).order("scheduled_at", { ascending: false }).limit(1).then(({ data }) => {
+                      setReassignRepName(data?.[0]?.assigned_rep || null);
+                    });
+                    setReassignDialogOpen(true);
+                  }}>
+                    <UserCog className="w-4 h-4 mr-1" /> Reassign
+                  </Button>
+                )}
               </div>
 
               <Separator />
