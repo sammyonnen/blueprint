@@ -137,6 +137,7 @@ interface Project {
   deal_status: string | null;
   utility_company_name: string | null;
   county: string | null;
+  roof_material: string | null;
 }
 
 interface ProjectEvent {
