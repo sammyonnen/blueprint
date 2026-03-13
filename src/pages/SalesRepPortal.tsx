@@ -298,6 +298,16 @@ export default function SalesRepPortal() {
   const [editingLead, setEditingLead] = useState<RepLead | null>(null);
   const [deletingLeadId, setDeletingLeadId] = useState<string | null>(null);
 
+  // Manager All Appointments filters
+  const [mgrApptSearch, setMgrApptSearch] = useState("");
+  const [mgrApptStatusFilter, setMgrApptStatusFilter] = useState("all");
+  const [mgrApptRepFilter, setMgrApptRepFilter] = useState("all");
+  const [mgrApptDateStart, setMgrApptDateStart] = useState("");
+  const [mgrApptDateEnd, setMgrApptDateEnd] = useState("");
+  const [mgrApptPage, setMgrApptPage] = useState(1);
+  const [reassignAppt, setReassignAppt] = useState<any>(null);
+  const [reassignApptDialogOpen, setReassignApptDialogOpen] = useState(false);
+
   // Selected project for detail view (used in both projects and commissions tabs)
   const [selectedProject, setSelectedProject] = useState<RepProject | null>(null);
   const [detailSourceTab, setDetailSourceTab] = useState<string>("projects");
