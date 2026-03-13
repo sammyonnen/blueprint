@@ -330,11 +330,24 @@ export default function PlanSetGenerator() {
                     <SelectValue placeholder="Select AHJ..." />
                   </SelectTrigger>
                   <SelectContent>
-                    {ahjRecords.map(a => (
-                      <SelectItem key={a.id} value={a.id}>
-                        {a.ahj_name || a.city}, {a.county} Co.
-                      </SelectItem>
-                    ))}
+                    {ahjRecords.map(a => {
+                      const ahjType = a.ahj_type || 'City';
+                      return (
+                        <SelectItem key={a.id} value={a.id}>
+                          <span className="flex items-center gap-2">
+                            {a.ahj_name || a.city}
+                            <Badge variant="outline" className={cn(
+                              "text-[10px] px-1.5 py-0 h-4 font-medium",
+                              ahjType === 'City' && "bg-blue-500/10 text-blue-600 border-blue-300",
+                              ahjType === 'County' && "bg-amber-500/10 text-amber-600 border-amber-300",
+                              ahjType === 'Village' && "bg-emerald-500/10 text-emerald-600 border-emerald-300",
+                            )}>
+                              {ahjType}
+                            </Badge>
+                          </span>
+                        </SelectItem>
+                      );
+                    })}
                   </SelectContent>
                 </Select>
                 {selectedProject && selectedAhj && (

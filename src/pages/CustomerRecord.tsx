@@ -1759,8 +1759,8 @@ export default function CustomerRecord() {
                           <p className="font-medium">{selectedProject.system_size ? `${selectedProject.system_size} kW` : '-'}</p>
                         </div>
                         <div>
-                          <p className="text-sm text-muted-foreground">System Type</p>
-                          <p className="font-medium">{(selectedProject.equipment as Record<string, unknown>)?.panel_manufacturer as string || '-'}</p>
+                          <p className="text-sm text-muted-foreground">Roof Type</p>
+                          <p className="font-medium">{selectedProject.roof_material || '-'}</p>
                         </div>
                         <div>
                           <p className="text-sm text-muted-foreground">Utility</p>
