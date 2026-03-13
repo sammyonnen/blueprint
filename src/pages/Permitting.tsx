@@ -840,7 +840,9 @@ export default function Permitting() {
                   <CardContent className="p-0">
                     <ScrollArea className="h-[500px]">
                       <div className="space-y-1 p-3">
-                        {filteredAHJ.map((ahj) => (
+                        {filteredAHJ.map((ahj) => {
+                          const ahjType = ahj.ahj_type || 'City';
+                          return (
                           <button
                             key={ahj.id}
                             onClick={() => setSelectedAHJ(ahj)}
@@ -849,13 +851,21 @@ export default function Permitting() {
                             }`}
                           >
                             <div className="flex items-center justify-between">
-                              <div>
+                              <div className="flex items-center gap-2">
                                 <p className="font-medium">{ahj.city}</p>
-                                <p className="text-xs text-muted-foreground">{ahj.county} County</p>
+                                <Badge variant="outline" className={cn(
+                                  "text-[10px] px-1.5 py-0 h-4 font-medium",
+                                  ahjType === 'City' && "bg-blue-500/10 text-blue-600 border-blue-300",
+                                  ahjType === 'County' && "bg-amber-500/10 text-amber-600 border-amber-300",
+                                  ahjType === 'Village' && "bg-emerald-500/10 text-emerald-600 border-emerald-300",
+                                )}>
+                                  {ahjType}
+                                </Badge>
                               </div>
                             </div>
                           </button>
-                        ))}
+                          );
+                        })}
                         {filteredAHJ.length === 0 && (
                           <p className="text-center text-muted-foreground py-8">No AHJ records found</p>
                         )}
