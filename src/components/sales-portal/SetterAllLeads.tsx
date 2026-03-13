@@ -130,6 +130,11 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
   // Add note
   const [noteText, setNoteText] = useState("");
   const [savingNote, setSavingNote] = useState(false);
+  const [reassignDialogOpen, setReassignDialogOpen] = useState(false);
+  const [reassignLead, setReassignLead] = useState<SetterLead | null>(null);
+  const [reassignRepName, setReassignRepName] = useState<string | null>(null);
+
+  const { hasRole } = useAuth();
 
   const fetchData = useCallback(async () => {
     setLoading(true);
