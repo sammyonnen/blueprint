@@ -208,7 +208,18 @@ export default function PlanSetGenerator() {
     if (selectedAhj) {
       setNecCode(selectedAhj.nec || "");
       setIbcCode(selectedAhj.ibc || "");
-      setSpecialInstructions(selectedAhj.notes || "");
+      // Build special instructions from AHJ permit/plan set requirements
+      const instrParts: string[] = [];
+      if (selectedAhj.other_permit_requirements) {
+        instrParts.push(`Other Permit Requirements: ${selectedAhj.other_permit_requirements}`);
+      }
+      if (selectedAhj.plan_set_requirements) {
+        instrParts.push(`Plan Set Requirements: ${selectedAhj.plan_set_requirements}`);
+      }
+      if (selectedAhj.notes) {
+        instrParts.push(selectedAhj.notes);
+      }
+      setSpecialInstructions(instrParts.join("\n\n"));
     } else {
       setNecCode("");
       setIbcCode("");
