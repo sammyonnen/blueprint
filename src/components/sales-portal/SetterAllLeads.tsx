@@ -872,7 +872,6 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
           )}
         </SheetContent>
       </Sheet>
-    </div>
 
       {/* Reassign Lead Dialog */}
       {reassignLead && (
