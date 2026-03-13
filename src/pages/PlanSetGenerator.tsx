@@ -122,7 +122,7 @@ export default function PlanSetGenerator() {
           .order("created_at", { ascending: false }),
         supabase
           .from("ahj_records")
-          .select("id, ahj_name, ahj_type, city, county, state, ibc, nec, notes, plan_set_requirements, structural_stamp, electrical_stamp")
+          .select("id, ahj_name, ahj_type, city, county, state, ibc, nec, notes, plan_set_requirements, other_permit_requirements, structural_stamp, electrical_stamp")
           .order("city"),
       ]);
 
