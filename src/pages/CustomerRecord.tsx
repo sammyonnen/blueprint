@@ -3133,6 +3133,11 @@ export default function CustomerRecord() {
               <Input placeholder="Utility company" value={editProjectData.utility_company_name || ''} onChange={e => setEditProjectData(p => ({ ...p, utility_company_name: e.target.value }))} />
             </div>
 
+            <div className="space-y-2">
+              <Label>Roof Type</Label>
+              <Input placeholder="e.g. Asphalt Shingles" value={editProjectData.roof_material || ''} onChange={e => setEditProjectData(p => ({ ...p, roof_material: e.target.value }))} />
+            </div>
+
             <Separator />
             <p className="text-sm font-medium text-muted-foreground">Equipment</p>
             <div className="grid grid-cols-2 gap-3">
