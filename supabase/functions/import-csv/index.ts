@@ -49,6 +49,7 @@ interface CSVRow {
   adders: string;
   status: string;
   Type: string;
+  roof_material: string;
 }
 
 function parseCSV(csvContent: string): CSVRow[] {
