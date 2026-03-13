@@ -114,18 +114,44 @@ export default function PlanSetGenerator() {
       const [projectsRes, ahjRes] = await Promise.all([
         supabase
           .from("projects")
-          .select("id, customer_id, panel_count, panel_name, inverter_count, inverter_name, battery_count, battery_type, roof_material, address, city, county, state, ahj_id, system_size, install_status, customers(first_name, last_name, address)")
+          .select("id, customer_id, panel_count, panel_name, inverter_count, inverter_name, battery_count, battery_type, roof_material, address, city, county, state, ahj_id, system_size, install_status, deal_status, adders, customers(first_name, last_name, address)")
           .not("install_status", "is", null)
           .gte("created_at", ACTIVE_PROJECT_CUTOFF_DATE)
           .order("created_at", { ascending: false }),
         supabase
           .from("ahj_records")
-          .select("id, ahj_name, city, county, state, ibc, nec, notes, plan_set_requirements, structural_stamp, electrical_stamp")
+          .select("id, ahj_name, ahj_type, city, county, state, ibc, nec, notes, plan_set_requirements, structural_stamp, electrical_stamp")
           .order("city"),
       ]);
 
-      if (projectsRes.data) setProjects(projectsRes.data as unknown as ProjectRecord[]);
-      if (ahjRes.data) setAhjRecords(ahjRes.data);
+      if (projectsRes.data) {
+        const allProjects = projectsRes.data as unknown as ProjectRecord[];
+        // Deduplicate: group by customer_id + address, keep the best project
+        const projectMap = new Map<string, ProjectRecord>();
+        for (const p of allProjects) {
+          const key = `${p.customer_id}::${(p.address || '').toLowerCase().trim()}`;
+          const existing = projectMap.get(key);
+          if (!existing) {
+            projectMap.set(key, p);
+          } else {
+            // Prefer Active deal_status, then one with more equipment data
+            const existingIsActive = (existing.deal_status || '').toLowerCase() === 'active';
+            const newIsActive = (p.deal_status || '').toLowerCase() === 'active';
+            if (newIsActive && !existingIsActive) {
+              projectMap.set(key, p);
+            } else if (existingIsActive === newIsActive) {
+              // Prefer the one with more data (panel_name populated)
+              const existingScore = (existing.panel_name ? 1 : 0) + (existing.system_size ? 1 : 0);
+              const newScore = (p.panel_name ? 1 : 0) + (p.system_size ? 1 : 0);
+              if (newScore > existingScore) {
+                projectMap.set(key, p);
+              }
+            }
+          }
+        }
+        setProjects(Array.from(projectMap.values()));
+      }
+      if (ahjRes.data) setAhjRecords(ahjRes.data as unknown as AHJRecord[]);
       setLoading(false);
     };
     fetchData();
