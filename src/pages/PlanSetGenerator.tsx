@@ -30,6 +30,8 @@ interface ProjectRecord {
   ahj_id: string | null;
   system_size: number | null;
   install_status: string | null;
+  deal_status: string | null;
+  adders: unknown;
   customers: { first_name: string; last_name: string; address: string } | null;
 }
 
