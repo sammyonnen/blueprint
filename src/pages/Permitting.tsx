@@ -38,6 +38,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { isActiveProject, ACTIVE_PROJECT_CUTOFF_DATE } from "@/lib/projectFilters";
+import { cn } from "@/lib/utils";
 import { UTILITY_STATUS_OPTIONS } from "@/lib/constants";
 import { CollapsibleSection } from "@/components/shared/CollapsibleSection";
 import { useIsMobile } from "@/hooks/use-mobile";
