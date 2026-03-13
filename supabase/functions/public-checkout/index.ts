@@ -114,6 +114,69 @@ Deno.serve(async (req) => {
       })
     }
 
+    // PATCH: generate signed upload URLs for file uploads (no auth needed)
+    if (req.method === 'PATCH') {
+      const body = await req.json()
+      const { project_id, event_id, file_names } = body
+
+      if (!project_id || !event_id || !Array.isArray(file_names) || file_names.length === 0) {
+        return new Response(JSON.stringify({ error: 'project_id, event_id, and file_names[] are required' }), {
+          status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        })
+      }
+
+      // Verify event belongs to this subcontractor
+      const { data: event } = await client
+        .from('project_events')
+        .select('id, project_id, assigned_subcontractor_company_id')
+        .eq('id', event_id)
+        .maybeSingle()
+
+      if (!event) {
+        return new Response(JSON.stringify({ error: 'Event not found' }), {
+          status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        })
+      }
+
+      const { data: proj } = await client
+        .from('projects')
+        .select('id, assigned_subcontractor_id')
+        .eq('id', event.project_id)
+        .maybeSingle()
+
+      const isAssigned = event.assigned_subcontractor_company_id === sub.id ||
+                         proj?.assigned_subcontractor_id === sub.id
+
+      if (!isAssigned) {
+        return new Response(JSON.stringify({ error: 'Not authorized for this event' }), {
+          status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        })
+      }
+
+      const timestamp = Date.now()
+      const signedUrls: { fileName: string; signedUrl: string; filePath: string }[] = []
+
+      for (const fileName of file_names) {
+        const sanitized = fileName.replace(/[^a-zA-Z0-9._-]/g, '_')
+        const filePath = `${project_id}/${event_id}/${timestamp}_${sanitized}`
+        const { data, error: signError } = await client.storage
+          .from('checkout-uploads')
+          .createSignedUploadUrl(filePath)
+
+        if (signError || !data) {
+          return new Response(JSON.stringify({ error: `Failed to create upload URL for ${fileName}` }), {
+            status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          })
+        }
+
+        signedUrls.push({ fileName, signedUrl: data.signedUrl, filePath })
+      }
+
+      return new Response(JSON.stringify({ signed_urls: signedUrls }), {
+        status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      })
+    }
+
     // POST: submit checkout
     if (req.method === 'POST') {
       const body = await req.json()
