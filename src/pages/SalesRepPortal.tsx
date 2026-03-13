@@ -357,6 +357,37 @@ export default function SalesRepPortal() {
     });
   }, [allAppointments, assignedRepEmails, repNameMap, repName, repEmail]);
 
+  // Manager All Appointments: unique statuses & reps
+  const mgrApptStatuses = useMemo(() =>
+    [...new Set(allAppointments.map((a: any) => a.status).filter(Boolean))] as string[],
+    [allAppointments]
+  );
+  const mgrApptReps = useMemo(() =>
+    [...new Set(allAppointments.map((a: any) => a.assigned_rep).filter(Boolean))] as string[],
+    [allAppointments]
+  );
+
+  // Manager All Appointments: filtered + paginated
+  const mgrApptFiltered = useMemo(() => {
+    let result = allAppointments.filter((a: any) => a.customer);
+    if (mgrApptSearch) {
+      const s = mgrApptSearch.toLowerCase();
+      result = result.filter((a: any) =>
+        `${a.customer?.first_name} ${a.customer?.last_name}`.toLowerCase().includes(s) ||
+        a.assigned_rep?.toLowerCase().includes(s) ||
+        a.location?.toLowerCase().includes(s)
+      );
+    }
+    if (mgrApptStatusFilter !== "all") result = result.filter((a: any) => a.status === mgrApptStatusFilter);
+    if (mgrApptRepFilter !== "all") result = result.filter((a: any) => a.assigned_rep === mgrApptRepFilter);
+    if (mgrApptDateStart) result = result.filter((a: any) => a.scheduled_at >= `${mgrApptDateStart}T00:00:00`);
+    if (mgrApptDateEnd) result = result.filter((a: any) => a.scheduled_at <= `${mgrApptDateEnd}T23:59:59`);
+    return result.sort((a: any, b: any) => b.scheduled_at.localeCompare(a.scheduled_at));
+  }, [allAppointments, mgrApptSearch, mgrApptStatusFilter, mgrApptRepFilter, mgrApptDateStart, mgrApptDateEnd]);
+
+  const mgrApptTotalPages = Math.ceil(mgrApptFiltered.length / 20);
+  const mgrApptPaginated = mgrApptFiltered.slice((mgrApptPage - 1) * 20, mgrApptPage * 20);
+
   useEffect(() => {
     if (!authLoading && repEmail) {
       fetchAllData();
