@@ -16,10 +16,11 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Calendar } from "@/components/ui/calendar";
 import { BookAppointmentDialog } from "./BookAppointmentDialog";
 import { CreateLeadDialog } from "./CreateLeadDialog";
+import { ReassignLeadDialog } from "./ReassignLeadDialog";
 import {
   Phone, PhoneCall, Calendar as CalendarIcon, TrendingUp, BarChart3,
   Users, Target, Search, ChevronRight, ExternalLink, StickyNote,
-  XCircle, Clock, CheckCircle2, ArrowRight, RotateCcw, ChevronLeft
+  XCircle, Clock, CheckCircle2, ArrowRight, RotateCcw, ChevronLeft, UserCog
 } from "lucide-react";
 import { format, isToday, isSameDay, parseISO, startOfDay, addDays, subDays } from "date-fns";
 import { cn } from "@/lib/utils";
