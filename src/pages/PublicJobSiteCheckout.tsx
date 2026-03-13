@@ -165,16 +165,50 @@ export default function PublicJobSiteCheckout() {
   };
 
   const uploadFilesAndSendWebhook = async (projectId: string, eventId: string, customerName: string) => {
-    const timestamp = Date.now();
     const fileUrls: string[] = [];
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+    const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
     if (files.length > 0) {
-      for (const file of files) {
-        const filePath = `${projectId}/${eventId}/${timestamp}_${file.name}`;
-        const { error: uploadError } = await supabase.storage.from("checkout-uploads").upload(filePath, file);
-        if (uploadError) throw new Error(`Failed to upload ${file.name}`);
-        const { data: urlData } = supabase.storage.from("checkout-uploads").getPublicUrl(filePath);
-        fileUrls.push(urlData.publicUrl);
+      // Step 1: Get signed upload URLs from the edge function (uses service role)
+      const signRes = await fetch(
+        `${supabaseUrl}/functions/v1/public-checkout?slug=${encodeURIComponent(slug!)}&token=${encodeURIComponent(token)}`,
+        {
+          method: "PATCH",
+          headers: { "apikey": supabaseKey, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            project_id: projectId,
+            event_id: eventId,
+            file_names: files.map(f => f.name),
+          }),
+        }
+      );
+
+      if (!signRes.ok) {
+        const err = await signRes.json().catch(() => ({ error: "Failed to prepare upload" }));
+        throw new Error(err.error || "Failed to prepare file upload");
+      }
+
+      const { signed_urls } = await signRes.json();
+
+      // Step 2: Upload each file directly to storage using signed URLs
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const { signedUrl, filePath } = signed_urls[i];
+
+        const uploadRes = await fetch(signedUrl, {
+          method: "PUT",
+          headers: { "Content-Type": file.type || "application/octet-stream" },
+          body: file,
+        });
+
+        if (!uploadRes.ok) {
+          throw new Error(`Failed to upload ${file.name}`);
+        }
+
+        // Build public URL from the file path
+        const publicUrl = `${supabaseUrl}/storage/v1/object/public/checkout-uploads/${filePath}`;
+        fileUrls.push(publicUrl);
       }
     }
 
