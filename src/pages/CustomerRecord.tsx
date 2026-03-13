@@ -908,6 +908,7 @@ export default function CustomerRecord() {
       adders: existingAdders,
       newAdderName: '',
       newAdderAmount: '',
+      roof_material: selectedProject.roof_material || '',
     });
     setEditProjectOpen(true);
   };
