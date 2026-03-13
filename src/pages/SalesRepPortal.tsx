@@ -887,8 +887,11 @@ export default function SalesRepPortal() {
               <div className="min-w-0">
                 <p className="font-semibold truncate">{apt.customer.first_name} {apt.customer.last_name}</p>
                 <p className="text-sm text-muted-foreground truncate">{apt.customer.address}</p>
-                <div className="flex items-center gap-2 mt-1">
+                <div className="flex items-center gap-2 mt-1 flex-wrap">
                   {apt.type && <Badge variant="outline" className="text-xs capitalize">{apt.type.replace('_', ' ')}</Badge>}
+                  {apt.assigned_rep && (
+                    <span className="text-xs text-muted-foreground">Rep: {apt.assigned_rep}</span>
+                  )}
                   <span className="text-xs text-muted-foreground flex items-center gap-1">
                     <Clock className="w-3 h-3" />
                     {(() => {
