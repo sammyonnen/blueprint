@@ -11,6 +11,7 @@ import { Separator } from "@/components/ui/separator";
 import { Copy, Check, FileText, Search, Zap } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import { ACTIVE_PROJECT_CUTOFF_DATE } from "@/lib/projectFilters";
 
 interface ProjectRecord {
