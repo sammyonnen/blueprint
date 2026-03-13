@@ -949,6 +949,7 @@ export default function CustomerRecord() {
         sales_company: d.sales_company || null,
         adders: addersList,
         adders_total: addersTotal || null,
+        roof_material: d.roof_material || null,
       }).eq('id', selectedProjectId);
       if (error) throw error;
       toast({ title: "Project updated" });
