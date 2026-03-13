@@ -16,10 +16,11 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Calendar } from "@/components/ui/calendar";
 import { BookAppointmentDialog } from "./BookAppointmentDialog";
 import { CreateLeadDialog } from "./CreateLeadDialog";
+import { ReassignLeadDialog } from "./ReassignLeadDialog";
 import {
   Phone, PhoneCall, Calendar as CalendarIcon, TrendingUp, BarChart3,
   Users, Target, Search, ChevronRight, ExternalLink, StickyNote,
-  XCircle, Clock, CheckCircle2, ArrowRight, RotateCcw, ChevronLeft
+  XCircle, Clock, CheckCircle2, ArrowRight, RotateCcw, ChevronLeft, UserCog
 } from "lucide-react";
 import { format, isToday, isSameDay, parseISO, startOfDay, addDays, subDays } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -129,6 +130,11 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
   // Add note
   const [noteText, setNoteText] = useState("");
   const [savingNote, setSavingNote] = useState(false);
+  const [reassignDialogOpen, setReassignDialogOpen] = useState(false);
+  const [reassignLead, setReassignLead] = useState<SetterLead | null>(null);
+  const [reassignRepName, setReassignRepName] = useState<string | null>(null);
+
+  const { hasRole } = useAuth();
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -802,6 +808,18 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
                 <Button size="sm" variant="outline" onClick={() => handleBookAppointment(selectedLead)}>
                   <CalendarIcon className="w-4 h-4 mr-1" /> Book Appointment
                 </Button>
+                {(hasRole('sales_rep_manager') || hasRole('admin')) && (
+                  <Button size="sm" variant="outline" onClick={() => {
+                    setReassignLead(selectedLead);
+                    // Look up current rep from appointments
+                    supabase.from("appointments").select("assigned_rep").eq("customer_id", selectedLead.id).order("scheduled_at", { ascending: false }).limit(1).then(({ data }) => {
+                      setReassignRepName(data?.[0]?.assigned_rep || null);
+                    });
+                    setReassignDialogOpen(true);
+                  }}>
+                    <UserCog className="w-4 h-4 mr-1" /> Reassign
+                  </Button>
+                )}
               </div>
 
               <Separator />
@@ -854,6 +872,18 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
           )}
         </SheetContent>
       </Sheet>
+
+      {/* Reassign Lead Dialog */}
+      {reassignLead && (
+        <ReassignLeadDialog
+          open={reassignDialogOpen}
+          onOpenChange={(v) => { setReassignDialogOpen(v); if (!v) setReassignLead(null); }}
+          customerId={reassignLead.id}
+          customerName={`${reassignLead.first_name} ${reassignLead.last_name}`}
+          currentRepName={reassignRepName}
+          onReassigned={() => { fetchData(); setReassignLead(null); }}
+        />
+      )}
     </div>
   );
 }

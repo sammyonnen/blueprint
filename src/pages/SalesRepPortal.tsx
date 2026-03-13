@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { 
@@ -298,6 +299,16 @@ export default function SalesRepPortal() {
   const [editingLead, setEditingLead] = useState<RepLead | null>(null);
   const [deletingLeadId, setDeletingLeadId] = useState<string | null>(null);
 
+  // Manager All Appointments filters
+  const [mgrApptSearch, setMgrApptSearch] = useState("");
+  const [mgrApptStatusFilter, setMgrApptStatusFilter] = useState("all");
+  const [mgrApptRepFilter, setMgrApptRepFilter] = useState("all");
+  const [mgrApptDateStart, setMgrApptDateStart] = useState("");
+  const [mgrApptDateEnd, setMgrApptDateEnd] = useState("");
+  const [mgrApptPage, setMgrApptPage] = useState(1);
+  const [reassignAppt, setReassignAppt] = useState<any>(null);
+  const [reassignApptDialogOpen, setReassignApptDialogOpen] = useState(false);
+
   // Selected project for detail view (used in both projects and commissions tabs)
   const [selectedProject, setSelectedProject] = useState<RepProject | null>(null);
   const [detailSourceTab, setDetailSourceTab] = useState<string>("projects");
@@ -346,6 +357,37 @@ export default function SalesRepPortal() {
       });
     });
   }, [allAppointments, assignedRepEmails, repNameMap, repName, repEmail]);
+
+  // Manager All Appointments: unique statuses & reps
+  const mgrApptStatuses = useMemo(() =>
+    [...new Set(allAppointments.map((a: any) => a.status).filter(Boolean))] as string[],
+    [allAppointments]
+  );
+  const mgrApptReps = useMemo(() =>
+    [...new Set(allAppointments.map((a: any) => a.assigned_rep).filter(Boolean))] as string[],
+    [allAppointments]
+  );
+
+  // Manager All Appointments: filtered + paginated
+  const mgrApptFiltered = useMemo(() => {
+    let result = allAppointments.filter((a: any) => a.customer);
+    if (mgrApptSearch) {
+      const s = mgrApptSearch.toLowerCase();
+      result = result.filter((a: any) =>
+        `${a.customer?.first_name} ${a.customer?.last_name}`.toLowerCase().includes(s) ||
+        a.assigned_rep?.toLowerCase().includes(s) ||
+        a.location?.toLowerCase().includes(s)
+      );
+    }
+    if (mgrApptStatusFilter !== "all") result = result.filter((a: any) => a.status === mgrApptStatusFilter);
+    if (mgrApptRepFilter !== "all") result = result.filter((a: any) => a.assigned_rep === mgrApptRepFilter);
+    if (mgrApptDateStart) result = result.filter((a: any) => a.scheduled_at >= `${mgrApptDateStart}T00:00:00`);
+    if (mgrApptDateEnd) result = result.filter((a: any) => a.scheduled_at <= `${mgrApptDateEnd}T23:59:59`);
+    return result.sort((a: any, b: any) => b.scheduled_at.localeCompare(a.scheduled_at));
+  }, [allAppointments, mgrApptSearch, mgrApptStatusFilter, mgrApptRepFilter, mgrApptDateStart, mgrApptDateEnd]);
+
+  const mgrApptTotalPages = Math.ceil(mgrApptFiltered.length / 20);
+  const mgrApptPaginated = mgrApptFiltered.slice((mgrApptPage - 1) * 20, mgrApptPage * 20);
 
   useEffect(() => {
     if (!authLoading && repEmail) {
@@ -845,8 +887,11 @@ export default function SalesRepPortal() {
               <div className="min-w-0">
                 <p className="font-semibold truncate">{apt.customer.first_name} {apt.customer.last_name}</p>
                 <p className="text-sm text-muted-foreground truncate">{apt.customer.address}</p>
-                <div className="flex items-center gap-2 mt-1">
+                <div className="flex items-center gap-2 mt-1 flex-wrap">
                   {apt.type && <Badge variant="outline" className="text-xs capitalize">{apt.type.replace('_', ' ')}</Badge>}
+                  {apt.assigned_rep && (
+                    <span className="text-xs text-muted-foreground">Rep: {apt.assigned_rep}</span>
+                  )}
                   <span className="text-xs text-muted-foreground flex items-center gap-1">
                     <Clock className="w-3 h-3" />
                     {(() => {
@@ -1333,47 +1378,115 @@ export default function SalesRepPortal() {
                   <Badge variant="secondary">{allAppointments.length}</Badge>
                 </div>
 
-                <div className="space-y-6 w-full max-h-[calc(100vh-220px)] overflow-y-auto pr-1">
-                  {(() => {
-                    const now = new Date();
-                    const weekEnd = endOfWeek(now, { weekStartsOn: 1 });
-                    const today: RepAppointment[] = [];
-                    const thisWeek: RepAppointment[] = [];
-                    const upcoming: RepAppointment[] = [];
-                    const past: RepAppointment[] = [];
-
-                    allAppointments.forEach((a: any) => {
-                      if (!a.customer) return;
-                      const date = parseISO(a.scheduled_at);
-                      if (isBefore(date, now) && !isToday(date)) {
-                        past.push(a);
-                      } else if (isToday(date)) {
-                        today.push(a);
-                      } else if (isBefore(date, weekEnd)) {
-                        thisWeek.push(a);
-                      } else {
-                        upcoming.push(a);
-                      }
-                    });
-                    past.sort((a, b) => parseISO(b.scheduled_at).getTime() - parseISO(a.scheduled_at).getTime());
-
-                    if (today.length === 0 && thisWeek.length === 0 && upcoming.length === 0 && past.length === 0) {
-                      return (
-                        <Card>
-                          <CardContent className="py-8 text-center text-muted-foreground">No appointments found</CardContent>
-                        </Card>
-                      );
-                    }
-                    return (
-                      <>
-                        {renderAppointmentSection("Today", today)}
-                        {renderAppointmentSection("This Week", thisWeek)}
-                        {renderAppointmentSection("Upcoming", upcoming)}
-                        {renderAppointmentSection("Past", past)}
-                      </>
-                    );
-                  })()}
+                {/* Filters */}
+                <div className="flex flex-col sm:flex-row gap-3 flex-wrap">
+                  <div className="relative flex-1 min-w-[200px]">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Search by name, location, or rep..."
+                      value={mgrApptSearch}
+                      onChange={e => { setMgrApptSearch(e.target.value); setMgrApptPage(1); }}
+                      className="pl-9"
+                    />
+                  </div>
+                  <Select value={mgrApptStatusFilter} onValueChange={v => { setMgrApptStatusFilter(v); setMgrApptPage(1); }}>
+                    <SelectTrigger className="w-full sm:w-[180px]">
+                      <SelectValue placeholder="All Statuses" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Statuses</SelectItem>
+                      {mgrApptStatuses.map(s => (
+                        <SelectItem key={s} value={s}>{s}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Select value={mgrApptRepFilter} onValueChange={v => { setMgrApptRepFilter(v); setMgrApptPage(1); }}>
+                    <SelectTrigger className="w-full sm:w-[180px]">
+                      <SelectValue placeholder="All Reps" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Reps</SelectItem>
+                      {mgrApptReps.map(r => (
+                        <SelectItem key={r} value={r}>{r}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Input type="date" value={mgrApptDateStart} onChange={e => { setMgrApptDateStart(e.target.value); setMgrApptPage(1); }} className="w-[150px]" />
+                  <Input type="date" value={mgrApptDateEnd} onChange={e => { setMgrApptDateEnd(e.target.value); setMgrApptPage(1); }} className="w-[150px]" />
                 </div>
+
+                {/* Table */}
+                <Card>
+                  <CardContent className="p-0">
+                    <div className="overflow-x-auto max-h-[calc(100vh-340px)] overflow-y-auto">
+                      <Table>
+                        <TableHeader className="sticky top-0 bg-card z-10">
+                          <TableRow>
+                            <TableHead>Customer</TableHead>
+                            <TableHead>Date / Time</TableHead>
+                            <TableHead>Assigned Rep</TableHead>
+                            <TableHead>Status</TableHead>
+                            <TableHead className="hidden md:table-cell">Location</TableHead>
+                            <TableHead>Action</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {mgrApptPaginated.length === 0 ? (
+                            <TableRow>
+                              <TableCell colSpan={6} className="text-center text-muted-foreground py-8">No appointments found</TableCell>
+                            </TableRow>
+                          ) : mgrApptPaginated.map((a: any) => (
+                            <TableRow key={a.id} className="cursor-pointer hover:bg-muted/50" onClick={() => { if (a.customer?.id) { setViewingCustomerId(a.customer.id); setViewingCustomerTab("events"); } }}>
+                              <TableCell>
+                                <p className="font-semibold">{a.customer?.first_name} {a.customer?.last_name}</p>
+                              </TableCell>
+                              <TableCell className="whitespace-nowrap text-sm">
+                                {(() => {
+                                  try {
+                                    const d = parseISO(a.scheduled_at);
+                                    const h = d.getUTCHours();
+                                    const m = d.getUTCMinutes();
+                                    const timeStr = (h === 0 && m === 0) ? '' : ` ${h % 12 || 12}:${m.toString().padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
+                                    return `${format(d, 'MMM d, yyyy')}${timeStr}`;
+                                  } catch { return '—'; }
+                                })()}
+                              </TableCell>
+                              <TableCell className="text-sm">{a.assigned_rep || '—'}</TableCell>
+                              <TableCell>
+                                <Badge variant="outline" className="text-xs">{a.status || 'Scheduled'}</Badge>
+                              </TableCell>
+                              <TableCell className="hidden md:table-cell text-sm text-muted-foreground max-w-[180px] truncate">
+                                {a.location || '—'}
+                              </TableCell>
+                              <TableCell onClick={e => e.stopPropagation()}>
+                                <Button size="sm" variant="outline" className="text-xs h-8" onClick={() => {
+                                  setReassignAppt(a);
+                                  setReassignApptDialogOpen(true);
+                                }}>
+                                  Reassign
+                                </Button>
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                {/* Pagination */}
+                {mgrApptTotalPages > 1 && (
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm text-muted-foreground">
+                      Showing {((mgrApptPage - 1) * 20) + 1}-{Math.min(mgrApptPage * 20, mgrApptFiltered.length)} of {mgrApptFiltered.length}
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <Button variant="outline" size="sm" onClick={() => setMgrApptPage(p => Math.max(1, p - 1))} disabled={mgrApptPage === 1}>Prev</Button>
+                      <span className="text-sm">Page {mgrApptPage} of {mgrApptTotalPages}</span>
+                      <Button variant="outline" size="sm" onClick={() => setMgrApptPage(p => Math.min(mgrApptTotalPages, p + 1))} disabled={mgrApptPage === mgrApptTotalPages}>Next</Button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
@@ -1441,6 +1554,114 @@ export default function SalesRepPortal() {
       onOpenChange={setAddTaskOpen}
       onSuccess={() => setTaskRefreshKey(k => k + 1)}
     />
+
+    {/* Reassign Appointment Dialog for Manager All Appointments */}
+    {reassignAppt && (
+      <ReassignApptDialog
+        open={reassignApptDialogOpen}
+        onOpenChange={(v) => { setReassignApptDialogOpen(v); if (!v) setReassignAppt(null); }}
+        appointment={reassignAppt}
+        assignedRepEmails={assignedRepEmails}
+        repNames={repNameMap}
+        userId={user?.id || ''}
+        onReassigned={fetchAllData}
+      />
+    )}
     </>
+  );
+}
+
+// Inline reassign appointment dialog for manager
+function ReassignApptDialog({
+  open, onOpenChange, appointment, assignedRepEmails, repNames, userId, onReassigned
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  appointment: any;
+  assignedRepEmails: string[];
+  repNames: Map<string, string>;
+  userId: string;
+  onReassigned: () => void;
+}) {
+  const { toast } = useToast();
+  const [selectedRepEmail, setSelectedRepEmail] = useState("");
+  const [reason, setReason] = useState("");
+  const [processing, setProcessing] = useState(false);
+  const [allReps, setAllReps] = useState<{ name: string; email: string }[]>([]);
+
+  useEffect(() => {
+    if (open) {
+      supabase.from("sales_reps").select("name, email").eq("is_active", true).not("email", "is", null)
+        .then(({ data }) => setAllReps((data || []).filter(r => r.email) as { name: string; email: string }[]));
+      setSelectedRepEmail("");
+      setReason("");
+    }
+  }, [open]);
+
+  const handleReassign = async () => {
+    if (!selectedRepEmail) return;
+    setProcessing(true);
+    const rep = allReps.find(r => r.email === selectedRepEmail);
+    const repName = rep?.name || selectedRepEmail;
+    try {
+      await supabase.from('appointments').update({ assigned_rep: repName }).eq('id', appointment.id);
+      if (appointment.monday_item_id) {
+        await supabase.from('monday_appointments').update({ assigned_rep: repName }).eq('monday_item_id', appointment.monday_item_id);
+      }
+      await supabase.from('appointment_reassignment_log').insert({
+        appointment_id: appointment.id,
+        from_rep_email: appointment.assigned_rep || null,
+        to_rep_email: selectedRepEmail,
+        reassigned_by: userId,
+        reason: reason || null,
+      });
+      toast({ title: "Appointment reassigned", description: `Assigned to ${repName}` });
+      onReassigned();
+      onOpenChange(false);
+    } catch (error) {
+      toast({ title: "Error reassigning", variant: "destructive" });
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Reassign Appointment</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div className="text-sm">
+            <p><span className="font-medium">Customer:</span> {appointment.customer?.first_name} {appointment.customer?.last_name}</p>
+            <p><span className="font-medium">Current Rep:</span> {appointment.assigned_rep || 'Unassigned'}</p>
+            <p><span className="font-medium">Date:</span> {(() => { try { return format(parseISO(appointment.scheduled_at), 'MMM d, yyyy'); } catch { return '—'; } })()}</p>
+          </div>
+          <div>
+            <p className="text-sm font-medium mb-2">Assign to</p>
+            <Select value={selectedRepEmail} onValueChange={setSelectedRepEmail}>
+              <SelectTrigger>
+                <SelectValue placeholder="Choose a rep..." />
+              </SelectTrigger>
+              <SelectContent>
+                {allReps.filter(r => r.name !== appointment.assigned_rep).map(r => (
+                  <SelectItem key={r.email} value={r.email}>{r.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <p className="text-sm font-medium mb-1">Reason (optional)</p>
+            <Textarea value={reason} onChange={e => setReason(e.target.value)} placeholder="Reason..." rows={2} />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button onClick={handleReassign} disabled={processing || !selectedRepEmail}>
+            {processing ? "Reassigning..." : "Reassign"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
