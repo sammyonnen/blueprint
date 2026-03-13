@@ -49,6 +49,7 @@ interface CSVRow {
   adders: string;
   status: string;
   Type: string;
+  roof_material: string;
 }
 
 function parseCSV(csvContent: string): CSVRow[] {
@@ -317,6 +318,7 @@ serve(async (req) => {
             sales_rep_name: row.rep_name || null,
             sales_rep_email: row.rep_email || null,
             sales_rep_phone: row.rep_phone || null,
+            roof_material: row.roof_material || (row as Record<string, string>)['roofType'] || (row as Record<string, string>)['roof_type'] || null,
           });
 
         if (projectError) {

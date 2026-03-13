@@ -137,6 +137,7 @@ interface Project {
   deal_status: string | null;
   utility_company_name: string | null;
   county: string | null;
+  roof_material: string | null;
 }
 
 interface ProjectEvent {
@@ -907,6 +908,7 @@ export default function CustomerRecord() {
       adders: existingAdders,
       newAdderName: '',
       newAdderAmount: '',
+      roof_material: selectedProject.roof_material || '',
     });
     setEditProjectOpen(true);
   };
@@ -947,6 +949,7 @@ export default function CustomerRecord() {
         sales_company: d.sales_company || null,
         adders: addersList,
         adders_total: addersTotal || null,
+        roof_material: d.roof_material || null,
       }).eq('id', selectedProjectId);
       if (error) throw error;
       toast({ title: "Project updated" });
@@ -1759,8 +1762,8 @@ export default function CustomerRecord() {
                           <p className="font-medium">{selectedProject.system_size ? `${selectedProject.system_size} kW` : '-'}</p>
                         </div>
                         <div>
-                          <p className="text-sm text-muted-foreground">System Type</p>
-                          <p className="font-medium">{(selectedProject.equipment as Record<string, unknown>)?.panel_manufacturer as string || '-'}</p>
+                          <p className="text-sm text-muted-foreground">Roof Type</p>
+                          <p className="font-medium">{selectedProject.roof_material || '-'}</p>
                         </div>
                         <div>
                           <p className="text-sm text-muted-foreground">Utility</p>
@@ -3130,6 +3133,11 @@ export default function CustomerRecord() {
             <div className="space-y-2">
               <Label>Utility Company</Label>
               <Input placeholder="Utility company" value={editProjectData.utility_company_name || ''} onChange={e => setEditProjectData(p => ({ ...p, utility_company_name: e.target.value }))} />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Roof Type</Label>
+              <Input placeholder="e.g. Asphalt Shingles" value={editProjectData.roof_material || ''} onChange={e => setEditProjectData(p => ({ ...p, roof_material: e.target.value }))} />
             </div>
 
             <Separator />

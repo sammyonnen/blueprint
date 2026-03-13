@@ -11,6 +11,7 @@ import { Separator } from "@/components/ui/separator";
 import { Copy, Check, FileText, Search, Zap } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import { ACTIVE_PROJECT_CUTOFF_DATE } from "@/lib/projectFilters";
 
 interface ProjectRecord {
@@ -30,12 +31,15 @@ interface ProjectRecord {
   ahj_id: string | null;
   system_size: number | null;
   install_status: string | null;
+  deal_status: string | null;
+  adders: unknown;
   customers: { first_name: string; last_name: string; address: string } | null;
 }
 
 interface AHJRecord {
   id: string;
   ahj_name: string | null;
+  ahj_type: string | null;
   city: string;
   county: string;
   state: string;
@@ -45,6 +49,43 @@ interface AHJRecord {
   plan_set_requirements: string | null;
   structural_stamp: string | null;
   electrical_stamp: string | null;
+}
+
+// Known battery adder names (case-insensitive partial match)
+const BATTERY_PATTERNS = [
+  'IQ Battery 5P',
+  'IQ Battery 10C',
+  'Q Save 10',
+  'Q Save 15',
+  'UBAT-10K1PS0B',
+  'BAT-10K1PS0B',
+  'Powerwall',
+  'Battery (SolarEdge)',
+  'Battery',
+];
+
+function extractBatteryFromAdders(adders: unknown): { type: string; count: number } | null {
+  if (!adders || !Array.isArray(adders)) return null;
+
+  let batteryType = '';
+  let batteryCount = 0;
+
+  for (const adder of adders) {
+    const name = typeof adder === 'string' ? adder : (adder as Record<string, unknown>)?.name as string;
+    if (!name) continue;
+
+    const nameLower = name.toLowerCase();
+    const isBattery = BATTERY_PATTERNS.some(p => nameLower.includes(p.toLowerCase()));
+    if (isBattery) {
+      batteryCount++;
+      if (!batteryType) {
+        // Clean up the name for display
+        batteryType = name.replace(/-1P-NA-DOM/g, '').replace(/^Enphase:\s*/i, 'Enphase: ').trim();
+      }
+    }
+  }
+
+  return batteryCount > 0 ? { type: batteryType, count: batteryCount } : null;
 }
 
 export default function PlanSetGenerator() {
@@ -74,18 +115,44 @@ export default function PlanSetGenerator() {
       const [projectsRes, ahjRes] = await Promise.all([
         supabase
           .from("projects")
-          .select("id, customer_id, panel_count, panel_name, inverter_count, inverter_name, battery_count, battery_type, roof_material, address, city, county, state, ahj_id, system_size, install_status, customers(first_name, last_name, address)")
+          .select("id, customer_id, panel_count, panel_name, inverter_count, inverter_name, battery_count, battery_type, roof_material, address, city, county, state, ahj_id, system_size, install_status, deal_status, adders, customers(first_name, last_name, address)")
           .not("install_status", "is", null)
           .gte("created_at", ACTIVE_PROJECT_CUTOFF_DATE)
           .order("created_at", { ascending: false }),
         supabase
           .from("ahj_records")
-          .select("id, ahj_name, city, county, state, ibc, nec, notes, plan_set_requirements, structural_stamp, electrical_stamp")
+          .select("id, ahj_name, ahj_type, city, county, state, ibc, nec, notes, plan_set_requirements, structural_stamp, electrical_stamp")
           .order("city"),
       ]);
 
-      if (projectsRes.data) setProjects(projectsRes.data as unknown as ProjectRecord[]);
-      if (ahjRes.data) setAhjRecords(ahjRes.data);
+      if (projectsRes.data) {
+        const allProjects = projectsRes.data as unknown as ProjectRecord[];
+        // Deduplicate: group by customer_id + address, keep the best project
+        const projectMap = new Map<string, ProjectRecord>();
+        for (const p of allProjects) {
+          const key = `${p.customer_id}::${(p.address || '').toLowerCase().trim()}`;
+          const existing = projectMap.get(key);
+          if (!existing) {
+            projectMap.set(key, p);
+          } else {
+            // Prefer Active deal_status, then one with more equipment data
+            const existingIsActive = (existing.deal_status || '').toLowerCase() === 'active';
+            const newIsActive = (p.deal_status || '').toLowerCase() === 'active';
+            if (newIsActive && !existingIsActive) {
+              projectMap.set(key, p);
+            } else if (existingIsActive === newIsActive) {
+              // Prefer the one with more data (panel_name populated)
+              const existingScore = (existing.panel_name ? 1 : 0) + (existing.system_size ? 1 : 0);
+              const newScore = (p.panel_name ? 1 : 0) + (p.system_size ? 1 : 0);
+              if (newScore > existingScore) {
+                projectMap.set(key, p);
+              }
+            }
+          }
+        }
+        setProjects(Array.from(projectMap.values()));
+      }
+      if (ahjRes.data) setAhjRecords(ahjRes.data as unknown as AHJRecord[]);
       setLoading(false);
     };
     fetchData();
@@ -117,9 +184,22 @@ export default function PlanSetGenerator() {
     setPanelCount(String(selectedProject.panel_count || ""));
     setInverterType(selectedProject.inverter_name || "");
     setInverterCount(String(selectedProject.inverter_count || ""));
-    setBatteryType(selectedProject.battery_type || "");
-    setBatteryCount(String(selectedProject.battery_count || ""));
     setRoofMaterial(selectedProject.roof_material || "");
+
+    // Battery: prefer stored values, fallback to extracting from adders
+    if (selectedProject.battery_type) {
+      setBatteryType(selectedProject.battery_type);
+      setBatteryCount(String(selectedProject.battery_count || ""));
+    } else {
+      const extracted = extractBatteryFromAdders(selectedProject.adders);
+      if (extracted) {
+        setBatteryType(extracted.type);
+        setBatteryCount(String(extracted.count));
+      } else {
+        setBatteryType("");
+        setBatteryCount("");
+      }
+    }
   }, [selectedProjectId]);
 
   // Populate AHJ fields when AHJ changes
@@ -251,11 +331,24 @@ export default function PlanSetGenerator() {
                     <SelectValue placeholder="Select AHJ..." />
                   </SelectTrigger>
                   <SelectContent>
-                    {ahjRecords.map(a => (
-                      <SelectItem key={a.id} value={a.id}>
-                        {a.ahj_name || a.city}, {a.county} Co.
-                      </SelectItem>
-                    ))}
+                    {ahjRecords.map(a => {
+                      const ahjType = a.ahj_type || 'City';
+                      return (
+                        <SelectItem key={a.id} value={a.id}>
+                          <span className="flex items-center gap-2">
+                            {a.ahj_name || a.city}
+                            <Badge variant="outline" className={cn(
+                              "text-[10px] px-1.5 py-0 h-4 font-medium",
+                              ahjType === 'City' && "bg-blue-500/10 text-blue-600 border-blue-300",
+                              ahjType === 'County' && "bg-amber-500/10 text-amber-600 border-amber-300",
+                              ahjType === 'Village' && "bg-emerald-500/10 text-emerald-600 border-emerald-300",
+                            )}>
+                              {ahjType}
+                            </Badge>
+                          </span>
+                        </SelectItem>
+                      );
+                    })}
                   </SelectContent>
                 </Select>
                 {selectedProject && selectedAhj && (
