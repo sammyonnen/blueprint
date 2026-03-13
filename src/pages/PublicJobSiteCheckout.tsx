@@ -100,6 +100,7 @@ export default function PublicJobSiteCheckout() {
   const [notes, setNotes] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState("");
   const [responseType, setResponseType] = useState<"report_photos" | "photos_only">("report_photos");
 
   // Submission result
