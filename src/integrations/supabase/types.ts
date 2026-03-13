@@ -1294,6 +1294,8 @@ export type Database = {
           ahj_id: string | null
           assigned_crew_id: string | null
           assigned_subcontractor_id: string | null
+          battery_count: number | null
+          battery_type: string | null
           city: string | null
           clickup_task_id: string | null
           contract_value: number | null
@@ -1341,6 +1343,7 @@ export type Database = {
           permitting_status: string | null
           project_type: string | null
           rebates: Json | null
+          roof_material: string | null
           sales_company: string | null
           sales_rep_email: string | null
           sales_rep_name: string | null
@@ -1371,6 +1374,8 @@ export type Database = {
           ahj_id?: string | null
           assigned_crew_id?: string | null
           assigned_subcontractor_id?: string | null
+          battery_count?: number | null
+          battery_type?: string | null
           city?: string | null
           clickup_task_id?: string | null
           contract_value?: number | null
@@ -1418,6 +1423,7 @@ export type Database = {
           permitting_status?: string | null
           project_type?: string | null
           rebates?: Json | null
+          roof_material?: string | null
           sales_company?: string | null
           sales_rep_email?: string | null
           sales_rep_name?: string | null
@@ -1448,6 +1454,8 @@ export type Database = {
           ahj_id?: string | null
           assigned_crew_id?: string | null
           assigned_subcontractor_id?: string | null
+          battery_count?: number | null
+          battery_type?: string | null
           city?: string | null
           clickup_task_id?: string | null
           contract_value?: number | null
@@ -1495,6 +1503,7 @@ export type Database = {
           permitting_status?: string | null
           project_type?: string | null
           rebates?: Json | null
+          roof_material?: string | null
           sales_company?: string | null
           sales_rep_email?: string | null
           sales_rep_name?: string | null
