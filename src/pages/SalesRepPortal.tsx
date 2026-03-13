@@ -1550,6 +1550,114 @@ export default function SalesRepPortal() {
       onOpenChange={setAddTaskOpen}
       onSuccess={() => setTaskRefreshKey(k => k + 1)}
     />
+
+    {/* Reassign Appointment Dialog for Manager All Appointments */}
+    {reassignAppt && (
+      <ReassignApptDialog
+        open={reassignApptDialogOpen}
+        onOpenChange={(v) => { setReassignApptDialogOpen(v); if (!v) setReassignAppt(null); }}
+        appointment={reassignAppt}
+        assignedRepEmails={assignedRepEmails}
+        repNames={repNameMap}
+        userId={user?.id || ''}
+        onReassigned={fetchAllData}
+      />
+    )}
     </>
+  );
+}
+
+// Inline reassign appointment dialog for manager
+function ReassignApptDialog({
+  open, onOpenChange, appointment, assignedRepEmails, repNames, userId, onReassigned
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  appointment: any;
+  assignedRepEmails: string[];
+  repNames: Map<string, string>;
+  userId: string;
+  onReassigned: () => void;
+}) {
+  const { toast } = useToast();
+  const [selectedRepEmail, setSelectedRepEmail] = useState("");
+  const [reason, setReason] = useState("");
+  const [processing, setProcessing] = useState(false);
+  const [allReps, setAllReps] = useState<{ name: string; email: string }[]>([]);
+
+  useEffect(() => {
+    if (open) {
+      supabase.from("sales_reps").select("name, email").eq("is_active", true).not("email", "is", null)
+        .then(({ data }) => setAllReps((data || []).filter(r => r.email) as { name: string; email: string }[]));
+      setSelectedRepEmail("");
+      setReason("");
+    }
+  }, [open]);
+
+  const handleReassign = async () => {
+    if (!selectedRepEmail) return;
+    setProcessing(true);
+    const rep = allReps.find(r => r.email === selectedRepEmail);
+    const repName = rep?.name || selectedRepEmail;
+    try {
+      await supabase.from('appointments').update({ assigned_rep: repName }).eq('id', appointment.id);
+      if (appointment.monday_item_id) {
+        await supabase.from('monday_appointments').update({ assigned_rep: repName }).eq('monday_item_id', appointment.monday_item_id);
+      }
+      await supabase.from('appointment_reassignment_log').insert({
+        appointment_id: appointment.id,
+        from_rep_email: appointment.assigned_rep || null,
+        to_rep_email: selectedRepEmail,
+        reassigned_by: userId,
+        reason: reason || null,
+      });
+      toast({ title: "Appointment reassigned", description: `Assigned to ${repName}` });
+      onReassigned();
+      onOpenChange(false);
+    } catch (error) {
+      toast({ title: "Error reassigning", variant: "destructive" });
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Reassign Appointment</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div className="text-sm">
+            <p><span className="font-medium">Customer:</span> {appointment.customer?.first_name} {appointment.customer?.last_name}</p>
+            <p><span className="font-medium">Current Rep:</span> {appointment.assigned_rep || 'Unassigned'}</p>
+            <p><span className="font-medium">Date:</span> {(() => { try { return format(parseISO(appointment.scheduled_at), 'MMM d, yyyy'); } catch { return '—'; } })()}</p>
+          </div>
+          <div>
+            <p className="text-sm font-medium mb-2">Assign to</p>
+            <Select value={selectedRepEmail} onValueChange={setSelectedRepEmail}>
+              <SelectTrigger>
+                <SelectValue placeholder="Choose a rep..." />
+              </SelectTrigger>
+              <SelectContent>
+                {allReps.filter(r => r.name !== appointment.assigned_rep).map(r => (
+                  <SelectItem key={r.email} value={r.email}>{r.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <p className="text-sm font-medium mb-1">Reason (optional)</p>
+            <Textarea value={reason} onChange={e => setReason(e.target.value)} placeholder="Reason..." rows={2} />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button onClick={handleReassign} disabled={processing || !selectedRepEmail}>
+            {processing ? "Reassigning..." : "Reassign"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
