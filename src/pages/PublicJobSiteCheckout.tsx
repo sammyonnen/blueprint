@@ -652,10 +652,10 @@ export default function PublicJobSiteCheckout() {
               disabled={submitting}
             >
               {submitting ? (
-                <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Submitting...
-                </>
+                <span className="flex items-center gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  {uploadProgress || "Submitting..."}
+                </span>
               ) : (
                 "Complete Checkout"
               )}
