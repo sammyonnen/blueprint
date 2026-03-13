@@ -100,6 +100,7 @@ export default function PublicJobSiteCheckout() {
   const [notes, setNotes] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState("");
   const [responseType, setResponseType] = useState<"report_photos" | "photos_only">("report_photos");
 
   // Submission result
@@ -164,54 +165,68 @@ export default function PublicJobSiteCheckout() {
     if (e.target.files) setFiles(Array.from(e.target.files));
   };
 
-  const uploadFilesAndSendWebhook = async (projectId: string, eventId: string, customerName: string) => {
-    const fileUrls: string[] = [];
+  const uploadSingleFile = async (file: File, signedUrl: string, filePath: string, retries = 3): Promise<string> => {
     const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-    const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-
-    if (files.length > 0) {
-      // Step 1: Get signed upload URLs from the edge function (uses service role)
-      const signRes = await fetch(
-        `${supabaseUrl}/functions/v1/public-checkout?slug=${encodeURIComponent(slug!)}&token=${encodeURIComponent(token)}`,
-        {
-          method: "PATCH",
-          headers: { "apikey": supabaseKey, "Content-Type": "application/json" },
-          body: JSON.stringify({
-            project_id: projectId,
-            event_id: eventId,
-            file_names: files.map(f => f.name),
-          }),
-        }
-      );
-
-      if (!signRes.ok) {
-        const err = await signRes.json().catch(() => ({ error: "Failed to prepare upload" }));
-        throw new Error(err.error || "Failed to prepare file upload");
-      }
-
-      const { signed_urls } = await signRes.json();
-
-      // Step 2: Upload each file directly to storage using signed URLs
-      for (let i = 0; i < files.length; i++) {
-        const file = files[i];
-        const { signedUrl, filePath } = signed_urls[i];
-
+    for (let attempt = 1; attempt <= retries; attempt++) {
+      try {
         const uploadRes = await fetch(signedUrl, {
           method: "PUT",
           headers: { "Content-Type": file.type || "application/octet-stream" },
           body: file,
         });
-
-        if (!uploadRes.ok) {
-          throw new Error(`Failed to upload ${file.name}`);
-        }
-
-        // Build public URL from the file path
-        const publicUrl = `${supabaseUrl}/storage/v1/object/public/checkout-uploads/${filePath}`;
-        fileUrls.push(publicUrl);
+        if (!uploadRes.ok) throw new Error(`HTTP ${uploadRes.status}`);
+        return `${supabaseUrl}/storage/v1/object/public/checkout-uploads/${filePath}`;
+      } catch (err) {
+        if (attempt === retries) throw new Error(`Failed to upload ${file.name} after ${retries} attempts`);
+        await new Promise(r => setTimeout(r, 1000 * attempt));
       }
     }
+    throw new Error(`Failed to upload ${file.name}`);
+  };
 
+  const uploadFilesInBatches = async (projectId: string, eventId: string): Promise<string[]> => {
+    if (files.length === 0) return [];
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+    const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+
+    setUploadProgress(`Preparing ${files.length} file(s)...`);
+
+    const signRes = await fetch(
+      `${supabaseUrl}/functions/v1/public-checkout?slug=${encodeURIComponent(slug!)}&token=${encodeURIComponent(token)}`,
+      {
+        method: "PATCH",
+        headers: { "apikey": supabaseKey, "Content-Type": "application/json" },
+        body: JSON.stringify({ project_id: projectId, event_id: eventId, file_names: files.map(f => f.name) }),
+      }
+    );
+
+    if (!signRes.ok) {
+      const err = await signRes.json().catch(() => ({ error: "Failed to prepare upload" }));
+      throw new Error(err.error || "Failed to prepare file upload");
+    }
+
+    const { signed_urls } = await signRes.json();
+    const fileUrls: string[] = [];
+    const BATCH_SIZE = 3;
+    let uploaded = 0;
+
+    for (let i = 0; i < files.length; i += BATCH_SIZE) {
+      const batch = files.slice(i, i + BATCH_SIZE);
+      const batchUrls = signed_urls.slice(i, i + BATCH_SIZE);
+
+      const results = await Promise.all(
+        batch.map((file, idx) => uploadSingleFile(file, batchUrls[idx].signedUrl, batchUrls[idx].filePath))
+      );
+
+      fileUrls.push(...results);
+      uploaded += batch.length;
+      setUploadProgress(`Uploading photos... ${uploaded}/${files.length}`);
+    }
+
+    return fileUrls;
+  };
+
+  const sendWebhook = async (fileUrls: string[], customerName: string, projectId: string, eventId: string) => {
     const fullAddress = [selectedProject?.address, selectedProject?.city, selectedProject?.state]
       .filter(Boolean).join(", ");
 
@@ -241,8 +256,6 @@ export default function PublicJobSiteCheckout() {
         submitter_name: submitterName.trim(),
       }),
     });
-
-    return fileUrls;
   };
 
   const handleSubmit = async () => {
@@ -263,10 +276,20 @@ export default function PublicJobSiteCheckout() {
     }
 
     setSubmitting(true);
+    setUploadProgress("");
     try {
       const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
       const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
+      // Step 1: Upload files FIRST (before form submission) so failures don't leave orphan submissions
+      let fileUrls: string[] = [];
+      if (selectedProject && files.length > 0) {
+        fileUrls = await uploadFilesInBatches(selectedProject.id, selectedEventId);
+      }
+
+      setUploadProgress("Submitting report...");
+
+      // Step 2: Submit the form data
       const res = await fetch(
         `${supabaseUrl}/functions/v1/public-checkout?slug=${encodeURIComponent(slug!)}&token=${encodeURIComponent(token)}`,
         {
@@ -292,10 +315,9 @@ export default function PublicJobSiteCheckout() {
 
       const result = await res.json();
 
-      // Upload files and send unified webhook
+      // Step 3: Send webhook with file URLs
       if (selectedProject) {
-        const fileUrls = await uploadFilesAndSendWebhook(selectedProject.id, selectedEventId, selectedProject.customer_name);
-        // No separate webhook calls needed - unified webhook handles everything
+        await sendWebhook(fileUrls, selectedProject.customer_name, selectedProject.id, selectedEventId);
       }
 
       setSubmitResult(result);
@@ -305,6 +327,7 @@ export default function PublicJobSiteCheckout() {
       alert(e.message || "Submission failed. Please try again.");
     } finally {
       setSubmitting(false);
+      setUploadProgress("");
     }
   };
 
@@ -629,10 +652,10 @@ export default function PublicJobSiteCheckout() {
               disabled={submitting}
             >
               {submitting ? (
-                <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Submitting...
-                </>
+                <span className="flex items-center gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  {uploadProgress || "Submitting..."}
+                </span>
               ) : (
                 "Complete Checkout"
               )}
