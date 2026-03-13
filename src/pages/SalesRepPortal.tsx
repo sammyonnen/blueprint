@@ -1333,47 +1333,115 @@ export default function SalesRepPortal() {
                   <Badge variant="secondary">{allAppointments.length}</Badge>
                 </div>
 
-                <div className="space-y-6 w-full max-h-[calc(100vh-220px)] overflow-y-auto pr-1">
-                  {(() => {
-                    const now = new Date();
-                    const weekEnd = endOfWeek(now, { weekStartsOn: 1 });
-                    const today: RepAppointment[] = [];
-                    const thisWeek: RepAppointment[] = [];
-                    const upcoming: RepAppointment[] = [];
-                    const past: RepAppointment[] = [];
-
-                    allAppointments.forEach((a: any) => {
-                      if (!a.customer) return;
-                      const date = parseISO(a.scheduled_at);
-                      if (isBefore(date, now) && !isToday(date)) {
-                        past.push(a);
-                      } else if (isToday(date)) {
-                        today.push(a);
-                      } else if (isBefore(date, weekEnd)) {
-                        thisWeek.push(a);
-                      } else {
-                        upcoming.push(a);
-                      }
-                    });
-                    past.sort((a, b) => parseISO(b.scheduled_at).getTime() - parseISO(a.scheduled_at).getTime());
-
-                    if (today.length === 0 && thisWeek.length === 0 && upcoming.length === 0 && past.length === 0) {
-                      return (
-                        <Card>
-                          <CardContent className="py-8 text-center text-muted-foreground">No appointments found</CardContent>
-                        </Card>
-                      );
-                    }
-                    return (
-                      <>
-                        {renderAppointmentSection("Today", today)}
-                        {renderAppointmentSection("This Week", thisWeek)}
-                        {renderAppointmentSection("Upcoming", upcoming)}
-                        {renderAppointmentSection("Past", past)}
-                      </>
-                    );
-                  })()}
+                {/* Filters */}
+                <div className="flex flex-col sm:flex-row gap-3 flex-wrap">
+                  <div className="relative flex-1 min-w-[200px]">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Search by name, location, or rep..."
+                      value={mgrApptSearch}
+                      onChange={e => { setMgrApptSearch(e.target.value); setMgrApptPage(1); }}
+                      className="pl-9"
+                    />
+                  </div>
+                  <Select value={mgrApptStatusFilter} onValueChange={v => { setMgrApptStatusFilter(v); setMgrApptPage(1); }}>
+                    <SelectTrigger className="w-full sm:w-[180px]">
+                      <SelectValue placeholder="All Statuses" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Statuses</SelectItem>
+                      {mgrApptStatuses.map(s => (
+                        <SelectItem key={s} value={s}>{s}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Select value={mgrApptRepFilter} onValueChange={v => { setMgrApptRepFilter(v); setMgrApptPage(1); }}>
+                    <SelectTrigger className="w-full sm:w-[180px]">
+                      <SelectValue placeholder="All Reps" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Reps</SelectItem>
+                      {mgrApptReps.map(r => (
+                        <SelectItem key={r} value={r}>{r}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Input type="date" value={mgrApptDateStart} onChange={e => { setMgrApptDateStart(e.target.value); setMgrApptPage(1); }} className="w-[150px]" />
+                  <Input type="date" value={mgrApptDateEnd} onChange={e => { setMgrApptDateEnd(e.target.value); setMgrApptPage(1); }} className="w-[150px]" />
                 </div>
+
+                {/* Table */}
+                <Card>
+                  <CardContent className="p-0">
+                    <div className="overflow-x-auto max-h-[calc(100vh-340px)] overflow-y-auto">
+                      <Table>
+                        <TableHeader className="sticky top-0 bg-card z-10">
+                          <TableRow>
+                            <TableHead>Customer</TableHead>
+                            <TableHead>Date / Time</TableHead>
+                            <TableHead>Assigned Rep</TableHead>
+                            <TableHead>Status</TableHead>
+                            <TableHead className="hidden md:table-cell">Location</TableHead>
+                            <TableHead>Action</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {mgrApptPaginated.length === 0 ? (
+                            <TableRow>
+                              <TableCell colSpan={6} className="text-center text-muted-foreground py-8">No appointments found</TableCell>
+                            </TableRow>
+                          ) : mgrApptPaginated.map((a: any) => (
+                            <TableRow key={a.id} className="cursor-pointer hover:bg-muted/50" onClick={() => { if (a.customer?.id) { setViewingCustomerId(a.customer.id); setViewingCustomerTab("events"); } }}>
+                              <TableCell>
+                                <p className="font-semibold">{a.customer?.first_name} {a.customer?.last_name}</p>
+                              </TableCell>
+                              <TableCell className="whitespace-nowrap text-sm">
+                                {(() => {
+                                  try {
+                                    const d = parseISO(a.scheduled_at);
+                                    const h = d.getUTCHours();
+                                    const m = d.getUTCMinutes();
+                                    const timeStr = (h === 0 && m === 0) ? '' : ` ${h % 12 || 12}:${m.toString().padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
+                                    return `${format(d, 'MMM d, yyyy')}${timeStr}`;
+                                  } catch { return '—'; }
+                                })()}
+                              </TableCell>
+                              <TableCell className="text-sm">{a.assigned_rep || '—'}</TableCell>
+                              <TableCell>
+                                <Badge variant="outline" className="text-xs">{a.status || 'Scheduled'}</Badge>
+                              </TableCell>
+                              <TableCell className="hidden md:table-cell text-sm text-muted-foreground max-w-[180px] truncate">
+                                {a.location || '—'}
+                              </TableCell>
+                              <TableCell onClick={e => e.stopPropagation()}>
+                                <Button size="sm" variant="outline" className="text-xs h-8" onClick={() => {
+                                  setReassignAppt(a);
+                                  setReassignApptDialogOpen(true);
+                                }}>
+                                  Reassign
+                                </Button>
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                {/* Pagination */}
+                {mgrApptTotalPages > 1 && (
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm text-muted-foreground">
+                      Showing {((mgrApptPage - 1) * 20) + 1}-{Math.min(mgrApptPage * 20, mgrApptFiltered.length)} of {mgrApptFiltered.length}
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <Button variant="outline" size="sm" onClick={() => setMgrApptPage(p => Math.max(1, p - 1))} disabled={mgrApptPage === 1}>Prev</Button>
+                      <span className="text-sm">Page {mgrApptPage} of {mgrApptTotalPages}</span>
+                      <Button variant="outline" size="sm" onClick={() => setMgrApptPage(p => Math.min(mgrApptTotalPages, p + 1))} disabled={mgrApptPage === mgrApptTotalPages}>Next</Button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 

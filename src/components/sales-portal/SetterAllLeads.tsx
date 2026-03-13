@@ -873,5 +873,18 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
         </SheetContent>
       </Sheet>
     </div>
+
+      {/* Reassign Lead Dialog */}
+      {reassignLead && (
+        <ReassignLeadDialog
+          open={reassignDialogOpen}
+          onOpenChange={(v) => { setReassignDialogOpen(v); if (!v) setReassignLead(null); }}
+          customerId={reassignLead.id}
+          customerName={`${reassignLead.first_name} ${reassignLead.last_name}`}
+          currentRepName={reassignRepName}
+          onReassigned={() => { fetchData(); setReassignLead(null); }}
+        />
+      )}
+    </div>
   );
 }
