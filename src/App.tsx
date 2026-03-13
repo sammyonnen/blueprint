@@ -29,6 +29,7 @@ import CalendarPage from "./pages/Calendar";
 import ServiceCases from "./pages/ServiceCases";
 import ResetPassword from "./pages/ResetPassword";
 import PublicJobSiteCheckout from "./pages/PublicJobSiteCheckout";
+import PlanSetGenerator from "./pages/PlanSetGenerator";
 
 const queryClient = new QueryClient();
 
