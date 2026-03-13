@@ -29,6 +29,7 @@ import CalendarPage from "./pages/Calendar";
 import ServiceCases from "./pages/ServiceCases";
 import ResetPassword from "./pages/ResetPassword";
 import PublicJobSiteCheckout from "./pages/PublicJobSiteCheckout";
+import PlanSetGenerator from "./pages/PlanSetGenerator";
 
 const queryClient = new QueryClient();
 
@@ -60,6 +61,7 @@ const App = () => (
               <Route path="/accounting" element={<ProtectedRoute requiredRoles={['accounting', 'admin']}><Accounting /></ProtectedRoute>} />
               <Route path="/accounting/:id" element={<ProtectedRoute requiredRoles={['accounting', 'admin']}><AccountingDetail /></ProtectedRoute>} />
               <Route path="/marketing-report" element={<ProtectedRoute><Marketing /></ProtectedRoute>} />
+              <Route path="/plan-set-generator" element={<ProtectedRoute><PlanSetGenerator /></ProtectedRoute>} />
               <Route path="/projects/:id" element={<ProtectedRoute><ProjectDetail /></ProtectedRoute>} />
               <Route path="/customers/:id" element={<ProtectedRoute><CustomerRecord /></ProtectedRoute>} />
               <Route path="/profile" element={<ProtectedRoute><UserProfile /></ProtectedRoute>} />
