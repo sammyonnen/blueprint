@@ -563,11 +563,27 @@ export default function CustomerRecord() {
   };
 
   const handleAddNote = async () => {
-    if (!newNote.trim() || !user) return;
+    if ((!newNote.trim() && attachedImages.length === 0) || !user) return;
 
     setSubmitting(true);
     try {
-      const noteContent = newNote.trim();
+      // Upload attached images
+      let imageUrls: string[] = [];
+      if (attachedImages.length > 0) {
+        const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+        for (const file of attachedImages) {
+          const ext = file.name.split('.').pop() || 'jpg';
+          const filePath = `${id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+          const { error: uploadErr } = await supabase.storage
+            .from('activity-attachments')
+            .upload(filePath, file);
+          if (uploadErr) throw uploadErr;
+          imageUrls.push(`${supabaseUrl}/storage/v1/object/public/activity-attachments/${filePath}`);
+        }
+      }
+
+      const noteContent = newNote.trim() || (imageUrls.length > 0 ? '📎 Attached image(s)' : '');
+      const metadata: any = imageUrls.length > 0 ? { image_urls: imageUrls } : null;
       const { error } = await supabase
         .from('activities')
         .insert({
@@ -575,7 +591,8 @@ export default function CustomerRecord() {
           project_id: selectedProjectId,
           user_id: user.id,
           activity_type: 'note',
-          content: noteContent
+          content: noteContent,
+          metadata
         });
 
       if (error) throw error;
