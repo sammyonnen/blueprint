@@ -52,7 +52,10 @@ import {
   Trash2,
   Link2,
   Upload,
-  FileText
+  FileText,
+  Paperclip,
+  X,
+  Image as ImageIcon
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
