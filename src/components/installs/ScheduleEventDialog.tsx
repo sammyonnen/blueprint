@@ -202,30 +202,53 @@ export function ScheduleEventDialog({
     }
   }, [selectedSubcontractorId]);
 
+  // Calculate matched adder amounts from subcontractor rates (for non-install event types)
+  const calculateSelectedAdderAmounts = (): { items: LineItem[]; total: number } => {
+    if (!selectedSubcontractor || selectedAdders.length === 0) return { items: [], total: 0 };
+    const rates = selectedSubcontractor.adder_rates as SubcontractorRates | null;
+    if (!rates) return { items: [], total: 0 };
+    const panelCount = project?.panel_count || 0;
+    const systemSize = project?.system_size || 0;
+    const result = calculateSubcontractorPayment(selectedAdders, rates, panelCount, systemSize);
+    const items: LineItem[] = result.matchedAdders
+      .filter(a => a.amount > 0)
+      .map(a => ({ name: a.adderName, amount: a.amount, rateType: a.matchedRate || 'matched' }));
+    const total = items.reduce((sum, i) => sum + i.amount, 0);
+    return { items, total };
+  };
+
   // Recalculate payment when relevant fields change
   useEffect(() => {
     if (!isInternal && selectedSubcontractor && project && eventType === 'install') {
       calculatePayment();
-    } else if (!isInternal && fixedPrice !== null) {
-      // For fixed-price event types, use fixedPrice + custom adders
-      const customTotal = customAdders.reduce((sum, a) => sum + a.amount, 0);
-      const items: LineItem[] = [
-        { name: `${EVENT_TYPES.find(t => t.value === eventType)?.label || eventType} Fee`, amount: fixedPrice, rateType: 'fixed' }
-      ];
-      for (const custom of customAdders) {
-        items.push({ name: custom.name, amount: custom.amount, rateType: 'custom' });
-      }
-      setLineItems(items);
-      setTotalAmount(fixedPrice + customTotal);
-    } else if (!isInternal && selectedSubcontractorId && customAdders.length > 0) {
-      // No fixed price and not install, but has custom adders (e.g. inspection/correction with travel adder)
+    } else if (!isInternal && selectedSubcontractorId) {
       const items: LineItem[] = [];
+      let runningTotal = 0;
+
+      // Add fixed price if applicable (site_survey / service)
+      if (fixedPrice !== null) {
+        items.push({ name: `${EVENT_TYPES.find(t => t.value === eventType)?.label || eventType} Fee`, amount: fixedPrice, rateType: 'fixed' });
+        runningTotal += fixedPrice;
+      }
+
+      // Add selected adders from subcontractor rates
+      const adderCalc = calculateSelectedAdderAmounts();
+      items.push(...adderCalc.items);
+      runningTotal += adderCalc.total;
+
+      // Add custom adders
       for (const custom of customAdders) {
         items.push({ name: custom.name, amount: custom.amount, rateType: 'custom' });
+        runningTotal += custom.amount;
       }
-      const customTotal = customAdders.reduce((sum, a) => sum + a.amount, 0);
-      setLineItems(items);
-      setTotalAmount(customTotal);
+
+      if (items.length > 0) {
+        setLineItems(items);
+        setTotalAmount(runningTotal);
+      } else {
+        setLineItems([]);
+        setTotalAmount(0);
+      }
     } else {
       setLineItems([]);
       setTotalAmount(0);
