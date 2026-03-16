@@ -119,6 +119,7 @@ export default function Installs() {
   const [personalTasks, setPersonalTasks] = useState<any[]>([]);
   const [deptTasks, setDeptTasks] = useState<any[]>([]);
   const [selectedTask, setSelectedTask] = useState<any | null>(null);
+  const [projectEvents, setProjectEvents] = useState<Record<string, { event_type: string; scheduled_start: string } | null>>({});
 
   useEffect(() => {
     fetchData();
@@ -216,6 +217,26 @@ export default function Installs() {
 
       if (subsError) throw subsError;
       setSubcontractors(subsData || []);
+
+      // Fetch the farthest-future event per project
+      const projectIds = (nonServiceProjects || []).map(p => p.id);
+      if (projectIds.length > 0) {
+        const { data: eventsData } = await supabase
+          .from('project_events')
+          .select('project_id, event_type, scheduled_start')
+          .in('project_id', projectIds)
+          .neq('status', 'Cancelled')
+          .order('scheduled_start', { ascending: false });
+
+        const eventsMap: Record<string, { event_type: string; scheduled_start: string } | null> = {};
+        (eventsData || []).forEach((e: any) => {
+          // Keep only the farthest-future event per project
+          if (!eventsMap[e.project_id] || new Date(e.scheduled_start) > new Date(eventsMap[e.project_id]!.scheduled_start)) {
+            eventsMap[e.project_id] = { event_type: e.event_type, scheduled_start: e.scheduled_start };
+          }
+        });
+        setProjectEvents(eventsMap);
+      }
     } catch (error: any) {
       toast.error('Error loading data: ' + error.message);
     } finally {
@@ -314,11 +335,20 @@ export default function Installs() {
                       </Badge>
                     </TableCell>
                     <TableCell className="hidden md:table-cell">
-                      {project.scheduled_install_date 
-                        ? format(new Date(project.scheduled_install_date), 'MMM d, yyyy')
-                        : project.scheduled_survey_date
-                        ? format(new Date(project.scheduled_survey_date), 'MMM d, yyyy')
-                        : '-'}
+                      {(() => {
+                        const ev = projectEvents[project.id];
+                        if (ev) {
+                          const d = new Date(ev.scheduled_start);
+                          const eventLabel = ev.event_type.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+                          return (
+                            <div>
+                              <div className="text-sm">{format(d, 'MMM d, yyyy')}</div>
+                              <div className="text-xs text-muted-foreground">{format(d, 'h:mm a')} · {eventLabel}</div>
+                            </div>
+                          );
+                        }
+                        return '–';
+                      })()}
                     </TableCell>
                     <TableCell className="text-right">
                       <Badge 
