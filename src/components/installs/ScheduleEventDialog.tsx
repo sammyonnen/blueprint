@@ -1010,28 +1010,6 @@ export function ScheduleEventDialog({
               </div>
             )}
 
-            {/* Fixed-price Payment Summary for non-install external events */}
-            {!isInternal && selectedSubcontractorId && eventType !== 'install' && lineItems.length > 0 && (
-              <div className="space-y-2 border rounded-lg p-4">
-                <p className="text-sm font-medium flex items-center gap-2">
-                  <DollarSign className="w-4 h-4" />
-                  Expected Payout:
-                </p>
-                <div className="space-y-1 text-sm">
-                  {lineItems.map((item, idx) => (
-                    <div key={idx} className="flex justify-between">
-                      <span className="text-muted-foreground">{item.name}</span>
-                      <span>${item.amount.toFixed(2)}</span>
-                    </div>
-                  ))}
-                  <div className="flex justify-between font-bold pt-2 border-t">
-                    <span>Total</span>
-                    <span className="text-valoa-teal">${totalAmount.toFixed(2)}</span>
-                  </div>
-                </div>
-              </div>
-            )}
-
             <div className="space-y-2">
               <Label>Notes</Label>
               <Textarea
