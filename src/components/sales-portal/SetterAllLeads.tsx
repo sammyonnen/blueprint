@@ -417,23 +417,6 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
     }
   };
 
-  /** Recycle all attempted leads back to Lead Queue (keep status) */
-  const handleRecycleAll = async () => {
-    const attemptedIds = leads.filter(l => l.lead_queue === "attempted").map(l => l.id);
-    if (attemptedIds.length === 0) {
-      toast({ title: "No leads to recycle" });
-      return;
-    }
-    const { error } = await supabase.from("customers").update({
-      lead_queue: "lead_queue",
-    }).in("id", attemptedIds);
-    if (error) {
-      toast({ title: "Failed to recycle", description: error.message, variant: "destructive" });
-      return;
-    }
-    toast({ title: `${attemptedIds.length} leads recycled to Lead Queue` });
-    fetchData();
-  };
 
   const handleAddNote = async () => {
     if (!selectedLead || !noteText.trim()) return;
