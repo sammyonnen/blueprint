@@ -2533,14 +2533,55 @@ export default function CustomerRecord() {
                     onChange={setNewNote}
                     users={allProfiles}
                   />
-                  <Button 
-                    className="w-full gradient-valoa text-primary-foreground h-8 text-sm"
-                    onClick={handleAddNote}
-                    disabled={submitting || !newNote.trim()}
-                  >
-                    <Send className="w-3 h-3 mr-2" />
-                    {submitting ? "Adding..." : "Add Note"}
-                  </Button>
+                  {/* Attached image previews */}
+                  {attachedImages.length > 0 && (
+                    <div className="flex gap-2 flex-wrap">
+                      {attachedImages.map((file, idx) => (
+                        <div key={idx} className="relative group w-16 h-16 rounded-md overflow-hidden border border-border">
+                          <img src={URL.createObjectURL(file)} alt="" className="w-full h-full object-cover" />
+                          <button
+                            type="button"
+                            className="absolute top-0 right-0 bg-destructive text-destructive-foreground rounded-bl-md p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
+                            onClick={() => setAttachedImages(prev => prev.filter((_, i) => i !== idx))}
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <div className="flex gap-2">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      id="activity-image-input"
+                      className="hidden"
+                      onChange={(e) => {
+                        if (e.target.files) {
+                          setAttachedImages(prev => [...prev, ...Array.from(e.target.files!)]);
+                          e.target.value = '';
+                        }
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 px-2"
+                      onClick={() => document.getElementById('activity-image-input')?.click()}
+                    >
+                      <Paperclip className="w-4 h-4" />
+                    </Button>
+                    <Button 
+                      className="flex-1 gradient-valoa text-primary-foreground h-8 text-sm"
+                      onClick={handleAddNote}
+                      disabled={submitting || (!newNote.trim() && attachedImages.length === 0)}
+                    >
+                      <Send className="w-3 h-3 mr-2" />
+                      {submitting ? "Adding..." : "Add Note"}
+                    </Button>
+                  </div>
                 </div>
 
                 <ScrollArea className="h-[400px] pr-2 border rounded-lg p-2 overflow-hidden">
