@@ -252,7 +252,7 @@ export function MondayAppointmentsImport() {
                 email: row.email || null,
                 phone: row.phone || null,
                 lead_source_id: leadSource?.id || null,
-                lead_status: row.status || 'Scheduled',
+                lead_status: (row.status && VALID_LEAD_STATUSES.has(row.status)) ? row.status : 'Scheduled',
                 is_lead: true,
               })
               .select('id')
