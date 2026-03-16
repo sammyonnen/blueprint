@@ -191,16 +191,29 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
     fetchData();
   }, [fetchData]);
 
-  // Filter by search across all queues
-  const filterBySearch = useCallback((list: SetterLead[]) => {
-    if (!searchQuery) return list;
-    const q = searchQuery.toLowerCase();
-    return list.filter(l =>
-      `${l.first_name} ${l.last_name}`.toLowerCase().includes(q) ||
-      l.phone?.includes(q) ||
-      l.address?.toLowerCase().includes(q)
-    );
-  }, [searchQuery]);
+  // Filter by search and status filters across all queues
+  const filterLeads = useCallback((list: SetterLead[]) => {
+    let result = list;
+    if (searchQuery) {
+      const q = searchQuery.toLowerCase();
+      result = result.filter(l =>
+        `${l.first_name} ${l.last_name}`.toLowerCase().includes(q) ||
+        l.phone?.includes(q) ||
+        l.address?.toLowerCase().includes(q)
+      );
+    }
+    // Apply status filter
+    result = result.filter(l => statusFilters.has(l.lead_status || "New Lead"));
+    // Apply sort by updated_at if active
+    if (sortByUpdated) {
+      result = [...result].sort((a, b) => {
+        const aDate = a.updated_at || a.created_at || "";
+        const bDate = b.updated_at || b.created_at || "";
+        return sortByUpdated === 'desc' ? bDate.localeCompare(aDate) : aDate.localeCompare(bDate);
+      });
+    }
+    return result;
+  }, [searchQuery, statusFilters, sortByUpdated]);
 
   // Filter out junk records (note lines imported as customers)
   const isValidLead = useCallback((l: SetterLead) => {
@@ -210,10 +223,9 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
     return true;
   }, []);
 
-  // Three queues
-  const leadQueueLeads = useMemo(() => filterBySearch(leads.filter(l => l.lead_queue === "lead_queue" && isValidLead(l))), [leads, filterBySearch, isValidLead]);
-  const followUpLeads = useMemo(() => filterBySearch(leads.filter(l => l.lead_queue === "follow_up" && isValidLead(l))), [leads, filterBySearch, isValidLead]);
-  const attemptedLeads = useMemo(() => filterBySearch(leads.filter(l => l.lead_queue === "attempted" && isValidLead(l))), [leads, filterBySearch, isValidLead]);
+  // Two queues (removed Attempted — those leads show in Lead Queue)
+  const leadQueueLeads = useMemo(() => filterLeads(leads.filter(l => (l.lead_queue === "lead_queue" || l.lead_queue === "attempted") && isValidLead(l))), [leads, filterLeads, isValidLead]);
+  const followUpLeads = useMemo(() => filterLeads(leads.filter(l => l.lead_queue === "follow_up" && isValidLead(l))), [leads, filterLeads, isValidLead]);
 
   // === Stat card calculations ===
   const stats = useMemo(() => {
