@@ -175,11 +175,14 @@ export function ScheduleEventDialog({
     if (selectedProjectId) {
       const p = allProjects.find(proj => proj.id === selectedProjectId) || null;
       setProject(p);
-      if (p?.adders && Array.isArray(p.adders)) {
+      // Only auto-populate adders for install events
+      if (eventType === 'install' && p?.adders && Array.isArray(p.adders)) {
         const adderNames = (p.adders as any[])
           .map(a => typeof a === 'string' ? a : (a.name || a.title || ''))
           .filter(name => name && !isAdderNonBillable(name));
         setSelectedAdders(adderNames);
+      } else if (eventType !== 'install') {
+        setSelectedAdders([]);
       } else {
         setSelectedAdders([]);
       }
@@ -187,7 +190,7 @@ export function ScheduleEventDialog({
       setProject(null);
       setSelectedAdders([]);
     }
-  }, [selectedProjectId, allProjects]);
+  }, [selectedProjectId, allProjects, eventType]);
 
   // Fetch subcontractor users when subcontractor changes
   useEffect(() => {
