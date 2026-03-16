@@ -73,6 +73,7 @@ interface SetterLead {
   lead_status: string | null;
   lead_queue: string;
   created_at: string | null;
+  updated_at: string | null;
   last_contacted_at: string | null;
   lead_source_id: string | null;
   lead_source_name?: string;
