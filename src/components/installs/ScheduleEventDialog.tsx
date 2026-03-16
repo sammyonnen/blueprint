@@ -175,11 +175,14 @@ export function ScheduleEventDialog({
     if (selectedProjectId) {
       const p = allProjects.find(proj => proj.id === selectedProjectId) || null;
       setProject(p);
-      if (p?.adders && Array.isArray(p.adders)) {
+      // Only auto-populate adders for install events
+      if (eventType === 'install' && p?.adders && Array.isArray(p.adders)) {
         const adderNames = (p.adders as any[])
           .map(a => typeof a === 'string' ? a : (a.name || a.title || ''))
           .filter(name => name && !isAdderNonBillable(name));
         setSelectedAdders(adderNames);
+      } else if (eventType !== 'install') {
+        setSelectedAdders([]);
       } else {
         setSelectedAdders([]);
       }
@@ -187,7 +190,7 @@ export function ScheduleEventDialog({
       setProject(null);
       setSelectedAdders([]);
     }
-  }, [selectedProjectId, allProjects]);
+  }, [selectedProjectId, allProjects, eventType]);
 
   // Fetch subcontractor users when subcontractor changes
   useEffect(() => {
@@ -204,7 +207,7 @@ export function ScheduleEventDialog({
     if (!isInternal && selectedSubcontractor && project && eventType === 'install') {
       calculatePayment();
     } else if (!isInternal && fixedPrice !== null) {
-      // For fixed-price event types, just use fixedPrice + custom adders
+      // For fixed-price event types, use fixedPrice + custom adders
       const customTotal = customAdders.reduce((sum, a) => sum + a.amount, 0);
       const items: LineItem[] = [
         { name: `${EVENT_TYPES.find(t => t.value === eventType)?.label || eventType} Fee`, amount: fixedPrice, rateType: 'fixed' }
@@ -214,6 +217,15 @@ export function ScheduleEventDialog({
       }
       setLineItems(items);
       setTotalAmount(fixedPrice + customTotal);
+    } else if (!isInternal && selectedSubcontractorId && customAdders.length > 0) {
+      // No fixed price and not install, but has custom adders (e.g. inspection/correction with travel adder)
+      const items: LineItem[] = [];
+      for (const custom of customAdders) {
+        items.push({ name: custom.name, amount: custom.amount, rateType: 'custom' });
+      }
+      const customTotal = customAdders.reduce((sum, a) => sum + a.amount, 0);
+      setLineItems(items);
+      setTotalAmount(customTotal);
     } else {
       setLineItems([]);
       setTotalAmount(0);
@@ -876,12 +888,12 @@ export function ScheduleEventDialog({
               )}
             </div>
 
-            {/* Adders Section - Only for External */}
-            {!isInternal && selectedSubcontractorId && project && eventType === 'install' && (
+            {/* Adders Section - For all external event types */}
+            {!isInternal && selectedSubcontractorId && project && (
               <div className="space-y-4 border rounded-lg p-4">
                 <Label className="text-base font-semibold">Adders & Pricing</Label>
                 
-                {/* Project Adders - with delete option */}
+                {/* Project Adders - with delete option (auto-populated only for installs) */}
                 {selectedAdders.length > 0 && (
                   <div className="space-y-2">
                     <p className="text-sm text-muted-foreground">Included Adders (click X to remove):</p>
@@ -995,28 +1007,6 @@ export function ScheduleEventDialog({
                     </div>
                   </div>
                 )}
-              </div>
-            )}
-
-            {/* Fixed-price Payment Summary for non-install external events */}
-            {!isInternal && selectedSubcontractorId && eventType !== 'install' && lineItems.length > 0 && (
-              <div className="space-y-2 border rounded-lg p-4">
-                <p className="text-sm font-medium flex items-center gap-2">
-                  <DollarSign className="w-4 h-4" />
-                  Expected Payout:
-                </p>
-                <div className="space-y-1 text-sm">
-                  {lineItems.map((item, idx) => (
-                    <div key={idx} className="flex justify-between">
-                      <span className="text-muted-foreground">{item.name}</span>
-                      <span>${item.amount.toFixed(2)}</span>
-                    </div>
-                  ))}
-                  <div className="flex justify-between font-bold pt-2 border-t">
-                    <span>Total</span>
-                    <span className="text-valoa-teal">${totalAmount.toFixed(2)}</span>
-                  </div>
-                </div>
               </div>
             )}
 
