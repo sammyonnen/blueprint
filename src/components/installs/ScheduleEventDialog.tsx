@@ -893,7 +893,7 @@ export function ScheduleEventDialog({
               <div className="space-y-4 border rounded-lg p-4">
                 <Label className="text-base font-semibold">Adders & Pricing</Label>
                 
-                {/* Project Adders - with delete option */}
+                {/* Project Adders - with delete option (auto-populated only for installs) */}
                 {selectedAdders.length > 0 && (
                   <div className="space-y-2">
                     <p className="text-sm text-muted-foreground">Included Adders (click X to remove):</p>
