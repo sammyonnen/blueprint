@@ -335,11 +335,20 @@ export default function Installs() {
                       </Badge>
                     </TableCell>
                     <TableCell className="hidden md:table-cell">
-                      {project.scheduled_install_date 
-                        ? format(new Date(project.scheduled_install_date), 'MMM d, yyyy')
-                        : project.scheduled_survey_date
-                        ? format(new Date(project.scheduled_survey_date), 'MMM d, yyyy')
-                        : '-'}
+                      {(() => {
+                        const ev = projectEvents[project.id];
+                        if (ev) {
+                          const d = new Date(ev.scheduled_start);
+                          const eventLabel = ev.event_type.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+                          return (
+                            <div>
+                              <div className="text-sm">{format(d, 'MMM d, yyyy')}</div>
+                              <div className="text-xs text-muted-foreground">{format(d, 'h:mm a')} · {eventLabel}</div>
+                            </div>
+                          );
+                        }
+                        return '–';
+                      })()}
                     </TableCell>
                     <TableCell className="text-right">
                       <Badge 
