@@ -217,6 +217,26 @@ export default function Installs() {
 
       if (subsError) throw subsError;
       setSubcontractors(subsData || []);
+
+      // Fetch the farthest-future event per project
+      const projectIds = (nonServiceProjects || []).map(p => p.id);
+      if (projectIds.length > 0) {
+        const { data: eventsData } = await supabase
+          .from('project_events')
+          .select('project_id, event_type, scheduled_start')
+          .in('project_id', projectIds)
+          .neq('status', 'Cancelled')
+          .order('scheduled_start', { ascending: false });
+
+        const eventsMap: Record<string, { event_type: string; scheduled_start: string } | null> = {};
+        (eventsData || []).forEach((e: any) => {
+          // Keep only the farthest-future event per project
+          if (!eventsMap[e.project_id] || new Date(e.scheduled_start) > new Date(eventsMap[e.project_id]!.scheduled_start)) {
+            eventsMap[e.project_id] = { event_type: e.event_type, scheduled_start: e.scheduled_start };
+          }
+        });
+        setProjectEvents(eventsMap);
+      }
     } catch (error: any) {
       toast.error('Error loading data: ' + error.message);
     } finally {
