@@ -52,7 +52,10 @@ import {
   Trash2,
   Link2,
   Upload,
-  FileText
+  FileText,
+  Paperclip,
+  X,
+  Image as ImageIcon
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
@@ -330,6 +333,8 @@ export default function CustomerRecord() {
   const [newNote, setNewNote] = useState("");
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [attachedImages, setAttachedImages] = useState<File[]>([]);
+  const [enlargedImage, setEnlargedImage] = useState<string | null>(null);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   
   // Status change dialog state
@@ -558,11 +563,27 @@ export default function CustomerRecord() {
   };
 
   const handleAddNote = async () => {
-    if (!newNote.trim() || !user) return;
+    if ((!newNote.trim() && attachedImages.length === 0) || !user) return;
 
     setSubmitting(true);
     try {
-      const noteContent = newNote.trim();
+      // Upload attached images
+      let imageUrls: string[] = [];
+      if (attachedImages.length > 0) {
+        const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+        for (const file of attachedImages) {
+          const ext = file.name.split('.').pop() || 'jpg';
+          const filePath = `${id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+          const { error: uploadErr } = await supabase.storage
+            .from('activity-attachments')
+            .upload(filePath, file);
+          if (uploadErr) throw uploadErr;
+          imageUrls.push(`${supabaseUrl}/storage/v1/object/public/activity-attachments/${filePath}`);
+        }
+      }
+
+      const noteContent = newNote.trim() || (imageUrls.length > 0 ? '📎 Attached image(s)' : '');
+      const metadata: any = imageUrls.length > 0 ? { image_urls: imageUrls } : null;
       const { error } = await supabase
         .from('activities')
         .insert({
@@ -570,7 +591,8 @@ export default function CustomerRecord() {
           project_id: selectedProjectId,
           user_id: user.id,
           activity_type: 'note',
-          content: noteContent
+          content: noteContent,
+          metadata
         });
 
       if (error) throw error;
@@ -639,6 +661,7 @@ export default function CustomerRecord() {
 
       toast({ title: "Note added", description: "Your note has been saved" });
       setNewNote("");
+      setAttachedImages([]);
       fetchData();
     } catch (error) {
       console.error('Error adding note:', error);
@@ -2510,14 +2533,55 @@ export default function CustomerRecord() {
                     onChange={setNewNote}
                     users={allProfiles}
                   />
-                  <Button 
-                    className="w-full gradient-valoa text-primary-foreground h-8 text-sm"
-                    onClick={handleAddNote}
-                    disabled={submitting || !newNote.trim()}
-                  >
-                    <Send className="w-3 h-3 mr-2" />
-                    {submitting ? "Adding..." : "Add Note"}
-                  </Button>
+                  {/* Attached image previews */}
+                  {attachedImages.length > 0 && (
+                    <div className="flex gap-2 flex-wrap">
+                      {attachedImages.map((file, idx) => (
+                        <div key={idx} className="relative group w-16 h-16 rounded-md overflow-hidden border border-border">
+                          <img src={URL.createObjectURL(file)} alt="" className="w-full h-full object-cover" />
+                          <button
+                            type="button"
+                            className="absolute top-0 right-0 bg-destructive text-destructive-foreground rounded-bl-md p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
+                            onClick={() => setAttachedImages(prev => prev.filter((_, i) => i !== idx))}
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <div className="flex gap-2">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      id="activity-image-input"
+                      className="hidden"
+                      onChange={(e) => {
+                        if (e.target.files) {
+                          setAttachedImages(prev => [...prev, ...Array.from(e.target.files!)]);
+                          e.target.value = '';
+                        }
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 px-2"
+                      onClick={() => document.getElementById('activity-image-input')?.click()}
+                    >
+                      <Paperclip className="w-4 h-4" />
+                    </Button>
+                    <Button 
+                      className="flex-1 gradient-valoa text-primary-foreground h-8 text-sm"
+                      onClick={handleAddNote}
+                      disabled={submitting || (!newNote.trim() && attachedImages.length === 0)}
+                    >
+                      <Send className="w-3 h-3 mr-2" />
+                      {submitting ? "Adding..." : "Add Note"}
+                    </Button>
+                  </div>
                 </div>
 
                 <ScrollArea className="h-[400px] pr-2 border rounded-lg p-2 overflow-hidden">
@@ -2540,6 +2604,21 @@ export default function CustomerRecord() {
                             <p className="text-sm text-muted-foreground whitespace-pre-wrap break-words" style={{ overflowWrap: 'anywhere' }}>
                               {parseNoteContent(activity.content)}
                             </p>
+                            {/* Attached images */}
+                            {(activity.metadata as any)?.image_urls?.length > 0 && (
+                              <div className="flex gap-2 flex-wrap mt-2">
+                                {((activity.metadata as any).image_urls as string[]).map((url, imgIdx) => (
+                                  <button
+                                    key={imgIdx}
+                                    type="button"
+                                    className="w-20 h-20 rounded-md overflow-hidden border border-border hover:ring-2 hover:ring-primary transition-all cursor-pointer"
+                                    onClick={() => setEnlargedImage(url)}
+                                  >
+                                    <img src={url} alt="attachment" className="w-full h-full object-cover" />
+                                  </button>
+                                ))}
+                              </div>
+                            )}
                           </div>
                         </div>
                       ))}
@@ -3421,6 +3500,15 @@ export default function CustomerRecord() {
           subcontractorName: viewingProposal.subcontractors?.company_name,
         } : null}
       />
+
+      {/* Enlarged image dialog */}
+      <Dialog open={!!enlargedImage} onOpenChange={() => setEnlargedImage(null)}>
+        <DialogContent className="max-w-3xl p-2">
+          {enlargedImage && (
+            <img src={enlargedImage} alt="Enlarged attachment" className="w-full h-auto rounded-md" />
+          )}
+        </DialogContent>
+      </Dialog>
     </MainLayout>
   );
 }
