@@ -119,6 +119,7 @@ export default function Installs() {
   const [personalTasks, setPersonalTasks] = useState<any[]>([]);
   const [deptTasks, setDeptTasks] = useState<any[]>([]);
   const [selectedTask, setSelectedTask] = useState<any | null>(null);
+  const [projectEvents, setProjectEvents] = useState<Record<string, { event_type: string; scheduled_start: string } | null>>({});
 
   useEffect(() => {
     fetchData();
