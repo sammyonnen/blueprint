@@ -148,7 +148,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
       const [leadsRes, callLogsRes, sourcesRes, repsRes, statusActRes] = await Promise.all([
         supabase
           .from("customers")
-          .select("id, first_name, last_name, email, phone, address, city, state, zip, lead_status, lead_queue, created_at, last_contacted_at, lead_source_id, next_call_needed, next_call_notes, setter_id")
+          .select("id, first_name, last_name, email, phone, address, city, state, zip, lead_status, lead_queue, created_at, updated_at, last_contacted_at, lead_source_id, next_call_needed, next_call_notes, setter_id")
           .eq("is_lead", true)
           .order("created_at", { ascending: false }),
         supabase
