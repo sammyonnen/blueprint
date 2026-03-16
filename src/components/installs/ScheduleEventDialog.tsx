@@ -209,10 +209,31 @@ export function ScheduleEventDialog({
     if (!rates) return { items: [], total: 0 };
     const panelCount = project?.panel_count || 0;
     const systemSize = project?.system_size || 0;
+
+    // First try the normalization engine
     const result = calculateSubcontractorPayment(selectedAdders, rates, panelCount, systemSize);
     const items: LineItem[] = result.matchedAdders
       .filter(a => a.amount > 0)
       .map(a => ({ name: a.adderName, amount: a.amount, rateType: a.matchedRate || 'matched' }));
+
+    // For any adders that weren't matched by the normalization engine (amount === 0),
+    // try a direct lookup against the rate card since these may have been selected
+    // from the subcontractor's rate dropdown using raw key names (e.g. "over 125 miles")
+    const unmatchedAdders = result.matchedAdders.filter(a => a.amount === 0);
+    const rateCategories = rates as Record<string, Record<string, number | null>>;
+    for (const unmatched of unmatchedAdders) {
+      const normalizedKey = unmatched.adderName.toLowerCase().replace(/\s+/g, '_');
+      for (const [, categoryRates] of Object.entries(rateCategories)) {
+        if (typeof categoryRates === 'object' && categoryRates !== null) {
+          for (const [rateKey, rateValue] of Object.entries(categoryRates)) {
+            if (rateKey === normalizedKey && rateValue !== null && rateValue > 0) {
+              items.push({ name: unmatched.adderName, amount: rateValue, rateType: 'matched' });
+            }
+          }
+        }
+      }
+    }
+
     const total = items.reduce((sum, i) => sum + i.amount, 0);
     return { items, total };
   };
