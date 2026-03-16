@@ -469,7 +469,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
         <TableBody>
           {queueLeads.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={showFollowUpDate ? 6 : 5} className="text-center text-muted-foreground py-8">
+              <TableCell colSpan={showFollowUpDate ? 7 : 6} className="text-center text-muted-foreground py-8">
                 No leads
               </TableCell>
             </TableRow>
