@@ -888,8 +888,8 @@ export function ScheduleEventDialog({
               )}
             </div>
 
-            {/* Adders Section - Only for External */}
-            {!isInternal && selectedSubcontractorId && project && eventType === 'install' && (
+            {/* Adders Section - For all external event types */}
+            {!isInternal && selectedSubcontractorId && project && (
               <div className="space-y-4 border rounded-lg p-4">
                 <Label className="text-base font-semibold">Adders & Pricing</Label>
                 
