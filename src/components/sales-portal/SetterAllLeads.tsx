@@ -115,6 +115,8 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
 
   // Filters
   const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilters, setStatusFilters] = useState<Set<string>>(new Set(SETTER_STATUSES));
+  const [sortByUpdated, setSortByUpdated] = useState<'desc' | 'asc' | null>(null);
   const [statsDate, setStatsDate] = useState<Date>(new Date());
   const [statsCalendarOpen, setStatsCalendarOpen] = useState(false);
   // Side panel
