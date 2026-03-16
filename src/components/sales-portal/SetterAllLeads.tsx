@@ -617,7 +617,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
         <CreateLeadDialog userId={userId} leadSources={leadSources} onLeadCreated={fetchData} />
       </div>
 
-      {/* Search */}
+      {/* Search + Filters */}
       <div className="flex flex-wrap gap-3 items-center">
         <div className="relative flex-1 min-w-[200px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -628,6 +628,68 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
             onChange={e => setSearchQuery(e.target.value)}
           />
         </div>
+        {/* Status Filter */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="sm" className="h-9 gap-1.5">
+              <Filter className="w-3.5 h-3.5" />
+              Statuses
+              {statusFilters.size < SETTER_STATUSES.length && (
+                <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0">{statusFilters.size}</Badge>
+              )}
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-56 p-3 space-y-2 max-h-[400px] overflow-y-auto">
+            <div className="flex justify-between items-center mb-2">
+              <span className="text-xs font-semibold text-muted-foreground">Filter by Status</span>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-6 text-xs px-2"
+                onClick={() => {
+                  if (statusFilters.size === SETTER_STATUSES.length) {
+                    setStatusFilters(new Set());
+                  } else {
+                    setStatusFilters(new Set(SETTER_STATUSES));
+                  }
+                }}
+              >
+                {statusFilters.size === SETTER_STATUSES.length ? "Clear All" : "Select All"}
+              </Button>
+            </div>
+            {SETTER_STATUSES.map(s => (
+              <div key={s} className="flex items-center gap-2">
+                <Checkbox
+                  id={`status-${s}`}
+                  checked={statusFilters.has(s)}
+                  onCheckedChange={(checked) => {
+                    setStatusFilters(prev => {
+                      const next = new Set(prev);
+                      if (checked) next.add(s);
+                      else next.delete(s);
+                      return next;
+                    });
+                  }}
+                />
+                <label htmlFor={`status-${s}`} className="text-sm cursor-pointer flex-1">
+                  {s}
+                </label>
+              </div>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        {/* Sort by Updated */}
+        <Button
+          variant={sortByUpdated ? "default" : "outline"}
+          size="sm"
+          className="h-9 gap-1.5"
+          onClick={() => {
+            setSortByUpdated(prev => prev === null ? 'desc' : prev === 'desc' ? 'asc' : null);
+          }}
+        >
+          <ArrowUpDown className="w-3.5 h-3.5" />
+          {sortByUpdated === 'desc' ? "Newest Updated" : sortByUpdated === 'asc' ? "Oldest Updated" : "Sort by Updated"}
+        </Button>
       </div>
 
       {/* 1. Follow-Up Queue */}
