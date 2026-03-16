@@ -486,6 +486,9 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
                 <TableCell className="hidden md:table-cell text-sm text-muted-foreground py-1.5">
                   {lead.last_contacted_at ? format(parseISO(lead.last_contacted_at), "MMM d, h:mm a") : "—"}
                 </TableCell>
+                <TableCell className="hidden md:table-cell text-sm text-muted-foreground py-1.5">
+                  {lead.updated_at ? format(parseISO(lead.updated_at), "MMM d, h:mm a") : "—"}
+                </TableCell>
                 {showFollowUpDate && (
                   <TableCell className="hidden md:table-cell text-sm py-1.5">
                     {lead.next_call_needed ? (
