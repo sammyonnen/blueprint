@@ -2604,6 +2604,21 @@ export default function CustomerRecord() {
                             <p className="text-sm text-muted-foreground whitespace-pre-wrap break-words" style={{ overflowWrap: 'anywhere' }}>
                               {parseNoteContent(activity.content)}
                             </p>
+                            {/* Attached images */}
+                            {(activity.metadata as any)?.image_urls?.length > 0 && (
+                              <div className="flex gap-2 flex-wrap mt-2">
+                                {((activity.metadata as any).image_urls as string[]).map((url, imgIdx) => (
+                                  <button
+                                    key={imgIdx}
+                                    type="button"
+                                    className="w-20 h-20 rounded-md overflow-hidden border border-border hover:ring-2 hover:ring-primary transition-all cursor-pointer"
+                                    onClick={() => setEnlargedImage(url)}
+                                  >
+                                    <img src={url} alt="attachment" className="w-full h-full object-cover" />
+                                  </button>
+                                ))}
+                              </div>
+                            )}
                           </div>
                         </div>
                       ))}
