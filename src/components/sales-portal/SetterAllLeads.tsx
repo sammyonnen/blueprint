@@ -461,6 +461,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
             <TableHead className="hidden md:table-cell py-1">Source</TableHead>
             <TableHead className="py-1">Status</TableHead>
             <TableHead className="hidden md:table-cell py-1">Last Contact</TableHead>
+            <TableHead className="hidden md:table-cell py-1">Last Updated</TableHead>
             {showFollowUpDate && <TableHead className="hidden md:table-cell py-1">Follow-Up Date</TableHead>}
             <TableHead className="text-right py-1">Actions</TableHead>
           </TableRow>
