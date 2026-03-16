@@ -333,6 +333,8 @@ export default function CustomerRecord() {
   const [newNote, setNewNote] = useState("");
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [attachedImages, setAttachedImages] = useState<File[]>([]);
+  const [enlargedImage, setEnlargedImage] = useState<string | null>(null);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   
   // Status change dialog state
