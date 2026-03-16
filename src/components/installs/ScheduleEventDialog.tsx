@@ -207,7 +207,7 @@ export function ScheduleEventDialog({
     if (!isInternal && selectedSubcontractor && project && eventType === 'install') {
       calculatePayment();
     } else if (!isInternal && fixedPrice !== null) {
-      // For fixed-price event types, just use fixedPrice + custom adders
+      // For fixed-price event types, use fixedPrice + custom adders
       const customTotal = customAdders.reduce((sum, a) => sum + a.amount, 0);
       const items: LineItem[] = [
         { name: `${EVENT_TYPES.find(t => t.value === eventType)?.label || eventType} Fee`, amount: fixedPrice, rateType: 'fixed' }
@@ -217,6 +217,15 @@ export function ScheduleEventDialog({
       }
       setLineItems(items);
       setTotalAmount(fixedPrice + customTotal);
+    } else if (!isInternal && selectedSubcontractorId && customAdders.length > 0) {
+      // No fixed price and not install, but has custom adders (e.g. inspection/correction with travel adder)
+      const items: LineItem[] = [];
+      for (const custom of customAdders) {
+        items.push({ name: custom.name, amount: custom.amount, rateType: 'custom' });
+      }
+      const customTotal = customAdders.reduce((sum, a) => sum + a.amount, 0);
+      setLineItems(items);
+      setTotalAmount(customTotal);
     } else {
       setLineItems([]);
       setTotalAmount(0);
