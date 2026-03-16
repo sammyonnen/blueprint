@@ -134,6 +134,15 @@ export function MondayAppointmentsImport() {
     return rows;
   };
 
+  const VALID_LEAD_STATUSES = new Set([
+    'New Lead', 'Scheduled', 'Re-Scheduled', 'Confirmed Appointment', 'Left VM',
+    'Follow Up', 'Not Interested', 'Bad - Unqualified Lead', 'DNC - Didn\'t Req Info',
+    'Still Pitching', 'Needs to Reschedule', 'Attempted', 'Contacted', 'Appointment Set',
+    'Bad Number', 'Do Not Call', 'No Show', 'No Sale', 'Sat - Follow Up', 'DQ',
+    'Missed', 'Reschedule - SR', 'Reschedule - Call Center', 'Reschedule - CC',
+    'Solar', 'Sale', 'Credit Fail', 'Virtual', 'Appointment Sat', 'Canceled',
+  ]);
+
   const handleImport = async () => {
     if (!csvContent.trim()) {
       toast({
