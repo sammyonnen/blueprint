@@ -134,6 +134,15 @@ export function MondayAppointmentsImport() {
     return rows;
   };
 
+  const VALID_LEAD_STATUSES = new Set([
+    'New Lead', 'Scheduled', 'Re-Scheduled', 'Confirmed Appointment', 'Left VM',
+    'Follow Up', 'Not Interested', 'Bad - Unqualified Lead', 'DNC - Didn\'t Req Info',
+    'Still Pitching', 'Needs to Reschedule', 'Attempted', 'Contacted', 'Appointment Set',
+    'Bad Number', 'Do Not Call', 'No Show', 'No Sale', 'Sat - Follow Up', 'DQ',
+    'Missed', 'Reschedule - SR', 'Reschedule - Call Center', 'Reschedule - CC',
+    'Solar', 'Sale', 'Credit Fail', 'Virtual', 'Appointment Sat', 'Canceled',
+  ]);
+
   const handleImport = async () => {
     if (!csvContent.trim()) {
       toast({
@@ -190,10 +199,16 @@ export function MondayAppointmentsImport() {
         
         const customerName = (row.name || row.customer_name)?.trim() || '';
         
-        // Skip empty rows
-        if (!customerName) {
-          continue;
-        }
+        // Skip empty rows and junk data (note lines starting with ~ or -, 
+        // single-word fragments, or rows where name contains URLs/commas/long text)
+        if (!customerName) continue;
+        if (customerName.startsWith('~') || customerName.startsWith('-')) continue;
+        if (customerName.length > 60) continue; // Real names shouldn't be this long
+        if (customerName.includes('://') || customerName.includes('.com') || customerName.includes('.png') || customerName.includes('.jpg')) continue;
+        
+        // Must have at least a first and last name (2+ words), skip single fragments
+        const nameWords = customerName.split(/\s+/).filter(w => w.length > 0);
+        if (nameWords.length < 2) continue;
 
         try {
           // Use Item ID from Monday.com as the unique identifier
@@ -237,7 +252,7 @@ export function MondayAppointmentsImport() {
                 email: row.email || null,
                 phone: row.phone || null,
                 lead_source_id: leadSource?.id || null,
-                lead_status: row.status || 'Scheduled',
+                lead_status: (row.status && VALID_LEAD_STATUSES.has(row.status)) ? row.status : 'Scheduled',
                 is_lead: true,
               })
               .select('id')
