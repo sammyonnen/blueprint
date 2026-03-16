@@ -22,7 +22,7 @@ import { ReassignLeadDialog } from "./ReassignLeadDialog";
 import {
   Phone, PhoneCall, Calendar as CalendarIcon, TrendingUp, BarChart3,
   Users, Target, Search, ChevronRight, ExternalLink, StickyNote,
-  XCircle, Clock, CheckCircle2, ArrowRight, RotateCcw, ChevronLeft, UserCog,
+  XCircle, Clock, CheckCircle2, ArrowRight, ChevronLeft, UserCog,
   Filter, ArrowUpDown
 } from "lucide-react";
 import { format, isToday, isSameDay, parseISO, startOfDay, addDays, subDays } from "date-fns";
