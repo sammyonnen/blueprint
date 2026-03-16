@@ -705,8 +705,8 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
         </CardContent>
       </Card>
 
-      {/* 2. Lead Queue */}
-      <Card className="bg-card border-border h-[380px] flex flex-col">
+      {/* 2. Lead Queue (expanded height) */}
+      <Card className="bg-card border-border h-[600px] flex flex-col">
         <CardHeader className="pb-3 flex-shrink-0">
           <CardTitle className="text-base flex items-center gap-2">
             Lead Queue
@@ -715,28 +715,6 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
         </CardHeader>
         <CardContent className="p-0 overflow-auto flex-1">
           {renderLeadTable(leadQueueLeads)}
-        </CardContent>
-      </Card>
-
-      {/* 3. Attempted */}
-      <Card className="bg-card border-border h-[380px] flex flex-col">
-        <CardHeader className="pb-3 flex-shrink-0 flex flex-row items-center justify-between">
-          <CardTitle className="text-base flex items-center gap-2">
-            Attempted
-            <Badge variant="secondary">{attemptedLeads.length}</Badge>
-          </CardTitle>
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1.5"
-            onClick={handleRecycleAll}
-            disabled={attemptedLeads.length === 0}
-          >
-            <RotateCcw className="w-3.5 h-3.5" /> Recycle All to Lead Queue
-          </Button>
-        </CardHeader>
-        <CardContent className="p-0 overflow-auto flex-1">
-          {renderLeadTable(attemptedLeads)}
         </CardContent>
       </Card>
 
