@@ -3500,6 +3500,15 @@ export default function CustomerRecord() {
           subcontractorName: viewingProposal.subcontractors?.company_name,
         } : null}
       />
+
+      {/* Enlarged image dialog */}
+      <Dialog open={!!enlargedImage} onOpenChange={() => setEnlargedImage(null)}>
+        <DialogContent className="max-w-3xl p-2">
+          {enlargedImage && (
+            <img src={enlargedImage} alt="Enlarged attachment" className="w-full h-auto rounded-md" />
+          )}
+        </DialogContent>
+      </Dialog>
     </MainLayout>
   );
 }
