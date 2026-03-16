@@ -661,6 +661,7 @@ export default function CustomerRecord() {
 
       toast({ title: "Note added", description: "Your note has been saved" });
       setNewNote("");
+      setAttachedImages([]);
       fetchData();
     } catch (error) {
       console.error('Error adding note:', error);
