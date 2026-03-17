@@ -98,7 +98,7 @@ export function MobileNav() {
               <Menu className="w-6 h-6" />
             </Button>
           </SheetTrigger>
-          <SheetContent side="right" className="w-72 bg-sidebar border-sidebar-border p-0">
+          <SheetContent side="right" className="w-72 bg-sidebar border-sidebar-border p-0 flex flex-col">
             <div className="p-6 border-b border-sidebar-border">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-lg gradient-valoa flex items-center justify-center">
