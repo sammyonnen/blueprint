@@ -249,6 +249,30 @@ const FUNDING_MILESTONES: Record<string, string[]> = {
   cash: ['60% Due (Sale)', 'Pending Install', '30% Due (Ready for Install)', 'Pending PTO', '10% Due (PTO)', 'Complete']
 };
 
+const STATUS_MILESTONE_MAP: Record<'Install' | 'Permitting' | 'Funding', Record<string, string>> = {
+  Install: {
+    'REVIEW SITE SURVEY': 'SITE_SURVEY_COMPLETE',
+    'READY FOR INSPECTION': 'INSTALL_COMPLETE',
+    'PENDING UTILITY SUBMISSION': 'INSPECTION_PASSED',
+    'AHJ INSPECTION FAILED': 'INSPECTION_FAILED',
+  },
+  Permitting: {
+    'Permit Approved': 'PERMIT_APPROVED',
+    'PTO Granted': 'PTO_APPROVED',
+  },
+  Funding: {
+    'Complete': 'FUNDING_COMPLETE',
+    'M3 Complete': 'FUNDING_COMPLETE',
+  },
+};
+
+const getMilestoneForStatusChange = (
+  department: 'Install' | 'Permitting' | 'Funding',
+  statusValue: string
+): string | null => {
+  return STATUS_MILESTONE_MAP[department][statusValue] ?? null;
+};
+
 const PROJECT_TYPES = ['valoa', 'partner', 'subcontract', 'service'];
 
 // Status progress calculation
