@@ -41,6 +41,9 @@ export default function NotificationSettings() {
 
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
   const [selectedCustomerLabel, setSelectedCustomerLabel] = useState("");
+  const [customerSearch, setCustomerSearch] = useState("");
+  const [customerResults, setCustomerResults] = useState<Array<{ id: string; first_name: string; last_name: string; address: string }>>([]);
+  const [searchLoading, setSearchLoading] = useState(false);
   const [prefs, setPrefs] = useState<Record<string, { sms: boolean; email: boolean }>>({});
   const [webhookUrl, setWebhookUrl] = useState("");
   const [webhookActive, setWebhookActive] = useState(true);
