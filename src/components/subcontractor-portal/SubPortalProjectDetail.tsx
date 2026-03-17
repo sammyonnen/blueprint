@@ -222,6 +222,18 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
         .order('created_at', { ascending: false });
       setCheckoutLogs(activityLogs || []);
 
+      // Fetch AHJ record for city requirements
+      if (projectData?.ahj_id) {
+        const { data: ahjData } = await supabase
+          .from('ahj_records')
+          .select('city, county, state, plan_set_requirements, notes')
+          .eq('id', projectData.ahj_id)
+          .maybeSingle();
+        setAhjRecord(ahjData);
+      } else {
+        setAhjRecord(null);
+      }
+
     } catch (error) {
       console.error('Error fetching project:', error);
       toast({ title: "Error loading project", variant: "destructive" });
