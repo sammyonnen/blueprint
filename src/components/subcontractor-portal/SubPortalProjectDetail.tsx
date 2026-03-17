@@ -668,17 +668,59 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                               </span>
                             </div>
                             <p className="text-xs whitespace-pre-wrap">{content}</p>
-                            {metadata?.submitter_name && (
-                              <p className="text-[10px] text-muted-foreground">Submitted by: {metadata.submitter_name}</p>
-                            )}
-                            {metadata?.inspection_result && (
-                              <Badge className={`text-[10px] ${metadata.inspection_result === 'Pass' ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>
-                                Inspection: {metadata.inspection_result}
-                              </Badge>
-                            )}
-                            {metadata?.expected_return_date && (
-                              <p className="text-[10px] text-muted-foreground">Expected Return: {metadata.expected_return_date}</p>
-                            )}
+                            {/* Full Q&A breakdown */}
+                            <div className="space-y-1 pt-1 border-t border-border/50">
+                              {metadata?.submitter_name && (
+                                <p className="text-xs"><span className="font-medium text-muted-foreground">Submitted by:</span> {metadata.submitter_name}</p>
+                              )}
+                              {metadata?.response_type && (
+                                <p className="text-xs"><span className="font-medium text-muted-foreground">Response type:</span> {metadata.response_type === 'photos_only' ? 'Photos Only' : 'Report + Photos'}</p>
+                              )}
+                              {metadata?.event_type && (
+                                <p className="text-xs"><span className="font-medium text-muted-foreground">Event type:</span> {metadata.event_type}</p>
+                              )}
+                              {metadata?.new_status && (
+                                <p className="text-xs"><span className="font-medium text-muted-foreground">Status:</span> {metadata.new_status}</p>
+                              )}
+                              {metadata?.notes && (
+                                <p className="text-xs"><span className="font-medium text-muted-foreground">Notes:</span> {metadata.notes}</p>
+                              )}
+                              {metadata?.inspection_result && (
+                                <p className="text-xs">
+                                  <span className="font-medium text-muted-foreground">Inspection result:</span>{' '}
+                                  <Badge className={`text-[10px] ${metadata.inspection_result === 'Pass' ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>
+                                    {metadata.inspection_result}
+                                  </Badge>
+                                </p>
+                              )}
+                              {metadata?.expected_return_date && (
+                                <p className="text-xs"><span className="font-medium text-muted-foreground">Expected return date:</span> {metadata.expected_return_date}</p>
+                              )}
+                              {metadata?.return_date_unknown === true && (
+                                <p className="text-xs"><span className="font-medium text-muted-foreground">Return date unknown:</span> {metadata.return_date_unknown_reason || 'Yes'}</p>
+                              )}
+                              {metadata?.customer_updated !== null && metadata?.customer_updated !== undefined && (
+                                <p className="text-xs"><span className="font-medium text-muted-foreground">Customer updated:</span> {metadata.customer_updated ? 'Yes' : 'No'}</p>
+                              )}
+                              {metadata?.customer_update_message && (
+                                <p className="text-xs"><span className="font-medium text-muted-foreground">Customer update message:</span> {metadata.customer_update_message}</p>
+                              )}
+                              {metadata?.inspection_client_updated !== null && metadata?.inspection_client_updated !== undefined && (
+                                <p className="text-xs"><span className="font-medium text-muted-foreground">Client updated (inspection):</span> {metadata.inspection_client_updated ? 'Yes' : 'No'}</p>
+                              )}
+                              {metadata?.inspection_client_notes && (
+                                <p className="text-xs"><span className="font-medium text-muted-foreground">Inspection notes for client:</span> {metadata.inspection_client_notes}</p>
+                              )}
+                              {metadata?.inspection_return_date && (
+                                <p className="text-xs"><span className="font-medium text-muted-foreground">Inspection return date:</span> {metadata.inspection_return_date}</p>
+                              )}
+                              {metadata?.inspection_return_unknown === true && (
+                                <p className="text-xs"><span className="font-medium text-muted-foreground">Inspection return unknown:</span> {metadata.inspection_return_unknown_reason || 'Yes'}</p>
+                              )}
+                              {metadata?.submission_source === 'public_link' && (
+                                <p className="text-xs"><span className="font-medium text-muted-foreground">Submitted via:</span> Public checkout link</p>
+                              )}
+                            </div>
                           </div>
                         );
                       })()}
@@ -688,16 +730,30 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                           <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
                             View {checkoutLogs.length - 1} previous report(s)
                           </summary>
-                          <div className="mt-2 space-y-2 max-h-48 overflow-y-auto">
-                            {checkoutLogs.slice(1).map((log) => (
-                              <div key={log.id} className="p-2 rounded-lg bg-muted/30">
-                                <div className="flex justify-between mb-0.5">
-                                  <span className="font-medium">Checkout</span>
-                                  <span className="text-muted-foreground">{format(parseISO(log.created_at), "MMM d, h:mm a")}</span>
+                          <div className="mt-2 space-y-2 max-h-60 overflow-y-auto">
+                            {checkoutLogs.slice(1).map((log) => {
+                              const logMeta = log.metadata as any;
+                              return (
+                                <div key={log.id} className="p-2 rounded-lg bg-muted/30 space-y-1">
+                                  <div className="flex justify-between mb-0.5">
+                                    <span className="font-medium">Checkout</span>
+                                    <span className="text-muted-foreground">{format(parseISO(log.created_at), "MMM d, h:mm a")}</span>
+                                  </div>
+                                  <p className="text-muted-foreground">{log.content}</p>
+                                  {logMeta && (
+                                    <div className="space-y-0.5 pt-1 border-t border-border/30">
+                                      {logMeta.submitter_name && <p><span className="font-medium text-muted-foreground">Submitted by:</span> {logMeta.submitter_name}</p>}
+                                      {logMeta.new_status && <p><span className="font-medium text-muted-foreground">Status:</span> {logMeta.new_status}</p>}
+                                      {logMeta.notes && <p><span className="font-medium text-muted-foreground">Notes:</span> {logMeta.notes}</p>}
+                                      {logMeta.inspection_result && <p><span className="font-medium text-muted-foreground">Inspection:</span> {logMeta.inspection_result}</p>}
+                                      {logMeta.expected_return_date && <p><span className="font-medium text-muted-foreground">Return date:</span> {logMeta.expected_return_date}</p>}
+                                      {logMeta.customer_updated !== null && logMeta.customer_updated !== undefined && <p><span className="font-medium text-muted-foreground">Customer updated:</span> {logMeta.customer_updated ? 'Yes' : 'No'}</p>}
+                                      {logMeta.customer_update_message && <p><span className="font-medium text-muted-foreground">Update message:</span> {logMeta.customer_update_message}</p>}
+                                    </div>
+                                  )}
                                 </div>
-                                <p className="text-muted-foreground">{log.content}</p>
-                              </div>
-                            ))}
+                              );
+                            })}
                           </div>
                         </details>
                       )}

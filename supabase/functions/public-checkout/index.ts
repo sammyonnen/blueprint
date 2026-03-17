@@ -290,6 +290,14 @@ Deno.serve(async (req) => {
           submitter_name: submitter_name.trim(),
           public_link_used: true,
           response_type: isPhotosOnly ? 'photos_only' : 'report_photos',
+          event_type: eventType,
+          new_status: isPhotosOnly ? null : new_status,
+          notes: notes?.trim() || null,
+          expected_return_date: expected_return_date || null,
+          customer_updated: customer_updated ?? null,
+          customer_update_message: customer_update_message?.trim() || null,
+          inspection_result: (new_status === 'Inspection Passed' || new_status === 'Passed') ? 'Pass'
+            : (new_status === 'Inspection Failed' || new_status === 'Failed') ? 'Fail' : null,
         },
       })
 
