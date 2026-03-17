@@ -679,8 +679,11 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                               {metadata?.new_status && (
                                 <p className="text-xs"><span className="font-medium text-muted-foreground">Status:</span> {metadata.new_status}</p>
                               )}
+                              {selectedEvent.notes && (
+                                <p className="text-xs"><span className="font-medium text-muted-foreground">Event notes:</span> {selectedEvent.notes}</p>
+                              )}
                               {metadata?.notes && (
-                                <p className="text-xs"><span className="font-medium text-muted-foreground">Notes:</span> {metadata.notes}</p>
+                                <p className="text-xs"><span className="font-medium text-muted-foreground">Checkout notes:</span> {metadata.notes}</p>
                               )}
                               {metadata?.inspection_result && (
                                 <p className="text-xs">
