@@ -618,9 +618,6 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                 </CardContent>
               </Card>
 
-              {selectedEvent.notes && (
-                <p className="text-xs text-muted-foreground italic border rounded-lg p-3">Note: {selectedEvent.notes}</p>
-              )}
 
               {/* Job Site Checkout Report */}
               <Card>
