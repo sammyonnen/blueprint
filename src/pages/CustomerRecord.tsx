@@ -248,6 +248,30 @@ const FUNDING_MILESTONES: Record<string, string[]> = {
   cash: ['60% Due (Sale)', 'Pending Install', '30% Due (Ready for Install)', 'Pending PTO', '10% Due (PTO)', 'Complete']
 };
 
+const STATUS_MILESTONE_MAP: Record<'Install' | 'Permitting' | 'Funding', Record<string, string>> = {
+  Install: {
+    'REVIEW SITE SURVEY': 'SITE_SURVEY_COMPLETE',
+    'READY FOR INSPECTION': 'INSTALL_COMPLETE',
+    'PENDING UTILITY SUBMISSION': 'INSPECTION_PASSED',
+    'AHJ INSPECTION FAILED': 'INSPECTION_FAILED',
+  },
+  Permitting: {
+    'Permit Approved': 'PERMIT_APPROVED',
+    'PTO Granted': 'PTO_APPROVED',
+  },
+  Funding: {
+    'Complete': 'FUNDING_COMPLETE',
+    'M3 Complete': 'FUNDING_COMPLETE',
+  },
+};
+
+const getMilestoneForStatusChange = (
+  department: 'Install' | 'Permitting' | 'Funding',
+  statusValue: string
+): string | null => {
+  return STATUS_MILESTONE_MAP[department][statusValue] ?? null;
+};
+
 const PROJECT_TYPES = ['valoa', 'partner', 'subcontract', 'service'];
 
 // Status progress calculation
@@ -1475,11 +1499,18 @@ export default function CustomerRecord() {
                       const field = activeDept === 'Install' ? 'install_status'
                         : activeDept === 'Permitting' ? 'permitting_status'
                         : 'funding_milestone';
+                      const previousStatusValue = activeDept === 'Install'
+                        ? selectedProject.install_status
+                        : activeDept === 'Permitting'
+                          ? selectedProject.permitting_status
+                          : selectedProject.funding_milestone;
+
                       const { error } = await supabase.from('projects').update({
                         [field]: newStatusValue,
                         last_status_change: new Date().toISOString(),
                       }).eq('id', selectedProjectId);
                       if (error) throw error;
+
                       // Log activity
                       await supabase.from('activities').insert({
                         customer_id: id,
@@ -1488,6 +1519,20 @@ export default function CustomerRecord() {
                         activity_type: 'status_change',
                         content: `${activeDept} status updated to "${newStatusValue}"${skipReason ? ` — ${skipReason}` : ''}`,
                       });
+
+                      const milestoneKey = getMilestoneForStatusChange(activeDept, newStatusValue);
+                      const didStatusChange = previousStatusValue !== newStatusValue;
+                      if (didStatusChange && milestoneKey && id) {
+                        import('@/lib/milestoneNotifications').then(({ fireMilestoneNotification }) => {
+                          void fireMilestoneNotification(milestoneKey, id, selectedProjectId, {
+                            department: activeDept,
+                            previous_status: previousStatusValue || null,
+                            new_status: newStatusValue,
+                            source: 'customer_record_status_update',
+                          });
+                        });
+                      }
+
                       toast({ title: "Status updated" });
                       setSkipReason("");
                       fetchData();
