@@ -877,7 +877,21 @@ export default function Permitting() {
                 </Card>
               )}
 
-              <AHJDetailPanel ahj={selectedAHJ} onUpdated={() => { fetchData(); }} />
+              <AHJDetailPanel ahj={selectedAHJ} onUpdated={async () => {
+                // Refetch AHJ records without resetting loading state
+                const { data: ahjData } = await supabase
+                  .from('ahj_records')
+                  .select('*')
+                  .order('city');
+                if (ahjData) {
+                  setAhjRecords(ahjData);
+                  // Update selectedAHJ with fresh data
+                  if (selectedAHJ) {
+                    const updated = ahjData.find(a => a.id === selectedAHJ.id);
+                    if (updated) setSelectedAHJ(updated);
+                  }
+                }
+              }} />
             </div>
           </TabsContent>
         </Tabs>
