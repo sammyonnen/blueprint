@@ -40,6 +40,7 @@ export function CustomerPortalActions({
   customerPhone,
   customerAddress,
   projectId,
+  projectType,
   designDocumentUrl,
   onRefresh,
 }: CustomerPortalActionsProps) {
