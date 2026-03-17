@@ -222,17 +222,25 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
         .order('created_at', { ascending: false });
       setCheckoutLogs(activityLogs || []);
 
-      // Fetch AHJ record for city requirements
+      // Fetch AHJ record for city requirements — by ahj_id first, then fallback to city name match
+      let ahjResult = null;
       if (projectData?.ahj_id) {
-        const { data: ahjData } = await supabase
+        const { data } = await supabase
           .from('ahj_records')
           .select('city, county, state, plan_set_requirements, notes')
           .eq('id', projectData.ahj_id)
           .maybeSingle();
-        setAhjRecord(ahjData);
-      } else {
-        setAhjRecord(null);
+        ahjResult = data;
       }
+      if (!ahjResult && projectData?.city) {
+        const { data } = await supabase
+          .from('ahj_records')
+          .select('city, county, state, plan_set_requirements, notes')
+          .ilike('city', projectData.city.trim())
+          .maybeSingle();
+        ahjResult = data;
+      }
+      setAhjRecord(ahjResult);
 
     } catch (error) {
       console.error('Error fetching project:', error);
