@@ -169,6 +169,7 @@ export default function Permitting() {
   const { user } = useAuth();
   const isMobile = useIsMobile();
   const [search, setSearch] = useState("");
+  const [activeTab, setActiveTab] = useState("permit");
   const [ahjSearch, setAhjSearch] = useState("");
   const [selectedAHJ, setSelectedAHJ] = useState<AHJRecord | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -667,7 +668,7 @@ export default function Permitting() {
         </div>
 
         {/* Tabs: Permit, Utility, AHJ */}
-        <Tabs defaultValue="permit" className="space-y-4">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
           <TabsList>
             <TabsTrigger value="permit">
               Permit ({filterProjects(projects).length})
@@ -876,7 +877,21 @@ export default function Permitting() {
                 </Card>
               )}
 
-              <AHJDetailPanel ahj={selectedAHJ} onUpdated={() => { fetchData(); }} />
+              <AHJDetailPanel ahj={selectedAHJ} onUpdated={async () => {
+                // Refetch AHJ records without resetting loading state
+                const { data: ahjData } = await supabase
+                  .from('ahj_records')
+                  .select('*')
+                  .order('city');
+                if (ahjData) {
+                  setAhjRecords(ahjData);
+                  // Update selectedAHJ with fresh data
+                  if (selectedAHJ) {
+                    const updated = ahjData.find(a => a.id === selectedAHJ.id);
+                    if (updated) setSelectedAHJ(updated);
+                  }
+                }
+              }} />
             </div>
           </TabsContent>
         </Tabs>
