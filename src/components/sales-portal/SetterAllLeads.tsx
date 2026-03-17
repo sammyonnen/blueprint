@@ -179,11 +179,13 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
       setSalesReps(repsRes.data || []);
 
       const sourceMap = new Map(sources.map(s => [s.id, s.name]));
-      const enrichedLeads = (leadsRes.data || []).map(l => ({
-        ...l,
-        lead_queue: l.lead_queue || "lead_queue",
-        lead_source_name: l.lead_source_id ? sourceMap.get(l.lead_source_id) || "Unknown" : undefined,
-      }));
+      const enrichedLeads = (leadsRes.data || [])
+        .filter(l => !projectCustomerIds.has(l.id))
+        .map(l => ({
+          ...l,
+          lead_queue: l.lead_queue || "lead_queue",
+          lead_source_name: l.lead_source_id ? sourceMap.get(l.lead_source_id) || "Unknown" : undefined,
+        }));
       setLeads(enrichedLeads as SetterLead[]);
       setCallLogs(callLogsRes.data || []);
       setStatusActivities(statusActRes.data || []);
