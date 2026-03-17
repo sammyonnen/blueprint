@@ -85,6 +85,11 @@ export function CustomerProjectDetails({
 
       fireDesignWebhook('approved', '');
 
+      // Fire milestone notification
+      import('@/lib/milestoneNotifications').then(({ fireMilestoneNotification }) => {
+        fireMilestoneNotification('PLANS_APPROVED', customerId, projectId);
+      });
+
       toast.success("Design approved! Your project will move to permitting.");
       onRefresh();
     } catch (err) {
