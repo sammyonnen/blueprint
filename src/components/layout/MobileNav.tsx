@@ -128,7 +128,7 @@ export function MobileNav() {
               ))}
             </nav>
 
-            <div className="absolute bottom-4 left-4 right-4 space-y-3">
+            <div className="mt-auto p-4 space-y-3 border-t border-sidebar-border">
               {profile && (
                 <div className="px-4 py-2">
                   <p className="text-sm font-medium text-foreground">

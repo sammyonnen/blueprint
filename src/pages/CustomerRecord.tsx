@@ -1087,6 +1087,7 @@ export default function CustomerRecord() {
       });
       // Fire Zapier webhook for plan upload
       try {
+        const uploadProject = projects.find((p: any) => p.id === selectedProjectId);
         await fetch("https://hooks.zapier.com/hooks/catch/20977365/ux2kvzg/", {
           method: "POST",
           mode: "no-cors",
@@ -1095,6 +1096,7 @@ export default function CustomerRecord() {
             customer_address: [customer.address, customer.city, customer.state, customer.zip].filter(Boolean).join(', '),
             customer_email: customer.email,
             customer_phone: customer.phone,
+            project_type: uploadProject?.project_type || 'unknown',
             file_uploaded: urlData.publicUrl,
           }),
         });

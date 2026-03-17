@@ -177,6 +177,7 @@ export function CustomerPortalActions({
             customer_address: customerAddress,
             customer_email: customerEmail,
             customer_phone: customerPhone,
+            project_type: projectType || 'unknown',
             file_uploaded: urlData.publicUrl,
           }),
         });
