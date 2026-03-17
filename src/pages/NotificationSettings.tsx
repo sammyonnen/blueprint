@@ -97,6 +97,23 @@ export default function NotificationSettings() {
     loadPrefs();
   }, [selectedCustomerId]);
 
+  // Search customers
+  useEffect(() => {
+    if (customerSearch.length < 2) { setCustomerResults([]); return; }
+    const timer = setTimeout(async () => {
+      setSearchLoading(true);
+      const { data } = await supabase
+        .from("customers")
+        .select("id, first_name, last_name, address")
+        .or(`first_name.ilike.%${customerSearch}%,last_name.ilike.%${customerSearch}%,address.ilike.%${customerSearch}%`)
+        .eq("is_lead", false)
+        .limit(10);
+      setCustomerResults(data || []);
+      setSearchLoading(false);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [customerSearch]);
+
   const togglePref = (key: string, channel: "sms" | "email") => {
     setPrefs(prev => ({
       ...prev,
