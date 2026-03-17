@@ -251,15 +251,41 @@ export default function NotificationSettings() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="max-w-md">
-              <Label className="mb-2 block">Select Customer</Label>
-              <CustomerSearchCombobox
-                value={selectedCustomerId || ""}
-                onSelect={(id, label) => {
-                  setSelectedCustomerId(id);
-                  setSelectedCustomerLabel(label);
-                }}
-              />
+            <div className="max-w-md space-y-2">
+              <Label>Select Customer</Label>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <Input
+                  value={selectedCustomerId ? selectedCustomerLabel : customerSearch}
+                  onChange={e => {
+                    setCustomerSearch(e.target.value);
+                    if (selectedCustomerId) {
+                      setSelectedCustomerId(null);
+                      setSelectedCustomerLabel("");
+                    }
+                  }}
+                  placeholder="Search by name or address..."
+                  className="pl-9"
+                />
+              </div>
+              {customerResults.length > 0 && !selectedCustomerId && (
+                <div className="border border-border rounded-md bg-popover max-h-48 overflow-auto">
+                  {customerResults.map(c => (
+                    <button
+                      key={c.id}
+                      className="w-full text-left px-3 py-2 hover:bg-muted/50 text-sm"
+                      onClick={() => {
+                        setSelectedCustomerId(c.id);
+                        setSelectedCustomerLabel(`${c.first_name} ${c.last_name}`);
+                        setCustomerResults([]);
+                      }}
+                    >
+                      <span className="font-medium">{c.first_name} {c.last_name}</span>
+                      <span className="text-muted-foreground ml-2 text-xs">{c.address}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             {selectedCustomerId && (
