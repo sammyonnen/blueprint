@@ -16,8 +16,7 @@ import {
   Calendar,
   FolderOpen,
   FileCheck,
-  ClipboardCheck,
-  Bell
+  ClipboardCheck
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
