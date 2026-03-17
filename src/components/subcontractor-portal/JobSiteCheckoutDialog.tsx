@@ -406,10 +406,21 @@ export function JobSiteCheckoutDialog({
 
       await insertActivity(checkoutContent, {
         submitter_name: submitterName,
-        inspection_result: updatePayload.inspection_result || null,
-        expected_return_date: expectedReturnDate || inspectionReturnDate || null,
+        response_type: responseType,
         event_type: eventType,
         new_status: newStatus,
+        notes: notes.trim() || null,
+        inspection_result: updatePayload.inspection_result || null,
+        expected_return_date: expectedReturnDate || null,
+        return_date_unknown: returnDateUnknown || false,
+        return_date_unknown_reason: returnDateUnknownReason.trim() || null,
+        customer_updated: showCustUpdate ? customerUpdated : null,
+        customer_update_message: customerUpdateMessage.trim() || null,
+        inspection_client_updated: isInspectionFailed ? inspectionClientUpdated : null,
+        inspection_client_notes: inspectionClientNotes.trim() || null,
+        inspection_return_date: inspectionReturnDate || null,
+        inspection_return_unknown: isInspectionFailed ? inspectionReturnUnknown : null,
+        inspection_return_unknown_reason: inspectionReturnUnknownReason.trim() || null,
       });
 
       if (showCustUpdate && !customerUpdated && customerUpdateMessage.trim() && project?.customer_id) {
