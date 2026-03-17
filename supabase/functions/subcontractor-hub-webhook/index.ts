@@ -311,6 +311,28 @@ Deno.serve(async (req) => {
       metadata: { source: "subcontractor_hub", subhub_id: subhubId, subhub_uuid: subhubUuid },
     });
 
+    // 7. Fire NEW_PROJECT milestone notification
+    try {
+      const milestoneResp = await fetch(
+        `${Deno.env.get("SUPABASE_URL")}/functions/v1/milestone-webhook`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`,
+          },
+          body: JSON.stringify({
+            milestone_key: "NEW_PROJECT",
+            customer_id: customerId,
+            project_id: newProject.id,
+          }),
+        }
+      );
+      console.log("NEW_PROJECT milestone fired:", milestoneResp.status);
+    } catch (e) {
+      console.error("Failed to fire NEW_PROJECT milestone:", e);
+    }
+
     // 7. Mark webhook as processed
     await supabase
       .from("subcontractor_hub_webhooks")
