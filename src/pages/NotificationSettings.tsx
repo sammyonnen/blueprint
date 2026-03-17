@@ -325,7 +325,7 @@ export default function NotificationSettings() {
                           <div className="flex items-center gap-2">
                             <span className="font-medium text-sm">{m.label}</span>
                             {!m.active && (
-                              <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-yellow-600/40 text-yellow-500">
+                              <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-accent/40 text-accent-foreground">
                                 <AlertCircle className="w-2.5 h-2.5 mr-0.5" /> Inactive
                               </Badge>
                             )}
