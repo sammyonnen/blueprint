@@ -169,6 +169,7 @@ export default function Permitting() {
   const { user } = useAuth();
   const isMobile = useIsMobile();
   const [search, setSearch] = useState("");
+  const [activeTab, setActiveTab] = useState("permit");
   const [ahjSearch, setAhjSearch] = useState("");
   const [selectedAHJ, setSelectedAHJ] = useState<AHJRecord | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
