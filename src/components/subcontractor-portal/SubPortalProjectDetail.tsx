@@ -521,8 +521,26 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                       <span>{cust.phone}</span>
                     </div>
                   )}
-                </CardContent>
+              </CardContent>
               </Card>
+
+              {/* City Requirements from AHJ — only when plan_set_requirements exists */}
+              {ahjRecord?.plan_set_requirements && (
+                <Card className="border-accent bg-accent/15">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm flex items-center gap-2 text-accent-foreground">
+                      <AlertCircle className="w-4 h-4 text-accent" />
+                      City Requirements — {ahjRecord.city}{ahjRecord.state ? `, ${ahjRecord.state}` : ''}
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="p-3 rounded-lg bg-accent/20 border border-accent/30">
+                      <p className="text-xs font-medium text-accent-foreground/70 mb-1">Plan Set Requirements</p>
+                      <p className="text-sm whitespace-pre-wrap text-foreground">{ahjRecord.plan_set_requirements}</p>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
 
               {/* Project Folder & Design Plans */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -601,23 +619,6 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                 </Card>
               </div>
 
-              {/* City Requirements from AHJ */}
-              {ahjRecord?.plan_set_requirements && (
-                <Card className="border-amber-500/20">
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm flex items-center gap-2">
-                      <AlertCircle className="w-4 h-4 text-amber-400" />
-                      City Requirements — {ahjRecord.city}{ahjRecord.state ? `, ${ahjRecord.state}` : ''}
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/20">
-                      <p className="text-xs font-medium text-muted-foreground mb-1">Plan Set Requirements</p>
-                      <p className="text-sm whitespace-pre-wrap">{ahjRecord.plan_set_requirements}</p>
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
 
               <Card>
                 <CardHeader className="pb-2"><CardTitle className="text-sm">Project Info</CardTitle></CardHeader>
