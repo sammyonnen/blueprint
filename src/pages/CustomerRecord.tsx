@@ -1500,11 +1500,18 @@ export default function CustomerRecord() {
                       const field = activeDept === 'Install' ? 'install_status'
                         : activeDept === 'Permitting' ? 'permitting_status'
                         : 'funding_milestone';
+                      const previousStatusValue = activeDept === 'Install'
+                        ? selectedProject.install_status
+                        : activeDept === 'Permitting'
+                          ? selectedProject.permitting_status
+                          : selectedProject.funding_milestone;
+
                       const { error } = await supabase.from('projects').update({
                         [field]: newStatusValue,
                         last_status_change: new Date().toISOString(),
                       }).eq('id', selectedProjectId);
                       if (error) throw error;
+
                       // Log activity
                       await supabase.from('activities').insert({
                         customer_id: id,
@@ -1513,6 +1520,18 @@ export default function CustomerRecord() {
                         activity_type: 'status_change',
                         content: `${activeDept} status updated to "${newStatusValue}"${skipReason ? ` — ${skipReason}` : ''}`,
                       });
+
+                      const milestoneKey = getMilestoneForStatusChange(activeDept, newStatusValue);
+                      const didStatusChange = previousStatusValue !== newStatusValue;
+                      if (didStatusChange && milestoneKey && id) {
+                        void fireMilestoneNotification(milestoneKey, id, selectedProjectId, {
+                          department: activeDept,
+                          previous_status: previousStatusValue || null,
+                          new_status: newStatusValue,
+                          source: 'customer_record_status_update',
+                        });
+                      }
+
                       toast({ title: "Status updated" });
                       setSkipReason("");
                       fetchData();
