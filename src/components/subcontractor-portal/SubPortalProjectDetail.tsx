@@ -601,6 +601,24 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                 </Card>
               </div>
 
+              {/* City Requirements from AHJ */}
+              {ahjRecord?.plan_set_requirements && (
+                <Card className="border-amber-500/20">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 text-amber-400" />
+                      City Requirements — {ahjRecord.city}{ahjRecord.state ? `, ${ahjRecord.state}` : ''}
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/20">
+                      <p className="text-xs font-medium text-muted-foreground mb-1">Plan Set Requirements</p>
+                      <p className="text-sm whitespace-pre-wrap">{ahjRecord.plan_set_requirements}</p>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
               <Card>
                 <CardHeader className="pb-2"><CardTitle className="text-sm">Project Info</CardTitle></CardHeader>
                 <CardContent className="space-y-2 text-sm">
