@@ -268,6 +268,34 @@ export function useStatusEngine(projectId: string | null) {
         metadata_json: values as any,
       });
 
+      // Fire milestone notifications for status-based milestones
+      const statusMilestoneMap: Record<string, string> = {
+        'REVIEW_SITE_SURVEY': 'SITE_SURVEY_COMPLETE',
+        'READY_FOR_INSPECTION': 'INSTALL_COMPLETE',
+        'PENDING_UTILITY_SUBMISSION': 'INSPECTION_PASSED',
+        'AHJ_INSPECTION_FAILED': 'INSPECTION_FAILED',
+        'PERMIT_APPROVED': 'PERMIT_APPROVED',
+        'PTO_GRANTED': 'PTO_APPROVED',
+      };
+      // Also check funding complete
+      const milestoneKey = statusMilestoneMap[result.nextStatus]
+        || (department === 'Funding' && result.nextStatus === 'COMPLETE' ? 'FUNDING_COMPLETE' : null);
+
+      if (milestoneKey) {
+        // Get customer_id for this project
+        const { data: proj } = await supabase
+          .from('projects')
+          .select('customer_id')
+          .eq('id', projectId)
+          .maybeSingle();
+
+        if (proj?.customer_id) {
+          import('@/lib/milestoneNotifications').then(({ fireMilestoneNotification }) => {
+            fireMilestoneNotification(milestoneKey, proj.customer_id, projectId);
+          });
+        }
+      }
+
       // Post activity message if specified (rejections)
       if (result.activityMessage) {
         // Find rejection reason from values
