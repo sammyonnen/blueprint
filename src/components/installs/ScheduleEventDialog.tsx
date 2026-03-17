@@ -820,18 +820,18 @@ export function ScheduleEventDialog({
 
               {eventType === 'service' && !isInternal && selectedSubcontractorId && (
                 <div className="space-y-2 p-3 rounded-lg bg-muted">
-                  <Label className="text-sm font-medium">Service Price: ${fixedPrice ?? 250}</Label>
+                  <Label className="text-sm font-medium">Service Price: ${fixedPrice ?? 0}</Label>
                   <Slider
-                    value={[fixedPrice ?? 250]}
+                    value={[fixedPrice ?? 0]}
                     onValueChange={([val]) => setFixedPrice(val)}
-                    min={150}
-                    max={500}
+                    min={0}
+                    max={5000}
                     step={25}
                     className="w-full"
                   />
                   <div className="flex justify-between text-xs text-muted-foreground">
-                    <span>$150</span>
-                    <span>$500</span>
+                    <span>$0</span>
+                    <span>$5,000</span>
                   </div>
                 </div>
               )}
