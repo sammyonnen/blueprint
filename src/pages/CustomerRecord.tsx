@@ -1288,6 +1288,7 @@ export default function CustomerRecord() {
                 customerPhone={customer.phone}
                 customerAddress={[customer.address, customer.city, customer.state, customer.zip].filter(Boolean).join(', ')}
                 projectId={selectedProjectId}
+                projectType={(selectedProject as any)?.project_type || null}
                 designDocumentUrl={(selectedProject as any)?.design_document_url || null}
                 onRefresh={fetchData}
               />
