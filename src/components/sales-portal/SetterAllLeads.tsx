@@ -145,7 +145,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      const [leadsRes, callLogsRes, sourcesRes, repsRes, statusActRes] = await Promise.all([
+      const [leadsRes, callLogsRes, sourcesRes, repsRes, statusActRes, projectCustRes] = await Promise.all([
         supabase
           .from("customers")
           .select("id, first_name, last_name, email, phone, address, city, state, zip, lead_status, lead_queue, created_at, updated_at, last_contacted_at, lead_source_id, next_call_needed, next_call_notes, setter_id")
@@ -164,7 +164,15 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
           .eq("user_id", userId)
           .eq("activity_type", "status_change")
           .order("created_at", { ascending: false }),
+        supabase
+          .from("projects")
+          .select("customer_id"),
       ]);
+
+      // Build set of customer IDs that already have projects — exclude from leads
+      const projectCustomerIds = new Set(
+        (projectCustRes.data || []).map((p: any) => p.customer_id)
+      );
 
       const sources = sourcesRes.data || [];
       setLeadSources(sources);
