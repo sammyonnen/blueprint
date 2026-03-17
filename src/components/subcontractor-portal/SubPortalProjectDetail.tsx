@@ -534,10 +534,10 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
 
               {/* City Requirements from AHJ — only when plan_set_requirements exists */}
               {ahjRecord?.plan_set_requirements && (
-                <Card className="border-accent bg-accent">
+                <Card className="border-accent bg-accent/15">
                   <CardHeader className="pb-2">
                     <CardTitle className="text-sm flex items-center gap-2 text-white">
-                      <AlertCircle className="w-4 h-4 text-white" />
+                      <AlertCircle className="w-4 h-4 text-accent" />
                       City Requirements — {ahjRecord.city}{ahjRecord.state ? `, ${ahjRecord.state}` : ''}
                     </CardTitle>
                   </CardHeader>
