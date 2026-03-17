@@ -30,6 +30,7 @@ import ServiceCases from "./pages/ServiceCases";
 import ResetPassword from "./pages/ResetPassword";
 import PublicJobSiteCheckout from "./pages/PublicJobSiteCheckout";
 import PlanSetGenerator from "./pages/PlanSetGenerator";
+import NotificationSettings from "./pages/NotificationSettings";
 
 const queryClient = new QueryClient();
 
