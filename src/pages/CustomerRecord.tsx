@@ -1523,11 +1523,13 @@ export default function CustomerRecord() {
                       const milestoneKey = getMilestoneForStatusChange(activeDept, newStatusValue);
                       const didStatusChange = previousStatusValue !== newStatusValue;
                       if (didStatusChange && milestoneKey && id) {
-                        void fireMilestoneNotification(milestoneKey, id, selectedProjectId, {
-                          department: activeDept,
-                          previous_status: previousStatusValue || null,
-                          new_status: newStatusValue,
-                          source: 'customer_record_status_update',
+                        import('@/lib/milestoneNotifications').then(({ fireMilestoneNotification }) => {
+                          void fireMilestoneNotification(milestoneKey, id, selectedProjectId, {
+                            department: activeDept,
+                            previous_status: previousStatusValue || null,
+                            new_status: newStatusValue,
+                            source: 'customer_record_status_update',
+                          });
                         });
                       }
 
