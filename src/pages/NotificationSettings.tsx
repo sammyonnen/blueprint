@@ -37,7 +37,6 @@ interface PrefRow {
 }
 
 export default function NotificationSettings() {
-  const { user } = useAuth();
   const { toast } = useToast();
 
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
