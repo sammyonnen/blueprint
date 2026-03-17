@@ -143,6 +143,7 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
   const [subcompanyName, setSubcompanyName] = useState("");
   const [editingDriveUrl, setEditingDriveUrl] = useState(false);
   const [driveUrlValue, setDriveUrlValue] = useState("");
+  const [ahjRecord, setAhjRecord] = useState<any>(null);
 
   useEffect(() => {
     fetchProjectData();
@@ -220,6 +221,18 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
         .like('content', 'Job Site Checkout%')
         .order('created_at', { ascending: false });
       setCheckoutLogs(activityLogs || []);
+
+      // Fetch AHJ record for city requirements
+      if (projectData?.ahj_id) {
+        const { data: ahjData } = await supabase
+          .from('ahj_records')
+          .select('city, county, state, plan_set_requirements, notes')
+          .eq('id', projectData.ahj_id)
+          .maybeSingle();
+        setAhjRecord(ahjData);
+      } else {
+        setAhjRecord(null);
+      }
 
     } catch (error) {
       console.error('Error fetching project:', error);
@@ -587,6 +600,24 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                   </CardContent>
                 </Card>
               </div>
+
+              {/* City Requirements from AHJ */}
+              {ahjRecord?.plan_set_requirements && (
+                <Card className="border-amber-500/20">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 text-amber-400" />
+                      City Requirements — {ahjRecord.city}{ahjRecord.state ? `, ${ahjRecord.state}` : ''}
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/20">
+                      <p className="text-xs font-medium text-muted-foreground mb-1">Plan Set Requirements</p>
+                      <p className="text-sm whitespace-pre-wrap">{ahjRecord.plan_set_requirements}</p>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
 
               <Card>
                 <CardHeader className="pb-2"><CardTitle className="text-sm">Project Info</CardTitle></CardHeader>

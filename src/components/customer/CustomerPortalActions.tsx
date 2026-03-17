@@ -26,6 +26,7 @@ interface CustomerPortalActionsProps {
   customerPhone: string | null;
   customerAddress: string | null;
   projectId: string | null;
+  projectType: string | null;
   designDocumentUrl: string | null;
   onRefresh: () => void;
 }
@@ -39,6 +40,7 @@ export function CustomerPortalActions({
   customerPhone,
   customerAddress,
   projectId,
+  projectType,
   designDocumentUrl,
   onRefresh,
 }: CustomerPortalActionsProps) {
@@ -175,6 +177,7 @@ export function CustomerPortalActions({
             customer_address: customerAddress,
             customer_email: customerEmail,
             customer_phone: customerPhone,
+            project_type: projectType || 'unknown',
             file_uploaded: urlData.publicUrl,
           }),
         });
