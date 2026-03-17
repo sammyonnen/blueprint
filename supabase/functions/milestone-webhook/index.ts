@@ -109,6 +109,16 @@ Deno.serve(async (req) => {
     const profileMap: Record<string, any> = {};
     (profiles || []).forEach((p: any) => { profileMap[p.id] = p; });
 
+    // Normalize phone to E.164 format
+    function toE164(phone: string | null | undefined): string | null {
+      if (!phone) return null;
+      const digits = phone.replace(/\D/g, '');
+      if (digits.length === 10) return `+1${digits}`;
+      if (digits.length === 11 && digits.startsWith('1')) return `+${digits}`;
+      if (digits.startsWith('+')) return phone;
+      return `+${digits}`;
+    }
+
     // Build recipients list
     const recipients = userIds.map(uid => {
       const prof = profileMap[uid];
@@ -117,7 +127,7 @@ Deno.serve(async (req) => {
         user_id: uid,
         user_name: prof ? `${prof.first_name || ""} ${prof.last_name || ""}`.trim() : null,
         user_email: channels.email ? prof?.email : null,
-        user_phone: channels.sms ? prof?.phone : null,
+        user_phone: channels.sms ? toE164(prof?.phone) : null,
         sms_enabled: channels.sms,
         email_enabled: channels.email,
       };
@@ -139,22 +149,36 @@ Deno.serve(async (req) => {
       : null;
 
     const webhookUrl = getWebhookUrl(milestone_key);
+    const isStatusWebhook = STATUS_KEYS.has(milestone_key);
 
-    // Build the payload — for each recipient, fire separately so Zapier can route per-user
     const results = [];
-    for (const recipient of recipients) {
+
+    if (isStatusWebhook) {
+      // For status webhooks, send ALL subscribers in a single payload
+      const allEmails = recipients
+        .filter(r => r.email_enabled && r.user_email)
+        .map(r => r.user_email);
+      const allPhones = recipients
+        .filter(r => r.sms_enabled && r.user_phone)
+        .map(r => r.user_phone);
+
       const webhookPayload = {
         trigger_type: milestone_key,
         milestone: milestone_key,
-        user_name: recipient.user_name,
-        user_email: recipient.user_email,
-        user_phone: recipient.user_phone,
-        email_enabled: recipient.email_enabled,
-        sms_enabled: recipient.sms_enabled,
+        subscriber_emails: allEmails,
+        subscriber_phones: allPhones,
+        subscriber_count: recipients.length,
+        subscribers: recipients.map(r => ({
+          name: r.user_name,
+          email: r.user_email,
+          phone: r.user_phone,
+          sms_enabled: r.sms_enabled,
+          email_enabled: r.email_enabled,
+        })),
         customer_id,
         customer_name: customerName,
         customer_address: customerAddress,
-        customer_phone: customer?.phone,
+        customer_phone: toE164(customer?.phone),
         customer_email: customer?.email,
         project_id,
         project_type: project?.project_type || 'unknown',
@@ -176,11 +200,54 @@ Deno.serve(async (req) => {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(webhookPayload),
         });
-        results.push({ user_id: recipient.user_id, status: resp.status });
-        console.log(`Webhook fired for ${milestone_key} to ${recipient.user_name}: ${resp.status}`);
+        results.push({ type: "batch", status: resp.status, recipient_count: recipients.length });
+        console.log(`Status webhook fired for ${milestone_key} with ${recipients.length} subscribers: ${resp.status}`);
       } catch (e) {
-        console.error(`Failed to fire webhook for ${recipient.user_name}:`, e);
-        results.push({ user_id: recipient.user_id, status: "error" });
+        console.error(`Failed to fire status webhook for ${milestone_key}:`, e);
+        results.push({ type: "batch", status: "error" });
+      }
+    } else {
+      // For event webhooks, fire separately per user
+      for (const recipient of recipients) {
+        const webhookPayload = {
+          trigger_type: milestone_key,
+          milestone: milestone_key,
+          user_name: recipient.user_name,
+          user_email: recipient.user_email,
+          user_phone: recipient.user_phone,
+          email_enabled: recipient.email_enabled,
+          sms_enabled: recipient.sms_enabled,
+          customer_id,
+          customer_name: customerName,
+          customer_address: customerAddress,
+          customer_phone: toE164(customer?.phone),
+          customer_email: customer?.email,
+          project_id,
+          project_type: project?.project_type || 'unknown',
+          project: project ? {
+            system_size: project.system_size ? `${project.system_size} kW` : null,
+            lender: project.lender,
+            install_status: project.install_status,
+            permitting_status: project.permitting_status,
+            funding_milestone: project.funding_milestone,
+            project_type: project.project_type,
+          } : null,
+          ...payload,
+          timestamp: new Date().toISOString(),
+        };
+
+        try {
+          const resp = await fetch(webhookUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(webhookPayload),
+          });
+          results.push({ user_id: recipient.user_id, status: resp.status });
+          console.log(`Webhook fired for ${milestone_key} to ${recipient.user_name}: ${resp.status}`);
+        } catch (e) {
+          console.error(`Failed to fire webhook for ${recipient.user_name}:`, e);
+          results.push({ user_id: recipient.user_id, status: "error" });
+        }
       }
     }
 
