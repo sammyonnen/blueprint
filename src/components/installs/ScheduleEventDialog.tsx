@@ -281,7 +281,7 @@ export function ScheduleEventDialog({
     if (eventType === 'site_survey') {
       setFixedPrice(200);
     } else if (eventType === 'service') {
-      setFixedPrice(250);
+      setFixedPrice(0);
     } else {
       setFixedPrice(null);
     }
@@ -941,8 +941,8 @@ export function ScheduleEventDialog({
               )}
             </div>
 
-            {/* Adders Section - For all external event types */}
-            {!isInternal && selectedSubcontractorId && project && (
+            {/* Adders Section - For all external event types (service events don't require a project) */}
+            {!isInternal && selectedSubcontractorId && (project || eventType === 'service') && (
               <div className="space-y-4 border rounded-lg p-4">
                 <Label className="text-base font-semibold">Adders & Pricing</Label>
                 
