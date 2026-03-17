@@ -117,6 +117,11 @@ export function CustomerProjectDetails({
 
       fireDesignWebhook('rejected', submittedReason);
 
+      // Fire milestone notification
+      import('@/lib/milestoneNotifications').then(({ fireMilestoneNotification }) => {
+        fireMilestoneNotification('PLANS_REJECTED', customerId, projectId, { rejection_reason: submittedReason });
+      });
+
       toast.success("Feedback submitted. We'll revise the design and get back to you.");
       setShowRejectDialog(false);
       setRejectionReason('');

@@ -182,6 +182,11 @@ export function AddInstallDialog({ open, onOpenChange, onSuccess, customers }: A
 
       if (projectError) throw projectError;
 
+      // Fire NEW_PROJECT milestone notification
+      import('@/lib/milestoneNotifications').then(({ fireMilestoneNotification }) => {
+        fireMilestoneNotification('NEW_PROJECT', customerId);
+      });
+
       // Add activity note if provided
       if (notes.trim()) {
         await supabase

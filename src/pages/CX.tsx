@@ -397,8 +397,7 @@ export default function CX() {
       // Fire milestone notification for welcome calls
       if (outboundCallType === 'Welcome Call') {
         import('@/lib/milestoneNotifications').then(({ fireMilestoneNotification }) => {
-          const projectId = selectedProject?.id;
-          fireMilestoneNotification('WELCOME_CALL_COMPLETE', selectedCustomer.id, projectId);
+          fireMilestoneNotification('WELCOME_CALL_COMPLETE', selectedCustomer.id);
         });
       }
 
