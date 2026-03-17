@@ -394,6 +394,14 @@ export default function CX() {
       
       if (callError) throw callError;
 
+      // Fire milestone notification for welcome calls
+      if (outboundCallType === 'Welcome Call') {
+        import('@/lib/milestoneNotifications').then(({ fireMilestoneNotification }) => {
+          const projectId = selectedProject?.id;
+          fireMilestoneNotification('WELCOME_CALL_COMPLETE', selectedCustomer.id, projectId);
+        });
+      }
+
       await supabase
         .from('customers')
         .update({ last_contacted_at: new Date().toISOString() })

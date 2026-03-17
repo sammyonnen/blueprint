@@ -1056,6 +1056,11 @@ export default function CustomerRecord() {
         .update({ design_document_url: urlData.publicUrl })
         .eq("id", selectedProjectId);
       if (updateError) throw updateError;
+      
+      // Fire PLANS_UPLOADED milestone notification
+      import('@/lib/milestoneNotifications').then(({ fireMilestoneNotification }) => {
+        fireMilestoneNotification('PLANS_UPLOADED', customer.id, selectedProjectId);
+      });
       // Fire Zapier webhook for plan upload
       try {
         await fetch("https://hooks.zapier.com/hooks/catch/20977365/ux2kvzg/", {
