@@ -143,6 +143,7 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
   const [subcompanyName, setSubcompanyName] = useState("");
   const [editingDriveUrl, setEditingDriveUrl] = useState(false);
   const [driveUrlValue, setDriveUrlValue] = useState("");
+  const [ahjRecord, setAhjRecord] = useState<any>(null);
 
   useEffect(() => {
     fetchProjectData();
