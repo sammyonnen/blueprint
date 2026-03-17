@@ -281,7 +281,7 @@ export function ScheduleEventDialog({
     if (eventType === 'site_survey') {
       setFixedPrice(200);
     } else if (eventType === 'service') {
-      setFixedPrice(250);
+      setFixedPrice(0);
     } else {
       setFixedPrice(null);
     }
