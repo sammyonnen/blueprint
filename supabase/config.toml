@@ -35,3 +35,6 @@ verify_jwt = false
 
 [functions.update-drive-link]
 verify_jwt = false
+
+[functions.milestone-webhook]
+verify_jwt = false
