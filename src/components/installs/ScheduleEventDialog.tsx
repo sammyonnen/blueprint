@@ -530,6 +530,15 @@ export function ScheduleEventDialog({
 
       if (eventError) throw eventError;
 
+      // Fire milestone notifications for survey/inspection scheduling
+      import('@/lib/milestoneNotifications').then(({ fireMilestoneNotification }) => {
+        if (eventType === 'site_survey') {
+          fireMilestoneNotification('SITE_SURVEY_SCHEDULED', selectedCustomerId, activeProject.id);
+        } else if (eventType === 'inspection') {
+          fireMilestoneNotification('INSPECTION_SCHEDULED', selectedCustomerId, activeProject.id);
+        }
+      });
+
       // If external subcontractor, create a proposal and assign sub to project
       if (!isInternal && selectedSubcontractorId) {
         // Assign the subcontractor to the project

@@ -85,6 +85,11 @@ export function CustomerProjectDetails({
 
       fireDesignWebhook('approved', '');
 
+      // Fire milestone notification
+      import('@/lib/milestoneNotifications').then(({ fireMilestoneNotification }) => {
+        fireMilestoneNotification('PLANS_APPROVED', customerId, projectId);
+      });
+
       toast.success("Design approved! Your project will move to permitting.");
       onRefresh();
     } catch (err) {
@@ -111,6 +116,11 @@ export function CustomerProjectDetails({
       if (error) throw error;
 
       fireDesignWebhook('rejected', submittedReason);
+
+      // Fire milestone notification
+      import('@/lib/milestoneNotifications').then(({ fireMilestoneNotification }) => {
+        fireMilestoneNotification('PLANS_REJECTED', customerId, projectId, { rejection_reason: submittedReason });
+      });
 
       toast.success("Feedback submitted. We'll revise the design and get back to you.");
       setShowRejectDialog(false);

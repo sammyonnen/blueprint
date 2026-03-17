@@ -695,6 +695,113 @@ export type Database = {
         }
         Relationships: []
       }
+      milestone_notification_log: {
+        Row: {
+          channels_fired: Json
+          created_at: string
+          customer_id: string
+          id: string
+          milestone_key: string
+          payload: Json | null
+          project_id: string | null
+        }
+        Insert: {
+          channels_fired?: Json
+          created_at?: string
+          customer_id: string
+          id?: string
+          milestone_key: string
+          payload?: Json | null
+          project_id?: string | null
+        }
+        Update: {
+          channels_fired?: Json
+          created_at?: string
+          customer_id?: string
+          id?: string
+          milestone_key?: string
+          payload?: Json | null
+          project_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "milestone_notification_log_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "milestone_notification_log_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      milestone_notification_preferences: {
+        Row: {
+          created_at: string
+          customer_id: string
+          email_enabled: boolean
+          id: string
+          milestone_key: string
+          sms_enabled: boolean
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          customer_id: string
+          email_enabled?: boolean
+          id?: string
+          milestone_key: string
+          sms_enabled?: boolean
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          customer_id?: string
+          email_enabled?: boolean
+          id?: string
+          milestone_key?: string
+          sms_enabled?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "milestone_notification_preferences_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      milestone_webhook_config: {
+        Row: {
+          created_at: string
+          id: string
+          is_active: boolean
+          updated_at: string
+          webhook_url: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          updated_at?: string
+          webhook_url: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          updated_at?: string
+          webhook_url?: string
+        }
+        Relationships: []
+      }
       monday_appointments: {
         Row: {
           appointment_date: string | null
