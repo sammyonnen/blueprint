@@ -16,8 +16,7 @@ import {
   Calendar,
   FolderOpen,
   FileCheck,
-  ClipboardCheck,
-  Bell
+  ClipboardCheck
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
@@ -38,7 +37,7 @@ const internalNavigation = [
   { name: "Marketing", path: "/marketing-report", icon: BarChart3, roles: null, pageKey: "marketing" },
   { name: "Plan Set Generator", path: "/plan-set-generator", icon: FileCheck, roles: null, pageKey: "plan_set_generator" },
   { name: "Accounting", path: "/accounting", icon: Calculator, roles: ['accounting', 'admin'] as const, pageKey: "accounting" },
-  { name: "Notifications", path: "/notification-settings", icon: Bell, roles: ['admin', 'customer_service'] as const, pageKey: null },
+  
   { name: "Admin", path: "/admin", icon: Settings, roles: ['admin'] as const, pageKey: "admin" },
 ];
 

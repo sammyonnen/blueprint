@@ -6,6 +6,8 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type",
 };
 
+const ZAPIER_WEBHOOK_URL = "https://hooks.zapier.com/hooks/catch/20977365/up4qh3b/";
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -31,18 +33,16 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Get webhook config
-    const { data: config } = await supabase
-      .from("milestone_webhook_config")
-      .select("webhook_url, is_active")
-      .eq("is_active", true)
-      .limit(1)
-      .maybeSingle();
+    // Get all users subscribed to this milestone
+    const { data: subscribedUsers } = await supabase
+      .from("user_notification_preferences")
+      .select("user_id, sms_enabled, email_enabled")
+      .eq("milestone_key", milestone_key);
 
-    if (!config?.webhook_url) {
-      console.log("No active webhook configured, skipping");
+    if (!subscribedUsers || subscribedUsers.length === 0) {
+      console.log(`No users subscribed to ${milestone_key}, skipping`);
       return new Response(
-        JSON.stringify({ skipped: true, reason: "no_active_webhook" }),
+        JSON.stringify({ skipped: true, reason: "no_subscribers" }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -54,18 +54,6 @@ Deno.serve(async (req) => {
       .eq("id", customer_id)
       .maybeSingle();
 
-    // Get notification preferences for this customer + milestone
-    const { data: prefs } = await supabase
-      .from("milestone_notification_preferences")
-      .select("sms_enabled, email_enabled")
-      .eq("customer_id", customer_id)
-      .eq("milestone_key", milestone_key)
-      .maybeSingle();
-
-    const channels: string[] = [];
-    if (prefs?.sms_enabled) channels.push("sms");
-    if (prefs?.email_enabled) channels.push("email");
-
     // Get project info if available
     let project: any = null;
     if (project_id) {
@@ -75,6 +63,37 @@ Deno.serve(async (req) => {
         .eq("id", project_id)
         .maybeSingle();
       project = p;
+    }
+
+    // Get profile info for each subscribed user
+    const userIds = subscribedUsers.map(u => u.user_id);
+    const { data: profiles } = await supabase
+      .from("profiles")
+      .select("id, email, first_name, last_name, phone")
+      .in("id", userIds);
+
+    const profileMap: Record<string, any> = {};
+    (profiles || []).forEach(p => { profileMap[p.id] = p; });
+
+    // Build recipients list
+    const recipients = subscribedUsers.map(u => {
+      const prof = profileMap[u.user_id];
+      return {
+        user_id: u.user_id,
+        name: prof ? `${prof.first_name || ""} ${prof.last_name || ""}`.trim() : null,
+        email: u.email_enabled ? prof?.email : null,
+        phone: u.sms_enabled ? prof?.phone : null,
+        sms_enabled: u.sms_enabled,
+        email_enabled: u.email_enabled,
+      };
+    }).filter(r => r.email || r.phone);
+
+    if (recipients.length === 0) {
+      console.log(`Subscribers found but no contact info for ${milestone_key}`);
+      return new Response(
+        JSON.stringify({ skipped: true, reason: "no_contact_info" }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
     }
 
     const webhookPayload = {
@@ -89,34 +108,32 @@ Deno.serve(async (req) => {
       customer_address: customer
         ? `${customer.address}, ${customer.city || ""} ${customer.state || ""} ${customer.zip || ""}`.trim()
         : null,
-      channels,
-      sms_enabled: prefs?.sms_enabled ?? false,
-      email_enabled: prefs?.email_enabled ?? false,
       project_details: project,
+      recipients,
       extra: payload,
       timestamp: new Date().toISOString(),
     };
 
     // Fire webhook
-    const webhookResp = await fetch(config.webhook_url, {
+    const webhookResp = await fetch(ZAPIER_WEBHOOK_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(webhookPayload),
     });
 
-    console.log(`Webhook fired for ${milestone_key}: status ${webhookResp.status}`);
+    console.log(`Webhook fired for ${milestone_key}: status ${webhookResp.status}, ${recipients.length} recipients`);
 
     // Log the notification
     await supabase.from("milestone_notification_log").insert({
       customer_id,
       project_id: project_id || null,
       milestone_key,
-      channels_fired: channels,
+      channels_fired: recipients.map(r => ({ user_id: r.user_id, sms: r.sms_enabled, email: r.email_enabled })),
       payload: webhookPayload,
     });
 
     return new Response(
-      JSON.stringify({ success: true, milestone_key, channels }),
+      JSON.stringify({ success: true, milestone_key, recipient_count: recipients.length }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (error) {

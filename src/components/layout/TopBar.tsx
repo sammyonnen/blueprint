@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Bell, Search, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { GlobalCustomerSearch } from "./GlobalCustomerSearch";
 import { NotificationPanel } from "./NotificationPanel";
+import { useAuth } from "@/hooks/useAuth";
 
 interface TopBarProps {
   title?: string;
@@ -20,6 +22,12 @@ interface TopBarProps {
 export function TopBar({ title }: TopBarProps) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const navigate = useNavigate();
+  const { profile, signOut } = useAuth();
+
+  const displayName = profile
+    ? `${profile.first_name || ""} ${profile.last_name || ""}`.trim() || profile.email
+    : "User";
 
   return (
     <>
@@ -56,15 +64,18 @@ export function TopBar({ title }: TopBarProps) {
             <DropdownMenuContent align="end" className="w-56">
               <DropdownMenuLabel>
                 <div>
-                  <p className="font-medium">Alex Admin</p>
-                  <p className="text-xs text-muted-foreground">admin@valoa.com</p>
+                  <p className="font-medium">{displayName}</p>
+                  <p className="text-xs text-muted-foreground">{profile?.email}</p>
                 </div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuItem>Profile Settings</DropdownMenuItem>
-              <DropdownMenuItem>Help & Support</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => navigate("/notification-settings")}>
+                Notification Settings
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem className="text-destructive">Sign Out</DropdownMenuItem>
+              <DropdownMenuItem className="text-destructive" onClick={() => signOut()}>
+                Sign Out
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
