@@ -668,7 +668,7 @@ export default function Permitting() {
         </div>
 
         {/* Tabs: Permit, Utility, AHJ */}
-        <Tabs defaultValue="permit" className="space-y-4">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
           <TabsList>
             <TabsTrigger value="permit">
               Permit ({filterProjects(projects).length})
