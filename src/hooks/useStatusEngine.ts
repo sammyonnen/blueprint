@@ -276,7 +276,7 @@ export function useStatusEngine(projectId: string | null) {
       } else if (department === 'Permitting') {
         milestonePrefix = 'PERMITTING_';
       } else if (department === 'Funding') {
-        milestonePrefix = fundingTrack === 'lightreach' ? 'FUNDING_LR_' : 'FUNDING_EF_';
+        milestonePrefix = fundingTrack === 'enfin' ? 'FUNDING_EF_' : 'FUNDING_LR_';
       }
       const milestoneKey = milestonePrefix + result.nextStatus;
 
