@@ -153,102 +153,61 @@ Deno.serve(async (req) => {
 
     const results = [];
 
-    if (isStatusWebhook) {
-      // For status webhooks, send ALL subscribers in a single payload
-      const allEmails = recipients
-        .filter(r => r.email_enabled && r.user_email)
-        .map(r => r.user_email);
-      const allPhones = recipients
-        .filter(r => r.sms_enabled && r.user_phone)
-        .map(r => r.user_phone);
+    // All webhooks now send a single batched payload with all subscriber data
+    const allEmails = recipients
+      .filter(r => r.email_enabled && r.user_email)
+      .map(r => r.user_email);
+    const allPhones = recipients
+      .filter(r => r.sms_enabled && r.user_phone)
+      .map(r => r.user_phone);
+    const allNames = recipients
+      .map(r => r.user_name)
+      .filter(Boolean);
 
-      const webhookPayload = {
-        trigger_type: milestone_key,
-        milestone: milestone_key,
-        subscriber_emails: allEmails,
-        subscriber_phones: allPhones,
-        subscriber_count: recipients.length,
-        subscribers: recipients.map(r => ({
-          name: r.user_name,
-          email: r.user_email,
-          phone: r.user_phone,
-          sms_enabled: r.sms_enabled,
-          email_enabled: r.email_enabled,
-        })),
-        customer_id,
-        customer_name: customerName,
-        customer_address: customerAddress,
-        customer_phone: toE164(customer?.phone),
-        customer_email: customer?.email,
-        project_id,
-        project_type: project?.project_type || 'unknown',
-        project: project ? {
-          system_size: project.system_size ? `${project.system_size} kW` : null,
-          lender: project.lender,
-          install_status: project.install_status,
-          permitting_status: project.permitting_status,
-          funding_milestone: project.funding_milestone,
-          project_type: project.project_type,
-        } : null,
-        ...payload,
-        timestamp: new Date().toISOString(),
-      };
+    const webhookPayload = {
+      trigger_type: milestone_key,
+      milestone: milestone_key,
+      subscriber_names: allNames,
+      subscriber_emails: allEmails,
+      subscriber_phones: allPhones,
+      subscriber_count: recipients.length,
+      subscribers: recipients.map(r => ({
+        name: r.user_name,
+        email: r.user_email,
+        phone: r.user_phone,
+        sms_enabled: r.sms_enabled,
+        email_enabled: r.email_enabled,
+      })),
+      customer_id,
+      customer_name: customerName,
+      customer_address: customerAddress,
+      customer_phone: toE164(customer?.phone),
+      customer_email: customer?.email,
+      project_id,
+      project_type: project?.project_type || 'unknown',
+      project: project ? {
+        system_size: project.system_size ? `${project.system_size} kW` : null,
+        lender: project.lender,
+        install_status: project.install_status,
+        permitting_status: project.permitting_status,
+        funding_milestone: project.funding_milestone,
+        project_type: project.project_type,
+      } : null,
+      ...payload,
+      timestamp: new Date().toISOString(),
+    };
 
-      try {
-        const resp = await fetch(webhookUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(webhookPayload),
-        });
-        results.push({ type: "batch", status: resp.status, recipient_count: recipients.length });
-        console.log(`Status webhook fired for ${milestone_key} with ${recipients.length} subscribers: ${resp.status}`);
-      } catch (e) {
-        console.error(`Failed to fire status webhook for ${milestone_key}:`, e);
-        results.push({ type: "batch", status: "error" });
-      }
-    } else {
-      // For event webhooks, fire separately per user
-      for (const recipient of recipients) {
-        const webhookPayload = {
-          trigger_type: milestone_key,
-          milestone: milestone_key,
-          user_name: recipient.user_name,
-          user_email: recipient.user_email,
-          user_phone: recipient.user_phone,
-          email_enabled: recipient.email_enabled,
-          sms_enabled: recipient.sms_enabled,
-          customer_id,
-          customer_name: customerName,
-          customer_address: customerAddress,
-          customer_phone: toE164(customer?.phone),
-          customer_email: customer?.email,
-          project_id,
-          project_type: project?.project_type || 'unknown',
-          project: project ? {
-            system_size: project.system_size ? `${project.system_size} kW` : null,
-            lender: project.lender,
-            install_status: project.install_status,
-            permitting_status: project.permitting_status,
-            funding_milestone: project.funding_milestone,
-            project_type: project.project_type,
-          } : null,
-          ...payload,
-          timestamp: new Date().toISOString(),
-        };
-
-        try {
-          const resp = await fetch(webhookUrl, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(webhookPayload),
-          });
-          results.push({ user_id: recipient.user_id, status: resp.status });
-          console.log(`Webhook fired for ${milestone_key} to ${recipient.user_name}: ${resp.status}`);
-        } catch (e) {
-          console.error(`Failed to fire webhook for ${recipient.user_name}:`, e);
-          results.push({ user_id: recipient.user_id, status: "error" });
-        }
-      }
+    try {
+      const resp = await fetch(webhookUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(webhookPayload),
+      });
+      results.push({ type: "batch", status: resp.status, recipient_count: recipients.length });
+      console.log(`Webhook fired for ${milestone_key} with ${recipients.length} subscribers: ${resp.status}`);
+    } catch (e) {
+      console.error(`Failed to fire webhook for ${milestone_key}:`, e);
+      results.push({ type: "batch", status: "error" });
     }
 
     // Log the notification
