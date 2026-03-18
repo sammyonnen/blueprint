@@ -1538,9 +1538,10 @@ export default function CustomerRecord() {
                         content: `${activeDept} status updated to "${newStatusValue}"${skipReason ? ` — ${skipReason}` : ''}`,
                       });
 
-                      const milestoneKey = getMilestoneForStatusChange(activeDept, newStatusValue);
                       const didStatusChange = previousStatusValue !== newStatusValue;
-                      if (didStatusChange && milestoneKey && id) {
+                      if (didStatusChange && id) {
+                        const finType = selectedProject.finance_type || selectedProject.lender || 'lightreach';
+                        const milestoneKey = buildMilestoneKey(activeDept, newStatusValue, finType);
                         import('@/lib/milestoneNotifications').then(({ fireMilestoneNotification }) => {
                           void fireMilestoneNotification(milestoneKey, id, selectedProjectId, {
                             department: activeDept,
