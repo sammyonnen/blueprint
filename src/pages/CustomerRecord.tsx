@@ -248,28 +248,43 @@ const FUNDING_MILESTONES: Record<string, string[]> = {
   cash: ['60% Due (Sale)', 'Pending Install', '30% Due (Ready for Install)', 'Pending PTO', '10% Due (PTO)', 'Complete']
 };
 
-const STATUS_MILESTONE_MAP: Record<'Install' | 'Permitting' | 'Funding', Record<string, string>> = {
-  Install: {
-    'REVIEW SITE SURVEY': 'SITE_SURVEY_COMPLETE',
-    'READY FOR INSPECTION': 'INSTALL_COMPLETE',
-    'PENDING UTILITY SUBMISSION': 'INSPECTION_PASSED',
-    'AHJ INSPECTION FAILED': 'INSPECTION_FAILED',
-  },
-  Permitting: {
-    'Permit Approved': 'PERMIT_APPROVED',
-    'PTO Granted': 'PTO_APPROVED',
-  },
-  Funding: {
-    'Complete': 'FUNDING_COMPLETE',
-    'M3 Complete': 'FUNDING_COMPLETE',
-  },
-};
-
-const getMilestoneForStatusChange = (
+/**
+ * Convert a legacy display status string + department into a prefixed milestone key.
+ * e.g. ("Install", "READY FOR INSPECTION") → "INSTALL_READY_FOR_INSPECTION"
+ *      ("Permitting", "Submit to Utility") → "PERMITTING_SUBMIT_TO_UTILITY"
+ *      ("Funding", "Submitted for NTP") → "FUNDING_LR_NTP_SUBMITTED" (lightreach)
+ */
+const buildMilestoneKey = (
   department: 'Install' | 'Permitting' | 'Funding',
-  statusValue: string
-): string | null => {
-  return STATUS_MILESTONE_MAP[department][statusValue] ?? null;
+  statusValue: string,
+  financeType?: string
+): string => {
+  if (department === 'Install') {
+    // Install statuses are UPPERCASE with spaces → underscores
+    const key = statusValue.toUpperCase()
+      .replace(/&/g, 'AND')
+      .replace(/[^A-Z0-9 ]/g, '')
+      .replace(/\s+/g, '_')
+      .replace(/__+/g, '_');
+    return `INSTALL_${key}`;
+  }
+  if (department === 'Permitting') {
+    const key = statusValue.toUpperCase()
+      .replace(/\//g, '_')
+      .replace(/[^A-Z0-9 _]/g, '')
+      .replace(/\s+/g, '_')
+      .replace(/__+/g, '_');
+    return `PERMITTING_${key}`;
+  }
+  // Funding — determine track prefix
+  const ft = (financeType || 'lightreach').toLowerCase();
+  const prefix = ft.includes('enfin') ? 'FUNDING_EF_' : 'FUNDING_LR_';
+  const key = statusValue.toUpperCase()
+    .replace(/[()%]/g, '')
+    .replace(/[^A-Z0-9 ]/g, '')
+    .replace(/\s+/g, '_')
+    .replace(/__+/g, '_');
+  return `${prefix}${key}`;
 };
 
 const PROJECT_TYPES = ['valoa', 'partner', 'subcontract', 'service'];
@@ -1523,9 +1538,10 @@ export default function CustomerRecord() {
                         content: `${activeDept} status updated to "${newStatusValue}"${skipReason ? ` — ${skipReason}` : ''}`,
                       });
 
-                      const milestoneKey = getMilestoneForStatusChange(activeDept, newStatusValue);
                       const didStatusChange = previousStatusValue !== newStatusValue;
-                      if (didStatusChange && milestoneKey && id) {
+                      if (didStatusChange && id) {
+                        const finType = selectedProject.finance_type || selectedProject.lender || 'lightreach';
+                        const milestoneKey = buildMilestoneKey(activeDept, newStatusValue, finType);
                         import('@/lib/milestoneNotifications').then(({ fireMilestoneNotification }) => {
                           void fireMilestoneNotification(milestoneKey, id, selectedProjectId, {
                             department: activeDept,

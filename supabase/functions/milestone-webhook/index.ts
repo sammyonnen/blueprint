@@ -173,9 +173,17 @@ Deno.serve(async (req) => {
       .map(r => r.user_name)
       .filter(Boolean);
 
+    // Derive department from the milestone key prefix
+    let department = 'Unknown';
+    if (milestone_key.startsWith('INSTALL_')) department = 'Install';
+    else if (milestone_key.startsWith('PERMITTING_')) department = 'Permitting';
+    else if (milestone_key.startsWith('FUNDING_')) department = 'Funding';
+    else if (payload?.department) department = payload.department;
+
     const webhookPayload = {
       trigger_type: milestone_key,
       milestone: milestone_key,
+      department,
       subscriber_names: allNames,
       subscriber_emails: allEmails,
       subscriber_phones: allPhones,
