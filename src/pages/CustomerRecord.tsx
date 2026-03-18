@@ -249,10 +249,59 @@ const FUNDING_MILESTONES: Record<string, string[]> = {
 };
 
 /**
- * Convert a legacy display status string + department into a prefixed milestone key.
- * e.g. ("Install", "READY FOR INSPECTION") → "INSTALL_READY_FOR_INSPECTION"
- *      ("Permitting", "Submit to Utility") → "PERMITTING_SUBMIT_TO_UTILITY"
- *      ("Funding", "Submitted for NTP") → "FUNDING_LR_NTP_SUBMITTED" (lightreach)
+ * Funding labels in Customer Record include legacy strings that do not always
+ * match the key format used by Notification Settings subscriptions.
+ * Normalize them so every funding status change maps to the same webhook keys.
+ */
+const FUNDING_STATUS_KEY_MAP: Record<string, string> = {
+  // Lightreach aliases
+  'Intake': 'SUBMIT_FOR_NTP',
+  'Ready for NTP Submission': 'SUBMIT_FOR_NTP',
+  'Submit for NTP': 'SUBMIT_FOR_NTP',
+  'Submitted for NTP': 'NTP_SUBMITTED',
+  'NTP Submitted': 'NTP_SUBMITTED',
+  'NTP Rejected': 'NTP_REJECTED',
+  'Pending Install': 'PENDING_INSTALL',
+  'Submit Install Package (M2)': 'SUBMIT_INSTALL_PACKAGE',
+  'Submit Install Package': 'SUBMIT_INSTALL_PACKAGE',
+  'Install Package Submitted': 'INSTALL_PACKAGE_SUBMITTED',
+  'Install Package Rejected': 'INSTALL_PACKAGE_REJECTED',
+  'Pending PTO': 'PENDING_PTO',
+  'Submit Activation Package (M3)': 'SUBMIT_ACTIVATION_PACKAGE',
+  'Submit Activation Package': 'SUBMIT_ACTIVATION_PACKAGE',
+  'Activation Package Submitted': 'ACTIVATION_PACKAGE_SUBMITTED',
+  'Activation Package Rejected': 'ACTIVATION_PACKAGE_REJECTED',
+  'Complete': 'COMPLETE',
+
+  // EnFin aliases
+  'Submit Contract': 'SUBMIT_CONTRACT',
+  'Pending Design': 'PENDING_DESIGN',
+  'Ready for M1': 'READY_FOR_M1',
+  'M1 Submitted': 'M1_SUBMITTED',
+  'M1 Rejected': 'M1_REJECTED',
+  'Ready for M2': 'READY_FOR_M2',
+  'M2 Submitted': 'M2_SUBMITTED',
+  'M2 Rejected': 'M2_REJECTED',
+  'Ready for M3': 'READY_FOR_M3',
+  'M3 Submitted': 'M3_SUBMITTED',
+  'M3 Rejected': 'M3_REJECTED',
+  'M3 Complete': 'COMPLETE',
+};
+
+const normalizeFundingStatusKey = (statusValue: string): string => {
+  return (
+    FUNDING_STATUS_KEY_MAP[statusValue] ||
+    statusValue
+      .toUpperCase()
+      .replace(/[()%]/g, '')
+      .replace(/[^A-Z0-9 ]/g, '')
+      .replace(/\s+/g, '_')
+      .replace(/__+/g, '_')
+  );
+};
+
+/**
+ * Convert a display status string + department into a prefixed milestone key.
  */
 const buildMilestoneKey = (
   department: 'Install' | 'Permitting' | 'Funding',
@@ -260,7 +309,6 @@ const buildMilestoneKey = (
   financeType?: string
 ): string => {
   if (department === 'Install') {
-    // Install statuses are UPPERCASE with spaces → underscores
     const key = statusValue.toUpperCase()
       .replace(/&/g, 'AND')
       .replace(/[^A-Z0-9 ]/g, '')
@@ -276,15 +324,10 @@ const buildMilestoneKey = (
       .replace(/__+/g, '_');
     return `PERMITTING_${key}`;
   }
-  // Funding — determine track prefix
+
   const ft = (financeType || 'lightreach').toLowerCase();
   const prefix = ft.includes('enfin') ? 'FUNDING_EF_' : 'FUNDING_LR_';
-  const key = statusValue.toUpperCase()
-    .replace(/[()%]/g, '')
-    .replace(/[^A-Z0-9 ]/g, '')
-    .replace(/\s+/g, '_')
-    .replace(/__+/g, '_');
-  return `${prefix}${key}`;
+  return `${prefix}${normalizeFundingStatusKey(statusValue)}`;
 };
 
 const PROJECT_TYPES = ['valoa', 'partner', 'subcontract', 'service'];
