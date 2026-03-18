@@ -158,7 +158,7 @@ Deno.serve(async (req) => {
       : null;
 
     const webhookUrl = getWebhookUrl(milestone_key);
-    const isStatusWebhook = STATUS_KEYS.has(milestone_key);
+    const isStatusWebhook = isStatusKey(milestone_key);
 
     const results = [];
 
