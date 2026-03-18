@@ -268,32 +268,46 @@ export function useStatusEngine(projectId: string | null) {
         metadata_json: values as any,
       });
 
-      // Fire milestone notifications for status-based milestones
-      const statusMilestoneMap: Record<string, string> = {
-        'REVIEW_SITE_SURVEY': 'SITE_SURVEY_COMPLETE',
-        'READY_FOR_INSPECTION': 'INSTALL_COMPLETE',
-        'PENDING_UTILITY_SUBMISSION': 'INSPECTION_PASSED',
-        'AHJ_INSPECTION_FAILED': 'INSPECTION_FAILED',
-        'PERMIT_APPROVED': 'PERMIT_APPROVED',
-        'PTO_GRANTED': 'PTO_APPROVED',
+      // Fire milestone notifications for ALL status transitions
+      // Build the prefixed milestone key: e.g. "INSTALL_READY_FOR_INSPECTION", "PERMITTING_PTO_GRANTED", "FUNDING_LR_COMPLETE"
+      let milestonePrefix = '';
+      if (department === 'Install') {
+        milestonePrefix = 'INSTALL_';
+      } else if (department === 'Permitting') {
+        milestonePrefix = 'PERMITTING_';
+      } else if (department === 'Funding') {
+        milestonePrefix = fundingTrack === 'lightreach' ? 'FUNDING_LR_' : 'FUNDING_EF_';
+      }
+      const milestoneKey = milestonePrefix + result.nextStatus;
+
+      // Also fire legacy keys for backward compatibility
+      const legacyMap: Record<string, string> = {
+        'INSTALL_REVIEW_SITE_SURVEY': 'SITE_SURVEY_COMPLETE',
+        'INSTALL_READY_FOR_INSPECTION': 'INSTALL_COMPLETE',
+        'INSTALL_PENDING_UTILITY_SUBMISSION': 'INSPECTION_PASSED',
+        'INSTALL_AHJ_INSPECTION_FAILED': 'INSPECTION_FAILED',
+        'PERMITTING_PERMIT_APPROVED': 'PERMIT_APPROVED',
+        'PERMITTING_PTO_GRANTED': 'PTO_APPROVED',
       };
-      // Also check funding complete
-      const milestoneKey = statusMilestoneMap[result.nextStatus]
+      const legacyKey = legacyMap[milestoneKey] 
         || (department === 'Funding' && result.nextStatus === 'COMPLETE' ? 'FUNDING_COMPLETE' : null);
 
-      if (milestoneKey) {
-        // Get customer_id for this project
-        const { data: proj } = await supabase
-          .from('projects')
-          .select('customer_id')
-          .eq('id', projectId)
-          .maybeSingle();
+      // Get customer_id for this project
+      const { data: proj } = await supabase
+        .from('projects')
+        .select('customer_id')
+        .eq('id', projectId)
+        .maybeSingle();
 
-        if (proj?.customer_id) {
-          import('@/lib/milestoneNotifications').then(({ fireMilestoneNotification }) => {
-            fireMilestoneNotification(milestoneKey, proj.customer_id, projectId);
-          });
-        }
+      if (proj?.customer_id) {
+        import('@/lib/milestoneNotifications').then(({ fireMilestoneNotification }) => {
+          // Fire new prefixed key
+          fireMilestoneNotification(milestoneKey, proj.customer_id, projectId);
+          // Fire legacy key if it exists (for users still on old preferences)
+          if (legacyKey) {
+            fireMilestoneNotification(legacyKey, proj.customer_id, projectId);
+          }
+        });
       }
 
       // Post activity message if specified (rejections)
