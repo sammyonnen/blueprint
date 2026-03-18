@@ -3,10 +3,11 @@ import { MainLayout } from "@/components/layout/MainLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Bell, Loader2, Save, Mail, Phone, Activity, Calendar } from "lucide-react";
+import { Bell, Loader2, Save, Mail, Phone, Activity, Calendar, Wrench, FileCheck, DollarSign } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Table,
   TableBody,
@@ -16,16 +17,84 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-const STATUS_MILESTONES = [
-  { key: "SITE_SURVEY_COMPLETE", label: "Site Survey Complete", description: "Install status → Review Site Survey" },
-  { key: "PERMIT_APPROVED", label: "Permit Approved", description: "Permitting status → Permit Approved" },
-  { key: "INSTALL_COMPLETE", label: "Install Complete", description: "Install status → Ready for Inspection" },
-  { key: "INSPECTION_PASSED", label: "Inspection Passed", description: "Install status → Pending Utility Submission" },
-  { key: "INSPECTION_FAILED", label: "Inspection Failed", description: "Install status → AHJ Inspection Failed" },
-  { key: "PTO_APPROVED", label: "PTO Approved", description: "Permitting status → PTO Granted" },
-  { key: "FUNDING_COMPLETE", label: "Funding Complete", description: "Funding → Complete or M3 Complete" },
+// ─── Install statuses (21 steps) ────────────────────────────────
+const INSTALL_MILESTONES = [
+  { key: "INSTALL_PENDING_WELCOME_CALL", label: "Pending Welcome Call" },
+  { key: "INSTALL_READY_FOR_SITE_SURVEY", label: "Ready for Site Survey" },
+  { key: "INSTALL_SITE_SURVEY_SCHEDULED", label: "Site Survey Scheduled" },
+  { key: "INSTALL_REVIEW_SITE_SURVEY", label: "Review Site Survey" },
+  { key: "INSTALL_READY_FOR_DESIGN", label: "Ready for Design" },
+  { key: "INSTALL_SUBMITTED_TO_DESIGN", label: "Submitted to Design" },
+  { key: "INSTALL_DESIGN_PENDING_CUSTOMER_APPROVAL", label: "Design Pending Customer Approval" },
+  { key: "INSTALL_PENDING_PERMIT", label: "Pending Permit" },
+  { key: "INSTALL_ASSIGN_SCHEDULE_INSTALL", label: "Assign & Schedule Install" },
+  { key: "INSTALL_INSTALL_SCHEDULED", label: "Install Scheduled" },
+  { key: "INSTALL_INSTALL_IN_PROGRESS", label: "Install In Progress" },
+  { key: "INSTALL_READY_FOR_INSPECTION", label: "Install Complete" },
+  { key: "INSTALL_AHJ_INSPECTION_SCHEDULED", label: "AHJ Inspection Scheduled" },
+  { key: "INSTALL_AHJ_INSPECTION_FAILED", label: "AHJ Inspection Failed" },
+  { key: "INSTALL_AHJ_REINSP_SCHEDULED", label: "AHJ Re-Inspection Scheduled" },
+  { key: "INSTALL_PENDING_UTILITY_SUBMISSION", label: "Pending Utility Submission" },
+  { key: "INSTALL_UTILITY_INSP_REQUESTED", label: "Utility Inspection Requested" },
+  { key: "INSTALL_UTILITY_INSPECTION_FAILED", label: "Utility Inspection Failed" },
+  { key: "INSTALL_UTILITY_REINSP_REQUESTED", label: "Utility Re-Inspection Requested" },
+  { key: "INSTALL_PENDING_FUNDING_M3", label: "Pending Funding (M3)" },
+  { key: "INSTALL_COMPLETE", label: "Complete" },
 ] as const;
 
+// ─── Permitting statuses (16 steps) ─────────────────────────────
+const PERMITTING_MILESTONES = [
+  { key: "PERMITTING_VERIFY_APPROVED_SYSTEM_SIZE", label: "Verify Approved System Size" },
+  { key: "PERMITTING_AHJ_DISCOVERY", label: "AHJ Discovery" },
+  { key: "PERMITTING_PENDING_DESIGN", label: "Pending Design" },
+  { key: "PERMITTING_SUBMIT_TO_UTILITY", label: "Submit to Utility" },
+  { key: "PERMITTING_SUBMIT_PERMIT_APPLICATION", label: "Submit Permit Application" },
+  { key: "PERMITTING_PERMIT_APPLICATION_SUBMITTED", label: "Permit Application Submitted" },
+  { key: "PERMITTING_PERMIT_APPROVED", label: "Permit Approved" },
+  { key: "PERMITTING_SCHEDULE_SHUTOFF", label: "Schedule Shut-Off" },
+  { key: "PERMITTING_PENDING_INSTALL", label: "Pending Install" },
+  { key: "PERMITTING_VERIFY_SCHEDULE_AHJ_INSPECTION", label: "Verify/Schedule AHJ Inspection" },
+  { key: "PERMITTING_AHJ_INSPECTION_SCHEDULED", label: "AHJ Inspection Scheduled" },
+  { key: "PERMITTING_AHJ_INSPECTION_FAILED", label: "AHJ Inspection Failed" },
+  { key: "PERMITTING_REQUEST_UTILITY_INSPECTION", label: "Request Utility Inspection" },
+  { key: "PERMITTING_UTILITY_INSPECTION_REQUESTED", label: "Utility Inspection Requested" },
+  { key: "PERMITTING_UTILITY_INSPECTION_FAILED", label: "Utility Inspection Failed" },
+  { key: "PERMITTING_PTO_GRANTED", label: "PTO Granted" },
+] as const;
+
+// ─── Funding: Lightreach statuses (12 steps) ────────────────────
+const FUNDING_LIGHTREACH_MILESTONES = [
+  { key: "FUNDING_LR_SUBMIT_FOR_NTP", label: "Submit for NTP" },
+  { key: "FUNDING_LR_NTP_SUBMITTED", label: "NTP Submitted" },
+  { key: "FUNDING_LR_NTP_REJECTED", label: "NTP Rejected" },
+  { key: "FUNDING_LR_PENDING_INSTALL", label: "Pending Install" },
+  { key: "FUNDING_LR_SUBMIT_INSTALL_PACKAGE", label: "Submit Install Package" },
+  { key: "FUNDING_LR_INSTALL_PACKAGE_SUBMITTED", label: "Install Package Submitted" },
+  { key: "FUNDING_LR_INSTALL_PACKAGE_REJECTED", label: "Install Package Rejected" },
+  { key: "FUNDING_LR_PENDING_PTO", label: "Pending PTO" },
+  { key: "FUNDING_LR_SUBMIT_ACTIVATION_PACKAGE", label: "Submit Activation Package" },
+  { key: "FUNDING_LR_ACTIVATION_PACKAGE_SUBMITTED", label: "Activation Package Submitted" },
+  { key: "FUNDING_LR_ACTIVATION_PACKAGE_REJECTED", label: "Activation Package Rejected" },
+  { key: "FUNDING_LR_COMPLETE", label: "Complete" },
+] as const;
+
+// ─── Funding: EnFin statuses (12 steps) ─────────────────────────
+const FUNDING_ENFIN_MILESTONES = [
+  { key: "FUNDING_EF_SUBMIT_CONTRACT", label: "Submit Contract" },
+  { key: "FUNDING_EF_PENDING_DESIGN", label: "Pending Design" },
+  { key: "FUNDING_EF_READY_FOR_M1", label: "Ready for M1" },
+  { key: "FUNDING_EF_M1_SUBMITTED", label: "M1 Submitted" },
+  { key: "FUNDING_EF_M1_REJECTED", label: "M1 Rejected" },
+  { key: "FUNDING_EF_READY_FOR_M2", label: "Ready for M2" },
+  { key: "FUNDING_EF_M2_SUBMITTED", label: "M2 Submitted" },
+  { key: "FUNDING_EF_M2_REJECTED", label: "M2 Rejected" },
+  { key: "FUNDING_EF_READY_FOR_M3", label: "Ready for M3" },
+  { key: "FUNDING_EF_M3_SUBMITTED", label: "M3 Submitted" },
+  { key: "FUNDING_EF_M3_REJECTED", label: "M3 Rejected" },
+  { key: "FUNDING_EF_COMPLETE", label: "Complete" },
+] as const;
+
+// ─── Event milestones (unchanged) ───────────────────────────────
 const EVENT_MILESTONES = [
   { key: "NEW_PROJECT", label: "New Project", description: "New project created via SubcontractorHub" },
   { key: "OUTBOUND_CALL_LOGGED", label: "Outbound Call Logged", description: "CX logs an outbound call" },
@@ -35,7 +104,14 @@ const EVENT_MILESTONES = [
   { key: "EVENT_SCHEDULED", label: "Event Scheduled", description: "Site survey, install, or inspection scheduled" },
 ] as const;
 
-const ALL_MILESTONES = [...STATUS_MILESTONES, ...EVENT_MILESTONES];
+const ALL_STATUS_MILESTONES = [
+  ...INSTALL_MILESTONES,
+  ...PERMITTING_MILESTONES,
+  ...FUNDING_LIGHTREACH_MILESTONES,
+  ...FUNDING_ENFIN_MILESTONES,
+];
+
+const ALL_MILESTONES = [...ALL_STATUS_MILESTONES, ...EVENT_MILESTONES];
 
 type Prefs = Record<string, { sms: boolean; email: boolean }>;
 
@@ -44,11 +120,13 @@ function MilestoneTable({
   prefs,
   onToggle,
   onToggleAll,
+  showDescription = false,
 }: {
-  milestones: readonly { key: string; label: string; description: string }[];
+  milestones: readonly { key: string; label: string; description?: string }[];
   prefs: Prefs;
   onToggle: (key: string, channel: "sms" | "email") => void;
   onToggleAll: (channel: "sms" | "email", keys: string[]) => void;
+  showDescription?: boolean;
 }) {
   const keys = milestones.map(m => m.key);
   const allSms = milestones.every(m => prefs[m.key]?.sms);
@@ -58,9 +136,9 @@ function MilestoneTable({
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead className="w-[45%]">Milestone</TableHead>
-          <TableHead className="w-[27%]">Description</TableHead>
-          <TableHead className="text-center w-[14%]">
+          <TableHead className={showDescription ? "w-[35%]" : "w-[60%]"}>Milestone</TableHead>
+          {showDescription && <TableHead className="w-[30%]">Description</TableHead>}
+          <TableHead className="text-center w-[15%]">
             <button
               onClick={() => onToggleAll("sms", keys)}
               className="inline-flex items-center gap-1.5 hover:text-foreground transition-colors"
@@ -69,7 +147,7 @@ function MilestoneTable({
               SMS
             </button>
           </TableHead>
-          <TableHead className="text-center w-[14%]">
+          <TableHead className="text-center w-[15%]">
             <button
               onClick={() => onToggleAll("email", keys)}
               className="inline-flex items-center gap-1.5 hover:text-foreground transition-colors"
@@ -84,7 +162,9 @@ function MilestoneTable({
         {milestones.map(m => (
           <TableRow key={m.key}>
             <TableCell className="font-medium text-sm">{m.label}</TableCell>
-            <TableCell className="text-xs text-muted-foreground">{m.description}</TableCell>
+            {showDescription && (
+              <TableCell className="text-xs text-muted-foreground">{m.description}</TableCell>
+            )}
             <TableCell className="text-center">
               <Checkbox
                 checked={prefs[m.key]?.sms ?? false}
@@ -100,7 +180,7 @@ function MilestoneTable({
           </TableRow>
         ))}
         <TableRow className="bg-muted/30 font-semibold">
-          <TableCell colSpan={2} className="text-sm">Select All</TableCell>
+          <TableCell colSpan={showDescription ? 2 : 1} className="text-sm">Select All</TableCell>
           <TableCell className="text-center">
             <Checkbox checked={allSms} onCheckedChange={() => onToggleAll("sms", keys)} />
           </TableCell>
@@ -204,7 +284,7 @@ export default function NotificationSettings() {
           </div>
         ) : (
           <>
-            {/* Status Updates */}
+            {/* Status Updates with Department Tabs */}
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -212,16 +292,69 @@ export default function NotificationSettings() {
                   Status Updates
                 </CardTitle>
                 <p className="text-sm text-muted-foreground">
-                  Triggered automatically when a project status changes.
+                  Get notified when a project reaches a specific status in any department.
                 </p>
               </CardHeader>
               <CardContent>
-                <MilestoneTable
-                  milestones={STATUS_MILESTONES}
-                  prefs={prefs}
-                  onToggle={togglePref}
-                  onToggleAll={toggleAllForKeys}
-                />
+                <Tabs defaultValue="install">
+                  <TabsList className="mb-4">
+                    <TabsTrigger value="install" className="gap-1.5">
+                      <Wrench className="w-3.5 h-3.5" />
+                      Install
+                    </TabsTrigger>
+                    <TabsTrigger value="permitting" className="gap-1.5">
+                      <FileCheck className="w-3.5 h-3.5" />
+                      Permitting
+                    </TabsTrigger>
+                    <TabsTrigger value="funding" className="gap-1.5">
+                      <DollarSign className="w-3.5 h-3.5" />
+                      Funding
+                    </TabsTrigger>
+                  </TabsList>
+
+                  <TabsContent value="install">
+                    <MilestoneTable
+                      milestones={INSTALL_MILESTONES}
+                      prefs={prefs}
+                      onToggle={togglePref}
+                      onToggleAll={toggleAllForKeys}
+                    />
+                  </TabsContent>
+
+                  <TabsContent value="permitting">
+                    <MilestoneTable
+                      milestones={PERMITTING_MILESTONES}
+                      prefs={prefs}
+                      onToggle={togglePref}
+                      onToggleAll={toggleAllForKeys}
+                    />
+                  </TabsContent>
+
+                  <TabsContent value="funding">
+                    <Tabs defaultValue="lightreach">
+                      <TabsList className="mb-3">
+                        <TabsTrigger value="lightreach">Lightreach</TabsTrigger>
+                        <TabsTrigger value="enfin">EnFin</TabsTrigger>
+                      </TabsList>
+                      <TabsContent value="lightreach">
+                        <MilestoneTable
+                          milestones={FUNDING_LIGHTREACH_MILESTONES}
+                          prefs={prefs}
+                          onToggle={togglePref}
+                          onToggleAll={toggleAllForKeys}
+                        />
+                      </TabsContent>
+                      <TabsContent value="enfin">
+                        <MilestoneTable
+                          milestones={FUNDING_ENFIN_MILESTONES}
+                          prefs={prefs}
+                          onToggle={togglePref}
+                          onToggleAll={toggleAllForKeys}
+                        />
+                      </TabsContent>
+                    </Tabs>
+                  </TabsContent>
+                </Tabs>
               </CardContent>
             </Card>
 
@@ -242,6 +375,7 @@ export default function NotificationSettings() {
                   prefs={prefs}
                   onToggle={togglePref}
                   onToggleAll={toggleAllForKeys}
+                  showDescription
                 />
               </CardContent>
             </Card>
