@@ -103,7 +103,7 @@ Deno.serve(async (req) => {
     if (project_id) {
       const { data: p } = await supabase
         .from("projects")
-        .select("system_size, panel_count, install_status, permitting_status, funding_milestone, address, sales_rep_name, lender, project_type")
+        .select("system_size, panel_count, install_status, permitting_status, funding_milestone, address, sales_rep_name, lender, project_type, design_document_url")
         .eq("id", project_id)
         .maybeSingle();
       project = p;
