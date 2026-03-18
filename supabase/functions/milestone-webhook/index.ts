@@ -13,7 +13,7 @@ const STATUS_WEBHOOK = "https://hooks.zapier.com/hooks/catch/20977365/up4qh3b/";
 const EVENT_WEBHOOKS: Record<string, string> = {
   NEW_PROJECT: "https://hooks.zapier.com/hooks/catch/20977365/u03jytr/",
   OUTBOUND_CALL_LOGGED: "https://hooks.zapier.com/hooks/catch/20977365/up47nyw/",
-  PLANS_UPLOADED: "https://hooks.zapier.com/hooks/catch/20977365/ux2kvzg",
+  PLANS_UPLOADED: "https://hooks.zapier.com/hooks/catch/20977365/ux2kvzg/",
   PLANS_APPROVED: "https://hooks.zapier.com/hooks/catch/20977365/ux2gh6a",
   PLANS_REJECTED: "https://hooks.zapier.com/hooks/catch/20977365/ux2gh6a",
   EVENT_SCHEDULED: "https://hooks.zapier.com/hooks/catch/20977365/u08qgma/",
