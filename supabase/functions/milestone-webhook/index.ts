@@ -22,13 +22,22 @@ const EVENT_WEBHOOKS: Record<string, string> = {
   INSPECTION_SCHEDULED: "https://hooks.zapier.com/hooks/catch/20977365/u08qgma/",
 };
 
-const STATUS_KEYS = new Set([
+// Legacy status keys (kept for backward compatibility)
+const LEGACY_STATUS_KEYS = new Set([
   "SITE_SURVEY_COMPLETE", "PERMIT_APPROVED", "INSTALL_COMPLETE",
   "INSPECTION_PASSED", "INSPECTION_FAILED", "PTO_APPROVED", "FUNDING_COMPLETE",
 ]);
 
+function isStatusKey(key: string): boolean {
+  // New department-prefixed status keys all route to the status webhook
+  if (key.startsWith("INSTALL_") || key.startsWith("PERMITTING_") || key.startsWith("FUNDING_")) {
+    return true;
+  }
+  return LEGACY_STATUS_KEYS.has(key);
+}
+
 function getWebhookUrl(milestoneKey: string): string {
-  if (STATUS_KEYS.has(milestoneKey)) return STATUS_WEBHOOK;
+  if (isStatusKey(milestoneKey)) return STATUS_WEBHOOK;
   return EVENT_WEBHOOKS[milestoneKey] || STATUS_WEBHOOK;
 }
 
