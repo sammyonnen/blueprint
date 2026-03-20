@@ -400,7 +400,17 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
 
   const handleFollowUpConfirm = async () => {
     if (!followUpPendingLead) return;
-    const dateStr = followUpDate ? format(followUpDate, "yyyy-MM-dd") : null;
+    let dateStr: string | null = null;
+    if (followUpDate) {
+      if (followUpTime) {
+        const [h, m] = followUpTime.split(":").map(Number);
+        const dt = new Date(followUpDate);
+        dt.setHours(h, m, 0, 0);
+        dateStr = dt.toISOString();
+      } else {
+        dateStr = format(followUpDate, "yyyy-MM-dd");
+      }
+    }
     setFollowUpDialogOpen(false);
     await executeStatusChange(followUpPendingLead, "Follow Up", dateStr);
     setFollowUpPendingLead(null);
