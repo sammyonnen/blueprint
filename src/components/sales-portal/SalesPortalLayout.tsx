@@ -56,16 +56,24 @@ const repNavItems = [
   { id: "commissions", label: "Commissions", icon: DollarSign },
 ];
 
-const managerNavItems = [
-  { id: "manager-dashboard", label: "Team Dashboard", icon: BarChart3 },
-  { id: "manager-marketing", label: "Marketing", icon: Sun, isInternal: true, internalUrl: "/marketing-report" },
+const managerOverviewItems = [
   { id: "manager-leads", label: "All Leads", icon: Users },
   { id: "manager-appointments", label: "All Appointments", icon: Calendar },
-  { id: "manager-tasks", label: "Team Tasks", icon: UserCog },
-  { id: "manager-setter-activity", label: "Setter Activity", icon: Users },
   { id: "manager-calendar", label: "Team Calendar", icon: Calendar },
+  { id: "manager-marketing", label: "Marketing", icon: Sun, isInternal: true, internalUrl: "/marketing-report" },
+];
+
+const managerRepsItems = [
+  { id: "manager-dashboard", label: "Team Dashboard", icon: BarChart3 },
+  { id: "manager-tasks", label: "Team Tasks", icon: UserCog },
   { id: "manager-reassign", label: "Assign Appointments", icon: UserCog },
 ];
+
+const managerSettersItems = [
+  { id: "manager-setter-activity", label: "Setter Activity", icon: Users },
+];
+
+const managerNavItems = [...managerOverviewItems, ...managerRepsItems, ...managerSettersItems];
 
 export function SalesPortalLayout({ 
   children, 
