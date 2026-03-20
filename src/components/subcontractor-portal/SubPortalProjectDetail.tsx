@@ -802,7 +802,7 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                                 <p className="text-xs"><span className="font-medium text-muted-foreground">Client updated (inspection):</span> {metadata.inspection_client_updated ? 'Yes' : 'No'}</p>
                               )}
                               {metadata?.inspection_client_notes && (
-                                <p className="text-xs"><span className="font-medium text-muted-foreground">Inspection notes for client:</span> {metadata.inspection_client_notes}</p>
+                                <p className="text-xs whitespace-pre-wrap"><span className="font-medium text-muted-foreground">Inspection notes for client:</span> {metadata.inspection_client_notes}</p>
                               )}
                               {metadata?.inspection_return_date && (
                                 <p className="text-xs"><span className="font-medium text-muted-foreground">Inspection return date:</span> {metadata.inspection_return_date}</p>
