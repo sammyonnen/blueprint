@@ -516,11 +516,19 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
                   <TableCell className="hidden md:table-cell text-sm py-1.5">
                     {lead.next_call_needed ? (
                       <Badge variant="outline" className={cn("text-xs",
-                        isToday(parseISO(lead.next_call_needed))
+                        (() => { try { return isToday(parseISO(lead.next_call_needed)); } catch { return false; } })()
                           ? "bg-orange-500/20 text-orange-400 border-orange-500/30"
                           : "bg-muted text-muted-foreground border-border"
                       )}>
-                        {format(parseISO(lead.next_call_needed), "MMM d, yyyy")}
+                        {(() => {
+                          try {
+                            const d = parseISO(lead.next_call_needed);
+                            // If it has time info (ISO string with T), show date + time
+                            return lead.next_call_needed.includes("T")
+                              ? format(d, "MMM d, yyyy h:mm a")
+                              : format(d, "MMM d, yyyy");
+                          } catch { return lead.next_call_needed; }
+                        })()}
                       </Badge>
                     ) : "—"}
                   </TableCell>
