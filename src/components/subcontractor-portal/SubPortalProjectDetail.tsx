@@ -654,6 +654,32 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                 </Card>
               </div>
 
+              {/* Proposal Notes / Scope of Work */}
+              {proposalNotes.filter(p => p.event_notes).length > 0 && (
+                <Card className="border-amber-500/20">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm flex items-center gap-2">
+                      <FileText className="w-4 h-4 text-amber-400" />
+                      Scope of Work
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    {proposalNotes.filter(p => p.event_notes).map((proposal: any) => (
+                      <div key={proposal.id} className="p-3 rounded-lg bg-muted/30 space-y-1">
+                        <div className="flex items-center justify-between">
+                          <Badge variant="outline" className="text-[10px]">
+                            {proposal.status} — ${proposal.proposed_amount.toLocaleString()}
+                          </Badge>
+                          <span className="text-[10px] text-muted-foreground">
+                            {format(parseISO(proposal.created_at), "MMM d, yyyy")}
+                          </span>
+                        </div>
+                        <p className="text-sm whitespace-pre-wrap">{proposal.event_notes}</p>
+                      </div>
+                    ))}
+                  </CardContent>
+                </Card>
+              )}
 
               <Card>
                 <CardHeader className="pb-2"><CardTitle className="text-sm">Project Info</CardTitle></CardHeader>
