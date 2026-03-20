@@ -44,6 +44,7 @@ import { AddRepTaskDialog } from "@/components/sales-portal/AddRepTaskDialog";
 import { LogOutcomeDialog } from "@/components/sales-portal/LogOutcomeDialog";
 import { SetterAllLeads } from "@/components/sales-portal/SetterAllLeads";
 import { CreateLeadDialog } from "@/components/sales-portal/CreateLeadDialog";
+import { BookAppointmentDialog } from "@/components/sales-portal/BookAppointmentDialog";
 import { SetterDashboardPage } from "@/components/sales-portal/SetterDashboardPage";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
@@ -318,6 +319,8 @@ export default function SalesRepPortal() {
   const [viewingCustomerTab, setViewingCustomerTab] = useState<string>("overview");
   const [addTaskOpen, setAddTaskOpen] = useState(false);
   const [taskRefreshKey, setTaskRefreshKey] = useState(0);
+  const [bookingDialogOpen, setBookingDialogOpen] = useState(false);
+  const [bookingDialogLead, setBookingDialogLead] = useState<RepLead | null>(null);
   const repEmail = user?.email || "";
   const repName = profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : repEmail;
 
@@ -1067,8 +1070,18 @@ export default function SalesRepPortal() {
                   <Users className="w-5 h-5 text-primary" />
                   <h2 className="text-xl font-bold">My Leads</h2>
                   <Badge variant="secondary">{leads.length}</Badge>
-                  <div className="ml-auto">
+                  <div className="ml-auto flex items-center gap-2">
                     <CreateLeadDialog userId={user?.id} onLeadCreated={() => fetchAllData()} />
+                    <Button size="sm" variant="outline" onClick={() => {
+                      if (leads.length > 0) {
+                        setBookingDialogLead(leads[0]);
+                        setBookingDialogOpen(true);
+                      } else {
+                        toast({ title: "No leads available" });
+                      }
+                    }}>
+                      <CalendarIcon className="w-4 h-4 mr-1" /> Book Appointment
+                    </Button>
                   </div>
                 </div>
 
@@ -1179,10 +1192,24 @@ export default function SalesRepPortal() {
             {/* ============ APPOINTMENTS TAB ============ */}
             {activeTab === "appointments" && (
               <div className="space-y-4 w-full max-w-full overflow-hidden">
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 flex-wrap">
                   <CalendarIcon className="w-5 h-5 text-primary" />
                   <h2 className="text-xl font-bold">Appointments</h2>
                   <Badge variant="secondary">{filteredAppointments.length}</Badge>
+                  <div className="ml-auto">
+                    <Button size="sm" onClick={() => {
+                      // Open book appointment dialog - need a lead selected
+                      // Use the first available lead or prompt selection
+                      if (leads.length > 0) {
+                        setBookingDialogLead(leads[0]);
+                        setBookingDialogOpen(true);
+                      } else {
+                        toast({ title: "No leads available to book an appointment for" });
+                      }
+                    }}>
+                      <CalendarIcon className="w-4 h-4 mr-1" /> Book Appointment
+                    </Button>
+                  </div>
                 </div>
 
                 <div className="flex flex-col sm:flex-row gap-3 flex-wrap">
@@ -1534,7 +1561,7 @@ export default function SalesRepPortal() {
             {/* ============ MANAGER REASSIGN TAB ============ */}
             {activeTab === "manager-reassign" && isManager && (
               <ManagerReassign
-                appointments={teamAppointments}
+                appointments={allAppointments}
                 allAppointments={allAppointments}
                 repNames={repNameMap}
                 assignedRepEmails={assignedRepEmails}
@@ -1553,6 +1580,14 @@ export default function SalesRepPortal() {
       open={addTaskOpen}
       onOpenChange={setAddTaskOpen}
       onSuccess={() => setTaskRefreshKey(k => k + 1)}
+    />
+
+    <BookAppointmentDialog
+      open={bookingDialogOpen}
+      onOpenChange={(v) => { setBookingDialogOpen(v); if (!v) setBookingDialogLead(null); }}
+      lead={bookingDialogLead}
+      userId={user?.id || ''}
+      onSuccess={fetchAllData}
     />
 
     {/* Reassign Appointment Dialog for Manager All Appointments */}

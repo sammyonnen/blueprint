@@ -131,6 +131,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
   // Follow-up date dialog
   const [followUpDialogOpen, setFollowUpDialogOpen] = useState(false);
   const [followUpDate, setFollowUpDate] = useState<Date | undefined>(undefined);
+  const [followUpTime, setFollowUpTime] = useState("");
   const [followUpPendingLead, setFollowUpPendingLead] = useState<SetterLead | null>(null);
 
   // Add note
@@ -248,6 +249,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
     }).length;
 
     // Appointments Set: status_change activities by this user on this day containing "to Appointment Set"
+    // Also count appointment_scheduled activities
     const appointmentsSetForDay = statusActivities.filter(a => {
       if (!a.created_at) return false;
       try {
@@ -356,6 +358,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
     if (newStatus === "Follow Up") {
       setFollowUpPendingLead(lead);
       setFollowUpDate(undefined);
+      setFollowUpTime("");
       setFollowUpDialogOpen(true);
       return;
     }
@@ -398,7 +401,17 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
 
   const handleFollowUpConfirm = async () => {
     if (!followUpPendingLead) return;
-    const dateStr = followUpDate ? format(followUpDate, "yyyy-MM-dd") : null;
+    let dateStr: string | null = null;
+    if (followUpDate) {
+      if (followUpTime) {
+        const [h, m] = followUpTime.split(":").map(Number);
+        const dt = new Date(followUpDate);
+        dt.setHours(h, m, 0, 0);
+        dateStr = dt.toISOString();
+      } else {
+        dateStr = format(followUpDate, "yyyy-MM-dd");
+      }
+    }
     setFollowUpDialogOpen(false);
     await executeStatusChange(followUpPendingLead, "Follow Up", dateStr);
     setFollowUpPendingLead(null);
@@ -503,11 +516,19 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
                   <TableCell className="hidden md:table-cell text-sm py-1.5">
                     {lead.next_call_needed ? (
                       <Badge variant="outline" className={cn("text-xs",
-                        isToday(parseISO(lead.next_call_needed))
+                        (() => { try { return isToday(parseISO(lead.next_call_needed)); } catch { return false; } })()
                           ? "bg-orange-500/20 text-orange-400 border-orange-500/30"
                           : "bg-muted text-muted-foreground border-border"
                       )}>
-                        {format(parseISO(lead.next_call_needed), "MMM d, yyyy")}
+                        {(() => {
+                          try {
+                            const d = parseISO(lead.next_call_needed);
+                            // If it has time info (ISO string with T), show date + time
+                            return lead.next_call_needed.includes("T")
+                              ? format(d, "MMM d, yyyy h:mm a")
+                              : format(d, "MMM d, yyyy");
+                          } catch { return lead.next_call_needed; }
+                        })()}
                       </Badge>
                     ) : "—"}
                   </TableCell>
@@ -715,39 +736,51 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
         </CardContent>
       </Card>
 
-      {/* Follow-Up Date Dialog */}
+      {/* Follow-Up Date & Time Dialog */}
       <Dialog open={followUpDialogOpen} onOpenChange={setFollowUpDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Set Follow-Up Date</DialogTitle>
+            <DialogTitle>Set Follow-Up Date & Time</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <p className="text-sm text-muted-foreground">
               When should this lead be followed up?
             </p>
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
-                  className={cn(
-                    "w-full justify-start text-left font-normal",
-                    !followUpDate && "text-muted-foreground"
-                  )}
-                >
-                  <CalendarIcon className="mr-2 h-4 w-4" />
-                  {followUpDate ? format(followUpDate, "PPP") : "Pick a date"}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start">
-                <Calendar
-                  mode="single"
-                  selected={followUpDate}
-                  onSelect={setFollowUpDate}
-                  initialFocus
-                  className={cn("p-3 pointer-events-auto")}
-                />
-              </PopoverContent>
-            </Popover>
+            <div className="space-y-2">
+              <Label className="text-sm font-medium">Date</Label>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className={cn(
+                      "w-full justify-start text-left font-normal",
+                      !followUpDate && "text-muted-foreground"
+                    )}
+                  >
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    {followUpDate ? format(followUpDate, "PPP") : "Pick a date"}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={followUpDate}
+                    onSelect={setFollowUpDate}
+                    initialFocus
+                    className={cn("p-3 pointer-events-auto")}
+                  />
+                </PopoverContent>
+              </Popover>
+            </div>
+            <div className="space-y-2">
+              <Label className="text-sm font-medium">Time <span className="text-muted-foreground text-xs">(optional)</span></Label>
+              <Input
+                type="time"
+                value={followUpTime}
+                onChange={e => setFollowUpTime(e.target.value)}
+                placeholder="Select time"
+              />
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => { setFollowUpDialogOpen(false); setFollowUpPendingLead(null); }}>
