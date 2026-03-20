@@ -243,6 +243,35 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
       }
       setAhjRecord(ahjResult);
 
+      // Fetch proposal notes for this project
+      const { data: proposalsData } = await supabase
+        .from('pay_proposals')
+        .select('id, proposed_amount, status, line_items, effective_event_id, created_at')
+        .eq('project_id', projectId)
+        .eq('assigned_subcontractor_company_id', subcontractorCompanyId)
+        .order('created_at', { ascending: false });
+
+      if (proposalsData) {
+        // For each proposal with an effective_event_id, get event notes
+        const eventIdsForNotes = proposalsData.map(p => p.effective_event_id).filter(Boolean) as string[];
+        let eventNotesMap: Record<string, string> = {};
+        if (eventIdsForNotes.length > 0) {
+          const { data: eventNotes } = await supabase
+            .from('project_events')
+            .select('id, notes, event_type')
+            .in('id', eventIdsForNotes);
+          if (eventNotes) {
+            for (const e of eventNotes) {
+              if (e.notes) eventNotesMap[e.id] = e.notes;
+            }
+          }
+        }
+        setProposalNotes(proposalsData.map(p => ({
+          ...p,
+          event_notes: p.effective_event_id ? eventNotesMap[p.effective_event_id] || null : null,
+        })));
+      }
+
     } catch (error) {
       console.error('Error fetching project:', error);
       toast({ title: "Error loading project", variant: "destructive" });
