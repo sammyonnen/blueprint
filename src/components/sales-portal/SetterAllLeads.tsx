@@ -357,6 +357,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
     if (newStatus === "Follow Up") {
       setFollowUpPendingLead(lead);
       setFollowUpDate(undefined);
+      setFollowUpTime("");
       setFollowUpDialogOpen(true);
       return;
     }
