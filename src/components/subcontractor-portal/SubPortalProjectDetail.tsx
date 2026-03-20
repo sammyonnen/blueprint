@@ -796,7 +796,7 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                                 <p className="text-xs"><span className="font-medium text-muted-foreground">Customer updated:</span> {metadata.customer_updated ? 'Yes' : 'No'}</p>
                               )}
                               {metadata?.customer_update_message && (
-                                <p className="text-xs"><span className="font-medium text-muted-foreground">Customer update message:</span> {metadata.customer_update_message}</p>
+                                <p className="text-xs whitespace-pre-wrap"><span className="font-medium text-muted-foreground">Customer update message:</span> {metadata.customer_update_message}</p>
                               )}
                               {metadata?.inspection_client_updated !== null && metadata?.inspection_client_updated !== undefined && (
                                 <p className="text-xs"><span className="font-medium text-muted-foreground">Client updated (inspection):</span> {metadata.inspection_client_updated ? 'Yes' : 'No'}</p>
