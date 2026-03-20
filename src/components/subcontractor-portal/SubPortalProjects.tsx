@@ -185,8 +185,19 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
     }
   };
 
-  // Filter out completed events
-  const activeEvents = events.filter(e => !e.is_sub_completed);
+  // Filter out completed events and events for projects without accepted proposals
+  const projectsWithProposals = (window as any).__subProjectsWithProposals as Set<string> | undefined;
+  const isStatusComplete = (status: string) => status.toLowerCase().includes('complete') || status.toLowerCase().includes('passed');
+  
+  const activeEvents = events.filter(e => {
+    // Exclude completed events
+    if (e.is_sub_completed || isStatusComplete(e.status)) return false;
+    // Only show projects that have an accepted proposal OR have no proposals at all (legacy)
+    if (projectsWithProposals && projectsWithProposals.has(e.project_id) && !acceptedProjectIds.has(e.project_id)) {
+      return false;
+    }
+    return true;
+  });
 
   const filtered = activeEvents.filter(e => {
     const term = searchTerm.toLowerCase();
@@ -196,8 +207,9 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
       (e.city || '').toLowerCase().includes(term);
     
     const matchesType = filterType === 'all' || normalizeEventType(e.event_type) === filterType;
+    const matchesStatus = filterStatus === 'all' || e.status === filterStatus;
     
-    return matchesSearch && matchesType;
+    return matchesSearch && matchesType && matchesStatus;
   });
 
   // Sort
