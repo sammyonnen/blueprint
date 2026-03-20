@@ -1756,14 +1756,66 @@ export default function CustomerRecord() {
                         </CardContent>
                       </Card>
 
-                      {/* Project Folder Card */}
+                      {/* Drive Folder Card */}
                       <Card>
                         <CardHeader className="pb-3">
-                          <div className="flex items-center justify-between">
-                            <CardTitle className="flex items-center gap-2 text-lg">
-                              <FolderOpen className="w-5 h-5" />
-                              Project Folder
-                            </CardTitle>
+                          <CardTitle className="flex items-center gap-2 text-lg">
+                            <FolderOpen className="w-5 h-5" />
+                            Drive Folder
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-3">
+                          {selectedProjectId && (
+                            <div className="flex items-center gap-1">
+                              {selectedProject.drive_folder_url && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                                  onClick={async () => {
+                                    try {
+                                      const { error } = await supabase.functions.invoke('update-drive-link', {
+                                        body: { project_id: selectedProjectId, drive_folder_url: null }
+                                      });
+                                      if (error) throw error;
+                                      toast({ title: "Drive folder link removed" });
+                                      fetchData();
+                                    } catch {
+                                      toast({ title: "Error removing link", variant: "destructive" });
+                                    }
+                                  }}
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </Button>
+                              )}
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="flex-1"
+                                onClick={() => {
+                                  const url = prompt(
+                                    selectedProject.drive_folder_url ? "Edit Google Drive folder URL:" : "Enter Google Drive folder URL:",
+                                    selectedProject.drive_folder_url || ""
+                                  );
+                                  if (url !== null) {
+                                    supabase.functions.invoke('update-drive-link', {
+                                      body: { project_id: selectedProjectId, drive_folder_url: url.trim() || null }
+                                    }).then(({ error }) => {
+                                      if (error) {
+                                        toast({ title: "Error saving link", variant: "destructive" });
+                                      } else {
+                                        toast({ title: url.trim() ? "Drive folder link saved" : "Drive folder link removed" });
+                                        fetchData();
+                                      }
+                                    });
+                                  }
+                                }}
+                              >
+                                <Edit className="w-4 h-4 mr-1" />
+                                {selectedProject.drive_folder_url ? 'Edit' : 'Add'}
+                              </Button>
+                            </div>
+                          )}
                             {selectedProjectId && (
                               <div className="flex items-center gap-1">
                                 {selectedProject.drive_folder_url && (
