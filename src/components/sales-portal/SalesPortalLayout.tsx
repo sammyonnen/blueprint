@@ -56,16 +56,24 @@ const repNavItems = [
   { id: "commissions", label: "Commissions", icon: DollarSign },
 ];
 
-const managerNavItems = [
-  { id: "manager-dashboard", label: "Team Dashboard", icon: BarChart3 },
-  { id: "manager-marketing", label: "Marketing", icon: Sun, isInternal: true, internalUrl: "/marketing-report" },
+const managerOverviewItems = [
   { id: "manager-leads", label: "All Leads", icon: Users },
   { id: "manager-appointments", label: "All Appointments", icon: Calendar },
-  { id: "manager-tasks", label: "Team Tasks", icon: UserCog },
-  { id: "manager-setter-activity", label: "Setter Activity", icon: Users },
   { id: "manager-calendar", label: "Team Calendar", icon: Calendar },
+  { id: "manager-marketing", label: "Marketing", icon: Sun, isInternal: true, internalUrl: "/marketing-report" },
+];
+
+const managerRepsItems = [
+  { id: "manager-dashboard", label: "Team Dashboard", icon: BarChart3 },
+  { id: "manager-tasks", label: "Team Tasks", icon: UserCog },
   { id: "manager-reassign", label: "Assign Appointments", icon: UserCog },
 ];
+
+const managerSettersItems = [
+  { id: "manager-setter-activity", label: "Setter Activity", icon: Users },
+];
+
+const managerNavItems = [...managerOverviewItems, ...managerRepsItems, ...managerSettersItems];
 
 export function SalesPortalLayout({ 
   children, 
@@ -209,18 +217,25 @@ export function SalesPortalLayout({
             <>
               <Separator className="my-3" />
               <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest px-3 pb-1">Manager</p>
-              {managerNavItems.map((item) => (
-                <Button
-                  key={item.id}
-                  variant={activeTab === item.id ? "secondary" : "ghost"}
-                  className={cn(
-                    "w-full justify-start gap-3",
-                    activeTab === item.id && "bg-valoa-gold/10 text-valoa-gold hover:bg-valoa-gold/20"
-                  )}
-                  onClick={() => handleNavClick(item)}
-                >
-                  <item.icon className="w-5 h-5" />
-                  {item.label}
+
+              <p className="text-[9px] font-medium text-muted-foreground/60 uppercase tracking-wider px-3 pt-2 pb-0.5">Overview</p>
+              {managerOverviewItems.map((item) => (
+                <Button key={item.id} variant={activeTab === item.id ? "secondary" : "ghost"} className={cn("w-full justify-start gap-3", activeTab === item.id && "bg-valoa-gold/10 text-valoa-gold hover:bg-valoa-gold/20")} onClick={() => handleNavClick(item)}>
+                  <item.icon className="w-5 h-5" /> {item.label}
+                </Button>
+              ))}
+
+              <p className="text-[9px] font-medium text-muted-foreground/60 uppercase tracking-wider px-3 pt-2 pb-0.5">Reps</p>
+              {managerRepsItems.map((item) => (
+                <Button key={item.id} variant={activeTab === item.id ? "secondary" : "ghost"} className={cn("w-full justify-start gap-3", activeTab === item.id && "bg-valoa-gold/10 text-valoa-gold hover:bg-valoa-gold/20")} onClick={() => handleNavClick(item)}>
+                  <item.icon className="w-5 h-5" /> {item.label}
+                </Button>
+              ))}
+
+              <p className="text-[9px] font-medium text-muted-foreground/60 uppercase tracking-wider px-3 pt-2 pb-0.5">Setters</p>
+              {managerSettersItems.map((item) => (
+                <Button key={item.id} variant={activeTab === item.id ? "secondary" : "ghost"} className={cn("w-full justify-start gap-3", activeTab === item.id && "bg-valoa-gold/10 text-valoa-gold hover:bg-valoa-gold/20")} onClick={() => handleNavClick(item)}>
+                  <item.icon className="w-5 h-5" /> {item.label}
                 </Button>
               ))}
             </>
@@ -326,18 +341,25 @@ export function SalesPortalLayout({
                   <>
                     <Separator className="my-3" />
                     <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest px-3 py-2">Manager</p>
-                    {managerNavItems.map((item) => (
-                      <Button
-                        key={item.id}
-                        variant={activeTab === item.id ? "secondary" : "ghost"}
-                        className={cn(
-                          "w-full justify-start gap-3 text-lg py-6",
-                          activeTab === item.id && "bg-valoa-gold/10 text-valoa-gold"
-                        )}
-                        onClick={() => handleNavClick(item)}
-                      >
-                        <item.icon className="w-6 h-6" />
-                        {item.label}
+
+                    <p className="text-[10px] font-medium text-muted-foreground/60 uppercase tracking-wider px-3 pt-1 pb-0.5">Overview</p>
+                    {managerOverviewItems.map((item) => (
+                      <Button key={item.id} variant={activeTab === item.id ? "secondary" : "ghost"} className={cn("w-full justify-start gap-3 text-lg py-6", activeTab === item.id && "bg-valoa-gold/10 text-valoa-gold")} onClick={() => handleNavClick(item)}>
+                        <item.icon className="w-6 h-6" /> {item.label}
+                      </Button>
+                    ))}
+
+                    <p className="text-[10px] font-medium text-muted-foreground/60 uppercase tracking-wider px-3 pt-1 pb-0.5">Reps</p>
+                    {managerRepsItems.map((item) => (
+                      <Button key={item.id} variant={activeTab === item.id ? "secondary" : "ghost"} className={cn("w-full justify-start gap-3 text-lg py-6", activeTab === item.id && "bg-valoa-gold/10 text-valoa-gold")} onClick={() => handleNavClick(item)}>
+                        <item.icon className="w-6 h-6" /> {item.label}
+                      </Button>
+                    ))}
+
+                    <p className="text-[10px] font-medium text-muted-foreground/60 uppercase tracking-wider px-3 pt-1 pb-0.5">Setters</p>
+                    {managerSettersItems.map((item) => (
+                      <Button key={item.id} variant={activeTab === item.id ? "secondary" : "ghost"} className={cn("w-full justify-start gap-3 text-lg py-6", activeTab === item.id && "bg-valoa-gold/10 text-valoa-gold")} onClick={() => handleNavClick(item)}>
+                        <item.icon className="w-6 h-6" /> {item.label}
                       </Button>
                     ))}
                   </>
