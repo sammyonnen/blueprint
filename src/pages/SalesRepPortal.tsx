@@ -1572,6 +1572,14 @@ export default function SalesRepPortal() {
       onSuccess={() => setTaskRefreshKey(k => k + 1)}
     />
 
+    <BookAppointmentDialog
+      open={bookingDialogOpen}
+      onOpenChange={(v) => { setBookingDialogOpen(v); if (!v) setBookingDialogLead(null); }}
+      lead={bookingDialogLead}
+      userId={user?.id || ''}
+      onSuccess={fetchAllData}
+    />
+
     {/* Reassign Appointment Dialog for Manager All Appointments */}
     {reassignAppt && (
       <ReassignApptDialog
