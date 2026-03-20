@@ -1683,34 +1683,35 @@ export default function CustomerRecord() {
                       {/* Plans Card */}
                       <Card>
                         <CardHeader className="pb-3">
-                          <div className="flex items-center justify-between">
-                            <CardTitle className="flex items-center gap-2 text-lg">
-                              <Upload className="w-5 h-5" />
-                              Plans
-                            </CardTitle>
-                            {selectedProjectId && (
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => {
-                                  setSelectedPlanFile(null);
-                                  setUploadPlansDialogOpen(true);
-                                }}
-                              >
-                                {selectedProject.design_document_url ? (
-                                  <>
-                                    <FileText className="w-4 h-4 mr-1" />
-                                    Manage Plans
-                                  </>
-                                ) : (
-                                  <>
-                                    <Upload className="w-4 h-4 mr-1" />
-                                    Upload Plans
-                                  </>
-                                )}
-                              </Button>
-                            )}
-                          </div>
+                          <CardTitle className="flex items-center gap-2 text-lg">
+                            <Upload className="w-5 h-5" />
+                            Plans
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-3">
+                          {selectedProjectId && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="w-full"
+                              onClick={() => {
+                                setSelectedPlanFile(null);
+                                setUploadPlansDialogOpen(true);
+                              }}
+                            >
+                              {selectedProject.design_document_url ? (
+                                <>
+                                  <FileText className="w-4 h-4 mr-1" />
+                                  Manage Plans
+                                </>
+                              ) : (
+                                <>
+                                  <Upload className="w-4 h-4 mr-1" />
+                                  Upload Plans
+                                </>
+                              )}
+                            </Button>
+                          )
                         </CardHeader>
                         <CardContent className="space-y-3">
                           {selectedProject.design_document_url ? (
