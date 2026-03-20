@@ -55,7 +55,8 @@ import {
   FileText,
   Paperclip,
   X,
-  Image as ImageIcon
+  Image as ImageIcon,
+  FolderOpen
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
