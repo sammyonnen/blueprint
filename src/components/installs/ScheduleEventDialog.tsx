@@ -549,26 +549,24 @@ export function ScheduleEventDialog({
 
         if (assignError) throw assignError;
 
-        // Create a proposal if there's an amount
-        if (totalAmount > 0) {
-          const { error: proposalError } = await supabase
-            .from('pay_proposals')
-            .insert({
-              project_id: activeProject.id,
-              assigned_subcontractor_company_id: selectedSubcontractorId,
-              proposed_amount: totalAmount,
-              effective_event_id: eventData.id,
-              line_items: lineItems.map(item => ({
-                name: item.name,
-                amount: item.amount,
-                rateType: item.rateType
-              })),
-              status: 'Proposed',
-              created_by: user?.id
-            });
+        // Always create a proposal for external subcontractor events (even $0 corrections)
+        const { error: proposalError } = await supabase
+          .from('pay_proposals')
+          .insert({
+            project_id: activeProject.id,
+            assigned_subcontractor_company_id: selectedSubcontractorId,
+            proposed_amount: totalAmount,
+            effective_event_id: eventData.id,
+            line_items: lineItems.length > 0 ? lineItems.map(item => ({
+              name: item.name,
+              amount: item.amount,
+              rateType: item.rateType
+            })) : [{ name: notes || 'Correction', amount: 0, rateType: 'fixed' }],
+            status: 'Proposed',
+            created_by: user?.id
+          });
 
-          if (proposalError) throw proposalError;
-        }
+        if (proposalError) throw proposalError;
       }
 
       // Send to Zapier webhook (Google Calendar event)

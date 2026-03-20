@@ -91,7 +91,33 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
 
   useEffect(() => {
     fetchEvents();
+    fetchAcceptedProjects();
   }, [subcontractorCompanyId]);
+
+  const fetchAcceptedProjects = async () => {
+    try {
+      // Get all proposals for this subcontractor
+      const { data: proposals } = await supabase
+        .from('pay_proposals')
+        .select('project_id, status')
+        .eq('assigned_subcontractor_company_id', subcontractorCompanyId);
+
+      if (proposals) {
+        // A project is "accepted" if it has at least one accepted proposal
+        // OR if it has NO proposals at all (legacy projects without proposals)
+        const projectsWithProposals = new Set(proposals.map(p => p.project_id));
+        const accepted = new Set(
+          proposals.filter(p => p.status === 'Accepted').map(p => p.project_id)
+        );
+        // Store both: accepted projects AND the set of projects that have proposals
+        setAcceptedProjectIds(accepted);
+        // We'll also need to know which projects have proposals at all
+        (window as any).__subProjectsWithProposals = projectsWithProposals;
+      }
+    } catch (error) {
+      console.error('Error fetching accepted projects:', error);
+    }
+  };
 
   const fetchEvents = async () => {
     setLoading(true);
