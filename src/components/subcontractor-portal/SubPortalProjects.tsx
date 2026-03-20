@@ -182,14 +182,15 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
     }
   };
 
-  // Filter out completed events and events for projects without accepted proposals
+  // Filter out completed events and events without accepted proposals
   const isStatusComplete = (status: string) => status.toLowerCase().includes('complete') || status.toLowerCase().includes('passed');
   
   const activeEvents = events.filter(e => {
     // Exclude completed events
     if (e.is_sub_completed || isStatusComplete(e.status)) return false;
-    // Only show projects that have an accepted proposal OR have no proposals at all (legacy)
-    if (projectsWithProposals.size > 0 && projectsWithProposals.has(e.project_id) && !acceptedProjectIds.has(e.project_id)) {
+    // Require an accepted proposal for ALL subcontractor-assigned projects
+    // Projects without any accepted proposal must go through Proposals first
+    if (!acceptedProjectIds.has(e.project_id)) {
       return false;
     }
     return true;
