@@ -204,12 +204,15 @@ export function JobSiteCheckoutDialog({
 
   // Direct insert helpers (RLS now has permissive policies for authenticated users)
   const insertActivity = async (content: string, metadata?: any) => {
-    if (!project?.customer_id || !user) return;
+    if (!project?.customer_id) {
+      console.warn('insertActivity skipped: no customer_id on project');
+      return;
+    }
     const { error } = await supabase.from('activities').insert({
       customer_id: project.customer_id,
       project_id: project.id,
-      user_id: user.id,
-      activity_type: "comment",
+      user_id: user?.id || null,
+      activity_type: "note",
       content,
       metadata: metadata || {},
     });
