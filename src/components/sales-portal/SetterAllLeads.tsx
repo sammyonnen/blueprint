@@ -249,6 +249,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
     }).length;
 
     // Appointments Set: status_change activities by this user on this day containing "to Appointment Set"
+    // Also count appointment_scheduled activities
     const appointmentsSetForDay = statusActivities.filter(a => {
       if (!a.created_at) return false;
       try {
