@@ -382,6 +382,16 @@ export function SubPortalProposals({ subcontractorCompanyId }: SubPortalProposal
                   </div>
                 )}
 
+                {/* Scope of Work / Notes */}
+                {selectedProposal.event?.notes && (
+                  <div className="space-y-1">
+                    <p className="text-xs text-muted-foreground">Scope of Work</p>
+                    <p className="text-sm bg-muted/30 rounded-md p-3 whitespace-pre-wrap">
+                      {selectedProposal.event.notes}
+                    </p>
+                  </div>
+                )}
+
                 {/* Inspection Required */}
                 <div className="space-y-1">
                   <p className="text-xs text-muted-foreground">Inspection Required?</p>
