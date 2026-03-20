@@ -52,6 +52,7 @@ interface Proposal {
     inspection_required: boolean | null;
     scheduled_start: string;
     scheduled_end: string;
+    notes: string | null;
   } | null;
 }
 
