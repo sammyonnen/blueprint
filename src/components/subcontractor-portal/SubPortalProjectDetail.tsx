@@ -832,7 +832,7 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                                     <span className="font-medium">Checkout</span>
                                     <span className="text-muted-foreground">{format(parseISO(log.created_at), "MMM d, h:mm a")}</span>
                                   </div>
-                                  <p className="text-muted-foreground">{log.content}</p>
+                                  <p className="text-muted-foreground whitespace-pre-wrap">{log.content}</p>
                                   {logMeta && (
                                     <div className="space-y-0.5 pt-1 border-t border-border/30">
                                       {logMeta.submitter_name && <p><span className="font-medium text-muted-foreground">Submitted by:</span> {logMeta.submitter_name}</p>}
