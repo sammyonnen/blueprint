@@ -740,8 +740,31 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                       )}
                     </div>
                   )}
-                  {checkoutLogs.length === 0 ? (
+                  {checkoutLogs.length === 0 && !selectedEvent.status_updated_at ? (
                     <p className="text-xs text-muted-foreground">No Job Site Checkout report has been submitted yet.</p>
+                  ) : checkoutLogs.length === 0 && selectedEvent.status_updated_at ? (
+                    <div className="p-3 rounded-lg bg-muted/50 space-y-2">
+                      <div className="flex justify-between items-center">
+                        <Badge variant="outline" className="text-[10px]">Event Data</Badge>
+                        <span className="text-[10px] text-muted-foreground">
+                          {format(parseISO(selectedEvent.status_updated_at), "MMM d, yyyy h:mm a")}
+                        </span>
+                      </div>
+                      <div className="space-y-1 pt-1">
+                        <p className="text-xs"><span className="font-medium text-muted-foreground">Status:</span> {selectedEvent.status}</p>
+                        {selectedEvent.notes && (
+                          <p className="text-xs whitespace-pre-wrap"><span className="font-medium text-muted-foreground">Notes:</span> {selectedEvent.notes}</p>
+                        )}
+                        {selectedEvent.inspection_result && (
+                          <p className="text-xs">
+                            <span className="font-medium text-muted-foreground">Inspection result:</span>{' '}
+                            <Badge className={`text-[10px] ${selectedEvent.inspection_result === 'Pass' ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>
+                              {selectedEvent.inspection_result}
+                            </Badge>
+                          </p>
+                        )}
+                      </div>
+                    </div>
                   ) : (
                     <>
                       {/* Latest report */}
