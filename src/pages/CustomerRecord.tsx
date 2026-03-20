@@ -55,7 +55,8 @@ import {
   FileText,
   Paperclip,
   X,
-  Image as ImageIcon
+  Image as ImageIcon,
+  FolderOpen
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
@@ -1677,80 +1678,160 @@ export default function CustomerRecord() {
                 {/* Project Info */}
                 {selectedProject && (
                   <>
-                    {/* Plans Card */}
-                    <Card>
-                      <CardHeader className="pb-3">
-                        <div className="flex items-center justify-between">
-                          <CardTitle className="flex items-center gap-2 text-lg">
-                            <Upload className="w-5 h-5" />
-                            Plans
-                          </CardTitle>
-                          {selectedProjectId && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => {
-                                setSelectedPlanFile(null);
-                                setUploadPlansDialogOpen(true);
-                              }}
-                            >
-                              {selectedProject.design_document_url ? (
-                                <>
-                                  <FileText className="w-4 h-4 mr-1" />
-                                  Manage Plans
-                                </>
-                              ) : (
-                                <>
-                                  <Upload className="w-4 h-4 mr-1" />
-                                  Upload Plans
-                                </>
+                    {/* Plans & Project Folder Cards */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {/* Plans Card */}
+                      <Card>
+                        <CardHeader className="pb-3">
+                          <div className="flex items-center justify-between">
+                            <CardTitle className="flex items-center gap-2 text-lg">
+                              <Upload className="w-5 h-5" />
+                              Plans
+                            </CardTitle>
+                            {selectedProjectId && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                  setSelectedPlanFile(null);
+                                  setUploadPlansDialogOpen(true);
+                                }}
+                              >
+                                {selectedProject.design_document_url ? (
+                                  <>
+                                    <FileText className="w-4 h-4 mr-1" />
+                                    Manage Plans
+                                  </>
+                                ) : (
+                                  <>
+                                    <Upload className="w-4 h-4 mr-1" />
+                                    Upload Plans
+                                  </>
+                                )}
+                              </Button>
+                            )}
+                          </div>
+                        </CardHeader>
+                        <CardContent className="space-y-3">
+                          {selectedProject.design_document_url ? (
+                            <>
+                              <a 
+                                href={selectedProject.design_document_url} 
+                                target="_blank" 
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-2 text-primary hover:underline"
+                              >
+                                <ExternalLink className="w-4 h-4" />
+                                View Uploaded Plans
+                              </a>
+                              <div className="flex items-center gap-2">
+                                <span className="text-sm text-muted-foreground">Status:</span>
+                                {(!selectedProject.design_approval_status || selectedProject.design_approval_status === 'pending') && (
+                                  <Badge variant="outline" className="bg-amber-600/20 text-amber-400 border-amber-600/30">
+                                    <Clock className="w-3 h-3 mr-1" /> Pending
+                                  </Badge>
+                                )}
+                                {selectedProject.design_approval_status === 'approved' && (
+                                  <Badge variant="outline" className="bg-green-600/20 text-green-400 border-green-600/30">
+                                    <CheckCircle2 className="w-3 h-3 mr-1" /> Approved
+                                  </Badge>
+                                )}
+                                {selectedProject.design_approval_status === 'rejected' && (
+                                  <Badge variant="destructive">
+                                    <AlertCircle className="w-3 h-3 mr-1" /> Rejected
+                                  </Badge>
+                                )}
+                              </div>
+                              {selectedProject.design_approval_status === 'rejected' && selectedProject.design_rejection_reason && (
+                                <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20">
+                                  <p className="text-sm font-medium text-destructive mb-1">Rejection Notes:</p>
+                                  <p className="text-sm text-foreground">{selectedProject.design_rejection_reason}</p>
+                                </div>
                               )}
-                            </Button>
+                            </>
+                          ) : (
+                            <p className="text-muted-foreground text-sm">No plans uploaded yet</p>
                           )}
-                        </div>
-                      </CardHeader>
-                      <CardContent className="space-y-3">
-                        {selectedProject.design_document_url ? (
-                          <>
-                            <a 
-                              href={selectedProject.design_document_url} 
-                              target="_blank" 
+                        </CardContent>
+                      </Card>
+
+                      {/* Project Folder Card */}
+                      <Card>
+                        <CardHeader className="pb-3">
+                          <div className="flex items-center justify-between">
+                            <CardTitle className="flex items-center gap-2 text-lg">
+                              <FolderOpen className="w-5 h-5" />
+                              Project Folder
+                            </CardTitle>
+                            {selectedProjectId && (
+                              <div className="flex items-center gap-1">
+                                {selectedProject.drive_folder_url && (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                                    onClick={async () => {
+                                      try {
+                                        const { error } = await supabase.functions.invoke('update-drive-link', {
+                                          body: { project_id: selectedProjectId, drive_folder_url: null }
+                                        });
+                                        if (error) throw error;
+                                        toast({ title: "Project folder link removed" });
+                                        fetchData();
+                                      } catch {
+                                        toast({ title: "Error removing link", variant: "destructive" });
+                                      }
+                                    }}
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </Button>
+                                )}
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => {
+                                    const url = prompt(
+                                      selectedProject.drive_folder_url ? "Edit Google Drive folder URL:" : "Enter Google Drive folder URL:",
+                                      selectedProject.drive_folder_url || ""
+                                    );
+                                    if (url !== null) {
+                                      supabase.functions.invoke('update-drive-link', {
+                                        body: { project_id: selectedProjectId, drive_folder_url: url.trim() || null }
+                                      }).then(({ error }) => {
+                                        if (error) {
+                                          toast({ title: "Error saving link", variant: "destructive" });
+                                        } else {
+                                          toast({ title: url.trim() ? "Project folder link saved" : "Project folder link removed" });
+                                          fetchData();
+                                        }
+                                      });
+                                    }
+                                  }}
+                                >
+                                  <Edit className="w-4 h-4 mr-1" />
+                                  {selectedProject.drive_folder_url ? 'Edit' : 'Add'}
+                                </Button>
+                              </div>
+                            )}
+                          </div>
+                        </CardHeader>
+                        <CardContent>
+                          {selectedProject.drive_folder_url ? (
+                            <a
+                              href={selectedProject.drive_folder_url}
+                              target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-2 text-primary hover:underline"
                             >
                               <ExternalLink className="w-4 h-4" />
-                              View Uploaded Plans
+                              Open Project Folder
                             </a>
-                            <div className="flex items-center gap-2">
-                              <span className="text-sm text-muted-foreground">Status:</span>
-                              {(!selectedProject.design_approval_status || selectedProject.design_approval_status === 'pending') && (
-                                <Badge variant="outline" className="bg-amber-600/20 text-amber-400 border-amber-600/30">
-                                  <Clock className="w-3 h-3 mr-1" /> Pending
-                                </Badge>
-                              )}
-                              {selectedProject.design_approval_status === 'approved' && (
-                                <Badge variant="outline" className="bg-green-600/20 text-green-400 border-green-600/30">
-                                  <CheckCircle2 className="w-3 h-3 mr-1" /> Approved
-                                </Badge>
-                              )}
-                              {selectedProject.design_approval_status === 'rejected' && (
-                                <Badge variant="destructive">
-                                  <AlertCircle className="w-3 h-3 mr-1" /> Rejected
-                                </Badge>
-                              )}
-                            </div>
-                            {selectedProject.design_approval_status === 'rejected' && selectedProject.design_rejection_reason && (
-                              <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20">
-                                <p className="text-sm font-medium text-destructive mb-1">Rejection Notes:</p>
-                                <p className="text-sm text-foreground">{selectedProject.design_rejection_reason}</p>
-                              </div>
-                            )}
-                          </>
-                        ) : (
-                          <p className="text-muted-foreground text-sm">No plans uploaded yet</p>
-                        )}
-                      </CardContent>
-                    </Card>
+                          ) : (
+                            <p className="text-muted-foreground text-sm">No folder linked yet. Click "Add" to set one.</p>
+                          )}
+                        </CardContent>
+                      </Card>
+                    </div>
 
                     {/* Events & Appointments */}
                     <Card>
