@@ -837,11 +837,16 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                                     <div className="space-y-0.5 pt-1 border-t border-border/30">
                                       {logMeta.submitter_name && <p><span className="font-medium text-muted-foreground">Submitted by:</span> {logMeta.submitter_name}</p>}
                                       {logMeta.new_status && <p><span className="font-medium text-muted-foreground">Status:</span> {logMeta.new_status}</p>}
-                                      {logMeta.notes && <p><span className="font-medium text-muted-foreground">Notes:</span> {logMeta.notes}</p>}
+                                      {logMeta.notes && <p className="whitespace-pre-wrap"><span className="font-medium text-muted-foreground">Notes:</span> {logMeta.notes}</p>}
                                       {logMeta.inspection_result && <p><span className="font-medium text-muted-foreground">Inspection:</span> {logMeta.inspection_result}</p>}
                                       {logMeta.expected_return_date && <p><span className="font-medium text-muted-foreground">Return date:</span> {logMeta.expected_return_date}</p>}
+                                      {logMeta.return_date_unknown === true && <p className="whitespace-pre-wrap"><span className="font-medium text-muted-foreground">Return date unknown:</span> {logMeta.return_date_unknown_reason || 'Yes'}</p>}
                                       {logMeta.customer_updated !== null && logMeta.customer_updated !== undefined && <p><span className="font-medium text-muted-foreground">Customer updated:</span> {logMeta.customer_updated ? 'Yes' : 'No'}</p>}
-                                      {logMeta.customer_update_message && <p><span className="font-medium text-muted-foreground">Update message:</span> {logMeta.customer_update_message}</p>}
+                                      {logMeta.customer_update_message && <p className="whitespace-pre-wrap"><span className="font-medium text-muted-foreground">Update message:</span> {logMeta.customer_update_message}</p>}
+                                      {logMeta.inspection_client_updated !== null && logMeta.inspection_client_updated !== undefined && <p><span className="font-medium text-muted-foreground">Client updated (inspection):</span> {logMeta.inspection_client_updated ? 'Yes' : 'No'}</p>}
+                                      {logMeta.inspection_client_notes && <p className="whitespace-pre-wrap"><span className="font-medium text-muted-foreground">Inspection notes:</span> {logMeta.inspection_client_notes}</p>}
+                                      {logMeta.inspection_return_date && <p><span className="font-medium text-muted-foreground">Inspection return date:</span> {logMeta.inspection_return_date}</p>}
+                                      {logMeta.inspection_return_unknown === true && <p className="whitespace-pre-wrap"><span className="font-medium text-muted-foreground">Inspection return unknown:</span> {logMeta.inspection_return_unknown_reason || 'Yes'}</p>}
                                     </div>
                                   )}
                                 </div>
