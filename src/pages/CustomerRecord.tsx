@@ -1814,59 +1814,6 @@ export default function CustomerRecord() {
                               </Button>
                             </div>
                           )}
-                            {selectedProjectId && (
-                              <div className="flex items-center gap-1">
-                                {selectedProject.drive_folder_url && (
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    className="text-destructive hover:text-destructive hover:bg-destructive/10"
-                                    onClick={async () => {
-                                      try {
-                                        const { error } = await supabase.functions.invoke('update-drive-link', {
-                                          body: { project_id: selectedProjectId, drive_folder_url: null }
-                                        });
-                                        if (error) throw error;
-                                        toast({ title: "Project folder link removed" });
-                                        fetchData();
-                                      } catch {
-                                        toast({ title: "Error removing link", variant: "destructive" });
-                                      }
-                                    }}
-                                  >
-                                    <Trash2 className="w-4 h-4" />
-                                  </Button>
-                                )}
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => {
-                                    const url = prompt(
-                                      selectedProject.drive_folder_url ? "Edit Google Drive folder URL:" : "Enter Google Drive folder URL:",
-                                      selectedProject.drive_folder_url || ""
-                                    );
-                                    if (url !== null) {
-                                      supabase.functions.invoke('update-drive-link', {
-                                        body: { project_id: selectedProjectId, drive_folder_url: url.trim() || null }
-                                      }).then(({ error }) => {
-                                        if (error) {
-                                          toast({ title: "Error saving link", variant: "destructive" });
-                                        } else {
-                                          toast({ title: url.trim() ? "Project folder link saved" : "Project folder link removed" });
-                                          fetchData();
-                                        }
-                                      });
-                                    }
-                                  }}
-                                >
-                                  <Edit className="w-4 h-4 mr-1" />
-                                  {selectedProject.drive_folder_url ? 'Edit' : 'Add'}
-                                </Button>
-                              </div>
-                            )}
-                          </div>
-                        </CardHeader>
-                        <CardContent>
                           {selectedProject.drive_folder_url ? (
                             <a
                               href={selectedProject.drive_folder_url}
@@ -1875,7 +1822,7 @@ export default function CustomerRecord() {
                               className="inline-flex items-center gap-2 text-primary hover:underline"
                             >
                               <ExternalLink className="w-4 h-4" />
-                              Open Project Folder
+                              Open Drive Folder
                             </a>
                           ) : (
                             <p className="text-muted-foreground text-sm">No folder linked yet. Click "Add" to set one.</p>
