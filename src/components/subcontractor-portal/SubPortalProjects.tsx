@@ -104,16 +104,12 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
         .eq('assigned_subcontractor_company_id', subcontractorCompanyId);
 
       if (proposals) {
-        // A project is "accepted" if it has at least one accepted proposal
-        // OR if it has NO proposals at all (legacy projects without proposals)
-        const projectsWithProposals = new Set(proposals.map(p => p.project_id));
+        const withProposals = new Set(proposals.map(p => p.project_id));
         const accepted = new Set(
           proposals.filter(p => p.status === 'Accepted').map(p => p.project_id)
         );
-        // Store both: accepted projects AND the set of projects that have proposals
         setAcceptedProjectIds(accepted);
-        // We'll also need to know which projects have proposals at all
-        (window as any).__subProjectsWithProposals = projectsWithProposals;
+        setProjectsWithProposals(withProposals);
       }
     } catch (error) {
       console.error('Error fetching accepted projects:', error);
