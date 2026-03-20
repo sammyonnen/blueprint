@@ -1711,9 +1711,7 @@ export default function CustomerRecord() {
                                 </>
                               )}
                             </Button>
-                          )
-                        </CardHeader>
-                        <CardContent className="space-y-3">
+                          )}
                           {selectedProject.design_document_url ? (
                             <>
                               <a 
