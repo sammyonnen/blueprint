@@ -131,6 +131,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
   // Follow-up date dialog
   const [followUpDialogOpen, setFollowUpDialogOpen] = useState(false);
   const [followUpDate, setFollowUpDate] = useState<Date | undefined>(undefined);
+  const [followUpTime, setFollowUpTime] = useState("");
   const [followUpPendingLead, setFollowUpPendingLead] = useState<SetterLead | null>(null);
 
   // Add note
