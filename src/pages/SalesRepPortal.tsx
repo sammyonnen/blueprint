@@ -318,6 +318,8 @@ export default function SalesRepPortal() {
   const [viewingCustomerTab, setViewingCustomerTab] = useState<string>("overview");
   const [addTaskOpen, setAddTaskOpen] = useState(false);
   const [taskRefreshKey, setTaskRefreshKey] = useState(0);
+  const [bookingDialogOpen, setBookingDialogOpen] = useState(false);
+  const [bookingDialogLead, setBookingDialogLead] = useState<RepLead | null>(null);
   const repEmail = user?.email || "";
   const repName = profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : repEmail;
 
