@@ -106,7 +106,7 @@ export function SubPortalProposals({ subcontractorCompanyId }: SubPortalProposal
       if (eventIds.length > 0) {
         const { data: events } = await supabase
           .from('project_events')
-          .select('id, event_type, inspection_required, scheduled_start, scheduled_end')
+          .select('id, event_type, inspection_required, scheduled_start, scheduled_end, notes')
           .in('id', eventIds);
         if (events) {
           eventsMap = Object.fromEntries(events.map(e => [e.id, e]));
