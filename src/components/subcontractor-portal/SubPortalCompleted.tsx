@@ -65,6 +65,7 @@ export function SubPortalCompleted({ subcontractorCompanyId }: SubPortalComplete
   const fetchCompleted = async () => {
     setLoading(true);
     try {
+      // Fetch events marked as sub_completed OR with a status containing "Complete"/"Passed"
       const { data: eventData } = await supabase
         .from('project_events')
         .select(`
@@ -75,7 +76,6 @@ export function SubPortalCompleted({ subcontractorCompanyId }: SubPortalComplete
           )
         `)
         .eq('assigned_subcontractor_company_id', subcontractorCompanyId)
-        .eq('is_sub_completed', true)
         .order('scheduled_start', { ascending: false });
 
       const { data: projectEventData } = await supabase
