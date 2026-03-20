@@ -3,33 +3,22 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { 
-  AlertTriangle, 
   Calendar, 
   Wrench, 
   ClipboardList,
   ChevronRight,
   Clock,
-  MapPin,
   Link2,
   Copy,
   Check
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { format, isAfter, parseISO } from "date-fns";
+import { format, isAfter, parseISO, startOfWeek, endOfWeek } from "date-fns";
 
 interface SubPortalDashboardProps {
   subcontractorCompanyId: string;
   setActiveTab: (tab: string) => void;
-}
-
-interface ProjectWithEvents {
-  id: string;
-  customer_name: string;
-  address: string;
-  events: any[];
-  hasActionNeeded: boolean;
-  actionReason?: string;
 }
 
 const EVENT_TYPES = ['Install', 'Site Survey', 'Service', 'Correction', 'Inspection'];
@@ -41,10 +30,13 @@ const EVENT_TYPE_COLORS: Record<string, string> = {
   'Inspection': 'bg-purple-500 text-white',
 };
 
+function formatEventType(type: string) {
+  return type.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
 
 export function SubPortalDashboard({ subcontractorCompanyId, setActiveTab }: SubPortalDashboardProps) {
   const [loading, setLoading] = useState(true);
-  const [projectsAwaitingAction, setProjectsAwaitingAction] = useState<ProjectWithEvents[]>([]);
+  const [thisWeekEvents, setThisWeekEvents] = useState<any[]>([]);
   const [upcomingEvents, setUpcomingEvents] = useState<any[]>([]);
   const [eventTypeCounts, setEventTypeCounts] = useState<Record<string, number>>({});
   const [checkoutLink, setCheckoutLink] = useState<string | null>(null);
@@ -121,60 +113,30 @@ export function SubPortalDashboard({ subcontractorCompanyId, setActiveTab }: Sub
       }
 
       const now = new Date();
-      const projectMap: Record<string, ProjectWithEvents> = {};
+      const weekStart = startOfWeek(now, { weekStartsOn: 1 });
+      const weekEnd = endOfWeek(now, { weekStartsOn: 1 });
       const typeCounts: Record<string, number> = {};
       const upcoming: any[] = [];
+      const weekEvents: any[] = [];
 
       for (const event of events) {
-        const proj = event.project;
-        const eventType = event.event_type;
-        
         // Normalize type for counting
-        const normalType = eventType.charAt(0).toUpperCase() + eventType.slice(1).replace('_', ' ');
+        const normalType = event.event_type.charAt(0).toUpperCase() + event.event_type.slice(1).replace('_', ' ');
         typeCounts[normalType] = (typeCounts[normalType] || 0) + 1;
 
         const scheduledStart = parseISO(event.scheduled_start);
+        
+        // This week events
+        if (scheduledStart >= weekStart && scheduledStart <= weekEnd) {
+          weekEvents.push(event);
+        }
+
         if (isAfter(scheduledStart, now)) {
           upcoming.push(event);
         }
-
-        // Check action needed
-        const scheduledEnd = parseISO(event.scheduled_end);
-        let hasAction = false;
-        let reason = '';
-
-        if (isAfter(now, scheduledEnd) && !event.status_updated_at && event.status === 'Scheduled') {
-          hasAction = true;
-          reason = 'Status update required';
-        }
-        // Job Site Checkout required: event has ended but no checkout (photos/status update) completed
-        if (isAfter(now, scheduledEnd) && !event.photos_uploaded_at && event.status === 'Scheduled') {
-          hasAction = true;
-          reason = 'Job Site Checkout required';
-        }
-        if (eventType.toLowerCase().includes('inspection') && 
-            (event.status === 'Completed' || event.status === 'Correction Required') &&
-            !event.inspection_result) {
-          hasAction = true;
-          reason = 'Inspection result required';
-        }
-
-        if (hasAction && proj) {
-          if (!projectMap[proj.id]) {
-            projectMap[proj.id] = {
-              id: proj.id,
-              customer_name: event.customer_name,
-              address: `${proj.address || ''}, ${proj.city || ''}, ${proj.state || ''}`,
-              events: [],
-              hasActionNeeded: true,
-              actionReason: reason
-            };
-          }
-          projectMap[proj.id].events.push(event);
-        }
       }
 
-      setProjectsAwaitingAction(Object.values(projectMap));
+      setThisWeekEvents(weekEvents);
       setUpcomingEvents(upcoming.slice(0, 5));
       setEventTypeCounts(typeCounts);
     } catch (error) {
@@ -198,15 +160,15 @@ export function SubPortalDashboard({ subcontractorCompanyId, setActiveTab }: Sub
 
       {/* Summary Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card className="cursor-pointer hover:border-valoa-orange/50 transition-colors" onClick={() => setActiveTab('projects')}>
+        <Card className="cursor-pointer hover:border-valoa-orange/50 transition-colors" onClick={() => setActiveTab('calendar')}>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-red-500/20 flex items-center justify-center">
-                <AlertTriangle className="w-5 h-5 text-red-500" />
+              <div className="w-10 h-10 rounded-lg bg-valoa-mint/20 flex items-center justify-center">
+                <Calendar className="w-5 h-5 text-valoa-mint" />
               </div>
               <div>
-                <p className="text-2xl font-bold">{projectsAwaitingAction.length}</p>
-                <p className="text-xs text-muted-foreground">Awaiting Action</p>
+                <p className="text-2xl font-bold">{thisWeekEvents.length}</p>
+                <p className="text-xs text-muted-foreground">This Week</p>
               </div>
             </div>
           </CardContent>
@@ -296,33 +258,46 @@ export function SubPortalDashboard({ subcontractorCompanyId, setActiveTab }: Sub
         </CardContent>
       </Card>
 
-      {/* Projects Awaiting Action */}
-      {projectsAwaitingAction.length > 0 && (
-        <Card className="border-red-500/30">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-lg flex items-center gap-2 text-red-500">
-              <AlertTriangle className="w-5 h-5" />
-              Projects Awaiting Action
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {projectsAwaitingAction.slice(0, 5).map((project) => (
-              <div 
-                key={project.id}
-                className="flex items-center justify-between p-3 bg-muted/50 rounded-lg cursor-pointer hover:bg-muted transition-colors"
-                onClick={() => setActiveTab('projects')}
-              >
-                <div className="flex-1 min-w-0">
-                  <p className="font-medium text-foreground truncate">{project.customer_name}</p>
-                  <p className="text-sm text-muted-foreground truncate">{project.address}</p>
-                  <Badge variant="destructive" className="mt-1 text-xs">{project.actionReason}</Badge>
+      {/* This Week */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-lg flex items-center gap-2">
+            <Calendar className="w-5 h-5 text-valoa-mint" />
+            This Week
+            <Badge variant="secondary" className="ml-auto">{thisWeekEvents.length}</Badge>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          {thisWeekEvents.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-4">No events this week</p>
+          ) : (
+            <div className="space-y-2 max-h-[300px] overflow-y-auto">
+              {thisWeekEvents.map((event) => (
+                <div
+                  key={event.id}
+                  className="flex items-center justify-between gap-2 p-3 rounded-lg bg-muted/50 hover:bg-muted transition-colors cursor-pointer"
+                  onClick={() => setActiveTab('projects')}
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Badge className={`${EVENT_TYPE_COLORS[formatEventType(event.event_type)] || 'bg-muted'} text-xs`}>
+                        {formatEventType(event.event_type)}
+                      </Badge>
+                      {event.status && event.status !== "Scheduled" && (
+                        <Badge variant="secondary" className="text-xs">{event.status}</Badge>
+                      )}
+                    </div>
+                    <p className="text-sm font-medium mt-1 truncate">{event.customer_name}</p>
+                  </div>
+                  <span className="text-xs text-muted-foreground whitespace-nowrap">
+                    {format(parseISO(event.scheduled_start), "EEE, MMM d")}
+                  </span>
                 </div>
-                <ChevronRight className="w-5 h-5 text-muted-foreground flex-shrink-0" />
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      )}
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Upcoming Events */}
       <Card>
