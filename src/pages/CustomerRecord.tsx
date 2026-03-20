@@ -1159,6 +1159,20 @@ export default function CustomerRecord() {
           }),
         });
       } catch (_) {}
+      
+      // Notify assigned subcontractor via inbox message
+      const uploadProject = projects.find((p: any) => p.id === selectedProjectId);
+      if (uploadProject?.assigned_subcontractor_id && user) {
+        supabase.from('project_messages').insert({
+          project_id: selectedProjectId,
+          author_id: user.id,
+          author_type: 'internal',
+          content: `📋 New design plans have been uploaded for ${customer.first_name} ${customer.last_name} at ${customer.address}${customer.city ? `, ${customer.city}` : ''}.`,
+          is_visible_to_subcontractor: true,
+        }).then(({ error: msgErr }) => {
+          if (msgErr) console.error('Error notifying sub about plans:', msgErr);
+        });
+      }
       toast({ title: "Plans uploaded!" });
       setUploadPlansDialogOpen(false);
       setSelectedPlanFile(null);

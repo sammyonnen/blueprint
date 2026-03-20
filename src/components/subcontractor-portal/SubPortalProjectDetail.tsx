@@ -144,6 +144,7 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
   const [editingDriveUrl, setEditingDriveUrl] = useState(false);
   const [driveUrlValue, setDriveUrlValue] = useState("");
   const [ahjRecord, setAhjRecord] = useState<any>(null);
+  const [proposalNotes, setProposalNotes] = useState<any[]>([]);
 
   useEffect(() => {
     fetchProjectData();
@@ -241,6 +242,35 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
         ahjResult = data;
       }
       setAhjRecord(ahjResult);
+
+      // Fetch proposal notes for this project
+      const { data: proposalsData } = await supabase
+        .from('pay_proposals')
+        .select('id, proposed_amount, status, line_items, effective_event_id, created_at')
+        .eq('project_id', projectId)
+        .eq('assigned_subcontractor_company_id', subcontractorCompanyId)
+        .order('created_at', { ascending: false });
+
+      if (proposalsData) {
+        // For each proposal with an effective_event_id, get event notes
+        const eventIdsForNotes = proposalsData.map(p => p.effective_event_id).filter(Boolean) as string[];
+        let eventNotesMap: Record<string, string> = {};
+        if (eventIdsForNotes.length > 0) {
+          const { data: eventNotes } = await supabase
+            .from('project_events')
+            .select('id, notes, event_type')
+            .in('id', eventIdsForNotes);
+          if (eventNotes) {
+            for (const e of eventNotes) {
+              if (e.notes) eventNotesMap[e.id] = e.notes;
+            }
+          }
+        }
+        setProposalNotes(proposalsData.map(p => ({
+          ...p,
+          event_notes: p.effective_event_id ? eventNotesMap[p.effective_event_id] || null : null,
+        })));
+      }
 
     } catch (error) {
       console.error('Error fetching project:', error);
@@ -624,6 +654,32 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                 </Card>
               </div>
 
+              {/* Proposal Notes / Scope of Work */}
+              {proposalNotes.filter(p => p.event_notes).length > 0 && (
+                <Card className="border-amber-500/20">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm flex items-center gap-2">
+                      <FileText className="w-4 h-4 text-amber-400" />
+                      Scope of Work
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    {proposalNotes.filter(p => p.event_notes).map((proposal: any) => (
+                      <div key={proposal.id} className="p-3 rounded-lg bg-muted/30 space-y-1">
+                        <div className="flex items-center justify-between">
+                          <Badge variant="outline" className="text-[10px]">
+                            {proposal.status} — ${proposal.proposed_amount.toLocaleString()}
+                          </Badge>
+                          <span className="text-[10px] text-muted-foreground">
+                            {format(parseISO(proposal.created_at), "MMM d, yyyy")}
+                          </span>
+                        </div>
+                        <p className="text-sm whitespace-pre-wrap">{proposal.event_notes}</p>
+                      </div>
+                    ))}
+                  </CardContent>
+                </Card>
+              )}
 
               <Card>
                 <CardHeader className="pb-2"><CardTitle className="text-sm">Project Info</CardTitle></CardHeader>
