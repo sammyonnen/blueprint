@@ -1070,8 +1070,18 @@ export default function SalesRepPortal() {
                   <Users className="w-5 h-5 text-primary" />
                   <h2 className="text-xl font-bold">My Leads</h2>
                   <Badge variant="secondary">{leads.length}</Badge>
-                  <div className="ml-auto">
+                  <div className="ml-auto flex items-center gap-2">
                     <CreateLeadDialog userId={user?.id} onLeadCreated={() => fetchAllData()} />
+                    <Button size="sm" variant="outline" onClick={() => {
+                      if (leads.length > 0) {
+                        setBookingDialogLead(leads[0]);
+                        setBookingDialogOpen(true);
+                      } else {
+                        toast({ title: "No leads available" });
+                      }
+                    }}>
+                      <CalendarIcon className="w-4 h-4 mr-1" /> Book Appointment
+                    </Button>
                   </div>
                 </div>
 
