@@ -100,6 +100,7 @@ export function SubPortalCompleted({ subcontractorCompanyId }: SubPortalComplete
 
       for (const e of allEvents) {
         if (seen.has(e.id)) continue;
+        if (!isComplete(e)) continue; // Only include completed events
         seen.add(e.id);
         const proj = Array.isArray(e.project) ? e.project[0] : e.project;
         const cust = proj?.customers;

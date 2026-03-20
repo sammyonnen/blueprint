@@ -292,6 +292,7 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
               <SelectItem key={status} value={status}>{status}</SelectItem>
             ))}
           </SelectContent>
+        </Select>
 
         <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortOption)}>
           <SelectTrigger className="w-[180px]">
