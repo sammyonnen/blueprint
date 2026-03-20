@@ -85,11 +85,36 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [filterType, setFilterType] = useState<string>("all");
+  const [filterStatus, setFilterStatus] = useState<string>("all");
   const [sortBy, setSortBy] = useState<SortOption>("scheduled_asc");
+  const [acceptedProjectIds, setAcceptedProjectIds] = useState<Set<string>>(new Set());
+  const [projectsWithProposals, setProjectsWithProposals] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     fetchEvents();
+    fetchAcceptedProjects();
   }, [subcontractorCompanyId]);
+
+  const fetchAcceptedProjects = async () => {
+    try {
+      // Get all proposals for this subcontractor
+      const { data: proposals } = await supabase
+        .from('pay_proposals')
+        .select('project_id, status')
+        .eq('assigned_subcontractor_company_id', subcontractorCompanyId);
+
+      if (proposals) {
+        const withProposals = new Set(proposals.map(p => p.project_id));
+        const accepted = new Set(
+          proposals.filter(p => p.status === 'Accepted').map(p => p.project_id)
+        );
+        setAcceptedProjectIds(accepted);
+        setProjectsWithProposals(withProposals);
+      }
+    } catch (error) {
+      console.error('Error fetching accepted projects:', error);
+    }
+  };
 
   const fetchEvents = async () => {
     setLoading(true);
@@ -157,8 +182,18 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
     }
   };
 
-  // Filter out completed events
-  const activeEvents = events.filter(e => !e.is_sub_completed);
+  // Filter out completed events and events for projects without accepted proposals
+  const isStatusComplete = (status: string) => status.toLowerCase().includes('complete') || status.toLowerCase().includes('passed');
+  
+  const activeEvents = events.filter(e => {
+    // Exclude completed events
+    if (e.is_sub_completed || isStatusComplete(e.status)) return false;
+    // Only show projects that have an accepted proposal OR have no proposals at all (legacy)
+    if (projectsWithProposals.size > 0 && projectsWithProposals.has(e.project_id) && !acceptedProjectIds.has(e.project_id)) {
+      return false;
+    }
+    return true;
+  });
 
   const filtered = activeEvents.filter(e => {
     const term = searchTerm.toLowerCase();
@@ -168,8 +203,9 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
       (e.city || '').toLowerCase().includes(term);
     
     const matchesType = filterType === 'all' || normalizeEventType(e.event_type) === filterType;
+    const matchesStatus = filterStatus === 'all' || e.status === filterStatus;
     
-    return matchesSearch && matchesType;
+    return matchesSearch && matchesType && matchesStatus;
   });
 
   // Sort
@@ -238,6 +274,18 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
             <SelectItem value="all">All Types</SelectItem>
             {EVENT_TYPE_ORDER.map(type => (
               <SelectItem key={type} value={type}>{type}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={filterStatus} onValueChange={setFilterStatus}>
+          <SelectTrigger className="w-[160px]">
+            <SelectValue placeholder="Filter status..." />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Statuses</SelectItem>
+            {STATUS_ORDER.map(status => (
+              <SelectItem key={status} value={status}>{status}</SelectItem>
             ))}
           </SelectContent>
         </Select>

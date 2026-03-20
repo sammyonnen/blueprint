@@ -52,6 +52,7 @@ interface Proposal {
     inspection_required: boolean | null;
     scheduled_start: string;
     scheduled_end: string;
+    notes: string | null;
   } | null;
 }
 
@@ -105,7 +106,7 @@ export function SubPortalProposals({ subcontractorCompanyId }: SubPortalProposal
       if (eventIds.length > 0) {
         const { data: events } = await supabase
           .from('project_events')
-          .select('id, event_type, inspection_required, scheduled_start, scheduled_end')
+          .select('id, event_type, inspection_required, scheduled_start, scheduled_end, notes')
           .in('id', eventIds);
         if (events) {
           eventsMap = Object.fromEntries(events.map(e => [e.id, e]));
@@ -377,6 +378,16 @@ export function SubPortalProposals({ subcontractorCompanyId }: SubPortalProposal
                     <p className="text-sm font-medium">
                       {format(parseISO(selectedProposal.event.scheduled_start), "MMMM d, yyyy 'at' h:mm a")}
                       {selectedProposal.event.scheduled_end && ` – ${format(parseISO(selectedProposal.event.scheduled_end), "h:mm a")}`}
+                    </p>
+                  </div>
+                )}
+
+                {/* Scope of Work / Notes */}
+                {selectedProposal.event?.notes && (
+                  <div className="space-y-1">
+                    <p className="text-xs text-muted-foreground">Scope of Work</p>
+                    <p className="text-sm bg-muted/30 rounded-md p-3 whitespace-pre-wrap">
+                      {selectedProposal.event.notes}
                     </p>
                   </div>
                 )}

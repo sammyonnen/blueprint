@@ -65,6 +65,7 @@ export function SubPortalCompleted({ subcontractorCompanyId }: SubPortalComplete
   const fetchCompleted = async () => {
     setLoading(true);
     try {
+      // Fetch events marked as sub_completed OR with a status containing "Complete"/"Passed"
       const { data: eventData } = await supabase
         .from('project_events')
         .select(`
@@ -75,7 +76,6 @@ export function SubPortalCompleted({ subcontractorCompanyId }: SubPortalComplete
           )
         `)
         .eq('assigned_subcontractor_company_id', subcontractorCompanyId)
-        .eq('is_sub_completed', true)
         .order('scheduled_start', { ascending: false });
 
       const { data: projectEventData } = await supabase
@@ -88,8 +88,11 @@ export function SubPortalCompleted({ subcontractorCompanyId }: SubPortalComplete
           )
         `)
         .eq('project.assigned_subcontractor_id', subcontractorCompanyId)
-        .eq('is_sub_completed', true)
         .order('scheduled_start', { ascending: false });
+
+      const isComplete = (e: any) => 
+        e.is_sub_completed || 
+        (e.status && (e.status.toLowerCase().includes('complete') || e.status.toLowerCase().includes('passed')));
 
       const allEvents = [...(eventData || []), ...(projectEventData || [])];
       const seen = new Set<string>();
@@ -97,6 +100,7 @@ export function SubPortalCompleted({ subcontractorCompanyId }: SubPortalComplete
 
       for (const e of allEvents) {
         if (seen.has(e.id)) continue;
+        if (!isComplete(e)) continue; // Only include completed events
         seen.add(e.id);
         const proj = Array.isArray(e.project) ? e.project[0] : e.project;
         const cust = proj?.customers;
