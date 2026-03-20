@@ -1534,7 +1534,7 @@ export default function SalesRepPortal() {
             {/* ============ MANAGER REASSIGN TAB ============ */}
             {activeTab === "manager-reassign" && isManager && (
               <ManagerReassign
-                appointments={teamAppointments}
+                appointments={allAppointments}
                 allAppointments={allAppointments}
                 repNames={repNameMap}
                 assignedRepEmails={assignedRepEmails}
