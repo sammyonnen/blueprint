@@ -282,6 +282,17 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
           </SelectContent>
         </Select>
 
+        <Select value={filterStatus} onValueChange={setFilterStatus}>
+          <SelectTrigger className="w-[160px]">
+            <SelectValue placeholder="Filter status..." />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Statuses</SelectItem>
+            {STATUS_ORDER.map(status => (
+              <SelectItem key={status} value={status}>{status}</SelectItem>
+            ))}
+          </SelectContent>
+
         <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortOption)}>
           <SelectTrigger className="w-[180px]">
             <ArrowUpDown className="w-3 h-3 mr-1" />

@@ -88,8 +88,11 @@ export function SubPortalCompleted({ subcontractorCompanyId }: SubPortalComplete
           )
         `)
         .eq('project.assigned_subcontractor_id', subcontractorCompanyId)
-        .eq('is_sub_completed', true)
         .order('scheduled_start', { ascending: false });
+
+      const isComplete = (e: any) => 
+        e.is_sub_completed || 
+        (e.status && (e.status.toLowerCase().includes('complete') || e.status.toLowerCase().includes('passed')));
 
       const allEvents = [...(eventData || []), ...(projectEventData || [])];
       const seen = new Set<string>();
