@@ -14,7 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 interface BookAppointmentDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  lead: { id: string; first_name: string; last_name: string } | null;
+  lead: { id: string; first_name: string; last_name: string; address?: string } | null;
   userId: string;
   onSuccess: () => void;
 }
@@ -25,8 +25,11 @@ export function BookAppointmentDialog({ open, onOpenChange, lead, userId, onSucc
   const [apptTime, setApptTime] = useState("");
   const [apptRep, setApptRep] = useState("");
   const [apptNotes, setApptNotes] = useState("");
+  const [apptType, setApptType] = useState("in-person");
   const [saving, setSaving] = useState(false);
   const [salesReps, setSalesReps] = useState<{ id: string; name: string; email: string | null }[]>([]);
+  const [creatorProfile, setCreatorProfile] = useState<{ first_name: string | null; last_name: string | null; email: string } | null>(null);
+  const [managerInfo, setManagerInfo] = useState<{ name: string | null; email: string | null } | null>(null);
 
   useEffect(() => {
     supabase.from("sales_reps").select("id, name, email").eq("is_active", true).then(({ data }) => {
@@ -34,11 +37,48 @@ export function BookAppointmentDialog({ open, onOpenChange, lead, userId, onSucc
     });
   }, []);
 
+  // Fetch creator profile and manager info
+  useEffect(() => {
+    if (!userId) return;
+    const fetchCreatorInfo = async () => {
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("first_name, last_name, email")
+        .eq("id", userId)
+        .single();
+      if (profile) setCreatorProfile(profile);
+
+      // Check if this user has a manager
+      if (profile?.email) {
+        const { data: assignment } = await supabase
+          .from("rep_manager_assignments")
+          .select("manager_email")
+          .eq("rep_email", profile.email)
+          .eq("active", true)
+          .maybeSingle();
+        if (assignment?.manager_email) {
+          // Look up manager name from profiles
+          const { data: mgrProfile } = await supabase
+            .from("profiles")
+            .select("first_name, last_name, email")
+            .eq("email", assignment.manager_email)
+            .maybeSingle();
+          setManagerInfo({
+            name: mgrProfile ? `${mgrProfile.first_name || ''} ${mgrProfile.last_name || ''}`.trim() : null,
+            email: assignment.manager_email,
+          });
+        }
+      }
+    };
+    fetchCreatorInfo();
+  }, [userId]);
+
   const resetForm = () => {
     setApptDate(undefined);
     setApptTime("");
     setApptRep("");
     setApptNotes("");
+    setApptType("in-person");
   };
 
   const handleSave = async () => {
@@ -52,14 +92,14 @@ export function BookAppointmentDialog({ open, onOpenChange, lead, userId, onSucc
       const scheduledDate = new Date(apptDate);
       scheduledDate.setHours(hours, minutes, 0, 0);
 
-      await supabase.from("appointments").insert({
+      const { data: insertedAppt } = await supabase.from("appointments").insert({
         customer_id: lead.id,
         scheduled_at: scheduledDate.toISOString(),
         assigned_rep: apptRep,
         status: "scheduled",
-        type: "consultation",
+        type: apptType,
         notes: apptNotes,
-      });
+      }).select("id").single();
 
       await supabase.from("customers").update({
         lead_status: "Appointment Set",
@@ -73,6 +113,48 @@ export function BookAppointmentDialog({ open, onOpenChange, lead, userId, onSucc
         activity_type: "appointment_scheduled",
         content: `Appointment scheduled with ${apptRep} for ${format(scheduledDate, "MMM d, yyyy 'at' h:mm a")}`,
       });
+
+      // Also log as status_change so setter dashboard stats pick it up
+      await supabase.from("activities").insert({
+        customer_id: lead.id,
+        user_id: userId,
+        activity_type: "status_change",
+        content: `Status changed from ${lead ? 'lead' : 'none'} to Appointment Set`,
+      });
+
+      // Fire webhook (non-blocking)
+      const creatorName = creatorProfile
+        ? `${creatorProfile.first_name || ''} ${creatorProfile.last_name || ''}`.trim()
+        : "Unknown";
+
+      // Fetch customer address for webhook
+      const { data: customerData } = await supabase
+        .from("customers")
+        .select("address, city, state, zip")
+        .eq("id", lead.id)
+        .single();
+
+      const customerAddress = customerData
+        ? [customerData.address, customerData.city, customerData.state, customerData.zip].filter(Boolean).join(", ")
+        : (lead as any).address || "";
+
+      const webhookPayload = {
+        customer_name: `${lead.first_name} ${lead.last_name}`,
+        customer_address: customerAddress,
+        appointment_date: format(scheduledDate, "yyyy-MM-dd"),
+        appointment_time: format(scheduledDate, "h:mm a"),
+        appointment_type: apptType,
+        assigned_rep: apptRep,
+        created_by_name: creatorName,
+        created_by_email: creatorProfile?.email || "",
+        manager_name: managerInfo?.name || "",
+        manager_email: managerInfo?.email || "",
+      };
+
+      // Fire via edge function (non-blocking)
+      supabase.functions.invoke("appointment-webhook", {
+        body: webhookPayload,
+      }).catch(err => console.error("Webhook invocation failed:", err));
 
       toast({ title: "Appointment saved!" });
       resetForm();
@@ -114,6 +196,19 @@ export function BookAppointmentDialog({ open, onOpenChange, lead, userId, onSucc
           <div className="space-y-2">
             <Label>Time *</Label>
             <Input type="time" value={apptTime} onChange={e => setApptTime(e.target.value)} />
+          </div>
+
+          <div className="space-y-2">
+            <Label>Appointment Type *</Label>
+            <Select value={apptType} onValueChange={setApptType}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select type" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="in-person">In-Person</SelectItem>
+                <SelectItem value="virtual">Virtual</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="space-y-2">

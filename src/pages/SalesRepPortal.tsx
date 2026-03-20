@@ -1179,10 +1179,24 @@ export default function SalesRepPortal() {
             {/* ============ APPOINTMENTS TAB ============ */}
             {activeTab === "appointments" && (
               <div className="space-y-4 w-full max-w-full overflow-hidden">
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 flex-wrap">
                   <CalendarIcon className="w-5 h-5 text-primary" />
                   <h2 className="text-xl font-bold">Appointments</h2>
                   <Badge variant="secondary">{filteredAppointments.length}</Badge>
+                  <div className="ml-auto">
+                    <Button size="sm" onClick={() => {
+                      // Open book appointment dialog - need a lead selected
+                      // Use the first available lead or prompt selection
+                      if (leads.length > 0) {
+                        setBookingDialogLead(leads[0]);
+                        setBookingDialogOpen(true);
+                      } else {
+                        toast({ title: "No leads available to book an appointment for" });
+                      }
+                    }}>
+                      <CalendarIcon className="w-4 h-4 mr-1" /> Book Appointment
+                    </Button>
+                  </div>
                 </div>
 
                 <div className="flex flex-col sm:flex-row gap-3 flex-wrap">
