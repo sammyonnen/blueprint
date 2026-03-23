@@ -582,11 +582,12 @@ export default function CustomerRecord() {
       if (appointmentsError) throw appointmentsError;
       setAppointments(appointmentsData || []);
 
-      // Fetch all profiles for tagging
+      // Fetch all profiles for tagging (exclude subcontractors)
       const { data: profilesData, error: profilesError } = await supabase
         .from('profiles')
         .select('id, first_name, last_name, email, phone')
-        .eq('is_active', true);
+        .eq('is_active', true)
+        .is('subcontractor_company_id', null);
 
       if (profilesError) throw profilesError;
       setAllProfiles(profilesData || []);
