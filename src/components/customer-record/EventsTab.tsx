@@ -1,14 +1,24 @@
 import { useState, useEffect } from "react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Calendar, Wrench, CheckCircle2, AlertCircle, Trash2, Edit, MessageSquare } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Calendar, Trash2, Edit, MessageSquare, Plus, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { SubcontractorMessagesCard } from "./SubcontractorMessagesCard";
 import { ProposalDetailDialog } from "@/components/shared/ProposalDetailDialog";
+import { useToast } from "@/hooks/use-toast";
 
 interface EventsTabProps {
   events: any[];
@@ -22,6 +32,8 @@ interface EventsTabProps {
   onCancelEvent: (event: any) => void;
   onEditAppointment: (appt: any) => void;
   onDeleteAppointment: (id: string) => void;
+  onScheduleEvent: () => void;
+  onEventUpdated: () => void;
 }
 
 const EVENT_TYPE_COLORS: Record<string, string> = {
@@ -36,6 +48,18 @@ const EVENT_TYPE_COLORS: Record<string, string> = {
   'Inspection': 'bg-purple-500 text-white',
   'inspection': 'bg-purple-500 text-white',
 };
+
+const EVENT_STATUSES = [
+  'Scheduled',
+  'In Progress',
+  'Install Complete',
+  'Complete',
+  'Cancelled',
+  'Rescheduled',
+  'Pending Inspection',
+  'Inspection Passed',
+  'Inspection Failed',
+];
 
 function normalizeEventType(type: string): string {
   const map: Record<string, string> = {
@@ -60,15 +84,32 @@ export function EventsTab({
   onCancelEvent,
   onEditAppointment,
   onDeleteAppointment,
+  onScheduleEvent,
+  onEventUpdated,
 }: EventsTabProps) {
+  const { toast } = useToast();
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [viewingProposal, setViewingProposal] = useState<any>(null);
   const [unreadMap, setUnreadMap] = useState<Record<string, boolean>>({});
 
-  // Auto-select first event
+  // Edit event state
+  const [editEventOpen, setEditEventOpen] = useState(false);
+  const [editingEvent, setEditingEvent] = useState<any>(null);
+  const [editEventStart, setEditEventStart] = useState("");
+  const [editEventEnd, setEditEventEnd] = useState("");
+  const [editEventStatus, setEditEventStatus] = useState("");
+  const [editEventNotes, setEditEventNotes] = useState("");
+  const [savingEvent, setSavingEvent] = useState(false);
+
+  // Reset selected event when events list changes (e.g. project switch)
   useEffect(() => {
-    if (events.length > 0 && !selectedEventId) {
-      setSelectedEventId(events[0].id);
+    if (events.length > 0) {
+      // If current selection is not in new list, reset
+      if (!selectedEventId || !events.find(e => e.id === selectedEventId)) {
+        setSelectedEventId(events[0].id);
+      }
+    } else {
+      setSelectedEventId(null);
     }
   }, [events]);
 
@@ -79,7 +120,6 @@ export function EventsTab({
 
   const checkUnreadMessages = async () => {
     if (!selectedProjectId || events.length === 0) return;
-    // Simple check: get message counts per event_id
     const { data: msgs } = await supabase
       .from('project_messages')
       .select('event_id, created_at')
@@ -89,7 +129,6 @@ export function EventsTab({
       .order('created_at', { ascending: false });
 
     if (!msgs) return;
-    // Mark events that have subcontractor messages in the last 7 days as having unread
     const now = new Date();
     const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
     const map: Record<string, boolean> = {};
@@ -99,6 +138,44 @@ export function EventsTab({
       }
     }
     setUnreadMap(map);
+  };
+
+  const openEditEvent = (event: any) => {
+    setEditingEvent(event);
+    // Format for datetime-local input
+    const startLocal = new Date(event.scheduled_start).toISOString().slice(0, 16);
+    const endLocal = new Date(event.scheduled_end).toISOString().slice(0, 16);
+    setEditEventStart(startLocal);
+    setEditEventEnd(endLocal);
+    setEditEventStatus(event.status || 'Scheduled');
+    setEditEventNotes(event.notes || '');
+    setEditEventOpen(true);
+  };
+
+  const handleSaveEvent = async () => {
+    if (!editingEvent) return;
+    setSavingEvent(true);
+    try {
+      const { error } = await supabase
+        .from('project_events')
+        .update({
+          scheduled_start: new Date(editEventStart).toISOString(),
+          scheduled_end: new Date(editEventEnd).toISOString(),
+          status: editEventStatus,
+          notes: editEventNotes || null,
+          status_updated_at: new Date().toISOString(),
+        })
+        .eq('id', editingEvent.id);
+
+      if (error) throw error;
+      toast({ title: "Event updated" });
+      setEditEventOpen(false);
+      onEventUpdated();
+    } catch (err: any) {
+      toast({ title: "Error updating event", description: err.message, variant: "destructive" });
+    } finally {
+      setSavingEvent(false);
+    }
   };
 
   const selectedEvent = events.find(e => e.id === selectedEventId);
@@ -163,7 +240,12 @@ export function EventsTab({
       <div className="flex flex-col lg:flex-row gap-4">
         {/* Left: Event List */}
         <div className="lg:w-1/3 space-y-2">
-          <p className="text-sm font-medium text-muted-foreground px-1">Project Events</p>
+          <div className="flex items-center justify-between px-1">
+            <p className="text-sm font-medium text-muted-foreground">Project Events</p>
+            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={onScheduleEvent}>
+              <Plus className="w-3 h-3 mr-1" /> Schedule Event
+            </Button>
+          </div>
           {events.length === 0 ? (
             <Card>
               <CardContent className="p-6 text-center">
@@ -230,16 +312,28 @@ export function EventsTab({
                       </Badge>
                       <Badge variant="outline">{selectedEvent.status || 'Scheduled'}</Badge>
                     </CardTitle>
-                    {isAdmin && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="text-destructive hover:text-destructive hover:bg-destructive/10 h-7"
-                        onClick={() => onCancelEvent(selectedEvent)}
-                      >
-                        <Trash2 className="w-3 h-3 mr-1" /> Cancel
-                      </Button>
-                    )}
+                    <div className="flex items-center gap-1">
+                      {isAdmin && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-7"
+                          onClick={() => openEditEvent(selectedEvent)}
+                        >
+                          <Edit className="w-3 h-3 mr-1" /> Edit
+                        </Button>
+                      )}
+                      {isAdmin && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-destructive hover:text-destructive hover:bg-destructive/10 h-7"
+                          onClick={() => onCancelEvent(selectedEvent)}
+                        >
+                          <Trash2 className="w-3 h-3 mr-1" /> Cancel
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 </CardHeader>
                 <CardContent className="px-4 pb-3 space-y-2 text-sm">
@@ -255,7 +349,7 @@ export function EventsTab({
                   </div>
                   {selectedEvent.inspection_required && (
                     <Badge variant="outline" className="bg-purple-500/10 text-purple-400 border-purple-500/30">
-                      <CheckCircle2 className="w-3 h-3 mr-1" /> Inspection Required
+                      Inspection Required
                     </Badge>
                   )}
                   {selectedEvent.notes && (
@@ -360,6 +454,63 @@ export function EventsTab({
         open={!!viewingProposal}
         onOpenChange={(open) => { if (!open) setViewingProposal(null); }}
       />
+
+      {/* Edit Event Dialog */}
+      <Dialog open={editEventOpen} onOpenChange={setEditEventOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit Event</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Start Date/Time</Label>
+              <Input
+                type="datetime-local"
+                value={editEventStart}
+                onChange={(e) => setEditEventStart(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>End Date/Time</Label>
+              <Input
+                type="datetime-local"
+                value={editEventEnd}
+                onChange={(e) => setEditEventEnd(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Status</Label>
+              <Select value={editEventStatus} onValueChange={setEditEventStatus}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {EVENT_STATUSES.map(s => (
+                    <SelectItem key={s} value={s}>{s}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Notes</Label>
+              <Textarea
+                value={editEventNotes}
+                onChange={(e) => setEditEventNotes(e.target.value)}
+                placeholder="Event notes..."
+                className="min-h-[80px]"
+              />
+            </div>
+            <Button
+              className="w-full gradient-valoa text-primary-foreground"
+              onClick={handleSaveEvent}
+              disabled={savingEvent}
+            >
+              {savingEvent && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
+              Save Changes
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
