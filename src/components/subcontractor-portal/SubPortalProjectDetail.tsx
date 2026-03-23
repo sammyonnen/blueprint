@@ -907,7 +907,6 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
     </div>
   );
 }
-                  <div className="grid grid-cols-2 gap-3">
                     <div>
                       <p className="text-xs text-muted-foreground">System Size</p>
                       <p className="font-medium">{project.system_size ? `${project.system_size} kW` : 'N/A'}</p>
