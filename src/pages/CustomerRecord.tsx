@@ -331,7 +331,8 @@ const buildMilestoneKey = (
   return `${prefix}${normalizeFundingStatusKey(statusValue)}`;
 };
 
-const PROJECT_TYPES = ['valoa', 'partner', 'subcontract', 'service'];
+const PROJECT_TYPES = ['valoa', 'partner', 'service'];
+const INSTALLER_TYPES = ['valoa', 'subcontractor'];
 
 // Status progress calculation
 const getStatusProgress = (currentStatus: string, statusList: string[]): number => {
