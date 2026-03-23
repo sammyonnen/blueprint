@@ -1691,7 +1691,7 @@ export default function CustomerRecord() {
           <TabsContent value="details" className="space-y-4">
             {selectedProject && (
               <>
-                {/* Top row: Plans + Drive stacked on left, Activity Feed on right */}
+                {/* Top row: Plans + Drive stacked (1/3) | Activity Feed + Contact (2/3) */}
                 <div className="grid lg:grid-cols-3 gap-6">
                   <div className="space-y-4">
                       <Card>
