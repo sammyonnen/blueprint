@@ -331,7 +331,8 @@ const buildMilestoneKey = (
   return `${prefix}${normalizeFundingStatusKey(statusValue)}`;
 };
 
-const PROJECT_TYPES = ['valoa', 'partner', 'subcontract', 'service'];
+const PROJECT_TYPES = ['valoa', 'partner', 'service'];
+const INSTALLER_TYPES = ['valoa', 'subcontractor'];
 
 // Status progress calculation
 const getStatusProgress = (currentStatus: string, statusList: string[]): number => {
@@ -448,6 +449,7 @@ export default function CustomerRecord() {
   // Project type edit dialog
   const [projectTypeDialogOpen, setProjectTypeDialogOpen] = useState(false);
   const [newProjectType, setNewProjectType] = useState("");
+  const [newInstaller, setNewInstaller] = useState("");
   const [newSubcontractorId, setNewSubcontractorId] = useState("");
 
   // Delete dialogs (admin only)
@@ -781,6 +783,7 @@ export default function CustomerRecord() {
       const updateData: Record<string, unknown> = { 
         type: newProjectType,
         project_type: newProjectType,
+        installer: newInstaller || null,
       };
 
       const { error } = await supabase
@@ -790,12 +793,12 @@ export default function CustomerRecord() {
 
       if (error) throw error;
 
-      toast({ title: "Project type updated" });
+      toast({ title: "Project details updated" });
       setProjectTypeDialogOpen(false);
       fetchData();
     } catch (error) {
       console.error('Error updating project type:', error);
-      toast({ title: "Error updating project type", variant: "destructive" });
+      toast({ title: "Error updating project details", variant: "destructive" });
     }
   };
 
@@ -1965,6 +1968,7 @@ export default function CustomerRecord() {
                           </span>
                           <Button variant="outline" size="sm" onClick={() => {
                             setNewProjectType(selectedProject.type || 'valoa');
+                            setNewInstaller((selectedProject as any).installer || '');
                             setNewSubcontractorId(selectedProject.assigned_subcontractor_id || '');
                             setProjectTypeDialogOpen(true);
                           }}>
@@ -1976,6 +1980,10 @@ export default function CustomerRecord() {
                         <div>
                           <p className="text-sm text-muted-foreground">Project Type</p>
                           <Badge variant="outline" className="capitalize mt-1">{selectedProject.type || 'valoa'}</Badge>
+                        </div>
+                        <div>
+                          <p className="text-sm text-muted-foreground">Installer</p>
+                          <Badge variant="outline" className="capitalize mt-1">{(selectedProject as any).installer || '-'}</Badge>
                         </div>
                         <div>
                           <p className="text-sm text-muted-foreground">Finance Type</p>
@@ -2915,7 +2923,7 @@ export default function CustomerRecord() {
       <Dialog open={projectTypeDialogOpen} onOpenChange={setProjectTypeDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Edit Project Type</DialogTitle>
+            <DialogTitle>Edit Project Details</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
@@ -2928,10 +2936,20 @@ export default function CustomerRecord() {
                   ))}
                 </SelectContent>
               </Select>
+              <p className="text-xs text-muted-foreground">Valoa = we sold it. Partner = another company sold it.</p>
             </div>
-            <p className="text-xs text-muted-foreground">
-              Note: Subcontractor assignment is done via the "Schedule Event" function on the Installs page.
-            </p>
+            <div className="space-y-2">
+              <Label>Installer</Label>
+              <Select value={newInstaller} onValueChange={setNewInstaller}>
+                <SelectTrigger><SelectValue placeholder="Select installer..." /></SelectTrigger>
+                <SelectContent>
+                  {INSTALLER_TYPES.map(type => (
+                    <SelectItem key={type} value={type} className="capitalize">{type === 'subcontractor' ? 'Subcontractor' : 'Valoa'}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">Valoa = our crews. Subcontractor = contracted labor.</p>
+            </div>
             <div className="flex justify-end gap-3">
               <Button variant="outline" onClick={() => setProjectTypeDialogOpen(false)}>Cancel</Button>
               <Button className="gradient-valoa text-primary-foreground" onClick={handleUpdateProjectType}>Save</Button>
