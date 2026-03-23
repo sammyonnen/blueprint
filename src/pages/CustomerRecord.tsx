@@ -1982,6 +1982,10 @@ export default function CustomerRecord() {
                           <Badge variant="outline" className="capitalize mt-1">{selectedProject.type || 'valoa'}</Badge>
                         </div>
                         <div>
+                          <p className="text-sm text-muted-foreground">Installer</p>
+                          <Badge variant="outline" className="capitalize mt-1">{(selectedProject as any).installer || '-'}</Badge>
+                        </div>
+                        <div>
                           <p className="text-sm text-muted-foreground">Finance Type</p>
                           <p className="font-medium capitalize">{selectedProject.finance_type}</p>
                         </div>
