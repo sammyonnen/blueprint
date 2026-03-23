@@ -13,6 +13,7 @@ interface SubcontractorMessagesCardProps {
   projectId: string;
   customerId: string;
   customerName: string;
+  eventId?: string;
 }
 
 interface ProjectMessage {
@@ -24,7 +25,7 @@ interface ProjectMessage {
   author_name: string;
 }
 
-export function SubcontractorMessagesCard({ projectId, customerId, customerName }: SubcontractorMessagesCardProps) {
+export function SubcontractorMessagesCard({ projectId, customerId, customerName, eventId }: SubcontractorMessagesCardProps) {
   const { user } = useAuth();
   const { toast } = useToast();
   const [messages, setMessages] = useState<ProjectMessage[]>([]);
@@ -37,7 +38,7 @@ export function SubcontractorMessagesCard({ projectId, customerId, customerName 
 
     // Realtime subscription
     const channel = supabase
-      .channel(`sub-messages-${projectId}`)
+      .channel(`sub-messages-${projectId}-${eventId || 'all'}`)
       .on('postgres_changes', {
         event: 'INSERT',
         schema: 'public',
@@ -45,6 +46,8 @@ export function SubcontractorMessagesCard({ projectId, customerId, customerName 
         filter: `project_id=eq.${projectId}`,
       }, async (payload) => {
         const msg = payload.new as any;
+        // If filtering by event, only show messages for this event
+        if (eventId && msg.event_id && msg.event_id !== eventId) return;
         if (msg.is_visible_to_subcontractor) {
           let authorName = 'Unknown';
           if (msg.author_id) {
@@ -64,19 +67,26 @@ export function SubcontractorMessagesCard({ projectId, customerId, customerName 
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
-  }, [projectId]);
+  }, [projectId, eventId]);
 
   const fetchMessages = async () => {
     setLoading(true);
     try {
-      const { data: msgs } = await supabase
+      let query = supabase
         .from('project_messages')
         .select('*')
         .eq('project_id', projectId)
         .eq('is_visible_to_subcontractor', true)
         .order('created_at', { ascending: true });
 
-      const authorIds = [...new Set((msgs || []).map(m => m.author_id).filter(Boolean))];
+      // If eventId provided, filter by it (also include messages with null event_id for backwards compat)
+      if (eventId) {
+        query = query.or(`event_id.eq.${eventId},event_id.is.null`);
+      }
+
+      const { data: msgs } = await query;
+
+      const authorIds = [...new Set((msgs || []).map(m => m.author_id).filter(Boolean))] as string[];
       let profilesMap: Record<string, string> = {};
       if (authorIds.length > 0) {
         const { data: profiles } = await supabase
@@ -115,6 +125,7 @@ export function SubcontractorMessagesCard({ projectId, customerId, customerName 
           author_type: 'internal',
           content: newMessage.trim(),
           is_visible_to_subcontractor: true,
+          ...(eventId ? { event_id: eventId } : {}),
         });
 
       if (error) throw error;
