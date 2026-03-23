@@ -783,6 +783,7 @@ export default function CustomerRecord() {
       const updateData: Record<string, unknown> = { 
         type: newProjectType,
         project_type: newProjectType,
+        installer: newInstaller || null,
       };
 
       const { error } = await supabase
@@ -792,12 +793,12 @@ export default function CustomerRecord() {
 
       if (error) throw error;
 
-      toast({ title: "Project type updated" });
+      toast({ title: "Project details updated" });
       setProjectTypeDialogOpen(false);
       fetchData();
     } catch (error) {
       console.error('Error updating project type:', error);
-      toast({ title: "Error updating project type", variant: "destructive" });
+      toast({ title: "Error updating project details", variant: "destructive" });
     }
   };
 
