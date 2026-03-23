@@ -1968,6 +1968,7 @@ export default function CustomerRecord() {
                           </span>
                           <Button variant="outline" size="sm" onClick={() => {
                             setNewProjectType(selectedProject.type || 'valoa');
+                            setNewInstaller((selectedProject as any).installer || '');
                             setNewSubcontractorId(selectedProject.assigned_subcontractor_id || '');
                             setProjectTypeDialogOpen(true);
                           }}>
