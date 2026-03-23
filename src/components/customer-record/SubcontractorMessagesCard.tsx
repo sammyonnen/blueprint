@@ -72,12 +72,17 @@ export function SubcontractorMessagesCard({ projectId, customerId, customerName,
   const fetchMessages = async () => {
     setLoading(true);
     try {
-      const { data: msgs } = await supabase
+      let query = supabase
         .from('project_messages')
         .select('*')
         .eq('project_id', projectId)
         .eq('is_visible_to_subcontractor', true)
         .order('created_at', { ascending: true });
+
+      // If eventId provided, filter by it (also include messages with null event_id for backwards compat)
+      if (eventId) {
+        query = query.or(`event_id.eq.${eventId},event_id.is.null`);
+      }
 
       const authorIds = [...new Set((msgs || []).map(m => m.author_id).filter(Boolean))];
       let profilesMap: Record<string, string> = {};
