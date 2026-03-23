@@ -234,14 +234,6 @@ export function CustomerPortalActions({
         </Button>
 
 
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setServiceCaseOpen(true)}
-        >
-          <Wrench className="w-4 h-4 mr-1" />
-          Create Service Case
-        </Button>
       </div>
 
       {/* Generate Portal Link Dialog */}
