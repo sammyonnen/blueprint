@@ -1119,6 +1119,7 @@ export type Database = {
           author_type: string
           content: string
           created_at: string
+          event_id: string | null
           id: string
           is_visible_to_subcontractor: boolean
           project_id: string
@@ -1129,6 +1130,7 @@ export type Database = {
           author_type?: string
           content: string
           created_at?: string
+          event_id?: string | null
           id?: string
           is_visible_to_subcontractor?: boolean
           project_id: string
@@ -1139,12 +1141,20 @@ export type Database = {
           author_type?: string
           content?: string
           created_at?: string
+          event_id?: string | null
           id?: string
           is_visible_to_subcontractor?: boolean
           project_id?: string
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "project_messages_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "project_events"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "project_messages_project_id_fkey"
             columns: ["project_id"]
