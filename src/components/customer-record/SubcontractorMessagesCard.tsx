@@ -25,7 +25,7 @@ interface ProjectMessage {
   author_name: string;
 }
 
-export function SubcontractorMessagesCard({ projectId, customerId, customerName }: SubcontractorMessagesCardProps) {
+export function SubcontractorMessagesCard({ projectId, customerId, customerName, eventId }: SubcontractorMessagesCardProps) {
   const { user } = useAuth();
   const { toast } = useToast();
   const [messages, setMessages] = useState<ProjectMessage[]>([]);
@@ -38,7 +38,7 @@ export function SubcontractorMessagesCard({ projectId, customerId, customerName 
 
     // Realtime subscription
     const channel = supabase
-      .channel(`sub-messages-${projectId}`)
+      .channel(`sub-messages-${projectId}-${eventId || 'all'}`)
       .on('postgres_changes', {
         event: 'INSERT',
         schema: 'public',
@@ -46,6 +46,8 @@ export function SubcontractorMessagesCard({ projectId, customerId, customerName 
         filter: `project_id=eq.${projectId}`,
       }, async (payload) => {
         const msg = payload.new as any;
+        // If filtering by event, only show messages for this event
+        if (eventId && msg.event_id && msg.event_id !== eventId) return;
         if (msg.is_visible_to_subcontractor) {
           let authorName = 'Unknown';
           if (msg.author_id) {
@@ -65,7 +67,7 @@ export function SubcontractorMessagesCard({ projectId, customerId, customerName 
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
-  }, [projectId]);
+  }, [projectId, eventId]);
 
   const fetchMessages = async () => {
     setLoading(true);
