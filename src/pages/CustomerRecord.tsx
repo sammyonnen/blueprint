@@ -2862,6 +2862,15 @@ export default function CustomerRecord() {
         } : null}
       />
 
+      {/* Schedule Event Dialog */}
+      <ScheduleEventDialog
+        open={scheduleEventOpen}
+        onOpenChange={setScheduleEventOpen}
+        onSuccess={fetchData}
+        customers={customer ? [{ id: customer.id, first_name: customer.first_name, last_name: customer.last_name, address: customer.address, city: customer.city, state: customer.state, zip: customer.zip, phone: customer.phone, email: customer.email }] : []}
+        subcontractors={subcontractors.map(s => ({ ...s, is_active: true, adder_rates: null, email: null, primary_email: null }))}
+      />
+
       {/* Enlarged image dialog */}
       <Dialog open={!!enlargedImage} onOpenChange={() => setEnlargedImage(null)}>
         <DialogContent className="max-w-3xl p-2">
