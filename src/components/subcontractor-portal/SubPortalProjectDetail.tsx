@@ -291,7 +291,8 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
           author_id: user.id,
           author_type: 'subcontractor',
           content: newMessage.trim(),
-          is_visible_to_subcontractor: true
+          is_visible_to_subcontractor: true,
+          ...(selectedEventId ? { event_id: selectedEventId } : {}),
         })
         .select(`*`)
         .single();
