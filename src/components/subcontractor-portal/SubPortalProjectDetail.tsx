@@ -665,7 +665,7 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-3">
-                    {proposalNotes.filter(p => p.event_notes).map((proposal: any) => (
+                    {proposalNotes.filter(p => p.event_notes && (!selectedEventId || p.effective_event_id === selectedEventId)).map((proposal: any) => (
                       <div key={proposal.id} className="p-3 rounded-lg bg-muted/30 space-y-1">
                         <div className="flex items-center justify-between">
                           <Badge variant="outline" className="text-[10px]">
