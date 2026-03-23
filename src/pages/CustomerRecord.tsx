@@ -2923,7 +2923,7 @@ export default function CustomerRecord() {
       <Dialog open={projectTypeDialogOpen} onOpenChange={setProjectTypeDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Edit Project Type</DialogTitle>
+            <DialogTitle>Edit Project Details</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
@@ -2936,10 +2936,20 @@ export default function CustomerRecord() {
                   ))}
                 </SelectContent>
               </Select>
+              <p className="text-xs text-muted-foreground">Valoa = we sold it. Partner = another company sold it.</p>
             </div>
-            <p className="text-xs text-muted-foreground">
-              Note: Subcontractor assignment is done via the "Schedule Event" function on the Installs page.
-            </p>
+            <div className="space-y-2">
+              <Label>Installer</Label>
+              <Select value={newInstaller} onValueChange={setNewInstaller}>
+                <SelectTrigger><SelectValue placeholder="Select installer..." /></SelectTrigger>
+                <SelectContent>
+                  {INSTALLER_TYPES.map(type => (
+                    <SelectItem key={type} value={type} className="capitalize">{type === 'subcontractor' ? 'Subcontractor' : 'Valoa'}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">Valoa = our crews. Subcontractor = contracted labor.</p>
+            </div>
             <div className="flex justify-end gap-3">
               <Button variant="outline" onClick={() => setProjectTypeDialogOpen(false)}>Cancel</Button>
               <Button className="gradient-valoa text-primary-foreground" onClick={handleUpdateProjectType}>Save</Button>
