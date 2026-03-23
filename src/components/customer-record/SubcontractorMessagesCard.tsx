@@ -84,7 +84,9 @@ export function SubcontractorMessagesCard({ projectId, customerId, customerName,
         query = query.or(`event_id.eq.${eventId},event_id.is.null`);
       }
 
-      const authorIds = [...new Set((msgs || []).map(m => m.author_id).filter(Boolean))];
+      const { data: msgs } = await query;
+
+      const authorIds = [...new Set((msgs || []).map(m => m.author_id).filter(Boolean))] as string[];
       let profilesMap: Record<string, string> = {};
       if (authorIds.length > 0) {
         const { data: profiles } = await supabase
