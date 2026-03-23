@@ -1741,7 +1741,8 @@ export default function CustomerRecord() {
                       </Card>
                     </div>
 
-                    {/* Project Details */}
+                  {/* Right 2/3: Activity Feed + Contact */}
+                  <div className="lg:col-span-2 space-y-4">
                     <Card>
                       <CardHeader className="pb-3">
                         <CardTitle className="flex items-center justify-between text-lg">
