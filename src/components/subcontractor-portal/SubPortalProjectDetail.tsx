@@ -904,7 +904,7 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
               <div className="space-y-2 max-h-48 overflow-y-auto">
                 {(() => {
                   const filtered = selectedEventId
-                    ? messages.filter(m => m.event_id === selectedEventId || (!m.event_id && !selectedEventId))
+                    ? messages.filter(m => m.event_id === selectedEventId || !m.event_id)
                     : messages;
                   return filtered.length === 0 ? (
                     <p className="text-muted-foreground text-xs">No messages for this event yet.</p>
