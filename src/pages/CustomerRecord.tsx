@@ -72,6 +72,7 @@ import { SubcontractorMessagesCard } from "@/components/customer-record/Subcontr
 import { EventsTab } from "@/components/customer-record/EventsTab";
 import { ScheduleEventDialog } from "@/components/installs/ScheduleEventDialog";
 import { CustomerPortalActions } from "@/components/customer/CustomerPortalActions";
+import { SERVICE_TYPES, URGENCY_LEVELS } from "@/components/customer/CustomerPortalActions";
 import { getFundingStatus, getFundingStatuses, mapFundingMilestoneToKey, getFundingProgress as getFundingProgressFromWorkflow, normalizeFundingMilestone } from "@/lib/fundingWorkflow";
 import { getInstallProgress, getInstallStatusLabel, INSTALL_STATUS_KEYS, mapLegacyInstallStatus } from "@/lib/installWorkflow";
 import { getPermittingProgress, getPermittingStatusLabel, PERMITTING_STATUS_KEYS } from "@/lib/permittingWorkflow";
@@ -413,6 +414,11 @@ export default function CustomerRecord() {
   const [selectedServiceCase, setSelectedServiceCase] = useState<any>(null);
   const [serviceCaseStatus, setServiceCaseStatus] = useState("");
   const [updatingServiceCase, setUpdatingServiceCase] = useState(false);
+  const [createServiceCaseOpen, setCreateServiceCaseOpen] = useState(false);
+  const [scServiceType, setScServiceType] = useState("");
+  const [scUrgency, setScUrgency] = useState("");
+  const [scNotes, setScNotes] = useState("");
+  const [submittingServiceCase, setSubmittingServiceCase] = useState(false);
   const [ahjRecords, setAhjRecords] = useState<Array<{ id: string; city: string; county: string; state: string }>>([]);
   
   // Cancel event dialog
@@ -2007,7 +2013,18 @@ export default function CustomerRecord() {
           {/* Tab 3: Service Cases */}
           <TabsContent value="service">
             <Card>
-              <CardHeader><CardTitle className="flex items-center gap-2"><Wrench className="w-5 h-5" />Service Cases</CardTitle><CardDescription>Active and completed service requests</CardDescription></CardHeader>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle className="flex items-center gap-2"><Wrench className="w-5 h-5" />Service Cases</CardTitle>
+                    <CardDescription>Active and completed service requests</CardDescription>
+                  </div>
+                  <Button size="sm" onClick={() => setCreateServiceCaseOpen(true)}>
+                    <Plus className="w-4 h-4 mr-1" />
+                    Create Service Case
+                  </Button>
+                </div>
+              </CardHeader>
               <CardContent>
                 {serviceCases.length === 0 ? (
                   <div className="text-center py-8"><Wrench className="w-12 h-12 mx-auto text-muted-foreground mb-2" /><p className="text-muted-foreground">No service cases</p></div>
@@ -2484,6 +2501,90 @@ export default function CustomerRecord() {
               </div>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Create Service Case Dialog */}
+      <Dialog open={createServiceCaseOpen} onOpenChange={setCreateServiceCaseOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Create Service Case</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Service Type *</Label>
+              <Select value={scServiceType} onValueChange={setScServiceType}>
+                <SelectTrigger><SelectValue placeholder="Select service type" /></SelectTrigger>
+                <SelectContent>
+                  {SERVICE_TYPES.map(t => (
+                    <SelectItem key={t} value={t}>{t}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Urgency</Label>
+              <Select value={scUrgency} onValueChange={setScUrgency}>
+                <SelectTrigger><SelectValue placeholder="Select urgency" /></SelectTrigger>
+                <SelectContent>
+                  {URGENCY_LEVELS.map(u => (
+                    <SelectItem key={u} value={u}>{u}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Notes</Label>
+              <Textarea
+                placeholder="Describe the service issue..."
+                rows={4}
+                value={scNotes}
+                onChange={(e) => setScNotes(e.target.value)}
+              />
+            </div>
+            <Button
+              className="w-full"
+              onClick={async () => {
+                if (!scServiceType) {
+                  toast({ title: "Service type is required", variant: "destructive" });
+                  return;
+                }
+                setSubmittingServiceCase(true);
+                try {
+                  const { error } = await supabase.from("service_cases").insert({
+                    customer_id: id!,
+                    project_id: selectedProjectId || null,
+                    case_type: scServiceType,
+                    priority: scUrgency || null,
+                    status: "Request Received",
+                    description: scNotes || `${scServiceType} service case`,
+                    requested_date: new Date().toISOString().split("T")[0],
+                    last_status_changed_at: new Date().toISOString(),
+                    created_by_user_id: user?.id,
+                  });
+                  if (error) throw error;
+                  toast({ title: "Service case created!" });
+                  setCreateServiceCaseOpen(false);
+                  setScServiceType("");
+                  setScUrgency("");
+                  setScNotes("");
+                  fetchData();
+                } catch (error: any) {
+                  toast({ title: "Error creating service case", description: error.message, variant: "destructive" });
+                } finally {
+                  setSubmittingServiceCase(false);
+                }
+              }}
+              disabled={submittingServiceCase || !scServiceType}
+            >
+              {submittingServiceCase ? (
+                <Loader2 className="w-4 h-4 animate-spin mr-2" />
+              ) : (
+                <Wrench className="w-4 h-4 mr-2" />
+              )}
+              Create Service Case
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
 
