@@ -58,12 +58,6 @@ export function CustomerPortalActions({
   const [uploading, setUploading] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
-  // Service case dialog state
-  const [serviceCaseOpen, setServiceCaseOpen] = useState(false);
-  const [scServiceType, setScServiceType] = useState("");
-  const [scUrgency, setScUrgency] = useState("");
-  const [scNotes, setScNotes] = useState("");
-  const [submittingServiceCase, setSubmittingServiceCase] = useState(false);
 
   const handleCreateServiceCase = async () => {
     if (!scServiceType) {
