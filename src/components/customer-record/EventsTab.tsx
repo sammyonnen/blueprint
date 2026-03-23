@@ -357,7 +357,8 @@ export function EventsTab({
       {/* Proposal Detail Dialog */}
       <ProposalDetailDialog
         proposal={viewingProposal}
-        onClose={() => setViewingProposal(null)}
+        open={!!viewingProposal}
+        onOpenChange={(open) => { if (!open) setViewingProposal(null); }}
       />
     </div>
   );
