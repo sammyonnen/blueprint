@@ -1670,7 +1670,7 @@ export default function CustomerRecord() {
         )}
 
         {/* Three Full-Width Tabs */}
-        <Tabs defaultValue={initialTab === 'events' ? 'events' : initialTab === 'service' ? 'service' : 'details'} className="space-y-4">
+        <Tabs defaultValue={initialTab === 'events' ? 'events' : initialTab === 'service' ? 'service' : 'details'} className="space-y-4" activationMode="manual">
           <TabsList>
             <TabsTrigger value="details">Project Details</TabsTrigger>
             <TabsTrigger value="events">Events</TabsTrigger>
