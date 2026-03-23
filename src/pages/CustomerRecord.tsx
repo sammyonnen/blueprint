@@ -70,6 +70,7 @@ import { ProposalDetailDialog } from "@/components/shared/ProposalDetailDialog";
 import { ConcentricStatusRings } from "@/components/customer/ConcentricStatusRings";
 import { SubcontractorMessagesCard } from "@/components/customer-record/SubcontractorMessagesCard";
 import { EventsTab } from "@/components/customer-record/EventsTab";
+import { ScheduleEventDialog } from "@/components/installs/ScheduleEventDialog";
 import { CustomerPortalActions } from "@/components/customer/CustomerPortalActions";
 import { getFundingStatus, getFundingStatuses, mapFundingMilestoneToKey, getFundingProgress as getFundingProgressFromWorkflow, normalizeFundingMilestone } from "@/lib/fundingWorkflow";
 import { getInstallProgress, getInstallStatusLabel, INSTALL_STATUS_KEYS, mapLegacyInstallStatus } from "@/lib/installWorkflow";
@@ -147,12 +148,15 @@ interface Project {
 
 interface ProjectEvent {
   id: string;
+  project_id: string;
   event_type: string;
   scheduled_start: string;
   scheduled_end: string;
   inspection_required: boolean | null;
   notes: string | null;
   subcontractor_id: string | null;
+  status: string | null;
+  assigned_subcontractor_company_id: string | null;
 }
 
 interface Appointment {
@@ -462,6 +466,9 @@ export default function CustomerRecord() {
   const [uploadPlansDialogOpen, setUploadPlansDialogOpen] = useState(false);
   const [selectedPlanFile, setSelectedPlanFile] = useState<File | null>(null);
   const [uploadingPlan, setUploadingPlan] = useState(false);
+
+  // Schedule event dialog state
+  const [scheduleEventOpen, setScheduleEventOpen] = useState(false);
 
   // Admin edit customer dialog
   const [editCustomerOpen, setEditCustomerOpen] = useState(false);
@@ -1979,10 +1986,10 @@ export default function CustomerRecord() {
           </TabsContent>
 
           {/* Tab 2: Events */}
-          <TabsContent value="events">
+          <TabsContent value="events" className="focus-visible:ring-0 focus-visible:ring-offset-0">
             <EventsTab
-              events={events}
-              proposals={proposals}
+              events={selectedProjectId ? events.filter(e => e.project_id === selectedProjectId) : events}
+              proposals={selectedProjectId ? proposals.filter(p => p.project_id === selectedProjectId) : proposals}
               appointments={appointments}
               selectedProjectId={selectedProjectId}
               customerId={customer.id}
@@ -1992,6 +1999,8 @@ export default function CustomerRecord() {
               onCancelEvent={(event) => { setSelectedEventToCancel(event); setCancelEventDialogOpen(true); }}
               onEditAppointment={openEditAppointmentDialog}
               onDeleteAppointment={openDeleteAppointmentDialog}
+              onScheduleEvent={() => setScheduleEventOpen(true)}
+              onEventUpdated={fetchData}
             />
           </TabsContent>
 
@@ -2851,6 +2860,15 @@ export default function CustomerRecord() {
           panel_name: selectedProject?.panel_name,
           subcontractorName: viewingProposal.subcontractors?.company_name,
         } : null}
+      />
+
+      {/* Schedule Event Dialog */}
+      <ScheduleEventDialog
+        open={scheduleEventOpen}
+        onOpenChange={setScheduleEventOpen}
+        onSuccess={fetchData}
+        customers={customer ? [{ id: customer.id, first_name: customer.first_name, last_name: customer.last_name, address: customer.address, city: customer.city, state: customer.state, zip: customer.zip, phone: customer.phone, email: customer.email }] : []}
+        subcontractors={subcontractors.map(s => ({ ...s, is_active: true, adder_rates: null, email: null, primary_email: null }))}
       />
 
       {/* Enlarged image dialog */}
