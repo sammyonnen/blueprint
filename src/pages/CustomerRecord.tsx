@@ -449,6 +449,7 @@ export default function CustomerRecord() {
   // Project type edit dialog
   const [projectTypeDialogOpen, setProjectTypeDialogOpen] = useState(false);
   const [newProjectType, setNewProjectType] = useState("");
+  const [newInstaller, setNewInstaller] = useState("");
   const [newSubcontractorId, setNewSubcontractorId] = useState("");
 
   // Delete dialogs (admin only)
