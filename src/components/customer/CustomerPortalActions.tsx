@@ -364,62 +364,6 @@ export function CustomerPortalActions({
         </DialogContent>
       </Dialog>
 
-      {/* Create Service Case Dialog */}
-      <Dialog open={serviceCaseOpen} onOpenChange={setServiceCaseOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Create Service Case</DialogTitle>
-            <DialogDescription>
-              Create a new service case for {customerName}.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>Service Type *</Label>
-              <Select value={scServiceType} onValueChange={setScServiceType}>
-                <SelectTrigger><SelectValue placeholder="Select service type" /></SelectTrigger>
-                <SelectContent>
-                  {SERVICE_TYPES.map(t => (
-                    <SelectItem key={t} value={t}>{t}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>Urgency</Label>
-              <Select value={scUrgency} onValueChange={setScUrgency}>
-                <SelectTrigger><SelectValue placeholder="Select urgency" /></SelectTrigger>
-                <SelectContent>
-                  {URGENCY_LEVELS.map(u => (
-                    <SelectItem key={u} value={u}>{u}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>Notes</Label>
-              <Textarea
-                placeholder="Describe the service issue..."
-                rows={4}
-                value={scNotes}
-                onChange={(e) => setScNotes(e.target.value)}
-              />
-            </div>
-            <Button
-              className="w-full gradient-valoa text-primary-foreground"
-              onClick={handleCreateServiceCase}
-              disabled={submittingServiceCase || !scServiceType}
-            >
-              {submittingServiceCase ? (
-                <Loader2 className="w-4 h-4 animate-spin mr-2" />
-              ) : (
-                <Wrench className="w-4 h-4 mr-2" />
-              )}
-              Create Service Case
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
     </>
   );
 }

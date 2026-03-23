@@ -2007,7 +2007,18 @@ export default function CustomerRecord() {
           {/* Tab 3: Service Cases */}
           <TabsContent value="service">
             <Card>
-              <CardHeader><CardTitle className="flex items-center gap-2"><Wrench className="w-5 h-5" />Service Cases</CardTitle><CardDescription>Active and completed service requests</CardDescription></CardHeader>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle className="flex items-center gap-2"><Wrench className="w-5 h-5" />Service Cases</CardTitle>
+                    <CardDescription>Active and completed service requests</CardDescription>
+                  </div>
+                  <Button size="sm" onClick={() => setCreateServiceCaseOpen(true)}>
+                    <Plus className="w-4 h-4 mr-1" />
+                    Create Service Case
+                  </Button>
+                </div>
+              </CardHeader>
               <CardContent>
                 {serviceCases.length === 0 ? (
                   <div className="text-center py-8"><Wrench className="w-12 h-12 mx-auto text-muted-foreground mb-2" /><p className="text-muted-foreground">No service cases</p></div>
