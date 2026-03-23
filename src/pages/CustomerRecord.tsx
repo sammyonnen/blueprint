@@ -1983,10 +1983,10 @@ export default function CustomerRecord() {
           </TabsContent>
 
           {/* Tab 2: Events */}
-          <TabsContent value="events">
+          <TabsContent value="events" className="focus-visible:ring-0 focus-visible:ring-offset-0">
             <EventsTab
-              events={events}
-              proposals={proposals}
+              events={selectedProjectId ? events.filter(e => e.project_id === selectedProjectId) : events}
+              proposals={selectedProjectId ? proposals.filter(p => p.project_id === selectedProjectId) : proposals}
               appointments={appointments}
               selectedProjectId={selectedProjectId}
               customerId={customer.id}
@@ -1996,6 +1996,8 @@ export default function CustomerRecord() {
               onCancelEvent={(event) => { setSelectedEventToCancel(event); setCancelEventDialogOpen(true); }}
               onEditAppointment={openEditAppointmentDialog}
               onDeleteAppointment={openDeleteAppointmentDialog}
+              onScheduleEvent={() => setScheduleEventOpen(true)}
+              onEventUpdated={fetchData}
             />
           </TabsContent>
 
