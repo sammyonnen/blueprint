@@ -13,6 +13,7 @@ interface SubcontractorMessagesCardProps {
   projectId: string;
   customerId: string;
   customerName: string;
+  eventId?: string;
 }
 
 interface ProjectMessage {
