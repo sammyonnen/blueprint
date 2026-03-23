@@ -125,6 +125,7 @@ export function SubcontractorMessagesCard({ projectId, customerId, customerName,
           author_type: 'internal',
           content: newMessage.trim(),
           is_visible_to_subcontractor: true,
+          ...(eventId ? { event_id: eventId } : {}),
         });
 
       if (error) throw error;
