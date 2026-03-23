@@ -414,6 +414,11 @@ export default function CustomerRecord() {
   const [selectedServiceCase, setSelectedServiceCase] = useState<any>(null);
   const [serviceCaseStatus, setServiceCaseStatus] = useState("");
   const [updatingServiceCase, setUpdatingServiceCase] = useState(false);
+  const [createServiceCaseOpen, setCreateServiceCaseOpen] = useState(false);
+  const [scServiceType, setScServiceType] = useState("");
+  const [scUrgency, setScUrgency] = useState("");
+  const [scNotes, setScNotes] = useState("");
+  const [submittingServiceCase, setSubmittingServiceCase] = useState(false);
   const [ahjRecords, setAhjRecords] = useState<Array<{ id: string; city: string; county: string; state: string }>>([]);
   
   // Cancel event dialog
