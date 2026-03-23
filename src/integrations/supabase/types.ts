@@ -1432,6 +1432,7 @@ export type Database = {
           gross_ppw: number | null
           id: string
           install_status: string | null
+          installer: string | null
           inverter_count: number | null
           inverter_name: string | null
           last_status_change: string | null
@@ -1512,6 +1513,7 @@ export type Database = {
           gross_ppw?: number | null
           id?: string
           install_status?: string | null
+          installer?: string | null
           inverter_count?: number | null
           inverter_name?: string | null
           last_status_change?: string | null
@@ -1592,6 +1594,7 @@ export type Database = {
           gross_ppw?: number | null
           id?: string
           install_status?: string | null
+          installer?: string | null
           inverter_count?: number | null
           inverter_name?: string | null
           last_status_change?: string | null
