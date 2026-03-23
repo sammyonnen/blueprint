@@ -59,37 +59,6 @@ export function CustomerPortalActions({
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
 
-  const handleCreateServiceCase = async () => {
-    if (!scServiceType) {
-      toast({ title: "Service type is required", variant: "destructive" });
-      return;
-    }
-    setSubmittingServiceCase(true);
-    try {
-      const { error } = await supabase.from("service_cases").insert({
-        customer_id: customerId,
-        project_id: projectId || null,
-        case_type: scServiceType,
-        priority: scUrgency || null,
-        status: "Request Received",
-        description: scNotes || `${scServiceType} service case`,
-        requested_date: new Date().toISOString().split("T")[0],
-        last_status_changed_at: new Date().toISOString(),
-        created_by_user_id: user?.id,
-      });
-      if (error) throw error;
-      toast({ title: "Service case created!" });
-      setServiceCaseOpen(false);
-      setScServiceType("");
-      setScUrgency("");
-      setScNotes("");
-      onRefresh();
-    } catch (error: any) {
-      toast({ title: "Error creating service case", description: error.message, variant: "destructive" });
-    } finally {
-      setSubmittingServiceCase(false);
-    }
-  };
 
   const handleGenerateLink = async () => {
     const email = linkEmail.trim().toLowerCase();
