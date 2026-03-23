@@ -656,7 +656,7 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
               </div>
 
               {/* Proposal Notes / Scope of Work */}
-              {proposalNotes.filter(p => p.event_notes).length > 0 && (
+              {proposalNotes.filter(p => p.event_notes && (!selectedEventId || p.effective_event_id === selectedEventId)).length > 0 && (
                 <Card className="border-amber-500/20">
                   <CardHeader className="pb-2">
                     <CardTitle className="text-sm flex items-center gap-2">
