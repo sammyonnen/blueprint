@@ -2504,6 +2504,90 @@ export default function CustomerRecord() {
         </DialogContent>
       </Dialog>
 
+      {/* Create Service Case Dialog */}
+      <Dialog open={createServiceCaseOpen} onOpenChange={setCreateServiceCaseOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Create Service Case</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Service Type *</Label>
+              <Select value={scServiceType} onValueChange={setScServiceType}>
+                <SelectTrigger><SelectValue placeholder="Select service type" /></SelectTrigger>
+                <SelectContent>
+                  {SERVICE_TYPES.map(t => (
+                    <SelectItem key={t} value={t}>{t}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Urgency</Label>
+              <Select value={scUrgency} onValueChange={setScUrgency}>
+                <SelectTrigger><SelectValue placeholder="Select urgency" /></SelectTrigger>
+                <SelectContent>
+                  {URGENCY_LEVELS.map(u => (
+                    <SelectItem key={u} value={u}>{u}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Notes</Label>
+              <Textarea
+                placeholder="Describe the service issue..."
+                rows={4}
+                value={scNotes}
+                onChange={(e) => setScNotes(e.target.value)}
+              />
+            </div>
+            <Button
+              className="w-full"
+              onClick={async () => {
+                if (!scServiceType) {
+                  toast({ title: "Service type is required", variant: "destructive" });
+                  return;
+                }
+                setSubmittingServiceCase(true);
+                try {
+                  const { error } = await supabase.from("service_cases").insert({
+                    customer_id: id!,
+                    project_id: selectedProjectId || null,
+                    case_type: scServiceType,
+                    priority: scUrgency || null,
+                    status: "Request Received",
+                    description: scNotes || `${scServiceType} service case`,
+                    requested_date: new Date().toISOString().split("T")[0],
+                    last_status_changed_at: new Date().toISOString(),
+                    created_by_user_id: user?.id,
+                  });
+                  if (error) throw error;
+                  toast({ title: "Service case created!" });
+                  setCreateServiceCaseOpen(false);
+                  setScServiceType("");
+                  setScUrgency("");
+                  setScNotes("");
+                  fetchData();
+                } catch (error: any) {
+                  toast({ title: "Error creating service case", description: error.message, variant: "destructive" });
+                } finally {
+                  setSubmittingServiceCase(false);
+                }
+              }}
+              disabled={submittingServiceCase || !scServiceType}
+            >
+              {submittingServiceCase ? (
+                <Loader2 className="w-4 h-4 animate-spin mr-2" />
+              ) : (
+                <Wrench className="w-4 h-4 mr-2" />
+              )}
+              Create Service Case
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       {/* Admin Edit Customer Dialog */}
       <Dialog open={editCustomerOpen} onOpenChange={setEditCustomerOpen}>
         <DialogContent className="max-w-md">
