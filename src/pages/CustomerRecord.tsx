@@ -72,6 +72,7 @@ import { SubcontractorMessagesCard } from "@/components/customer-record/Subcontr
 import { EventsTab } from "@/components/customer-record/EventsTab";
 import { ScheduleEventDialog } from "@/components/installs/ScheduleEventDialog";
 import { CustomerPortalActions } from "@/components/customer/CustomerPortalActions";
+import { SERVICE_TYPES, URGENCY_LEVELS } from "@/components/customer/CustomerPortalActions";
 import { getFundingStatus, getFundingStatuses, mapFundingMilestoneToKey, getFundingProgress as getFundingProgressFromWorkflow, normalizeFundingMilestone } from "@/lib/fundingWorkflow";
 import { getInstallProgress, getInstallStatusLabel, INSTALL_STATUS_KEYS, mapLegacyInstallStatus } from "@/lib/installWorkflow";
 import { getPermittingProgress, getPermittingStatusLabel, PERMITTING_STATUS_KEYS } from "@/lib/permittingWorkflow";
