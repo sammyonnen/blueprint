@@ -1689,13 +1689,11 @@ export default function CustomerRecord() {
 
           {/* Tab 1: Project Details */}
           <TabsContent value="details" className="space-y-4">
-            <div className="grid lg:grid-cols-3 gap-6">
-              {/* Left 2/3: Project Info */}
-              <div className="lg:col-span-2 space-y-4">
-                {selectedProject && (
-                  <>
-                    {/* Plans & Drive cards */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {selectedProject && (
+              <>
+                {/* Top row: Plans + Drive stacked (1/3) | Activity Feed + Contact (2/3) */}
+                <div className="grid lg:grid-cols-3 gap-6">
+                  <div className="space-y-4">
                       <Card>
                         <CardHeader className="pb-3">
                           <CardTitle className="flex items-center gap-2 text-lg"><Upload className="w-5 h-5" />Plans</CardTitle>
@@ -1741,255 +1739,254 @@ export default function CustomerRecord() {
                           {selectedProject.drive_folder_url ? <a href={selectedProject.drive_folder_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-primary hover:underline"><ExternalLink className="w-4 h-4" />Open Drive Folder</a> : <p className="text-muted-foreground text-sm">No folder linked yet.</p>}
                         </CardContent>
                       </Card>
-                    </div>
+                  </div>
 
-                    {/* Project Details */}
-                    <Card>
-                      <CardHeader className="pb-3">
-                        <CardTitle className="flex items-center justify-between text-lg">
-                          <span className="flex items-center gap-2"><Wrench className="w-5 h-5" />Project Details</span>
-                          <Button variant="outline" size="sm" onClick={() => { setNewProjectType(selectedProject.type || 'valoa'); setNewInstaller((selectedProject as any).installer || ''); setNewSubcontractorId(selectedProject.assigned_subcontractor_id || ''); setProjectTypeDialogOpen(true); }}><Edit className="w-4 h-4 mr-1" /> Edit</Button>
-                        </CardTitle>
+                  {/* Right 2/3: Activity Feed + Contact */}
+                  <div className="lg:col-span-2 space-y-4">
+                    <Card className="h-fit overflow-hidden">
+                      <CardHeader className="pb-2 pt-3 px-4">
+                        <div className="flex items-center justify-between">
+                          <CardTitle className="flex items-center gap-2 text-base"><MessageSquare className="w-4 h-4" />Activity Feed</CardTitle>
+                          <Button variant="outline" size="sm" className="h-7 text-xs gap-1" onClick={() => { setTaskTitle(""); setTaskDescription(""); setTaskAssigneeId(""); setAssignTaskOpen(true); }}><Plus className="w-3 h-3" />Assign Task</Button>
+                        </div>
                       </CardHeader>
-                      <CardContent className="grid sm:grid-cols-3 gap-4">
-                        <div><p className="text-sm text-muted-foreground">Project Type</p><Badge variant="outline" className="capitalize mt-1">{selectedProject.type || 'valoa'}</Badge></div>
-                        <div><p className="text-sm text-muted-foreground">Installer</p><Badge variant="outline" className="capitalize mt-1">{(selectedProject as any).installer || '-'}</Badge></div>
-                        <div><p className="text-sm text-muted-foreground">Finance Type</p><p className="font-medium capitalize">{selectedProject.finance_type}</p></div>
-                        <div><p className="text-sm text-muted-foreground">Lender</p><p className="font-medium">{selectedProject.lender || '-'}</p></div>
-                        <div><p className="text-sm text-muted-foreground">System Size</p><p className="font-medium">{selectedProject.system_size ? `${selectedProject.system_size} kW` : '-'}</p></div>
-                        <div><p className="text-sm text-muted-foreground">Panel</p><p className="font-medium">{selectedProject.panel_name || '-'} {selectedProject.panel_count ? `(${selectedProject.panel_count})` : ''}</p></div>
-                        <div><p className="text-sm text-muted-foreground">Inverter</p><p className="font-medium">{selectedProject.inverter_name || '-'} {selectedProject.inverter_count ? `(${selectedProject.inverter_count})` : ''}</p></div>
-                        <div><p className="text-sm text-muted-foreground">Roof Type</p><p className="font-medium">{selectedProject.roof_material || '-'}</p></div>
-                        <div><p className="text-sm text-muted-foreground">Utility</p><p className="font-medium">{selectedProject.utility_company_name || '-'}</p></div>
-                        <div className="sm:col-span-3"><p className="text-sm text-muted-foreground">Assigned Subcontractor</p><p className="font-medium">{getSubcontractorName(selectedProject.assigned_subcontractor_id) || 'Not assigned'}</p></div>
-                      </CardContent>
-                    </Card>
-
-                    {/* Sub Hub Link */}
-                    <Card>
-                      <CardHeader className="pb-3">
-                        <CardTitle className="flex items-center justify-between text-lg">
-                          <span className="flex items-center gap-2"><ExternalLink className="w-5 h-5" />Subcontractor Hub Project</span>
-                          <Button variant="outline" size="sm" onClick={() => { setOpenSolarUrl(selectedProject.opensolar_url || ''); setOpenSolarDialogOpen(true); }}><Edit className="w-4 h-4 mr-1" /> {selectedProject.opensolar_url ? 'Edit' : 'Add'}</Button>
-                        </CardTitle>
-                      </CardHeader>
-                      <CardContent>
-                        {selectedProject.opensolar_url ? <a href={selectedProject.opensolar_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-primary hover:underline"><ExternalLink className="w-4 h-4" />View in Subcontractor Hub</a> : <p className="text-muted-foreground text-sm">No Subcontractor Hub link added</p>}
-                      </CardContent>
-                    </Card>
-
-                    {isAdmin() && (
-                      <div className="flex justify-end">
-                        <Button variant="outline" size="sm" onClick={openEditProjectDialog}><Edit className="w-4 h-4 mr-1" /> Edit Project Info</Button>
-                      </div>
-                    )}
-
-                    {/* Accordion for detailed project data */}
-                    <Accordion type="multiple" className="space-y-2">
-                      <AccordionItem value="costs" className="border rounded-lg px-4 bg-card">
-                        <AccordionTrigger className="hover:no-underline"><div className="flex items-center gap-2"><DollarSign className="w-5 h-5 text-valoa-gold" /><span className="font-semibold">Costs</span></div></AccordionTrigger>
-                        <AccordionContent className="space-y-3 pt-2">
-                          <div className="grid grid-cols-2 gap-3 text-sm">
-                            <div className="flex justify-between"><span className="text-muted-foreground">Net PPW</span><span className="font-medium">{selectedProject.net_ppw ? `$${selectedProject.net_ppw.toFixed(2)}` : '-'}</span></div>
-                            <div className="flex justify-between"><span className="text-muted-foreground">Contract Amount</span><span className="font-medium">{selectedProject.contract_value ? `$${selectedProject.contract_value.toLocaleString()}` : '-'}</span></div>
-                            <div className="flex justify-between"><span className="text-muted-foreground">Gross Cost</span><span className="font-medium">{selectedProject.gross_cost ? `$${selectedProject.gross_cost.toLocaleString()}` : '-'}</span></div>
-                            <div className="flex justify-between"><span className="text-muted-foreground">Gross PPW</span><span className="font-medium">{selectedProject.gross_ppw ? `$${selectedProject.gross_ppw.toFixed(2)}` : '-'}</span></div>
-                            <div className="flex justify-between"><span className="text-muted-foreground">Discounts</span><span className="font-medium">{selectedProject.discounts !== null ? `$${selectedProject.discounts.toLocaleString()}` : '$0'}</span></div>
-                            <div className="flex justify-between"><span className="text-muted-foreground">Dealer Fees ({selectedProject.dealer_fee_percent || 0}%)</span><span className="font-medium">{selectedProject.dealer_fees !== null ? `$${selectedProject.dealer_fees.toLocaleString()}` : '$0'}</span></div>
-                            <div className="flex justify-between"><span className="text-muted-foreground">Net w/ Adders</span><span className="font-medium">{selectedProject.net_cost_with_adders ? `$${selectedProject.net_cost_with_adders.toLocaleString()}` : '-'}</span></div>
-                            <div className="flex justify-between"><span className="text-muted-foreground">Adders Total</span><span className="font-medium text-valoa-teal">{selectedProject.adders_total ? `-$${Math.abs(selectedProject.adders_total).toLocaleString()}` : '-'}</span></div>
-                            <div className="flex justify-between font-semibold border-t pt-2"><span>Net Cost</span><span>{selectedProject.net_cost ? `$${selectedProject.net_cost.toLocaleString()}` : '-'}</span></div>
-                          </div>
-                        </AccordionContent>
-                      </AccordionItem>
-                      <AccordionItem value="equipment" className="border rounded-lg px-4 bg-card">
-                        <AccordionTrigger className="hover:no-underline"><div className="flex items-center gap-2"><Package className="w-5 h-5 text-valoa-teal" /><span className="font-semibold">Equipment</span></div></AccordionTrigger>
-                        <AccordionContent className="space-y-4 pt-2 text-sm">
-                          {(() => {
-                            const eq = selectedProject.equipment as Record<string, unknown> | null;
-                            const panelName = eq?.panel as string || selectedProject.panel_name || null;
-                            const panelCount = eq?.panel_count as number || selectedProject.panel_count || null;
-                            const inverterName = eq?.inverter as string || selectedProject.inverter_name || null;
-                            const inverterCount = eq?.inverter_count as number || selectedProject.inverter_count || null;
-                            const batteryName = eq?.battery as string || null;
-                            const batteryCount = eq?.battery_count as number || null;
-                            if (!panelName && !panelCount && !inverterName && !batteryName) return <p className="text-muted-foreground">No equipment data</p>;
-                            return (<>
-                              {(panelName || panelCount) && <div className="space-y-1"><p className="font-medium text-muted-foreground">Panels</p><div className="pl-2 space-y-1">{panelName && <div className="flex justify-between"><span className="text-muted-foreground">Model</span><span className="font-medium">{panelName}</span></div>}{panelCount != null && <div className="flex justify-between"><span className="text-muted-foreground">Count</span><span className="font-medium">{panelCount}</span></div>}</div></div>}
-                              {(inverterName || inverterCount) && <div className="space-y-1"><p className="font-medium text-muted-foreground">Inverter</p><div className="pl-2 space-y-1">{inverterName && <div className="flex justify-between"><span className="text-muted-foreground">Model</span><span className="font-medium">{inverterName}</span></div>}{inverterCount != null && <div className="flex justify-between"><span className="text-muted-foreground">Count</span><span className="font-medium">{inverterCount}</span></div>}</div></div>}
-                              {(batteryName || batteryCount) && <div className="space-y-1"><p className="font-medium text-muted-foreground">Battery</p><div className="pl-2 space-y-1">{batteryName && <div className="flex justify-between"><span className="text-muted-foreground">Model</span><span className="font-medium">{batteryName}</span></div>}{batteryCount != null && <div className="flex justify-between"><span className="text-muted-foreground">Count</span><span className="font-medium">{batteryCount}</span></div>}</div></div>}
-                            </>);
-                          })()}
-                        </AccordionContent>
-                      </AccordionItem>
-                      <AccordionItem value="adders" className="border rounded-lg px-4 bg-card">
-                        <AccordionTrigger className="hover:no-underline"><div className="flex items-center gap-2"><Receipt className="w-5 h-5 text-valoa-orange" /><span className="font-semibold">Adders</span></div></AccordionTrigger>
-                        <AccordionContent className="space-y-2 pt-2 text-sm">
-                          {Array.isArray(selectedProject.adders) && selectedProject.adders.length > 0 ? (<>{selectedProject.adders.map((adder, index) => { const a = adder as { name?: string; amount?: number }; return <div key={index} className="flex justify-between"><span className="text-muted-foreground">{a.name || 'Unknown'}</span><span className="font-medium">${(a.amount || 0).toLocaleString()}</span></div>; })}<div className="flex justify-between font-semibold border-t pt-2"><span>Total</span><span>${Math.abs(selectedProject.adders_total || 0).toLocaleString()}</span></div></>) : <p className="text-muted-foreground">No adders</p>}
-                        </AccordionContent>
-                      </AccordionItem>
-                      <AccordionItem value="financing" className="border rounded-lg px-4 bg-card">
-                        <AccordionTrigger className="hover:no-underline"><div className="flex items-center gap-2"><Wallet className="w-5 h-5 text-primary" /><span className="font-semibold">Financing</span></div></AccordionTrigger>
-                        <AccordionContent className="space-y-2 pt-2 text-sm">
-                          {(() => {
-                            const fin = selectedProject.financing as Record<string, unknown> | null;
-                            const lender = fin?.lender as string || selectedProject.lender || null;
-                            const term = fin?.term as number || selectedProject.term || null;
-                            const rate = fin?.rate as number || selectedProject.tpo_rate || null;
-                            const monthlyPayment = fin?.monthly_payment as number || selectedProject.monthly_payment_initial || null;
-                            if (!lender && !term && !rate && !monthlyPayment) return <p className="text-muted-foreground">No financing data</p>;
-                            return (<>
-                              {lender && <div className="flex justify-between"><span className="text-muted-foreground">Finance Partner</span><span className="font-medium">{lender}</span></div>}
-                              {term != null && <div className="flex justify-between"><span className="text-muted-foreground">Term (Years)</span><span className="font-medium">{term}</span></div>}
-                              {rate != null && <div className="flex justify-between"><span className="text-muted-foreground">Rate</span><span className="font-medium">{rate}%</span></div>}
-                              {monthlyPayment != null && <div className="flex justify-between"><span className="text-muted-foreground">Monthly Payment</span><span className="font-medium">${monthlyPayment.toLocaleString()}</span></div>}
-                            </>);
-                          })()}
-                        </AccordionContent>
-                      </AccordionItem>
-                      <AccordionItem value="rebates" className="border rounded-lg px-4 bg-card">
-                        <AccordionTrigger className="hover:no-underline"><div className="flex items-center gap-2"><Gift className="w-5 h-5 text-green-500" /><span className="font-semibold">Rebates</span></div></AccordionTrigger>
-                        <AccordionContent className="space-y-2 pt-2 text-sm">
-                          {Array.isArray(selectedProject.rebates) && selectedProject.rebates.length > 0 ? selectedProject.rebates.map((rebate, index) => { const r = rebate as { name?: string; amount?: number }; return <div key={index} className="flex justify-between"><span className="text-muted-foreground">{r.name || 'Unknown'}</span><span className="font-medium text-green-500">${(r.amount || 0).toLocaleString()}</span></div>; }) : <p className="text-muted-foreground">No rebates</p>}
-                        </AccordionContent>
-                      </AccordionItem>
-                      <AccordionItem value="sales" className="border rounded-lg px-4 bg-card">
-                        <AccordionTrigger className="hover:no-underline"><div className="flex items-center gap-2"><UserCheck className="w-5 h-5 text-primary" /><span className="font-semibold">Sales Dealer Info</span></div></AccordionTrigger>
-                        <AccordionContent className="space-y-4 pt-2 text-sm">
-                          <div><p className="font-medium mb-2">Sales Rep</p><div className="space-y-1 pl-2"><div className="flex justify-between"><span className="text-muted-foreground">Name</span><span className="font-medium">{selectedProject.sales_rep_name || '-'}</span></div><div className="flex justify-between"><span className="text-muted-foreground">Phone</span><span className="font-medium">{selectedProject.sales_rep_phone || '-'}</span></div><div className="flex justify-between"><span className="text-muted-foreground">Email</span><span className="font-medium">{selectedProject.sales_rep_email || '-'}</span></div></div></div>
-                          <div><p className="font-medium mb-2">Sales Company</p><div className="pl-2"><span className="font-medium">{selectedProject.sales_company || '-'}</span></div></div>
-                        </AccordionContent>
-                      </AccordionItem>
-                    </Accordion>
-                  </>
-                )}
-
-                {isLead && (
-                  <Card><CardHeader><CardTitle className="flex items-center gap-2"><Clock className="w-5 h-5" />Lead Status</CardTitle></CardHeader><CardContent className="space-y-3"><Select value={customer.lead_status || 'Scheduled'} onValueChange={async (val) => { try { await supabase.from('customers').update({ lead_status: val }).eq('id', id); toast({ title: "Lead status updated" }); fetchData(); } catch { toast({ title: "Error updating status", variant: "destructive" }); } }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{LEAD_STATUSES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select></CardContent></Card>
-                )}
-
-                {/* Calls & History Accordions */}
-                <Accordion type="single" collapsible className="space-y-2">
-                  <AccordionItem value="calls" className="border rounded-lg px-4 bg-card">
-                    <AccordionTrigger className="hover:no-underline"><div className="flex items-center gap-2"><Phone className="w-5 h-5" /><span className="font-semibold">Calls ({callLogs.length})</span></div></AccordionTrigger>
-                    <AccordionContent className="space-y-3 pt-2">
-                      {(() => {
-                        const CX_CALL_TYPES = [
-                          { label: "Welcome Call", statuses: ["PENDING WELCOME CALL"] },
-                          { label: "Schedule Site Survey", statuses: ["READY FOR SITE SURVEY"] },
-                          { label: "Request Design Approval", statuses: ["PENDING CUSTOMER APPROVAL", "SUBMITTED TO DESIGN", "READY FOR DESIGN"] },
-                          { label: "Schedule Install", statuses: ["ASSIGN & SCHEDULE INSTALL"] },
-                          { label: "Mid-Install Update", statuses: ["INSTALL IN PROGRESS"] },
-                          { label: "Post-Install Survey", statuses: ["READY FOR INSPECTION", "AHJ INSPECTION SCHEDULED"] },
-                          { label: "Inspection Notification", statuses: ["AHJ INSPECTION FAILED", "UTILITY INSPECTION FAILED", "AHJ RE-INSP. SCHEDULED"] },
-                          { label: "PTO", statuses: ["PENDING PTO", "PENDING UTILITY SUBMISSION", "UTILITY INSP. REQUESTED"] },
-                        ];
-                        const completedScriptTypes = new Set(callLogs.filter(l => l.script_type).map(l => l.script_type!.toLowerCase().replace(/ /g, '_')));
-                        const autoCallRequests = projects.flatMap(proj => { const s = proj.install_status; if (!s) return []; return CX_CALL_TYPES.filter(ct => ct.statuses.includes(s)).filter(ct => !completedScriptTypes.has(ct.label.toLowerCase().replace(/ /g, '_'))).map(ct => ({ label: ct.label, projectStatus: s })); });
-                        const handleDismissAuto = async (label: string) => {
-                          if (!customer) return;
-                          await supabase.from('call_logs').insert({ customer_id: customer.id, call_type: 'outbound', script_type: label.toLowerCase().replace(/ /g, '_'), called_by_id: user?.id, called_at: new Date().toISOString(), notes: `${label} — marked complete` });
-                          await supabase.from('customers').update({ next_call_needed: null, next_call_notes: null, last_contacted_at: new Date().toISOString() }).eq('id', customer.id);
-                          toast({ title: `${label} marked complete` });
-                          const { data: logsData } = await supabase.from('call_logs').select('*').eq('customer_id', customer.id).order('called_at', { ascending: false });
-                          setCallLogs(logsData || []);
-                          setCustomer(prev => prev ? { ...prev, next_call_needed: null, next_call_notes: null } : prev);
-                        };
-                        return (<div className="space-y-2">
-                          {autoCallRequests.map((req, i) => (
-                            <div key={`auto-${i}`} className="flex items-start justify-between p-3 rounded-lg border border-amber-500/30 bg-amber-500/5">
-                              <div className="space-y-1"><Badge variant="outline" className="bg-amber-500/10 text-amber-500 border-amber-500/30">{req.label}</Badge><p className="text-xs text-muted-foreground">Status: {req.projectStatus}</p></div>
-                              <Button size="sm" variant="ghost" onClick={() => handleDismissAuto(req.label)}><CheckCircle2 className="w-4 h-4 text-green-500" /></Button>
-                            </div>
-                          ))}
-                          {customer?.next_call_needed && !autoCallRequests.some(r => r.label === customer.next_call_needed) && (
-                            <div className="flex items-start justify-between p-3 rounded-lg border border-amber-500/30 bg-amber-500/5">
-                              <div className="space-y-1"><Badge variant="outline" className="bg-amber-500/10 text-amber-500 border-amber-500/30">{customer.next_call_needed}</Badge>{customer.next_call_notes && <p className="text-sm text-muted-foreground">{customer.next_call_notes}</p>}</div>
-                              <Button size="sm" variant="ghost" onClick={async () => { await supabase.from('customers').update({ next_call_needed: null, next_call_notes: null }).eq('id', customer.id); toast({ title: 'Call request cleared' }); setCustomer(prev => prev ? { ...prev, next_call_needed: null, next_call_notes: null } : prev); }}><CheckCircle2 className="w-4 h-4 text-green-500" /></Button>
-                            </div>
+                      <CardContent className="space-y-3 px-4 pb-3">
+                        <div className="space-y-2">
+                          <MentionTextarea id="add-note-input" placeholder="Add a note... Use @name to mention" value={newNote} onChange={setNewNote} users={allProfiles} />
+                          {attachedImages.length > 0 && (
+                            <div className="flex gap-2 flex-wrap">{attachedImages.map((file, idx) => (<div key={idx} className="relative group w-16 h-16 rounded-md overflow-hidden border border-border"><img src={URL.createObjectURL(file)} alt="" className="w-full h-full object-cover" /><button type="button" className="absolute top-0 right-0 bg-destructive text-destructive-foreground rounded-bl-md p-0.5 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => setAttachedImages(prev => prev.filter((_, i) => i !== idx))}><X className="w-3 h-3" /></button></div>))}</div>
                           )}
-                          {callLogs.length > 0 && (
-                            <div className="border-t pt-3 space-y-2">
-                              <p className="text-sm font-medium text-muted-foreground">Completed Calls</p>
-                              {callLogs.map(log => (
-                                <div key={log.id} className="flex items-start justify-between p-3 rounded-lg border text-sm">
-                                  <div className="space-y-1"><Badge variant="outline" className="capitalize">{log.call_type}</Badge>{log.script_type && <Badge variant="secondary" className="capitalize ml-1">{log.script_type.replace('_', ' ')}</Badge>}{log.notes && <p className="text-sm">{log.notes}</p>}</div>
-                                  <p className="text-xs text-muted-foreground">{log.called_at ? format(new Date(log.called_at), 'MMM d, yyyy h:mm a') : '-'}</p>
+                          <div className="flex gap-2">
+                            <input type="file" accept="image/*" multiple id="activity-image-input" className="hidden" onChange={(e) => { if (e.target.files) { setAttachedImages(prev => [...prev, ...Array.from(e.target.files!)]); e.target.value = ''; } }} />
+                            <Button type="button" variant="outline" size="sm" className="h-8 px-2" onClick={() => document.getElementById('activity-image-input')?.click()}><Paperclip className="w-4 h-4" /></Button>
+                            <Button className="flex-1 gradient-valoa text-primary-foreground h-8 text-sm" onClick={handleAddNote} disabled={submitting || (!newNote.trim() && attachedImages.length === 0)}><Send className="w-3 h-3 mr-2" />{submitting ? "Adding..." : "Add Note"}</Button>
+                          </div>
+                        </div>
+                        <ScrollArea className="h-[400px] pr-2 border rounded-lg p-2 overflow-hidden">
+                          {projectActivities.length === 0 ? <p className="text-center text-muted-foreground py-4">No activity yet</p> : (
+                            <div className="space-y-4">{projectActivities.map((activity) => (
+                              <div key={activity.id} className="flex gap-3 overflow-hidden">
+                                <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${activityColors[activity.activity_type] || activityColors.system}`}>{activityIcons[activity.activity_type] || activityIcons.system}</div>
+                                <div className="flex-1 min-w-0 overflow-hidden">
+                                  <div className="flex items-center gap-2 mb-1"><span className="font-medium text-sm">{(activity.metadata as any)?.commenter || activity.user_name || 'System'}</span><span className="text-xs text-muted-foreground">{format(new Date(activity.created_at), 'MMM d, h:mm a')}</span></div>
+                                  <p className="text-sm text-muted-foreground whitespace-pre-wrap break-words" style={{ overflowWrap: 'anywhere' }}>{parseNoteContent(activity.content)}</p>
+                                  {(activity.metadata as any)?.image_urls?.length > 0 && (<div className="flex gap-2 flex-wrap mt-2">{((activity.metadata as any).image_urls as string[]).map((url, imgIdx) => (<button key={imgIdx} type="button" className="w-20 h-20 rounded-md overflow-hidden border border-border hover:ring-2 hover:ring-primary transition-all cursor-pointer" onClick={() => setEnlargedImage(url)}><img src={url} alt="attachment" className="w-full h-full object-cover" /></button>))}</div>)}
                                 </div>
-                              ))}
-                            </div>
+                              </div>
+                            ))}</div>
                           )}
-                          {!autoCallRequests.length && !customer?.next_call_needed && callLogs.length === 0 && <p className="text-sm text-muted-foreground text-center py-2">No call history</p>}
-                        </div>);
-                      })()}
-                    </AccordionContent>
-                  </AccordionItem>
-                  <AccordionItem value="history" className="border rounded-lg px-4 bg-card">
-                    <AccordionTrigger className="hover:no-underline"><div className="flex items-center gap-2"><History className="w-5 h-5" /><span className="font-semibold">Status History</span></div></AccordionTrigger>
-                    <AccordionContent className="space-y-3 pt-2">
-                      {activities.filter(a => a.activity_type === 'status_change').length === 0 ? <p className="text-center text-muted-foreground py-2">No status changes recorded</p> : activities.filter(a => a.activity_type === 'status_change').map(activity => (
-                        <div key={activity.id} className="flex items-start gap-3 p-3 rounded-lg bg-muted/50"><div className="w-8 h-8 rounded-full bg-amber-600/20 text-amber-400 flex items-center justify-center"><AlertCircle className="w-4 h-4" /></div><div className="flex-1"><p className="text-sm">{activity.content}</p><p className="text-xs text-muted-foreground mt-1">{format(new Date(activity.created_at), 'MMM d, yyyy h:mm a')} • {activity.user_name}</p></div></div>
-                      ))}
-                    </AccordionContent>
-                  </AccordionItem>
-                </Accordion>
-              </div>
+                        </ScrollArea>
+                      </CardContent>
+                    </Card>
 
-              {/* Right 1/3: Activity Feed + Contact */}
-              <div className="space-y-4">
-                <Card className="h-fit overflow-hidden">
-                  <CardHeader className="pb-2 pt-3 px-4">
-                    <div className="flex items-center justify-between">
-                      <CardTitle className="flex items-center gap-2 text-base"><MessageSquare className="w-4 h-4" />Activity Feed</CardTitle>
-                      <Button variant="outline" size="sm" className="h-7 text-xs gap-1" onClick={() => { setTaskTitle(""); setTaskDescription(""); setTaskAssigneeId(""); setAssignTaskOpen(true); }}><Plus className="w-3 h-3" />Assign Task</Button>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="space-y-3 px-4 pb-3">
-                    <div className="space-y-2">
-                      <MentionTextarea id="add-note-input" placeholder="Add a note... Use @name to mention" value={newNote} onChange={setNewNote} users={allProfiles} />
-                      {attachedImages.length > 0 && (
-                        <div className="flex gap-2 flex-wrap">{attachedImages.map((file, idx) => (<div key={idx} className="relative group w-16 h-16 rounded-md overflow-hidden border border-border"><img src={URL.createObjectURL(file)} alt="" className="w-full h-full object-cover" /><button type="button" className="absolute top-0 right-0 bg-destructive text-destructive-foreground rounded-bl-md p-0.5 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => setAttachedImages(prev => prev.filter((_, i) => i !== idx))}><X className="w-3 h-3" /></button></div>))}</div>
-                      )}
-                      <div className="flex gap-2">
-                        <input type="file" accept="image/*" multiple id="activity-image-input" className="hidden" onChange={(e) => { if (e.target.files) { setAttachedImages(prev => [...prev, ...Array.from(e.target.files!)]); e.target.value = ''; } }} />
-                        <Button type="button" variant="outline" size="sm" className="h-8 px-2" onClick={() => document.getElementById('activity-image-input')?.click()}><Paperclip className="w-4 h-4" /></Button>
-                        <Button className="flex-1 gradient-valoa text-primary-foreground h-8 text-sm" onClick={handleAddNote} disabled={submitting || (!newNote.trim() && attachedImages.length === 0)}><Send className="w-3 h-3 mr-2" />{submitting ? "Adding..." : "Add Note"}</Button>
-                      </div>
-                    </div>
-                    <ScrollArea className="h-[400px] pr-2 border rounded-lg p-2 overflow-hidden">
-                      {projectActivities.length === 0 ? <p className="text-center text-muted-foreground py-4">No activity yet</p> : (
-                        <div className="space-y-4">{projectActivities.map((activity) => (
-                          <div key={activity.id} className="flex gap-3 overflow-hidden">
-                            <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${activityColors[activity.activity_type] || activityColors.system}`}>{activityIcons[activity.activity_type] || activityIcons.system}</div>
-                            <div className="flex-1 min-w-0 overflow-hidden">
-                              <div className="flex items-center gap-2 mb-1"><span className="font-medium text-sm">{(activity.metadata as any)?.commenter || activity.user_name || 'System'}</span><span className="text-xs text-muted-foreground">{format(new Date(activity.created_at), 'MMM d, h:mm a')}</span></div>
-                              <p className="text-sm text-muted-foreground whitespace-pre-wrap break-words" style={{ overflowWrap: 'anywhere' }}>{parseNoteContent(activity.content)}</p>
-                              {(activity.metadata as any)?.image_urls?.length > 0 && (<div className="flex gap-2 flex-wrap mt-2">{((activity.metadata as any).image_urls as string[]).map((url, imgIdx) => (<button key={imgIdx} type="button" className="w-20 h-20 rounded-md overflow-hidden border border-border hover:ring-2 hover:ring-primary transition-all cursor-pointer" onClick={() => setEnlargedImage(url)}><img src={url} alt="attachment" className="w-full h-full object-cover" /></button>))}</div>)}
-                            </div>
-                          </div>
-                        ))}</div>
-                      )}
-                    </ScrollArea>
-                  </CardContent>
-                </Card>
+                    {/* Contact Card */}
+                    <Card>
+                      <CardHeader className="pb-3">
+                        <CardTitle className="flex items-center justify-between text-lg">
+                          <span className="flex items-center gap-2"><User className="w-5 h-5" />Contact</span>
+                          {isAdmin() && <Button variant="outline" size="sm" onClick={openEditCustomerDialog}><Edit className="w-4 h-4 mr-1" /> Edit</Button>}
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="space-y-3">
+                        <div className="flex items-center gap-3"><Phone className="w-4 h-4 text-muted-foreground" /><a href={`tel:${customer.phone}`} className="hover:text-primary">{customer.phone || 'No phone'}</a></div>
+                        <div className="flex items-center gap-3"><Mail className="w-4 h-4 text-muted-foreground" /><a href={`mailto:${customer.email}`} className="hover:text-primary truncate">{customer.email || 'No email'}</a></div>
+                        <div className="flex items-start gap-3"><MapPin className="w-4 h-4 text-muted-foreground mt-0.5" /><div><p>{customer.address}</p><p className="text-sm text-muted-foreground">{customer.city}, {customer.state} {customer.zip}</p></div></div>
+                        {customer.office && <div className="flex items-center gap-3"><Building className="w-4 h-4 text-muted-foreground" /><span>{customer.office}</span></div>}
+                      </CardContent>
+                    </Card>
+                  </div>
+                </div>
 
-                {/* Contact Card */}
+                {/* Project Details - full width below */}
                 <Card>
                   <CardHeader className="pb-3">
                     <CardTitle className="flex items-center justify-between text-lg">
-                      <span className="flex items-center gap-2"><User className="w-5 h-5" />Contact</span>
-                      {isAdmin() && <Button variant="outline" size="sm" onClick={openEditCustomerDialog}><Edit className="w-4 h-4 mr-1" /> Edit</Button>}
+                      <span className="flex items-center gap-2"><Wrench className="w-5 h-5" />Project Details</span>
+                      <Button variant="outline" size="sm" onClick={() => { setNewProjectType(selectedProject.type || 'valoa'); setNewInstaller((selectedProject as any).installer || ''); setNewSubcontractorId(selectedProject.assigned_subcontractor_id || ''); setProjectTypeDialogOpen(true); }}><Edit className="w-4 h-4 mr-1" /> Edit</Button>
                     </CardTitle>
                   </CardHeader>
-                  <CardContent className="space-y-3">
-                    <div className="flex items-center gap-3"><Phone className="w-4 h-4 text-muted-foreground" /><a href={`tel:${customer.phone}`} className="hover:text-primary">{customer.phone || 'No phone'}</a></div>
-                    <div className="flex items-center gap-3"><Mail className="w-4 h-4 text-muted-foreground" /><a href={`mailto:${customer.email}`} className="hover:text-primary truncate">{customer.email || 'No email'}</a></div>
-                    <div className="flex items-start gap-3"><MapPin className="w-4 h-4 text-muted-foreground mt-0.5" /><div><p>{customer.address}</p><p className="text-sm text-muted-foreground">{customer.city}, {customer.state} {customer.zip}</p></div></div>
-                    {customer.office && <div className="flex items-center gap-3"><Building className="w-4 h-4 text-muted-foreground" /><span>{customer.office}</span></div>}
+                  <CardContent className="grid sm:grid-cols-3 gap-4">
+                    <div><p className="text-sm text-muted-foreground">Project Type</p><Badge variant="outline" className="capitalize mt-1">{selectedProject.type || 'valoa'}</Badge></div>
+                    <div><p className="text-sm text-muted-foreground">Installer</p><Badge variant="outline" className="capitalize mt-1">{(selectedProject as any).installer || '-'}</Badge></div>
+                    <div><p className="text-sm text-muted-foreground">Finance Type</p><p className="font-medium capitalize">{selectedProject.finance_type}</p></div>
+                    <div><p className="text-sm text-muted-foreground">Lender</p><p className="font-medium">{selectedProject.lender || '-'}</p></div>
+                    <div><p className="text-sm text-muted-foreground">System Size</p><p className="font-medium">{selectedProject.system_size ? `${selectedProject.system_size} kW` : '-'}</p></div>
+                    <div><p className="text-sm text-muted-foreground">Panel</p><p className="font-medium">{selectedProject.panel_name || '-'} {selectedProject.panel_count ? `(${selectedProject.panel_count})` : ''}</p></div>
+                    <div><p className="text-sm text-muted-foreground">Inverter</p><p className="font-medium">{selectedProject.inverter_name || '-'} {selectedProject.inverter_count ? `(${selectedProject.inverter_count})` : ''}</p></div>
+                    <div><p className="text-sm text-muted-foreground">Roof Type</p><p className="font-medium">{selectedProject.roof_material || '-'}</p></div>
+                    <div><p className="text-sm text-muted-foreground">Utility</p><p className="font-medium">{selectedProject.utility_company_name || '-'}</p></div>
+                    <div className="sm:col-span-3"><p className="text-sm text-muted-foreground">Assigned Subcontractor</p><p className="font-medium">{getSubcontractorName(selectedProject.assigned_subcontractor_id) || 'Not assigned'}</p></div>
                   </CardContent>
                 </Card>
-              </div>
-            </div>
+
+                {/* Sub Hub Link */}
+                <Card>
+                  <CardHeader className="pb-3">
+                    <CardTitle className="flex items-center justify-between text-lg">
+                      <span className="flex items-center gap-2"><ExternalLink className="w-5 h-5" />Subcontractor Hub Project</span>
+                      <Button variant="outline" size="sm" onClick={() => { setOpenSolarUrl(selectedProject.opensolar_url || ''); setOpenSolarDialogOpen(true); }}><Edit className="w-4 h-4 mr-1" /> {selectedProject.opensolar_url ? 'Edit' : 'Add'}</Button>
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    {selectedProject.opensolar_url ? <a href={selectedProject.opensolar_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-primary hover:underline"><ExternalLink className="w-4 h-4" />View in Subcontractor Hub</a> : <p className="text-muted-foreground text-sm">No Subcontractor Hub link added</p>}
+                  </CardContent>
+                </Card>
+
+                {isAdmin() && (
+                  <div className="flex justify-end">
+                    <Button variant="outline" size="sm" onClick={openEditProjectDialog}><Edit className="w-4 h-4 mr-1" /> Edit Project Info</Button>
+                  </div>
+                )}
+
+                {/* Accordion for detailed project data */}
+                <Accordion type="multiple" className="space-y-2">
+                  <AccordionItem value="costs" className="border rounded-lg px-4 bg-card">
+                    <AccordionTrigger className="hover:no-underline"><div className="flex items-center gap-2"><DollarSign className="w-5 h-5 text-valoa-gold" /><span className="font-semibold">Costs</span></div></AccordionTrigger>
+                    <AccordionContent className="space-y-3 pt-2">
+                      <div className="grid grid-cols-2 gap-3 text-sm">
+                        <div className="flex justify-between"><span className="text-muted-foreground">Net PPW</span><span className="font-medium">{selectedProject.net_ppw ? `$${selectedProject.net_ppw.toFixed(2)}` : '-'}</span></div>
+                        <div className="flex justify-between"><span className="text-muted-foreground">Contract Amount</span><span className="font-medium">{selectedProject.contract_value ? `$${selectedProject.contract_value.toLocaleString()}` : '-'}</span></div>
+                        <div className="flex justify-between"><span className="text-muted-foreground">Gross Cost</span><span className="font-medium">{selectedProject.gross_cost ? `$${selectedProject.gross_cost.toLocaleString()}` : '-'}</span></div>
+                        <div className="flex justify-between"><span className="text-muted-foreground">Gross PPW</span><span className="font-medium">{selectedProject.gross_ppw ? `$${selectedProject.gross_ppw.toFixed(2)}` : '-'}</span></div>
+                        <div className="flex justify-between"><span className="text-muted-foreground">Discounts</span><span className="font-medium">{selectedProject.discounts !== null ? `$${selectedProject.discounts.toLocaleString()}` : '$0'}</span></div>
+                        <div className="flex justify-between"><span className="text-muted-foreground">Dealer Fees ({selectedProject.dealer_fee_percent || 0}%)</span><span className="font-medium">{selectedProject.dealer_fees !== null ? `$${selectedProject.dealer_fees.toLocaleString()}` : '$0'}</span></div>
+                        <div className="flex justify-between"><span className="text-muted-foreground">Net w/ Adders</span><span className="font-medium">{selectedProject.net_cost_with_adders ? `$${selectedProject.net_cost_with_adders.toLocaleString()}` : '-'}</span></div>
+                        <div className="flex justify-between"><span className="text-muted-foreground">Adders Total</span><span className="font-medium text-valoa-teal">{selectedProject.adders_total ? `-$${Math.abs(selectedProject.adders_total).toLocaleString()}` : '-'}</span></div>
+                        <div className="flex justify-between font-semibold border-t pt-2"><span>Net Cost</span><span>{selectedProject.net_cost ? `$${selectedProject.net_cost.toLocaleString()}` : '-'}</span></div>
+                      </div>
+                    </AccordionContent>
+                  </AccordionItem>
+                  <AccordionItem value="equipment" className="border rounded-lg px-4 bg-card">
+                    <AccordionTrigger className="hover:no-underline"><div className="flex items-center gap-2"><Package className="w-5 h-5 text-valoa-teal" /><span className="font-semibold">Equipment</span></div></AccordionTrigger>
+                    <AccordionContent className="space-y-4 pt-2 text-sm">
+                      {(() => {
+                        const eq = selectedProject.equipment as Record<string, unknown> | null;
+                        const panelName = eq?.panel as string || selectedProject.panel_name || null;
+                        const panelCount = eq?.panel_count as number || selectedProject.panel_count || null;
+                        const inverterName = eq?.inverter as string || selectedProject.inverter_name || null;
+                        const inverterCount = eq?.inverter_count as number || selectedProject.inverter_count || null;
+                        const batteryName = eq?.battery as string || null;
+                        const batteryCount = eq?.battery_count as number || null;
+                        if (!panelName && !panelCount && !inverterName && !batteryName) return <p className="text-muted-foreground">No equipment data</p>;
+                        return (<>
+                          {(panelName || panelCount) && <div className="space-y-1"><p className="font-medium text-muted-foreground">Panels</p><div className="pl-2 space-y-1">{panelName && <div className="flex justify-between"><span className="text-muted-foreground">Model</span><span className="font-medium">{panelName}</span></div>}{panelCount != null && <div className="flex justify-between"><span className="text-muted-foreground">Count</span><span className="font-medium">{panelCount}</span></div>}</div></div>}
+                          {(inverterName || inverterCount) && <div className="space-y-1"><p className="font-medium text-muted-foreground">Inverter</p><div className="pl-2 space-y-1">{inverterName && <div className="flex justify-between"><span className="text-muted-foreground">Model</span><span className="font-medium">{inverterName}</span></div>}{inverterCount != null && <div className="flex justify-between"><span className="text-muted-foreground">Count</span><span className="font-medium">{inverterCount}</span></div>}</div></div>}
+                          {(batteryName || batteryCount) && <div className="space-y-1"><p className="font-medium text-muted-foreground">Battery</p><div className="pl-2 space-y-1">{batteryName && <div className="flex justify-between"><span className="text-muted-foreground">Model</span><span className="font-medium">{batteryName}</span></div>}{batteryCount != null && <div className="flex justify-between"><span className="text-muted-foreground">Count</span><span className="font-medium">{batteryCount}</span></div>}</div></div>}
+                        </>);
+                      })()}
+                    </AccordionContent>
+                  </AccordionItem>
+                  <AccordionItem value="adders" className="border rounded-lg px-4 bg-card">
+                    <AccordionTrigger className="hover:no-underline"><div className="flex items-center gap-2"><Receipt className="w-5 h-5 text-valoa-orange" /><span className="font-semibold">Adders</span></div></AccordionTrigger>
+                    <AccordionContent className="space-y-2 pt-2 text-sm">
+                      {Array.isArray(selectedProject.adders) && selectedProject.adders.length > 0 ? (<>{selectedProject.adders.map((adder, index) => { const a = adder as { name?: string; amount?: number }; return <div key={index} className="flex justify-between"><span className="text-muted-foreground">{a.name || 'Unknown'}</span><span className="font-medium">${(a.amount || 0).toLocaleString()}</span></div>; })}<div className="flex justify-between font-semibold border-t pt-2"><span>Total</span><span>${Math.abs(selectedProject.adders_total || 0).toLocaleString()}</span></div></>) : <p className="text-muted-foreground">No adders</p>}
+                    </AccordionContent>
+                  </AccordionItem>
+                  <AccordionItem value="financing" className="border rounded-lg px-4 bg-card">
+                    <AccordionTrigger className="hover:no-underline"><div className="flex items-center gap-2"><Wallet className="w-5 h-5 text-primary" /><span className="font-semibold">Financing</span></div></AccordionTrigger>
+                    <AccordionContent className="space-y-2 pt-2 text-sm">
+                      {(() => {
+                        const fin = selectedProject.financing as Record<string, unknown> | null;
+                        const lender = fin?.lender as string || selectedProject.lender || null;
+                        const term = fin?.term as number || selectedProject.term || null;
+                        const rate = fin?.rate as number || selectedProject.tpo_rate || null;
+                        const monthlyPayment = fin?.monthly_payment as number || selectedProject.monthly_payment_initial || null;
+                        if (!lender && !term && !rate && !monthlyPayment) return <p className="text-muted-foreground">No financing data</p>;
+                        return (<>
+                          {lender && <div className="flex justify-between"><span className="text-muted-foreground">Finance Partner</span><span className="font-medium">{lender}</span></div>}
+                          {term && <div className="flex justify-between"><span className="text-muted-foreground">Term</span><span className="font-medium">{term} years</span></div>}
+                          {rate != null && <div className="flex justify-between"><span className="text-muted-foreground">Rate</span><span className="font-medium">{rate}%</span></div>}
+                          {monthlyPayment && <div className="flex justify-between"><span className="text-muted-foreground">Monthly Payment</span><span className="font-medium">${monthlyPayment.toLocaleString()}</span></div>}
+                        </>);
+                      })()}
+                    </AccordionContent>
+                  </AccordionItem>
+                  <AccordionItem value="rebates" className="border rounded-lg px-4 bg-card">
+                    <AccordionTrigger className="hover:no-underline"><div className="flex items-center gap-2"><Gift className="w-5 h-5 text-green-500" /><span className="font-semibold">Rebates</span></div></AccordionTrigger>
+                    <AccordionContent className="space-y-2 pt-2 text-sm">
+                      {Array.isArray(selectedProject.rebates) && selectedProject.rebates.length > 0 ? selectedProject.rebates.map((rebate, index) => { const r = rebate as { name?: string; amount?: number }; return <div key={index} className="flex justify-between"><span className="text-muted-foreground">{r.name || 'Unknown'}</span><span className="font-medium text-green-500">${(r.amount || 0).toLocaleString()}</span></div>; }) : <p className="text-muted-foreground">No rebates</p>}
+                    </AccordionContent>
+                  </AccordionItem>
+                  <AccordionItem value="sales" className="border rounded-lg px-4 bg-card">
+                    <AccordionTrigger className="hover:no-underline"><div className="flex items-center gap-2"><UserCheck className="w-5 h-5 text-primary" /><span className="font-semibold">Sales Dealer Info</span></div></AccordionTrigger>
+                    <AccordionContent className="space-y-4 pt-2 text-sm">
+                      <div><p className="font-medium mb-2">Sales Rep</p><div className="space-y-1 pl-2"><div className="flex justify-between"><span className="text-muted-foreground">Name</span><span className="font-medium">{selectedProject.sales_rep_name || '-'}</span></div><div className="flex justify-between"><span className="text-muted-foreground">Phone</span><span className="font-medium">{selectedProject.sales_rep_phone || '-'}</span></div><div className="flex justify-between"><span className="text-muted-foreground">Email</span><span className="font-medium">{selectedProject.sales_rep_email || '-'}</span></div></div></div>
+                      <div><p className="font-medium mb-2">Sales Company</p><div className="pl-2"><span className="font-medium">{selectedProject.sales_company || '-'}</span></div></div>
+                    </AccordionContent>
+                  </AccordionItem>
+                </Accordion>
+              </>
+            )}
+
+            {isLead && (
+              <Card><CardHeader><CardTitle className="flex items-center gap-2"><Clock className="w-5 h-5" />Lead Status</CardTitle></CardHeader><CardContent className="space-y-3"><Select value={customer.lead_status || 'Scheduled'} onValueChange={async (val) => { try { await supabase.from('customers').update({ lead_status: val }).eq('id', id); toast({ title: "Lead status updated" }); fetchData(); } catch { toast({ title: "Error updating status", variant: "destructive" }); } }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{LEAD_STATUSES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select></CardContent></Card>
+            )}
+
+            {/* Calls & History Accordions */}
+            <Accordion type="single" collapsible className="space-y-2">
+              <AccordionItem value="calls" className="border rounded-lg px-4 bg-card">
+                <AccordionTrigger className="hover:no-underline"><div className="flex items-center gap-2"><Phone className="w-5 h-5" /><span className="font-semibold">Calls ({callLogs.length})</span></div></AccordionTrigger>
+                <AccordionContent className="space-y-3 pt-2">
+                  {(() => {
+                    const CX_CALL_TYPES = [
+                      { label: "Welcome Call", statuses: ["PENDING WELCOME CALL"] },
+                      { label: "Schedule Site Survey", statuses: ["READY FOR SITE SURVEY"] },
+                      { label: "Request Design Approval", statuses: ["PENDING CUSTOMER APPROVAL", "SUBMITTED TO DESIGN", "READY FOR DESIGN"] },
+                      { label: "Schedule Install", statuses: ["ASSIGN & SCHEDULE INSTALL"] },
+                      { label: "Mid-Install Update", statuses: ["INSTALL IN PROGRESS"] },
+                      { label: "Post-Install Survey", statuses: ["READY FOR INSPECTION", "AHJ INSPECTION SCHEDULED"] },
+                      { label: "Inspection Notification", statuses: ["AHJ INSPECTION FAILED", "UTILITY INSPECTION FAILED", "AHJ RE-INSP. SCHEDULED"] },
+                      { label: "PTO", statuses: ["PENDING PTO", "PENDING UTILITY SUBMISSION", "UTILITY INSP. REQUESTED"] },
+                    ];
+                    const completedScriptTypes = new Set(callLogs.filter(l => l.script_type).map(l => l.script_type!.toLowerCase().replace(/ /g, '_')));
+                    const autoCallRequests = projects.flatMap(proj => { const s = proj.install_status; if (!s) return []; return CX_CALL_TYPES.filter(ct => ct.statuses.includes(s)).filter(ct => !completedScriptTypes.has(ct.label.toLowerCase().replace(/ /g, '_'))).map(ct => ({ label: ct.label, projectStatus: s })); });
+                    const handleDismissAuto = async (label: string) => {
+                      if (!customer) return;
+                      await supabase.from('call_logs').insert({ customer_id: customer.id, call_type: 'outbound', script_type: label.toLowerCase().replace(/ /g, '_'), called_by_id: user?.id, called_at: new Date().toISOString(), notes: `${label} — marked complete` });
+                      await supabase.from('customers').update({ next_call_needed: null, next_call_notes: null, last_contacted_at: new Date().toISOString() }).eq('id', customer.id);
+                      toast({ title: `${label} marked complete` });
+                      const { data: logsData } = await supabase.from('call_logs').select('*').eq('customer_id', customer.id).order('called_at', { ascending: false });
+                      setCallLogs(logsData || []);
+                      setCustomer(prev => prev ? { ...prev, next_call_needed: null, next_call_notes: null } : prev);
+                    };
+                    return (<div className="space-y-2">
+                      {autoCallRequests.map((req, i) => (
+                        <div key={`auto-${i}`} className="flex items-start justify-between p-3 rounded-lg border border-amber-500/30 bg-amber-500/5">
+                          <div className="space-y-1"><Badge variant="outline" className="bg-amber-500/10 text-amber-500 border-amber-500/30">{req.label}</Badge><p className="text-xs text-muted-foreground">Status: {req.projectStatus}</p></div>
+                          <Button size="sm" variant="ghost" onClick={() => handleDismissAuto(req.label)}><CheckCircle2 className="w-4 h-4 text-green-500" /></Button>
+                        </div>
+                      ))}
+                      {customer?.next_call_needed && !autoCallRequests.some(r => r.label === customer.next_call_needed) && (
+                        <div className="flex items-start justify-between p-3 rounded-lg border border-amber-500/30 bg-amber-500/5">
+                          <div className="space-y-1"><Badge variant="outline" className="bg-amber-500/10 text-amber-500 border-amber-500/30">{customer.next_call_needed}</Badge>{customer.next_call_notes && <p className="text-sm text-muted-foreground">{customer.next_call_notes}</p>}</div>
+                          <Button size="sm" variant="ghost" onClick={async () => { await supabase.from('customers').update({ next_call_needed: null, next_call_notes: null }).eq('id', customer.id); toast({ title: 'Call request cleared' }); setCustomer(prev => prev ? { ...prev, next_call_needed: null, next_call_notes: null } : prev); }}><CheckCircle2 className="w-4 h-4 text-green-500" /></Button>
+                        </div>
+                      )}
+                      {callLogs.length > 0 && (
+                        <div className="border-t pt-3 space-y-2">
+                          <p className="text-sm font-medium text-muted-foreground">Completed Calls</p>
+                          {callLogs.map(log => (
+                            <div key={log.id} className="flex items-start justify-between p-3 rounded-lg border text-sm">
+                              <div className="space-y-1"><Badge variant="outline" className="capitalize">{log.call_type}</Badge>{log.script_type && <Badge variant="secondary" className="capitalize ml-1">{log.script_type.replace('_', ' ')}</Badge>}{log.notes && <p className="text-sm">{log.notes}</p>}</div>
+                              <p className="text-xs text-muted-foreground">{log.called_at ? format(new Date(log.called_at), 'MMM d, yyyy h:mm a') : '-'}</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {!autoCallRequests.length && !customer?.next_call_needed && callLogs.length === 0 && <p className="text-sm text-muted-foreground text-center py-2">No call history</p>}
+                    </div>);
+                  })()}
+                </AccordionContent>
+              </AccordionItem>
+              <AccordionItem value="history" className="border rounded-lg px-4 bg-card">
+                <AccordionTrigger className="hover:no-underline"><div className="flex items-center gap-2"><History className="w-5 h-5" /><span className="font-semibold">Status History</span></div></AccordionTrigger>
+                <AccordionContent className="space-y-3 pt-2">
+                  {activities.filter(a => a.activity_type === 'status_change').length === 0 ? <p className="text-center text-muted-foreground py-2">No status changes recorded</p> : activities.filter(a => a.activity_type === 'status_change').map(activity => (
+                    <div key={activity.id} className="flex items-start gap-3 p-3 rounded-lg bg-muted/50"><div className="w-8 h-8 rounded-full bg-amber-600/20 text-amber-400 flex items-center justify-center"><AlertCircle className="w-4 h-4" /></div><div className="flex-1"><p className="text-sm">{activity.content}</p><p className="text-xs text-muted-foreground mt-1">{format(new Date(activity.created_at), 'MMM d, yyyy h:mm a')} • {activity.user_name}</p></div></div>
+                  ))}
+                </AccordionContent>
+              </AccordionItem>
+            </Accordion>
           </TabsContent>
 
           {/* Tab 2: Events */}
