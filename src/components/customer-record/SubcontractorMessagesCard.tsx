@@ -155,7 +155,7 @@ export function SubcontractorMessagesCard({ projectId, customerId, customerName,
             <p className="text-muted-foreground text-xs p-2">No messages with subcontractor yet.</p>
           ) : (
             <div className="space-y-2">
-              {messages.map((msg) => (
+              {[...messages].reverse().map((msg) => (
                 <div
                   key={msg.id}
                   className={`p-2 rounded-lg text-sm ${
