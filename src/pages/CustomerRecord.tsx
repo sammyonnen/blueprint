@@ -1689,13 +1689,11 @@ export default function CustomerRecord() {
 
           {/* Tab 1: Project Details */}
           <TabsContent value="details" className="space-y-4">
-            <div className="grid lg:grid-cols-3 gap-6">
-              {/* Left 2/3: Project Info */}
-              <div className="lg:col-span-2 space-y-4">
-                {selectedProject && (
-                  <>
-                    {/* Plans & Drive cards */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {selectedProject && (
+              <>
+                {/* Top row: Plans + Drive stacked on left, Activity Feed on right */}
+                <div className="grid lg:grid-cols-3 gap-6">
+                  <div className="space-y-4">
                       <Card>
                         <CardHeader className="pb-3">
                           <CardTitle className="flex items-center gap-2 text-lg"><Upload className="w-5 h-5" />Plans</CardTitle>
