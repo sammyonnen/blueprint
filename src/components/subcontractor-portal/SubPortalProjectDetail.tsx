@@ -891,7 +891,7 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
             </Card>
           )}
 
-          {/* Messages */}
+          {/* Messages — scoped to selected event */}
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-sm flex items-center gap-2">
@@ -901,19 +901,24 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="space-y-2 max-h-48 overflow-y-auto">
-                {messages.length === 0 ? (
-                  <p className="text-muted-foreground text-xs">No messages yet.</p>
-                ) : (
-                  messages.map((msg) => (
-                    <div key={msg.id} className={`p-2 rounded-lg text-sm ${msg.author_type === 'subcontractor' ? 'bg-valoa-orange/10 ml-6' : 'bg-muted/50 mr-6'}`}>
-                      <div className="flex items-center justify-between mb-0.5">
-                        <span className="text-xs font-medium">{msg.profiles?.first_name} {msg.profiles?.last_name}</span>
-                        <span className="text-[10px] text-muted-foreground">{format(parseISO(msg.created_at), "MMM d, h:mm a")}</span>
+                {(() => {
+                  const filtered = selectedEventId
+                    ? messages.filter(m => m.event_id === selectedEventId || (!m.event_id && !selectedEventId))
+                    : messages;
+                  return filtered.length === 0 ? (
+                    <p className="text-muted-foreground text-xs">No messages for this event yet.</p>
+                  ) : (
+                    filtered.map((msg) => (
+                      <div key={msg.id} className={`p-2 rounded-lg text-sm ${msg.author_type === 'subcontractor' ? 'bg-valoa-orange/10 ml-6' : 'bg-muted/50 mr-6'}`}>
+                        <div className="flex items-center justify-between mb-0.5">
+                          <span className="text-xs font-medium">{msg.profiles?.first_name} {msg.profiles?.last_name}</span>
+                          <span className="text-[10px] text-muted-foreground">{format(parseISO(msg.created_at), "MMM d, h:mm a")}</span>
+                        </div>
+                        <p className="text-xs">{msg.content}</p>
                       </div>
-                      <p className="text-xs">{msg.content}</p>
-                    </div>
-                  ))
-                )}
+                    ))
+                  );
+                })()}
               </div>
               <div className="flex gap-2">
                 <Textarea placeholder="Type a message..." value={newMessage} onChange={(e) => setNewMessage(e.target.value)} className="min-h-[50px] text-sm" />
