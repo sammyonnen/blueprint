@@ -148,12 +148,15 @@ interface Project {
 
 interface ProjectEvent {
   id: string;
+  project_id: string;
   event_type: string;
   scheduled_start: string;
   scheduled_end: string;
   inspection_required: boolean | null;
   notes: string | null;
   subcontractor_id: string | null;
+  status: string | null;
+  assigned_subcontractor_company_id: string | null;
 }
 
 interface Appointment {
