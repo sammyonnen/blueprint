@@ -464,6 +464,9 @@ export default function CustomerRecord() {
   const [selectedPlanFile, setSelectedPlanFile] = useState<File | null>(null);
   const [uploadingPlan, setUploadingPlan] = useState(false);
 
+  // Schedule event dialog state
+  const [scheduleEventOpen, setScheduleEventOpen] = useState(false);
+
   // Admin edit customer dialog
   const [editCustomerOpen, setEditCustomerOpen] = useState(false);
   const [editCustomerData, setEditCustomerData] = useState({
