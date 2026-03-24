@@ -211,6 +211,10 @@ interface Profile {
 interface Subcontractor {
   id: string;
   company_name: string;
+  is_active: boolean | null;
+  adder_rates: any;
+  email: string | null;
+  primary_email: string | null;
 }
 
 const activityIcons: Record<string, React.ReactNode> = {
