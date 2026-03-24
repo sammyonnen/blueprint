@@ -250,7 +250,7 @@ export function EventsTab({
         <div className="lg:w-1/3 space-y-2">
           <div className="flex items-center justify-between px-1">
             <p className="text-sm font-medium text-muted-foreground">Project Events</p>
-            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={onScheduleEvent}>
+            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => onScheduleEvent()}>
               <Plus className="w-3 h-3 mr-1" /> Schedule Event
             </Button>
           </div>

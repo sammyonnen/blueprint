@@ -454,7 +454,7 @@ export function JobSiteCheckoutDialog({
       // response type is not Photos Only, and status contains "complete" (case-insensitive),
       // create a pending inspection task
       if (
-        responseType !== "photos_only" &&
+        responseType === "report_photos" &&
         ["Install", "Correction"].includes(eventType) &&
         newStatus.toLowerCase().includes("complete")
       ) {
