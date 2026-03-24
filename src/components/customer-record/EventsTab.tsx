@@ -12,13 +12,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Calendar, Trash2, Edit, MessageSquare, Plus, Loader2 } from "lucide-react";
+import { Calendar, Trash2, Edit, MessageSquare, Plus, Loader2, AlertTriangle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { SubcontractorMessagesCard } from "./SubcontractorMessagesCard";
 import { ProposalDetailDialog } from "@/components/shared/ProposalDetailDialog";
+import { InspectionRequiredModal } from "./InspectionRequiredModal";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 
 interface EventsTabProps {
   events: any[];
