@@ -216,9 +216,27 @@ export function EventsTab({
 
   const hasSubcontractor = selectedEvent?.subcontractor_id || selectedEvent?.assigned_subcontractor_company_id;
 
+  const canSeeInspectionBanner = isAdminFn() || hasRole('field_ops');
+
   return (
     <div className="space-y-4">
-      {/* Appointments Section */}
+      {/* Pending Inspection Banner */}
+      {canSeeInspectionBanner && pendingInspectionTasks.length > 0 && (
+        <div
+          className="flex items-center gap-2 p-3 rounded-lg border border-amber-500/30 bg-amber-500/10 cursor-pointer hover:bg-amber-500/20 transition-colors"
+          onClick={() => {
+            const task = pendingInspectionTasks[0];
+            setSelectedInspectionTask(task);
+            setInspectionModalOpen(true);
+          }}
+        >
+          <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0" />
+          <span className="text-sm font-medium text-amber-300">
+            Action needed: Inspection decision pending
+          </span>
+          <span className="text-xs text-muted-foreground ml-auto">Click to review</span>
+        </div>
+      )}
       {appointments.length > 0 && (
         <Card>
           <CardHeader className="pb-2">
