@@ -472,6 +472,7 @@ export default function CustomerRecord() {
   const [uploadPlansDialogOpen, setUploadPlansDialogOpen] = useState(false);
   const [selectedPlanFile, setSelectedPlanFile] = useState<File | null>(null);
   const [uploadingPlan, setUploadingPlan] = useState(false);
+  const [notifyCustomerOnUpload, setNotifyCustomerOnUpload] = useState(true);
 
   // Schedule event dialog state
   const [scheduleEventOpen, setScheduleEventOpen] = useState(false);
