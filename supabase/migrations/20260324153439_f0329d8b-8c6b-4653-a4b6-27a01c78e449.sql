@@ -1,0 +1,1 @@
+UPDATE sales_reps SET email = 'james.c@valoasolar.com' WHERE id = 'a870a293-7bd2-4032-a203-e58faa0719c4' AND name = 'James Craig';
