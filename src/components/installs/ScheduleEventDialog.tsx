@@ -400,6 +400,23 @@ export function ScheduleEventDialog({
       }
     }
 
+    // For any adders that weren't matched by the normalization engine (amount === 0),
+    // try a direct lookup against the rate card (e.g. "over 125 miles" from dropdown)
+    const unmatchedInstallAdders = result.matchedAdders.filter(a => a.amount === 0);
+    const rateCategories = rates as Record<string, Record<string, number | null>>;
+    for (const unmatched of unmatchedInstallAdders) {
+      const normalizedKey = unmatched.adderName.toLowerCase().replace(/\s+/g, '_');
+      for (const [, categoryRates] of Object.entries(rateCategories)) {
+        if (typeof categoryRates === 'object' && categoryRates !== null) {
+          for (const [rateKey, rateValue] of Object.entries(categoryRates)) {
+            if (rateKey === normalizedKey && rateValue !== null && rateValue > 0) {
+              items.push({ name: unmatched.adderName, amount: rateValue, rateType: 'matched' });
+            }
+          }
+        }
+      }
+    }
+
     // Add custom adders
     for (const custom of customAdders) {
       items.push({
