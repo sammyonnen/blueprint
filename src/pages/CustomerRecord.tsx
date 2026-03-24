@@ -8,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
@@ -472,6 +473,7 @@ export default function CustomerRecord() {
   const [uploadPlansDialogOpen, setUploadPlansDialogOpen] = useState(false);
   const [selectedPlanFile, setSelectedPlanFile] = useState<File | null>(null);
   const [uploadingPlan, setUploadingPlan] = useState(false);
+  const [notifyCustomerOnUpload, setNotifyCustomerOnUpload] = useState(true);
 
   // Schedule event dialog state
   const [scheduleEventOpen, setScheduleEventOpen] = useState(false);
@@ -1175,6 +1177,7 @@ export default function CustomerRecord() {
             customer_phone: customer.phone,
             project_type: uploadProject?.project_type || 'unknown',
             file_uploaded: urlData.publicUrl,
+            notify_customer: notifyCustomerOnUpload,
           }),
         });
       } catch (_) {}
@@ -1700,7 +1703,7 @@ export default function CustomerRecord() {
                         </CardHeader>
                         <CardContent className="space-y-3">
                           {selectedProjectId && (
-                            <Button variant="outline" size="sm" className="w-full" onClick={() => { setSelectedPlanFile(null); setUploadPlansDialogOpen(true); }}>
+                            <Button variant="outline" size="sm" className="w-full" onClick={() => { setSelectedPlanFile(null); setNotifyCustomerOnUpload(true); setUploadPlansDialogOpen(true); }}>
                               {selectedProject.design_document_url ? <><FileText className="w-4 h-4 mr-1" />Manage Plans</> : <><Upload className="w-4 h-4 mr-1" />Upload Plans</>}
                             </Button>
                           )}
@@ -2926,6 +2929,14 @@ export default function CustomerRecord() {
                 accept=".pdf"
                 onChange={(e) => setSelectedPlanFile(e.target.files?.[0] || null)}
               />
+            </div>
+            <div className="flex items-center space-x-2">
+              <Checkbox
+                id="notify-customer"
+                checked={notifyCustomerOnUpload}
+                onCheckedChange={(checked) => setNotifyCustomerOnUpload(checked === true)}
+              />
+              <Label htmlFor="notify-customer" className="text-sm cursor-pointer">Notify customer?</Label>
             </div>
             <Button
               className="w-full gradient-valoa text-primary-foreground"
