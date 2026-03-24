@@ -450,6 +450,27 @@ export function JobSiteCheckoutDialog({
       // Run automation activities and tasks
       await runAutomations();
 
+      // Inspection workflow trigger: if event type is Install or Correction,
+      // response type is not Photos Only, and status contains "complete" (case-insensitive),
+      // create a pending inspection task
+      if (
+        responseType !== "photos_only" &&
+        ["Install", "Correction"].includes(eventType) &&
+        newStatus.toLowerCase().includes("complete")
+      ) {
+        try {
+          await supabase.from("inspection_tasks").insert({
+            project_id: project?.id,
+            customer_id: project?.customer_id,
+            triggering_event_id: selectedEventId,
+            status: "pending",
+          });
+          console.log("[Inspection] Created pending inspection task");
+        } catch (inspErr) {
+          console.error("[Inspection] Failed to create task:", inspErr);
+        }
+      }
+
       toast({ title: "Job Site Checkout completed" });
       resetForm();
       onOpenChange(false);

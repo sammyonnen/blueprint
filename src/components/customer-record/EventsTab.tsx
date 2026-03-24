@@ -90,9 +90,15 @@ export function EventsTab({
   onEventUpdated,
 }: EventsTabProps) {
   const { toast } = useToast();
+  const { hasRole, isAdmin: isAdminFn } = useAuth();
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [viewingProposal, setViewingProposal] = useState<any>(null);
   const [unreadMap, setUnreadMap] = useState<Record<string, boolean>>({});
+
+  // Inspection workflow state
+  const [pendingInspectionTasks, setPendingInspectionTasks] = useState<any[]>([]);
+  const [inspectionModalOpen, setInspectionModalOpen] = useState(false);
+  const [selectedInspectionTask, setSelectedInspectionTask] = useState<any>(null);
 
   // Edit event state
   const [editEventOpen, setEditEventOpen] = useState(false);
