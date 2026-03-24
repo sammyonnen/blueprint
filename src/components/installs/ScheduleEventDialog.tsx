@@ -427,8 +427,9 @@ export function ScheduleEventDialog({
     }
 
     const customTotal = customAdders.reduce((sum, a) => sum + a.amount, 0);
+    const fallbackTotal = items.reduce((sum, i) => sum + i.amount, 0);
     setLineItems(items);
-    setTotalAmount(result.total + customTotal);
+    setTotalAmount(fallbackTotal + customTotal);
   };
 
   const handleAddCustomAdder = () => {
