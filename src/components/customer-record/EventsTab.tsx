@@ -59,6 +59,7 @@ const EVENT_STATUSES = [
   'Cancelled',
   'Rescheduled',
   'Pending Inspection',
+  'Pending — Sub Scheduling',
   'Inspection Passed',
   'Inspection Failed',
 ];
