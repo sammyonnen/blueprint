@@ -644,6 +644,71 @@ export type Database = {
         }
         Relationships: []
       }
+      inspection_tasks: {
+        Row: {
+          created_at: string
+          created_inspection_event_id: string | null
+          customer_id: string
+          id: string
+          project_id: string
+          resolved_at: string | null
+          resolved_by: string | null
+          status: string
+          triggering_event_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_inspection_event_id?: string | null
+          customer_id: string
+          id?: string
+          project_id: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          status?: string
+          triggering_event_id: string
+        }
+        Update: {
+          created_at?: string
+          created_inspection_event_id?: string | null
+          customer_id?: string
+          id?: string
+          project_id?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          status?: string
+          triggering_event_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inspection_tasks_created_inspection_event_id_fkey"
+            columns: ["created_inspection_event_id"]
+            isOneToOne: false
+            referencedRelation: "project_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inspection_tasks_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inspection_tasks_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inspection_tasks_triggering_event_id_fkey"
+            columns: ["triggering_event_id"]
+            isOneToOne: false
+            referencedRelation: "project_events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       integrations: {
         Row: {
           config: Json | null
