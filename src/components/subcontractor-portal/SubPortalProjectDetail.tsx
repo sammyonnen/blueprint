@@ -602,7 +602,7 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                                 {format(parseISO(latest.created_at), "MMM d, yyyy h:mm a")}
                               </span>
                             </div>
-                            <p className="text-xs whitespace-pre-wrap">{content}</p>
+                            <p className="text-xs whitespace-pre-wrap">{content.replace(/\.\s*Notes:.*$/, '.')}</p>
                             <div className="space-y-1 pt-1 border-t border-border/50">
                               {metadata?.submitter_name && <p className="text-xs"><span className="font-medium text-muted-foreground">Submitted by:</span> {metadata.submitter_name}</p>}
                               {metadata?.response_type && <p className="text-xs"><span className="font-medium text-muted-foreground">Response type:</span> {metadata.response_type === 'photos_only' ? 'Photos Only' : 'Report + Photos'}</p>}
