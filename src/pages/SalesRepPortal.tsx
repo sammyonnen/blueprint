@@ -367,7 +367,7 @@ export default function SalesRepPortal() {
     [allAppointments]
   );
   const mgrApptReps = useMemo(() =>
-    [...new Set(allAppointments.map((a: any) => a.assigned_rep).filter(Boolean))] as string[],
+    ([...new Set(allAppointments.map((a: any) => a.assigned_rep).filter(Boolean))] as string[]).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })),
     [allAppointments]
   );
 
