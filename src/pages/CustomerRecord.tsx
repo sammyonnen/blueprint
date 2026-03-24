@@ -2929,6 +2929,14 @@ export default function CustomerRecord() {
                 onChange={(e) => setSelectedPlanFile(e.target.files?.[0] || null)}
               />
             </div>
+            <div className="flex items-center space-x-2">
+              <Checkbox
+                id="notify-customer"
+                checked={notifyCustomerOnUpload}
+                onCheckedChange={(checked) => setNotifyCustomerOnUpload(checked === true)}
+              />
+              <Label htmlFor="notify-customer" className="text-sm cursor-pointer">Notify customer?</Label>
+            </div>
             <Button
               className="w-full gradient-valoa text-primary-foreground"
               onClick={handleUploadPlans}
