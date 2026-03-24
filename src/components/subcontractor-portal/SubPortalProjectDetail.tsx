@@ -536,7 +536,74 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                 </CardContent>
               </Card>
 
-              {/* Job Site Checkout Report */}
+              {/* Editable Scheduled Date for Pending — Sub Scheduling inspection events */}
+              {normalizeEventType(selectedEvent.event_type) === 'Inspection' && selectedEvent.status === 'Pending — Sub Scheduling' && (
+                <Card className="border-amber-500/20">
+                  <CardContent className="p-4 space-y-2">
+                    <p className="text-sm font-medium text-amber-400">Schedule Inspection Date</p>
+                    <p className="text-xs text-muted-foreground">Please enter the scheduled inspection date once confirmed.</p>
+                    <div className="flex gap-2">
+                      <Input
+                        type="date"
+                        value={newDateValue}
+                        onChange={(e) => setNewDateValue(e.target.value)}
+                        className="flex-1"
+                      />
+                      <Button
+                        className="gradient-valoa"
+                        disabled={!newDateValue}
+                        onClick={async () => {
+                          if (!newDateValue) return;
+                          try {
+                            const [year, month, day] = newDateValue.split('-').map(Number);
+                            const newStart = new Date(year, month - 1, day, 9, 0);
+                            const newEnd = new Date(year, month - 1, day, 17, 0);
+                            await supabase.from('project_events').update({
+                              scheduled_start: newStart.toISOString(),
+                              scheduled_end: newEnd.toISOString(),
+                              status: 'Scheduled',
+                              status_updated_at: new Date().toISOString(),
+                            }).eq('id', selectedEvent.id);
+
+                            // Fire milestone notification
+                            const { fireMilestoneNotification } = await import('@/lib/milestoneNotifications');
+                            await fireMilestoneNotification('INSPECTION_SCHEDULED', project.customer_id, project.id, {
+                              scheduled_date: newDateValue,
+                              scheduled_by: 'subcontractor',
+                              subcontractor_name: subcompanyName,
+                            });
+
+                            // Log activity
+                            await supabase.functions.invoke('subcontractor-notify', {
+                              body: {
+                                type: 'message_added',
+                                subcontractor_company_id: subcontractorCompanyId,
+                                project_id: projectId,
+                                data: {
+                                  preview: `Inspection scheduled by subcontractor for ${newDateValue}`,
+                                  sender_name: subcompanyName,
+                                  customer_name: `${cust.first_name} ${cust.last_name}`,
+                                  customer_address: [cust.address, cust.city, cust.state, cust.zip].filter(Boolean).join(', '),
+                                  user_id: user?.id,
+                                  customer_id: project.customer_id,
+                                }
+                              }
+                            });
+
+                            toast({ title: "Inspection date scheduled" });
+                            setNewDateValue("");
+                            fetchProjectData();
+                          } catch {
+                            toast({ title: "Error scheduling date", variant: "destructive" });
+                          }
+                        }}
+                      >
+                        Confirm Date
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
               <Card>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm flex items-center gap-2">

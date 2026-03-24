@@ -12,13 +12,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Calendar, Trash2, Edit, MessageSquare, Plus, Loader2 } from "lucide-react";
+import { Calendar, Trash2, Edit, MessageSquare, Plus, Loader2, AlertTriangle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { SubcontractorMessagesCard } from "./SubcontractorMessagesCard";
 import { ProposalDetailDialog } from "@/components/shared/ProposalDetailDialog";
+import { InspectionRequiredModal } from "./InspectionRequiredModal";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 
 interface EventsTabProps {
   events: any[];
@@ -32,7 +34,7 @@ interface EventsTabProps {
   onCancelEvent: (event: any) => void;
   onEditAppointment: (appt: any) => void;
   onDeleteAppointment: (id: string) => void;
-  onScheduleEvent: () => void;
+  onScheduleEvent: (prefill?: { eventType: string; notes: string }) => void;
   onEventUpdated: () => void;
 }
 
@@ -57,6 +59,7 @@ const EVENT_STATUSES = [
   'Cancelled',
   'Rescheduled',
   'Pending Inspection',
+  'Pending — Sub Scheduling',
   'Inspection Passed',
   'Inspection Failed',
 ];
@@ -88,9 +91,15 @@ export function EventsTab({
   onEventUpdated,
 }: EventsTabProps) {
   const { toast } = useToast();
+  const { hasRole, isAdmin: isAdminFn } = useAuth();
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [viewingProposal, setViewingProposal] = useState<any>(null);
   const [unreadMap, setUnreadMap] = useState<Record<string, boolean>>({});
+
+  // Inspection workflow state
+  const [pendingInspectionTasks, setPendingInspectionTasks] = useState<any[]>([]);
+  const [inspectionModalOpen, setInspectionModalOpen] = useState(false);
+  const [selectedInspectionTask, setSelectedInspectionTask] = useState<any>(null);
 
   // Edit event state
   const [editEventOpen, setEditEventOpen] = useState(false);
@@ -117,6 +126,24 @@ export function EventsTab({
   useEffect(() => {
     checkUnreadMessages();
   }, [events, selectedProjectId]);
+
+  // Fetch pending inspection tasks for this project
+  useEffect(() => {
+    fetchPendingInspectionTasks();
+  }, [selectedProjectId, events]);
+
+  const fetchPendingInspectionTasks = async () => {
+    if (!selectedProjectId) {
+      setPendingInspectionTasks([]);
+      return;
+    }
+    const { data } = await supabase
+      .from('inspection_tasks')
+      .select('*')
+      .eq('project_id', selectedProjectId)
+      .eq('status', 'pending');
+    setPendingInspectionTasks(data || []);
+  };
 
   const checkUnreadMessages = async () => {
     if (!selectedProjectId || events.length === 0) return;
@@ -190,9 +217,27 @@ export function EventsTab({
 
   const hasSubcontractor = selectedEvent?.subcontractor_id || selectedEvent?.assigned_subcontractor_company_id;
 
+  const canSeeInspectionBanner = isAdminFn() || hasRole('field_ops');
+
   return (
     <div className="space-y-4">
-      {/* Appointments Section */}
+      {/* Pending Inspection Banner */}
+      {canSeeInspectionBanner && pendingInspectionTasks.length > 0 && (
+        <div
+          className="flex items-center gap-2 p-3 rounded-lg border border-amber-500/30 bg-amber-500/10 cursor-pointer hover:bg-amber-500/20 transition-colors"
+          onClick={() => {
+            const task = pendingInspectionTasks[0];
+            setSelectedInspectionTask(task);
+            setInspectionModalOpen(true);
+          }}
+        >
+          <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0" />
+          <span className="text-sm font-medium text-amber-300">
+            Action needed: Inspection decision pending
+          </span>
+          <span className="text-xs text-muted-foreground ml-auto">Click to review</span>
+        </div>
+      )}
       {appointments.length > 0 && (
         <Card>
           <CardHeader className="pb-2">
@@ -242,7 +287,7 @@ export function EventsTab({
         <div className="lg:w-1/3 space-y-2">
           <div className="flex items-center justify-between px-1">
             <p className="text-sm font-medium text-muted-foreground">Project Events</p>
-            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={onScheduleEvent}>
+            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => onScheduleEvent()}>
               <Plus className="w-3 h-3 mr-1" /> Schedule Event
             </Button>
           </div>
@@ -511,6 +556,28 @@ export function EventsTab({
           </div>
         </DialogContent>
       </Dialog>
+      {/* Inspection Required Modal */}
+      {selectedInspectionTask && (() => {
+        const trigEvent = events.find(e => e.id === selectedInspectionTask.triggering_event_id);
+        return (
+          <InspectionRequiredModal
+            open={inspectionModalOpen}
+            onOpenChange={setInspectionModalOpen}
+            task={selectedInspectionTask}
+            customerName={customerName}
+            customerAddress=""
+            eventType={trigEvent ? normalizeEventType(trigEvent.event_type) : "Install"}
+            onResolved={() => {
+              fetchPendingInspectionTasks();
+              onEventUpdated();
+            }}
+            onOpenScheduleEvent={(prefill) => {
+              setInspectionModalOpen(false);
+              onScheduleEvent(prefill);
+            }}
+          />
+        );
+      })()}
     </div>
   );
 }
