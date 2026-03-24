@@ -555,6 +555,28 @@ export function EventsTab({
           </div>
         </DialogContent>
       </Dialog>
+      {/* Inspection Required Modal */}
+      {selectedInspectionTask && (() => {
+        const trigEvent = events.find(e => e.id === selectedInspectionTask.triggering_event_id);
+        return (
+          <InspectionRequiredModal
+            open={inspectionModalOpen}
+            onOpenChange={setInspectionModalOpen}
+            task={selectedInspectionTask}
+            customerName={customerName}
+            customerAddress=""
+            eventType={trigEvent ? normalizeEventType(trigEvent.event_type) : "Install"}
+            onResolved={() => {
+              fetchPendingInspectionTasks();
+              onEventUpdated();
+            }}
+            onOpenScheduleEvent={(prefill) => {
+              setInspectionModalOpen(false);
+              onScheduleEvent(prefill);
+            }}
+          />
+        );
+      })()}
     </div>
   );
 }
