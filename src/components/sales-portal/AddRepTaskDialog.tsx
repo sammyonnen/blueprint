@@ -184,7 +184,7 @@ export function AddRepTaskDialog({ open, onOpenChange, onSuccess, assignableReps
                   <SelectValue placeholder="Select rep..." />
                 </SelectTrigger>
                 <SelectContent>
-                  {assignableReps.map(r => (
+                  {[...assignableReps].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })).map(r => (
                     <SelectItem key={r.userId} value={r.userId}>{r.name}</SelectItem>
                   ))}
                 </SelectContent>

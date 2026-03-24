@@ -736,7 +736,7 @@ export default function Sales() {
                     <SelectValue placeholder="Select rep" />
                   </SelectTrigger>
                   <SelectContent>
-                    {reps.map(r => (
+                    {[...reps].sort((a, b) => `${a.first_name} ${a.last_name}`.localeCompare(`${b.first_name} ${b.last_name}`, undefined, { sensitivity: 'base' })).map(r => (
                       <SelectItem key={r.id} value={r.id}>{r.first_name} {r.last_name}</SelectItem>
                     ))}
                   </SelectContent>
