@@ -601,7 +601,7 @@ export default function CustomerRecord() {
       // Fetch subcontractors
       const { data: subsData, error: subsError } = await supabase
         .from('subcontractors')
-        .select('id, company_name')
+        .select('id, company_name, is_active, adder_rates, email, primary_email')
         .eq('is_active', true);
 
       if (subsError) throw subsError;
