@@ -2001,7 +2001,7 @@ export default function CustomerRecord() {
               onCancelEvent={(event) => { setSelectedEventToCancel(event); setCancelEventDialogOpen(true); }}
               onEditAppointment={openEditAppointmentDialog}
               onDeleteAppointment={openDeleteAppointmentDialog}
-              onScheduleEvent={() => setScheduleEventOpen(true)}
+              onScheduleEvent={(prefill) => setScheduleEventOpen(true)}
               onEventUpdated={fetchData}
             />
           </TabsContent>
