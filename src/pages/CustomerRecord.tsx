@@ -1702,7 +1702,7 @@ export default function CustomerRecord() {
                         </CardHeader>
                         <CardContent className="space-y-3">
                           {selectedProjectId && (
-                            <Button variant="outline" size="sm" className="w-full" onClick={() => { setSelectedPlanFile(null); setUploadPlansDialogOpen(true); }}>
+                            <Button variant="outline" size="sm" className="w-full" onClick={() => { setSelectedPlanFile(null); setNotifyCustomerOnUpload(true); setUploadPlansDialogOpen(true); }}>
                               {selectedProject.design_document_url ? <><FileText className="w-4 h-4 mr-1" />Manage Plans</> : <><Upload className="w-4 h-4 mr-1" />Upload Plans</>}
                             </Button>
                           )}
