@@ -211,6 +211,10 @@ interface Profile {
 interface Subcontractor {
   id: string;
   company_name: string;
+  is_active: boolean | null;
+  adder_rates: any;
+  email: string | null;
+  primary_email: string | null;
 }
 
 const activityIcons: Record<string, React.ReactNode> = {
@@ -597,7 +601,7 @@ export default function CustomerRecord() {
       // Fetch subcontractors
       const { data: subsData, error: subsError } = await supabase
         .from('subcontractors')
-        .select('id, company_name')
+        .select('id, company_name, is_active, adder_rates, email, primary_email')
         .eq('is_active', true);
 
       if (subsError) throw subsError;
@@ -2976,7 +2980,7 @@ export default function CustomerRecord() {
         onOpenChange={setScheduleEventOpen}
         onSuccess={fetchData}
         customers={customer ? [{ id: customer.id, first_name: customer.first_name, last_name: customer.last_name, address: customer.address, city: customer.city, state: customer.state, zip: customer.zip, phone: customer.phone, email: customer.email }] : []}
-        subcontractors={subcontractors.map(s => ({ ...s, is_active: true, adder_rates: null, email: null, primary_email: null }))}
+        subcontractors={subcontractors}
       />
 
       {/* Enlarged image dialog */}
