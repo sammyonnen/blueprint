@@ -1176,6 +1176,7 @@ export default function CustomerRecord() {
             customer_phone: customer.phone,
             project_type: uploadProject?.project_type || 'unknown',
             file_uploaded: urlData.publicUrl,
+            notify_customer: notifyCustomerOnUpload,
           }),
         });
       } catch (_) {}
