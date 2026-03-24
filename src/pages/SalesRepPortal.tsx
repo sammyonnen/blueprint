@@ -367,7 +367,7 @@ export default function SalesRepPortal() {
     [allAppointments]
   );
   const mgrApptReps = useMemo(() =>
-    [...new Set(allAppointments.map((a: any) => a.assigned_rep).filter(Boolean))] as string[],
+    ([...new Set(allAppointments.map((a: any) => a.assigned_rep).filter(Boolean))] as string[]).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })),
     [allAppointments]
   );
 
@@ -1679,7 +1679,7 @@ function ReassignApptDialog({
                 <SelectValue placeholder="Choose a rep..." />
               </SelectTrigger>
               <SelectContent>
-                {allReps.filter(r => r.name !== appointment.assigned_rep).map(r => (
+                {allReps.filter(r => r.name !== appointment.assigned_rep).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })).map(r => (
                   <SelectItem key={r.email} value={r.email}>{r.name}</SelectItem>
                 ))}
               </SelectContent>

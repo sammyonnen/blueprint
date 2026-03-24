@@ -108,6 +108,7 @@ export function ReassignLeadDialog({
               <SelectContent>
                 {reps
                   .filter(r => r.name !== currentRepName)
+                  .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
                   .map(r => (
                     <SelectItem key={r.email} value={r.email}>{r.name}</SelectItem>
                   ))}

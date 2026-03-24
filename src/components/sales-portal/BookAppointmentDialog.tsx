@@ -218,7 +218,7 @@ export function BookAppointmentDialog({ open, onOpenChange, lead, userId, onSucc
                 <SelectValue placeholder="Select rep" />
               </SelectTrigger>
               <SelectContent>
-                {salesReps.map(r => (
+                {[...salesReps].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })).map(r => (
                   <SelectItem key={r.id} value={r.name}>{r.name}</SelectItem>
                 ))}
               </SelectContent>
