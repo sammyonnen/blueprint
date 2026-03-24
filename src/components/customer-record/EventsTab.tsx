@@ -126,6 +126,24 @@ export function EventsTab({
     checkUnreadMessages();
   }, [events, selectedProjectId]);
 
+  // Fetch pending inspection tasks for this project
+  useEffect(() => {
+    fetchPendingInspectionTasks();
+  }, [selectedProjectId, events]);
+
+  const fetchPendingInspectionTasks = async () => {
+    if (!selectedProjectId) {
+      setPendingInspectionTasks([]);
+      return;
+    }
+    const { data } = await supabase
+      .from('inspection_tasks')
+      .select('*')
+      .eq('project_id', selectedProjectId)
+      .eq('status', 'pending');
+    setPendingInspectionTasks(data || []);
+  };
+
   const checkUnreadMessages = async () => {
     if (!selectedProjectId || events.length === 0) return;
     const { data: msgs } = await supabase
