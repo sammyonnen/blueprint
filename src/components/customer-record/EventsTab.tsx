@@ -34,7 +34,7 @@ interface EventsTabProps {
   onCancelEvent: (event: any) => void;
   onEditAppointment: (appt: any) => void;
   onDeleteAppointment: (id: string) => void;
-  onScheduleEvent: () => void;
+  onScheduleEvent: (prefill?: { eventType: string; notes: string }) => void;
   onEventUpdated: () => void;
 }
 
