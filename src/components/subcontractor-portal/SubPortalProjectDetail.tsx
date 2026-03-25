@@ -794,37 +794,18 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                 </CardContent>
               </Card>
 
-              {/* Scope of Work — shows the original notes entered when scheduling the event */}
-              {(() => {
-                // Match proposal by event ID first, then fall back to project-level match for legacy data
-                const matchingProposal = proposalNotes.find(p => p.effective_event_id === selectedEventId)
-                  || proposalNotes.find(p => !p.effective_event_id && p.project_id === projectId);
-
-                // Extract original scheduling notes from proposal line_items
-                const lineItems = matchingProposal && Array.isArray(matchingProposal.line_items) ? matchingProposal.line_items as any[] : [];
-                const scopeNotes = lineItems
-                  .filter((item: any) => item.name && item.name !== 'Base Rate')
-                  .map((item: any) => item.name)
-                  .join('\n');
-                
-                return (
-                  <Card className="border-amber-500/20">
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-sm flex items-center gap-2">
-                        <FileText className="w-4 h-4 text-amber-400" />
-                        Scope of Work
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      {scopeNotes ? (
-                        <p className="text-sm whitespace-pre-wrap">{scopeNotes}</p>
-                      ) : (
-                        <p className="text-sm text-muted-foreground italic">No scope notes provided.</p>
-                      )}
-                    </CardContent>
-                  </Card>
-                );
-              })()}
+              {/* Scope of Work — mirrors admin event notes exactly */}
+              <Card className="border-amber-500/20">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <FileText className="w-4 h-4 text-amber-400" />
+                    Scope of Work
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm whitespace-pre-wrap">{selectedEvent.notes || ""}</p>
+                </CardContent>
+              </Card>
 
               {/* City Requirements from AHJ */}
               {ahjRecord?.plan_set_requirements && (
