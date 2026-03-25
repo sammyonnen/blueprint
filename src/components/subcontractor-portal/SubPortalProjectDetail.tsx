@@ -797,11 +797,8 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
               {/* Scope of Work — sourced from proposal line_items (original scheduling notes) */}
               {(() => {
                 const matchingProposal = proposalNotes.find(p => p.effective_event_id === selectedEventId);
-                if (!matchingProposal) return null;
                 
-                const lineItems = Array.isArray(matchingProposal.line_items) ? matchingProposal.line_items as any[] : [];
-                // When admin schedules a correction with notes, they're stored as a single line item
-                // with the notes as the name. For structured proposals, show all line items.
+                const lineItems = matchingProposal && Array.isArray(matchingProposal.line_items) ? matchingProposal.line_items as any[] : [];
                 const scopeItems = lineItems.filter((item: any) => item.name !== 'Base Rate');
                 const hasOnlyScopeText = scopeItems.length === 1 && scopeItems[0].amount === 0;
                 
@@ -814,12 +811,14 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                       </CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-3">
-                      <Badge variant="outline" className="text-[10px]">
-                        {matchingProposal.status} — ${matchingProposal.proposed_amount.toLocaleString()}
-                      </Badge>
+                      {matchingProposal && (
+                        <Badge variant="outline" className="text-[10px]">
+                          {matchingProposal.status} — ${matchingProposal.proposed_amount.toLocaleString()}
+                        </Badge>
+                      )}
                       {hasOnlyScopeText ? (
                         <p className="text-sm whitespace-pre-wrap">{scopeItems[0].name}</p>
-                      ) : (
+                      ) : lineItems.length > 0 ? (
                         <div className="space-y-1">
                           {lineItems.map((item: any, idx: number) => (
                             <div key={idx} className="flex justify-between text-sm">
@@ -828,6 +827,8 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                             </div>
                           ))}
                         </div>
+                      ) : (
+                        <p className="text-sm text-muted-foreground italic">No scope details provided yet.</p>
                       )}
                     </CardContent>
                   </Card>
