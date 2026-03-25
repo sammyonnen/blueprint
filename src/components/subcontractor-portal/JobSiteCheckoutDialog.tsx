@@ -313,7 +313,7 @@ export function JobSiteCheckoutDialog({
         if (fileUrls.length > 0) {
           await supabase.from("project_events").update({ photos_uploaded_at: new Date().toISOString() }).eq("id", selectedEventId);
         }
-        await insertActivity(`Job Site Checkout — Photos uploaded for ${eventType}.`);
+        await insertActivity(`Job Site Checkout — Photos uploaded for ${eventType}.`, { event_id: selectedEventId, event_type: eventType, response_type: 'photos_only' });
         toast({ title: "Photos uploaded successfully" });
         resetForm();
         onOpenChange(false);
@@ -410,6 +410,7 @@ export function JobSiteCheckoutDialog({
       await insertActivity(checkoutContent, {
         submitter_name: submitterName,
         response_type: responseType,
+        event_id: selectedEventId,
         event_type: eventType,
         new_status: newStatus,
         notes: notes.trim() || null,

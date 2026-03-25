@@ -630,113 +630,127 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                       )}
                     </div>
                   )}
-                  {checkoutLogs.length === 0 && !selectedEvent.status_updated_at ? (
-                    <p className="text-xs text-muted-foreground">No Job Site Checkout report has been submitted yet.</p>
-                  ) : checkoutLogs.length === 0 && selectedEvent.status_updated_at ? (
-                    <div className="p-3 rounded-lg bg-muted/50 space-y-2">
-                      <div className="flex justify-between items-center">
-                        <Badge variant="outline" className="text-[10px]">Event Data</Badge>
-                        <span className="text-[10px] text-muted-foreground">
-                          {format(parseISO(selectedEvent.status_updated_at), "MMM d, yyyy h:mm a")}
-                        </span>
-                      </div>
-                      <div className="space-y-1 pt-1">
-                        <p className="text-xs"><span className="font-medium text-muted-foreground">Status:</span> {selectedEvent.status}</p>
-                        {selectedEvent.notes && (
-                          <p className="text-xs whitespace-pre-wrap"><span className="font-medium text-muted-foreground">Notes:</span> {selectedEvent.notes}</p>
-                        )}
-                        {selectedEvent.inspection_result && (
-                          <p className="text-xs">
-                            <span className="font-medium text-muted-foreground">Inspection result:</span>{' '}
-                            <Badge className={`text-[10px] ${selectedEvent.inspection_result === 'Pass' ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>
-                              {selectedEvent.inspection_result}
-                            </Badge>
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  ) : (
-                    <>
-                      {(() => {
-                        const latest = checkoutLogs[0];
-                        const content = latest.content || '';
-                        const metadata = latest.metadata as any;
-                        return (
-                          <div className="p-3 rounded-lg bg-muted/50 space-y-2">
-                            <div className="flex justify-between items-center">
-                              <Badge variant="outline" className="text-[10px]">Latest Report</Badge>
-                              <span className="text-[10px] text-muted-foreground">
-                                {format(parseISO(latest.created_at), "MMM d, yyyy h:mm a")}
-                              </span>
-                            </div>
-                            <p className="text-xs whitespace-pre-wrap">{content.replace(/\.\s*Notes:.*$/, '.')}</p>
-                            <div className="space-y-1 pt-1 border-t border-border/50">
-                              {metadata?.submitter_name && <p className="text-xs"><span className="font-medium text-muted-foreground">Submitted by:</span> {metadata.submitter_name}</p>}
-                              {metadata?.response_type && <p className="text-xs"><span className="font-medium text-muted-foreground">Response type:</span> {metadata.response_type === 'photos_only' ? 'Photos Only' : 'Report + Photos'}</p>}
-                              {metadata?.event_type && <p className="text-xs"><span className="font-medium text-muted-foreground">Event type:</span> {metadata.event_type}</p>}
-                              {metadata?.new_status && <p className="text-xs"><span className="font-medium text-muted-foreground">Status:</span> {metadata.new_status}</p>}
-                              {selectedEvent.notes && <p className="text-xs"><span className="font-medium text-muted-foreground">Event notes:</span> {selectedEvent.notes}</p>}
-                              {metadata?.notes && <p className="text-xs whitespace-pre-wrap"><span className="font-medium text-muted-foreground">Checkout notes:</span> {metadata.notes}</p>}
-                              {metadata?.inspection_result && (
-                                <p className="text-xs">
-                                  <span className="font-medium text-muted-foreground">Inspection result:</span>{' '}
-                                  <Badge className={`text-[10px] ${metadata.inspection_result === 'Pass' ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>
-                                    {metadata.inspection_result}
-                                  </Badge>
-                                </p>
-                              )}
-                              {metadata?.expected_return_date && <p className="text-xs"><span className="font-medium text-muted-foreground">Expected return date:</span> {metadata.expected_return_date}</p>}
-                              {metadata?.return_date_unknown === true && <p className="text-xs"><span className="font-medium text-muted-foreground">Return date unknown:</span> {metadata.return_date_unknown_reason || 'Yes'}</p>}
-                              {metadata?.customer_updated !== null && metadata?.customer_updated !== undefined && <p className="text-xs"><span className="font-medium text-muted-foreground">Customer updated:</span> {metadata.customer_updated ? 'Yes' : 'No'}</p>}
-                              {metadata?.customer_update_message && <p className="text-xs whitespace-pre-wrap"><span className="font-medium text-muted-foreground">Customer update message:</span> {metadata.customer_update_message}</p>}
-                              {metadata?.inspection_client_updated !== null && metadata?.inspection_client_updated !== undefined && <p className="text-xs"><span className="font-medium text-muted-foreground">Client updated (inspection):</span> {metadata.inspection_client_updated ? 'Yes' : 'No'}</p>}
-                              {metadata?.inspection_client_notes && <p className="text-xs whitespace-pre-wrap"><span className="font-medium text-muted-foreground">Inspection notes for client:</span> {metadata.inspection_client_notes}</p>}
-                              {metadata?.inspection_return_date && <p className="text-xs"><span className="font-medium text-muted-foreground">Inspection return date:</span> {metadata.inspection_return_date}</p>}
-                              {metadata?.inspection_return_unknown === true && <p className="text-xs"><span className="font-medium text-muted-foreground">Inspection return unknown:</span> {metadata.inspection_return_unknown_reason || 'Yes'}</p>}
-                              {metadata?.submission_source === 'public_link' && <p className="text-xs"><span className="font-medium text-muted-foreground">Submitted via:</span> Public checkout link</p>}
-                            </div>
+                  {(() => {
+                    // Filter checkout logs by selected event — match by metadata.event_id if available
+                    const eventLogs = checkoutLogs.filter(log => {
+                      const meta = log.metadata as any;
+                      if (meta?.event_id) return meta.event_id === selectedEventId;
+                      // Legacy logs without event_id: match by event_type in metadata vs selected event type
+                      if (meta?.event_type && selectedEvent) {
+                        return meta.event_type === normalizeEventType(selectedEvent.event_type);
+                      }
+                      return false;
+                    });
+                    
+                    if (eventLogs.length === 0 && !selectedEvent.status_updated_at) {
+                      return <p className="text-xs text-muted-foreground">No Job Site Checkout report has been submitted yet.</p>;
+                    }
+                    if (eventLogs.length === 0 && selectedEvent.status_updated_at) {
+                      return (
+                        <div className="p-3 rounded-lg bg-muted/50 space-y-2">
+                          <div className="flex justify-between items-center">
+                            <Badge variant="outline" className="text-[10px]">Event Data</Badge>
+                            <span className="text-[10px] text-muted-foreground">
+                              {format(parseISO(selectedEvent.status_updated_at), "MMM d, yyyy h:mm a")}
+                            </span>
                           </div>
-                        );
-                      })()}
-                      {checkoutLogs.length > 1 && (
-                        <details className="text-xs">
-                          <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
-                            View {checkoutLogs.length - 1} previous report(s)
-                          </summary>
-                          <div className="mt-2 space-y-2 max-h-60 overflow-y-auto">
-                            {checkoutLogs.slice(1).map((log) => {
-                              const logMeta = log.metadata as any;
-                              return (
-                                <div key={log.id} className="p-2 rounded-lg bg-muted/30 space-y-1">
-                                  <div className="flex justify-between mb-0.5">
-                                    <span className="font-medium">Checkout</span>
-                                    <span className="text-muted-foreground">{format(parseISO(log.created_at), "MMM d, h:mm a")}</span>
-                                  </div>
-                                  <p className="text-muted-foreground whitespace-pre-wrap">{log.content}</p>
-                                  {logMeta && (
-                                    <div className="space-y-0.5 pt-1 border-t border-border/30">
-                                      {logMeta.submitter_name && <p><span className="font-medium text-muted-foreground">Submitted by:</span> {logMeta.submitter_name}</p>}
-                                      {logMeta.new_status && <p><span className="font-medium text-muted-foreground">Status:</span> {logMeta.new_status}</p>}
-                                      {logMeta.notes && <p className="whitespace-pre-wrap"><span className="font-medium text-muted-foreground">Notes:</span> {logMeta.notes}</p>}
-                                      {logMeta.inspection_result && <p><span className="font-medium text-muted-foreground">Inspection:</span> {logMeta.inspection_result}</p>}
-                                      {logMeta.expected_return_date && <p><span className="font-medium text-muted-foreground">Return date:</span> {logMeta.expected_return_date}</p>}
-                                      {logMeta.return_date_unknown === true && <p className="whitespace-pre-wrap"><span className="font-medium text-muted-foreground">Return date unknown:</span> {logMeta.return_date_unknown_reason || 'Yes'}</p>}
-                                      {logMeta.customer_updated !== null && logMeta.customer_updated !== undefined && <p><span className="font-medium text-muted-foreground">Customer updated:</span> {logMeta.customer_updated ? 'Yes' : 'No'}</p>}
-                                      {logMeta.customer_update_message && <p className="whitespace-pre-wrap"><span className="font-medium text-muted-foreground">Update message:</span> {logMeta.customer_update_message}</p>}
-                                      {logMeta.inspection_client_updated !== null && logMeta.inspection_client_updated !== undefined && <p><span className="font-medium text-muted-foreground">Client updated (inspection):</span> {logMeta.inspection_client_updated ? 'Yes' : 'No'}</p>}
-                                      {logMeta.inspection_client_notes && <p className="whitespace-pre-wrap"><span className="font-medium text-muted-foreground">Inspection notes:</span> {logMeta.inspection_client_notes}</p>}
-                                      {logMeta.inspection_return_date && <p><span className="font-medium text-muted-foreground">Inspection return date:</span> {logMeta.inspection_return_date}</p>}
-                                      {logMeta.inspection_return_unknown === true && <p className="whitespace-pre-wrap"><span className="font-medium text-muted-foreground">Inspection return unknown:</span> {logMeta.inspection_return_unknown_reason || 'Yes'}</p>}
+                          <div className="space-y-1 pt-1">
+                            <p className="text-xs"><span className="font-medium text-muted-foreground">Status:</span> {selectedEvent.status}</p>
+                            {selectedEvent.notes && (
+                              <p className="text-xs whitespace-pre-wrap"><span className="font-medium text-muted-foreground">Notes:</span> {selectedEvent.notes}</p>
+                            )}
+                            {selectedEvent.inspection_result && (
+                              <p className="text-xs">
+                                <span className="font-medium text-muted-foreground">Inspection result:</span>{' '}
+                                <Badge className={`text-[10px] ${selectedEvent.inspection_result === 'Pass' ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>
+                                  {selectedEvent.inspection_result}
+                                </Badge>
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    }
+                    
+                    const latest = eventLogs[0];
+                    const content = latest.content || '';
+                    const metadata = latest.metadata as any;
+                    return (
+                      <>
+                        <div className="p-3 rounded-lg bg-muted/50 space-y-2">
+                          <div className="flex justify-between items-center">
+                            <Badge variant="outline" className="text-[10px]">Latest Report</Badge>
+                            <span className="text-[10px] text-muted-foreground">
+                              {format(parseISO(latest.created_at), "MMM d, yyyy h:mm a")}
+                            </span>
+                          </div>
+                          <p className="text-xs whitespace-pre-wrap">{content.replace(/\.\s*Notes:.*$/, '.')}</p>
+                          <div className="space-y-1 pt-1 border-t border-border/50">
+                            {metadata?.submitter_name && <p className="text-xs"><span className="font-medium text-muted-foreground">Submitted by:</span> {metadata.submitter_name}</p>}
+                            {metadata?.response_type && <p className="text-xs"><span className="font-medium text-muted-foreground">Response type:</span> {metadata.response_type === 'photos_only' ? 'Photos Only' : 'Report + Photos'}</p>}
+                            {metadata?.event_type && <p className="text-xs"><span className="font-medium text-muted-foreground">Event type:</span> {metadata.event_type}</p>}
+                            {metadata?.new_status && <p className="text-xs"><span className="font-medium text-muted-foreground">Status:</span> {metadata.new_status}</p>}
+                            {selectedEvent.notes && <p className="text-xs"><span className="font-medium text-muted-foreground">Event notes:</span> {selectedEvent.notes}</p>}
+                            {metadata?.notes && <p className="text-xs whitespace-pre-wrap"><span className="font-medium text-muted-foreground">Checkout notes:</span> {metadata.notes}</p>}
+                            {metadata?.inspection_result && (
+                              <p className="text-xs">
+                                <span className="font-medium text-muted-foreground">Inspection result:</span>{' '}
+                                <Badge className={`text-[10px] ${metadata.inspection_result === 'Pass' ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>
+                                  {metadata.inspection_result}
+                                </Badge>
+                              </p>
+                            )}
+                            {metadata?.expected_return_date && <p className="text-xs"><span className="font-medium text-muted-foreground">Expected return date:</span> {metadata.expected_return_date}</p>}
+                            {metadata?.return_date_unknown === true && <p className="text-xs"><span className="font-medium text-muted-foreground">Return date unknown:</span> {metadata.return_date_unknown_reason || 'Yes'}</p>}
+                            {metadata?.customer_updated !== null && metadata?.customer_updated !== undefined && <p className="text-xs"><span className="font-medium text-muted-foreground">Customer updated:</span> {metadata.customer_updated ? 'Yes' : 'No'}</p>}
+                            {metadata?.customer_update_message && <p className="text-xs whitespace-pre-wrap"><span className="font-medium text-muted-foreground">Customer update message:</span> {metadata.customer_update_message}</p>}
+                            {metadata?.inspection_client_updated !== null && metadata?.inspection_client_updated !== undefined && <p className="text-xs"><span className="font-medium text-muted-foreground">Client updated (inspection):</span> {metadata.inspection_client_updated ? 'Yes' : 'No'}</p>}
+                            {metadata?.inspection_client_notes && <p className="text-xs whitespace-pre-wrap"><span className="font-medium text-muted-foreground">Inspection notes for client:</span> {metadata.inspection_client_notes}</p>}
+                            {metadata?.inspection_return_date && <p className="text-xs"><span className="font-medium text-muted-foreground">Inspection return date:</span> {metadata.inspection_return_date}</p>}
+                            {metadata?.inspection_return_unknown === true && <p className="text-xs"><span className="font-medium text-muted-foreground">Inspection return unknown:</span> {metadata.inspection_return_unknown_reason || 'Yes'}</p>}
+                            {metadata?.submission_source === 'public_link' && <p className="text-xs"><span className="font-medium text-muted-foreground">Submitted via:</span> Public checkout link</p>}
+                          </div>
+                        </div>
+                        {eventLogs.length > 1 && (
+                          <details className="text-xs">
+                            <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+                              View {eventLogs.length - 1} previous report(s)
+                            </summary>
+                            <div className="mt-2 space-y-2 max-h-60 overflow-y-auto">
+                              {eventLogs.slice(1).map((log) => {
+                                const logMeta = log.metadata as any;
+                                return (
+                                  <div key={log.id} className="p-2 rounded-lg bg-muted/30 space-y-1">
+                                    <div className="flex justify-between mb-0.5">
+                                      <span className="font-medium">Checkout</span>
+                                      <span className="text-muted-foreground">{format(parseISO(log.created_at), "MMM d, h:mm a")}</span>
                                     </div>
-                                  )}
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </details>
-                      )}
-                    </>
-                  )}
+                                    <p className="text-muted-foreground whitespace-pre-wrap">{log.content}</p>
+                                    {logMeta && (
+                                      <div className="space-y-0.5 pt-1 border-t border-border/30">
+                                        {logMeta.submitter_name && <p><span className="font-medium text-muted-foreground">Submitted by:</span> {logMeta.submitter_name}</p>}
+                                        {logMeta.new_status && <p><span className="font-medium text-muted-foreground">Status:</span> {logMeta.new_status}</p>}
+                                        {logMeta.notes && <p className="whitespace-pre-wrap"><span className="font-medium text-muted-foreground">Notes:</span> {logMeta.notes}</p>}
+                                        {logMeta.inspection_result && <p><span className="font-medium text-muted-foreground">Inspection:</span> {logMeta.inspection_result}</p>}
+                                        {logMeta.expected_return_date && <p><span className="font-medium text-muted-foreground">Return date:</span> {logMeta.expected_return_date}</p>}
+                                        {logMeta.return_date_unknown === true && <p className="whitespace-pre-wrap"><span className="font-medium text-muted-foreground">Return date unknown:</span> {logMeta.return_date_unknown_reason || 'Yes'}</p>}
+                                        {logMeta.customer_updated !== null && logMeta.customer_updated !== undefined && <p><span className="font-medium text-muted-foreground">Customer updated:</span> {logMeta.customer_updated ? 'Yes' : 'No'}</p>}
+                                        {logMeta.customer_update_message && <p className="whitespace-pre-wrap"><span className="font-medium text-muted-foreground">Update message:</span> {logMeta.customer_update_message}</p>}
+                                        {logMeta.inspection_client_updated !== null && logMeta.inspection_client_updated !== undefined && <p><span className="font-medium text-muted-foreground">Client updated (inspection):</span> {logMeta.inspection_client_updated ? 'Yes' : 'No'}</p>}
+                                        {logMeta.inspection_client_notes && <p className="whitespace-pre-wrap"><span className="font-medium text-muted-foreground">Inspection notes:</span> {logMeta.inspection_client_notes}</p>}
+                                        {logMeta.inspection_return_date && <p><span className="font-medium text-muted-foreground">Inspection return date:</span> {logMeta.inspection_return_date}</p>}
+                                        {logMeta.inspection_return_unknown === true && <p className="whitespace-pre-wrap"><span className="font-medium text-muted-foreground">Inspection return unknown:</span> {logMeta.inspection_return_unknown_reason || 'Yes'}</p>}
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </details>
+                        )}
+                      </>
+                    );
+                  })()}
                 </CardContent>
               </Card>
 
