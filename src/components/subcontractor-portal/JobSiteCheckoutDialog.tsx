@@ -410,6 +410,7 @@ export function JobSiteCheckoutDialog({
       await insertActivity(checkoutContent, {
         submitter_name: submitterName,
         response_type: responseType,
+        event_id: selectedEventId,
         event_type: eventType,
         new_status: newStatus,
         notes: notes.trim() || null,
