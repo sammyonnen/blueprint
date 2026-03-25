@@ -794,47 +794,31 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                 </CardContent>
               </Card>
 
-              {/* Scope of Work */}
-              {proposalNotes.filter(p => p.event_notes && (!selectedEventId || p.effective_event_id === selectedEventId)).length > 0 && (
-                <Card className="border-amber-500/20">
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm flex items-center gap-2">
-                      <FileText className="w-4 h-4 text-amber-400" />
-                      Scope of Work
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    {proposalNotes.filter(p => p.event_notes && (!selectedEventId || p.effective_event_id === selectedEventId)).map((proposal: any) => (
-                      <div key={proposal.id} className="p-3 rounded-lg bg-muted/30 space-y-1">
-                        <div className="flex items-center justify-between">
-                          <Badge variant="outline" className="text-[10px]">
-                            {proposal.status} — ${proposal.proposed_amount.toLocaleString()}
-                          </Badge>
-                          <span className="text-[10px] text-muted-foreground">
-                            {format(parseISO(proposal.created_at), "MMM d, yyyy")}
-                          </span>
-                        </div>
-                        <p className="text-sm whitespace-pre-wrap">{proposal.event_notes}</p>
-                      </div>
-                    ))}
-                  </CardContent>
-                </Card>
-              )}
-
-              {/* Event Notes — always shown when the event has notes */}
-              {selectedEvent?.notes && (
-                <Card className="border-orange-500/20">
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm flex items-center gap-2">
-                      <FileText className="w-4 h-4 text-orange-400" />
-                      Event Notes
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-sm whitespace-pre-wrap">{selectedEvent.notes}</p>
-                  </CardContent>
-                </Card>
-              )}
+              {/* Scope of Work — shows event notes directly, with proposal info if available */}
+              {(() => {
+                const matchingProposal = proposalNotes.find(p => p.effective_event_id === selectedEventId);
+                const hasEventNotes = !!selectedEvent?.notes;
+                const hasProposalNotes = !!matchingProposal?.event_notes;
+                if (!hasEventNotes && !hasProposalNotes) return null;
+                return (
+                  <Card className="border-amber-500/20">
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-sm flex items-center gap-2">
+                        <FileText className="w-4 h-4 text-amber-400" />
+                        Scope of Work
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                      {matchingProposal && (
+                        <Badge variant="outline" className="text-[10px]">
+                          {matchingProposal.status} — ${matchingProposal.proposed_amount.toLocaleString()}
+                        </Badge>
+                      )}
+                      <p className="text-sm whitespace-pre-wrap">{selectedEvent.notes}</p>
+                    </CardContent>
+                  </Card>
+                );
+              })()}
 
               {/* City Requirements from AHJ */}
               {ahjRecord?.plan_set_requirements && (
