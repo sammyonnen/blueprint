@@ -794,12 +794,17 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                 </CardContent>
               </Card>
 
-              {/* Scope of Work — shows event notes directly, with proposal info if available */}
+              {/* Scope of Work — sourced from proposal line_items (original scheduling notes) */}
               {(() => {
                 const matchingProposal = proposalNotes.find(p => p.effective_event_id === selectedEventId);
-                const hasEventNotes = !!selectedEvent?.notes;
-                const hasProposalNotes = !!matchingProposal?.event_notes;
-                if (!hasEventNotes && !hasProposalNotes) return null;
+                if (!matchingProposal) return null;
+                
+                const lineItems = Array.isArray(matchingProposal.line_items) ? matchingProposal.line_items as any[] : [];
+                // When admin schedules a correction with notes, they're stored as a single line item
+                // with the notes as the name. For structured proposals, show all line items.
+                const scopeItems = lineItems.filter((item: any) => item.name !== 'Base Rate');
+                const hasOnlyScopeText = scopeItems.length === 1 && scopeItems[0].amount === 0;
+                
                 return (
                   <Card className="border-amber-500/20">
                     <CardHeader className="pb-2">
@@ -809,12 +814,21 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                       </CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-3">
-                      {matchingProposal && (
-                        <Badge variant="outline" className="text-[10px]">
-                          {matchingProposal.status} — ${matchingProposal.proposed_amount.toLocaleString()}
-                        </Badge>
+                      <Badge variant="outline" className="text-[10px]">
+                        {matchingProposal.status} — ${matchingProposal.proposed_amount.toLocaleString()}
+                      </Badge>
+                      {hasOnlyScopeText ? (
+                        <p className="text-sm whitespace-pre-wrap">{scopeItems[0].name}</p>
+                      ) : (
+                        <div className="space-y-1">
+                          {lineItems.map((item: any, idx: number) => (
+                            <div key={idx} className="flex justify-between text-sm">
+                              <span className="text-muted-foreground">{item.name}</span>
+                              {item.amount > 0 && <span className="font-medium">${item.amount.toLocaleString()}</span>}
+                            </div>
+                          ))}
+                        </div>
                       )}
-                      <p className="text-sm whitespace-pre-wrap">{selectedEvent.notes}</p>
                     </CardContent>
                   </Card>
                 );
