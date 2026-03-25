@@ -88,6 +88,8 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [sortBy, setSortBy] = useState<SortOption>("scheduled_asc");
   const [acceptedProjectIds, setAcceptedProjectIds] = useState<Set<string>>(new Set());
+  const [acceptedEventIds, setAcceptedEventIds] = useState<Set<string>>(new Set());
+  const [eventsWithProposals, setEventsWithProposals] = useState<Set<string>>(new Set());
   const [projectsWithProposals, setProjectsWithProposals] = useState<Set<string>>(new Set());
 
   useEffect(() => {
@@ -97,18 +99,36 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
 
   const fetchAcceptedProjects = async () => {
     try {
-      // Get all proposals for this subcontractor
       const { data: proposals } = await supabase
         .from('pay_proposals')
-        .select('project_id, status')
+        .select('project_id, status, effective_event_id')
         .eq('assigned_subcontractor_company_id', subcontractorCompanyId);
 
       if (proposals) {
         const withProposals = new Set(proposals.map(p => p.project_id));
-        const accepted = new Set(
-          proposals.filter(p => p.status === 'Accepted').map(p => p.project_id)
-        );
-        setAcceptedProjectIds(accepted);
+        // Event-level sets
+        const acceptedEvents = new Set<string>();
+        const eventsWithAny = new Set<string>();
+        // Project-level fallback for legacy proposals without effective_event_id
+        const acceptedProjects = new Set<string>();
+
+        for (const p of proposals) {
+          if (p.effective_event_id) {
+            eventsWithAny.add(p.effective_event_id);
+            if (p.status === 'Accepted') {
+              acceptedEvents.add(p.effective_event_id);
+            }
+          } else {
+            // Legacy proposal without event link — fall back to project-level
+            if (p.status === 'Accepted') {
+              acceptedProjects.add(p.project_id);
+            }
+          }
+        }
+
+        setAcceptedEventIds(acceptedEvents);
+        setEventsWithProposals(eventsWithAny);
+        setAcceptedProjectIds(acceptedProjects);
         setProjectsWithProposals(withProposals);
       }
     } catch (error) {
