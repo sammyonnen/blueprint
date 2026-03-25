@@ -136,7 +136,7 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
   const [messages, setMessages] = useState<any[]>([]);
   const [newMessage, setNewMessage] = useState("");
   const [sendingMessage, setSendingMessage] = useState(false);
-  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(initialEventId || null);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [checkoutLogs, setCheckoutLogs] = useState<any[]>([]);
   const [editingDate, setEditingDate] = useState<string | null>(null);

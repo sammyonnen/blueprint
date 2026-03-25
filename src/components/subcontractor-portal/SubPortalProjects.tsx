@@ -83,12 +83,8 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
   const [loading, setLoading] = useState(true);
   const [events, setEvents] = useState<EventWithProject[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const [selectedProject, setSelectedProject] = useState<{ projectId: string; eventId: string } | null>(null);
   const [filterType, setFilterType] = useState<string>("all");
-  const [filterStatus, setFilterStatus] = useState<string>("all");
-  const [sortBy, setSortBy] = useState<SortOption>("scheduled_asc");
-  const [acceptedProjectIds, setAcceptedProjectIds] = useState<Set<string>>(new Set());
-  const [acceptedEventIds, setAcceptedEventIds] = useState<Set<string>>(new Set());
   const [eventsWithProposals, setEventsWithProposals] = useState<Set<string>>(new Set());
   const [projectsWithProposals, setProjectsWithProposals] = useState<Set<string>>(new Set());
 
