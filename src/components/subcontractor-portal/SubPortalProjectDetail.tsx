@@ -794,13 +794,18 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                 </CardContent>
               </Card>
 
-              {/* Scope of Work — sourced from proposal line_items (original scheduling notes) */}
+              {/* Scope of Work — shows the original notes entered when scheduling the event */}
               {(() => {
-                const matchingProposal = proposalNotes.find(p => p.effective_event_id === selectedEventId);
-                
+                // Match proposal by event ID first, then fall back to project-level match for legacy data
+                const matchingProposal = proposalNotes.find(p => p.effective_event_id === selectedEventId)
+                  || proposalNotes.find(p => !p.effective_event_id && p.project_id === projectId);
+
+                // Extract original scheduling notes from proposal line_items
                 const lineItems = matchingProposal && Array.isArray(matchingProposal.line_items) ? matchingProposal.line_items as any[] : [];
-                const scopeItems = lineItems.filter((item: any) => item.name !== 'Base Rate');
-                const hasOnlyScopeText = scopeItems.length === 1 && scopeItems[0].amount === 0;
+                const scopeNotes = lineItems
+                  .filter((item: any) => item.name && item.name !== 'Base Rate')
+                  .map((item: any) => item.name)
+                  .join('\n');
                 
                 return (
                   <Card className="border-amber-500/20">
@@ -810,25 +815,11 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                         Scope of Work
                       </CardTitle>
                     </CardHeader>
-                    <CardContent className="space-y-3">
-                      {matchingProposal && (
-                        <Badge variant="outline" className="text-[10px]">
-                          {matchingProposal.status} — ${matchingProposal.proposed_amount.toLocaleString()}
-                        </Badge>
-                      )}
-                      {hasOnlyScopeText ? (
-                        <p className="text-sm whitespace-pre-wrap">{scopeItems[0].name}</p>
-                      ) : lineItems.length > 0 ? (
-                        <div className="space-y-1">
-                          {lineItems.map((item: any, idx: number) => (
-                            <div key={idx} className="flex justify-between text-sm">
-                              <span className="text-muted-foreground">{item.name}</span>
-                              {item.amount > 0 && <span className="font-medium">${item.amount.toLocaleString()}</span>}
-                            </div>
-                          ))}
-                        </div>
+                    <CardContent>
+                      {scopeNotes ? (
+                        <p className="text-sm whitespace-pre-wrap">{scopeNotes}</p>
                       ) : (
-                        <p className="text-sm text-muted-foreground italic">No scope details provided yet.</p>
+                        <p className="text-sm text-muted-foreground italic">No scope notes provided.</p>
                       )}
                     </CardContent>
                   </Card>
