@@ -35,6 +35,7 @@ interface SubPortalProjectDetailProps {
   projectId: string;
   subcontractorCompanyId: string;
   onBack: () => void;
+  initialEventId?: string;
 }
 
 const EVENT_TYPE_COLORS: Record<string, string> = {
