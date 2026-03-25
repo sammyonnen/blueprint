@@ -821,6 +821,21 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                 </Card>
               )}
 
+              {/* Event Notes — always shown when the event has notes */}
+              {selectedEvent?.notes && (
+                <Card className="border-orange-500/20">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm flex items-center gap-2">
+                      <FileText className="w-4 h-4 text-orange-400" />
+                      Event Notes
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-sm whitespace-pre-wrap">{selectedEvent.notes}</p>
+                  </CardContent>
+                </Card>
+              )}
+
               {/* City Requirements from AHJ */}
               {ahjRecord?.plan_set_requirements && (
                 <Card className="border-accent bg-accent/15">
