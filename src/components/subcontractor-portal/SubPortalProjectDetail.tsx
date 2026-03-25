@@ -126,7 +126,7 @@ function EventProgressBar({ status, eventType }: { status: string; eventType?: s
 
 const ZAPIER_SUB_MSG_WEBHOOK = "https://hooks.zapier.com/hooks/catch/20977365/uxmn2tk/";
 
-export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBack }: SubPortalProjectDetailProps) {
+export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBack, initialEventId }: SubPortalProjectDetailProps) {
   const { user } = useAuth();
   const { toast } = useToast();
   
