@@ -496,7 +496,7 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                       </Button>
                     )}
                   </div>
-                  {event.is_sub_completed && (
+                  {(event.is_sub_completed || (event.status && (event.status.toLowerCase().includes('complete') || event.status.toLowerCase().includes('passed')))) && (
                     <Badge className="bg-green-500/20 text-green-400 border-green-500/30 text-[10px]">
                       <CheckCircle2 className="w-2.5 h-2.5 mr-0.5" /> Completed
                     </Badge>
