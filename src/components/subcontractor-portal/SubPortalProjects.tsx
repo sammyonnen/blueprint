@@ -253,13 +253,14 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
     grouped[type][status].push(e);
   }
 
-  if (selectedProjectId) {
+  if (selectedProject) {
     return (
       <SubPortalProjectDetail 
-        projectId={selectedProjectId}
+        projectId={selectedProject.projectId}
         subcontractorCompanyId={subcontractorCompanyId}
+        initialEventId={selectedProject.eventId}
         onBack={() => {
-          setSelectedProjectId(null);
+          setSelectedProject(null);
           fetchEvents();
         }}
       />
