@@ -320,7 +320,10 @@ export function EventsTab({
                         <div className="w-2 h-2 rounded-full bg-valoa-teal flex-shrink-0" />
                       )}
                     </div>
-                    <Badge variant="outline" className="text-[10px]">{event.status || 'Scheduled'}</Badge>
+                    <Badge variant="outline" className={cn("text-[10px]", 
+                      (event.status || '').toLowerCase().includes('complete') || (event.status || '').toLowerCase().includes('passed')
+                        ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' : ''
+                    )}>{event.status || 'Scheduled'}</Badge>
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {format(new Date(event.scheduled_start), 'MMM d, yyyy h:mm a')}
