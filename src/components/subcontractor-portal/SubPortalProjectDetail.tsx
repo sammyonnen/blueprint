@@ -35,6 +35,7 @@ interface SubPortalProjectDetailProps {
   projectId: string;
   subcontractorCompanyId: string;
   onBack: () => void;
+  initialEventId?: string;
 }
 
 const EVENT_TYPE_COLORS: Record<string, string> = {
@@ -125,7 +126,7 @@ function EventProgressBar({ status, eventType }: { status: string; eventType?: s
 
 const ZAPIER_SUB_MSG_WEBHOOK = "https://hooks.zapier.com/hooks/catch/20977365/uxmn2tk/";
 
-export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBack }: SubPortalProjectDetailProps) {
+export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBack, initialEventId }: SubPortalProjectDetailProps) {
   const { user } = useAuth();
   const { toast } = useToast();
   
@@ -135,7 +136,7 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
   const [messages, setMessages] = useState<any[]>([]);
   const [newMessage, setNewMessage] = useState("");
   const [sendingMessage, setSendingMessage] = useState(false);
-  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(initialEventId || null);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [checkoutLogs, setCheckoutLogs] = useState<any[]>([]);
   const [editingDate, setEditingDate] = useState<string | null>(null);

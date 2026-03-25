@@ -83,7 +83,7 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
   const [loading, setLoading] = useState(true);
   const [events, setEvents] = useState<EventWithProject[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const [selectedProject, setSelectedProject] = useState<{ projectId: string; eventId: string } | null>(null);
   const [filterType, setFilterType] = useState<string>("all");
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [sortBy, setSortBy] = useState<SortOption>("scheduled_asc");
@@ -253,13 +253,14 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
     grouped[type][status].push(e);
   }
 
-  if (selectedProjectId) {
+  if (selectedProject) {
     return (
       <SubPortalProjectDetail 
-        projectId={selectedProjectId}
+        projectId={selectedProject.projectId}
         subcontractorCompanyId={subcontractorCompanyId}
+        initialEventId={selectedProject.eventId}
         onBack={() => {
-          setSelectedProjectId(null);
+          setSelectedProject(null);
           fetchEvents();
         }}
       />
@@ -363,7 +364,7 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
                   <Card
                     key={event.id}
                     className="cursor-pointer hover:border-valoa-orange/50 transition-colors ml-4"
-                    onClick={() => setSelectedProjectId(event.project_id)}
+                    onClick={() => setSelectedProject({ projectId: event.project_id, eventId: event.id })}
                   >
                     <CardContent className="p-3">
                       <div className="flex items-center justify-between gap-2 min-w-0">
