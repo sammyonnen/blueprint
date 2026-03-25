@@ -1,92 +1,56 @@
 
 
-# Event-Scoped Communications and Customer Record Restructure
+# Fix: Event-Level Proposal Filtering in Subcontractor Portal
 
-## Summary
-Restructure the admin Customer Record into three full-width tabs (Project Details, Events, Service Cases), scope subcontractor messages and proposals to individual events instead of projects, and update the subcontractor portal to match.
+## Problem
+The Projects page in the subcontractor portal currently checks if a **project** has any accepted proposal (`acceptedProjectIds`). This means:
+- Events whose proposals were accepted show up, but so do OTHER events on the same project that haven't been accepted yet
+- Events without ANY proposal row (like Lois Schleuter) are completely invisible -- they don't appear in Projects, Proposals, or Completed
 
----
+## Solution
+Switch from project-level to **event-level** acceptance checking, with a fallback for legacy proposals that lack `effective_event_id`. No data will be edited or deleted. No webhooks or notifications will be affected.
 
-## 1. Database Changes
+## Changes
 
-**Add `event_id` to `project_messages`**
-- Add nullable `event_id` UUID column with FK to `project_events`
-- Backfill: for projects with exactly one event, set `event_id` on existing messages; leave null where ambiguous
+### 1. `SubPortalProjects.tsx` -- Event-level acceptance filtering
 
-**Add `event_id` to `pay_proposals`**
-- Already exists as `effective_event_id` -- no schema change needed here
+**`fetchAcceptedProjects`** currently builds `acceptedProjectIds` from proposals grouped by `project_id`. Change to:
+- Fetch `project_id, status, effective_event_id` from `pay_proposals`
+- Build `acceptedEventIds: Set<string>` from accepted proposals using `effective_event_id`
+- Keep `acceptedProjectIds` as a **fallback** for legacy proposals where `effective_event_id` is null
+- Build `eventsWithProposals: Set<string>` similarly at the event level
 
-**No existing data deleted or statuses altered.**
+**`activeEvents` filter** (line 188-197) changes from:
+```
+if (!acceptedProjectIds.has(e.project_id)) return false;
+```
+to:
+```
+// Check if THIS specific event has an accepted proposal
+const hasAcceptedEvent = acceptedEventIds.has(e.id);
+// Fallback: legacy proposals without effective_event_id
+const hasAcceptedProject = acceptedProjectIds.has(e.project_id) && !eventHasAnyProposal(e.id);
+if (!hasAcceptedEvent && !hasAcceptedProject) return false;
+```
 
----
+This ensures:
+- Events with their own accepted proposal appear in Projects
+- Events on a project with a legacy accepted proposal (no `effective_event_id`) still appear (backward compat)
+- Events with only a "Proposed" proposal stay in the Proposals tab until accepted
+- Events with no proposal at all remain in the Proposals tab (they need a proposal first)
 
-## 2. Admin Customer Record -- Three-Tab Layout
+### 2. `SubPortalDashboard.tsx` -- No filtering changes
 
-Replace the current two-column layout (left tabs + right sidebar) with a full-width, persistent three-tab bar below the customer header.
+The dashboard shows ALL events regardless of proposal status (counts, "This Week", "Upcoming"). This is intentional -- it gives the subcontractor a full picture. No changes needed here, keeping it as-is to avoid hiding data.
 
-### Tab 1 -- Project Details
-Everything currently on the page minus events and service cases:
-- Contact info card
-- Project details (system size, panels, inverter, roof material, adders, finance, lender, installer, type)
-- Status rings + Update Status card
-- Funding / Permitting / Costs / Equipment / Financing accordion sections
-- Plans card + Drive Folder card
-- Plan Set Generator link
-- Internal Activity Feed (company-facing notes/chat) -- stays project-scoped, unchanged
+### 3. No database changes, no data edits
 
-### Tab 2 -- Events
-Left-right split panel:
-- **Left panel**: List of non-sales events (Install, Service, Correction, Site Survey) with type badge, date, status, and an unread-message dot indicator (teal)
-- **Right panel** (updates on event selection):
-  - Event details: date, status, notes, inspection required, Job Site Checkout report
-  - Scope of Work: proposals filtered by `effective_event_id` = selected event; active proposal shown, older ones in collapsible history
-  - Subcontractor Message Feed: messages filtered by `event_id` = selected event; compose sends with `event_id`
-  - Empty state: "Select an event to view its messages."
+- Zero migrations
+- Zero data modifications
+- Existing proposals, events, messages, and webhook configurations remain untouched
 
-### Tab 3 -- Service Cases
-- List of service cases for this customer (from `service_cases` table)
-- Shows status, requested date, notes preview, last status change
-- Click opens existing detail modal for full notes and status updates
-
----
-
-## 3. Subcontractor Portal Updates
-
-### Project Detail Page (`SubPortalProjectDetail.tsx`)
-- Messages feed: filter by `event_id` = selected event; send with `event_id`
-- Scope of Work card: filter proposals by `effective_event_id` = selected event
-- Unread dot indicator on event list items
-
-### Inbox Page (`SubPortalInbox.tsx`)
-- Continue aggregating all messages across projects
-- When clicking a message thread, link to the correct event (not just the project)
-
----
-
-## 4. Proposal-Event Linking at Creation
-
-Already implemented -- `ScheduleEventDialog.tsx` stores `effective_event_id` on proposal creation. No changes needed; just confirm the Zapier webhook payload remains unchanged.
-
----
-
-## 5. Files to Modify
-
+## Files Modified
 | File | Change |
 |------|--------|
-| `supabase/migrations/` | Add `event_id` to `project_messages`, backfill |
-| `src/pages/CustomerRecord.tsx` | Major restructure: three-tab layout, Events tab with left/right split, Service Cases tab |
-| `src/components/customer-record/SubcontractorMessagesCard.tsx` | Accept `eventId` prop, filter/send messages by `event_id` |
-| `src/components/subcontractor-portal/SubPortalProjectDetail.tsx` | Filter messages + proposals by selected event's ID |
-| `src/components/subcontractor-portal/SubPortalInbox.tsx` | Link threads to specific events |
-| `src/components/subcontractor-portal/SubPortalLayout.tsx` | Update unread count to be event-aware |
-
----
-
-## 6. Constraints
-
-- **No status changes**: install, permitting, and funding statuses will not be touched
-- **Internal Activity Feed**: behavior unchanged, stays on Project Details tab
-- **Sales appointments**: untouched, remain on the existing flow
-- **Zapier webhook**: payload format unchanged
-- **Existing data**: no deletions; only backfill where unambiguous
+| `src/components/subcontractor-portal/SubPortalProjects.tsx` | Switch `fetchAcceptedProjects` to build event-level sets; update filter logic with legacy fallback |
 
