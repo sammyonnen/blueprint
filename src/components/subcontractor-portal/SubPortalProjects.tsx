@@ -364,7 +364,7 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
                   <Card
                     key={event.id}
                     className="cursor-pointer hover:border-valoa-orange/50 transition-colors ml-4"
-                    onClick={() => setSelectedProjectId(event.project_id)}
+                    onClick={() => setSelectedProject({ projectId: event.project_id, eventId: event.id })}
                   >
                     <CardContent className="p-3">
                       <div className="flex items-center justify-between gap-2 min-w-0">
