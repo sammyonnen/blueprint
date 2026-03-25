@@ -208,11 +208,12 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
   const activeEvents = events.filter(e => {
     // Exclude completed events
     if (e.is_sub_completed || isStatusComplete(e.status)) return false;
-    // Require an accepted proposal for ALL subcontractor-assigned projects
-    // Projects without any accepted proposal must go through Proposals first
-    if (!acceptedProjectIds.has(e.project_id)) {
-      return false;
-    }
+    // Check if THIS specific event has an accepted proposal
+    const hasAcceptedEvent = acceptedEventIds.has(e.id);
+    // Fallback: legacy proposals without effective_event_id — accept at project level
+    // only if this event doesn't already have its own proposal
+    const hasAcceptedProject = acceptedProjectIds.has(e.project_id) && !eventsWithProposals.has(e.id);
+    if (!hasAcceptedEvent && !hasAcceptedProject) return false;
     return true;
   });
 
