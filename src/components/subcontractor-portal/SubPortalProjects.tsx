@@ -213,7 +213,9 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
     // Fallback: legacy proposals without effective_event_id — accept at project level
     // only if this event doesn't already have its own proposal
     const hasAcceptedProject = acceptedProjectIds.has(e.project_id) && !eventsWithProposals.has(e.id);
-    if (!hasAcceptedEvent && !hasAcceptedProject) return false;
+    // Events assigned to this subcontractor with NO proposal at all — still show in Projects
+    const hasNoProposal = !eventsWithProposals.has(e.id) && !projectsWithProposals.has(e.project_id);
+    if (!hasAcceptedEvent && !hasAcceptedProject && !hasNoProposal) return false;
     return true;
   });
 

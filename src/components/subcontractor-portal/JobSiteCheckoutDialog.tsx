@@ -507,7 +507,12 @@ export function JobSiteCheckoutDialog({
             <Select value={selectedEventId} onValueChange={(v) => { setSelectedEventId(v); setNewStatus(""); setFiles([]); setNotes(""); setExpectedReturnDate(""); setCustomerUpdated(false); setCustomerUpdateMessage(""); }}>
               <SelectTrigger><SelectValue placeholder="Select event..." /></SelectTrigger>
               <SelectContent>
-                {events.map((e) => (
+                {events
+                  .filter((e) => {
+                    const st = (e.status || '').toLowerCase();
+                    return !st.includes('complete') && !st.includes('passed') && !e.is_sub_completed;
+                  })
+                  .map((e) => (
                   <SelectItem key={e.id} value={e.id}>
                     {normalizeEventType(e.event_type)} — {format(parseISO(e.scheduled_start), "MMM d, yyyy h:mm a")}
                   </SelectItem>
