@@ -313,7 +313,9 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
       const customerName = cust ? `${cust.first_name} ${cust.last_name}` : 'Unknown';
       const senderName = profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : 'Subcontractor';
       const msgContent = newMessage.trim();
-      const fullAddress = [cust?.address, cust?.city, cust?.state, cust?.zip].filter(Boolean).join(', ');
+      const fullAddress =
+        [project?.address, project?.city, project?.state, project?.zip].filter(Boolean).join(', ') ||
+        [cust?.address, cust?.city, cust?.state, cust?.zip].filter(Boolean).join(', ');
 
       // Always use edge function for activity insert (service role bypasses RLS)
       supabase.functions.invoke('subcontractor-notify', {
@@ -584,7 +586,9 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                                   preview: `Inspection scheduled by subcontractor for ${newDateValue}`,
                                   sender_name: subcompanyName,
                                   customer_name: `${cust.first_name} ${cust.last_name}`,
-                                  customer_address: [cust.address, cust.city, cust.state, cust.zip].filter(Boolean).join(', '),
+                                  customer_address:
+                                    [project.address, project.city, project.state, project.zip].filter(Boolean).join(', ') ||
+                                    [cust.address, cust.city, cust.state, cust.zip].filter(Boolean).join(', '),
                                   user_id: user?.id,
                                   customer_id: project.customer_id,
                                 }
