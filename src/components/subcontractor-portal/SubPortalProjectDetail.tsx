@@ -247,30 +247,13 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
       // Fetch proposal notes for this project
       const { data: proposalsData } = await supabase
         .from('pay_proposals')
-        .select('id, proposed_amount, status, line_items, effective_event_id, created_at')
+        .select('id, project_id, proposed_amount, status, line_items, effective_event_id, created_at')
         .eq('project_id', projectId)
         .eq('assigned_subcontractor_company_id', subcontractorCompanyId)
         .order('created_at', { ascending: false });
 
       if (proposalsData) {
-        // For each proposal with an effective_event_id, get event notes
-        const eventIdsForNotes = proposalsData.map(p => p.effective_event_id).filter(Boolean) as string[];
-        let eventNotesMap: Record<string, string> = {};
-        if (eventIdsForNotes.length > 0) {
-          const { data: eventNotes } = await supabase
-            .from('project_events')
-            .select('id, notes, event_type')
-            .in('id', eventIdsForNotes);
-          if (eventNotes) {
-            for (const e of eventNotes) {
-              if (e.notes) eventNotesMap[e.id] = e.notes;
-            }
-          }
-        }
-        setProposalNotes(proposalsData.map(p => ({
-          ...p,
-          event_notes: p.effective_event_id ? eventNotesMap[p.effective_event_id] || null : null,
-        })));
+        setProposalNotes(proposalsData);
       }
 
     } catch (error) {
@@ -421,7 +404,45 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
     }).map(a => typeof a === 'string' ? { name: a } : a);
   };
 
+  const getScopeNotesFromProposal = (lineItems: Json | null): string => {
+    if (!Array.isArray(lineItems)) return "";
+
+    return lineItems
+      .map((item) => {
+        if (!item || typeof item !== "object") return "";
+
+        const row = item as Record<string, unknown>;
+        const name = typeof row.name === "string" ? row.name.trim() : "";
+        const amountRaw = row.amount;
+        const amount =
+          typeof amountRaw === "number"
+            ? amountRaw
+            : typeof amountRaw === "string"
+              ? Number(amountRaw)
+              : NaN;
+
+        if (!name) return "";
+        if (Number.isFinite(amount) && amount > 0) return "";
+        if (name.toLowerCase() === "correction") return "";
+
+        return name;
+      })
+      .filter(Boolean)
+      .join("\n\n");
+  };
+
   const selectedEvent = events.find(e => e.id === selectedEventId);
+  const matchingProposal = selectedEventId
+    ? (proposalNotes.find(
+        (p) => p.effective_event_id === selectedEventId && p.status !== "Rejected"
+      ) ??
+      proposalNotes.find((p) => p.effective_event_id === selectedEventId) ??
+      proposalNotes.find(
+        (p) => !p.effective_event_id && p.project_id === projectId && p.status !== "Rejected"
+      ) ??
+      proposalNotes.find((p) => !p.effective_event_id && p.project_id === projectId))
+    : undefined;
+  const scopeNotesText = getScopeNotesFromProposal(matchingProposal?.line_items ?? null);
 
   if (loading) {
     return <div className="p-4 md:p-6"><div className="animate-pulse text-muted-foreground">Loading project...</div></div>;
@@ -810,7 +831,7 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <p className="text-sm whitespace-pre-wrap">{selectedEvent.notes || ""}</p>
+                  <p className="text-sm whitespace-pre-wrap">{scopeNotesText}</p>
                 </CardContent>
               </Card>
 
