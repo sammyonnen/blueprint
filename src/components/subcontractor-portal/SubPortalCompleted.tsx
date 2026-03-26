@@ -56,7 +56,7 @@ export function SubPortalCompleted({ subcontractorCompanyId }: SubPortalComplete
   const [loading, setLoading] = useState(true);
   const [events, setEvents] = useState<CompletedEvent[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const [selectedTarget, setSelectedTarget] = useState<{ projectId: string; eventId: string } | null>(null);
 
   useEffect(() => {
     fetchCompleted();
@@ -132,13 +132,14 @@ export function SubPortalCompleted({ subcontractorCompanyId }: SubPortalComplete
       e.address.toLowerCase().includes(term);
   });
 
-  if (selectedProjectId) {
+  if (selectedTarget) {
     return (
       <SubPortalProjectDetail 
-        projectId={selectedProjectId}
+        projectId={selectedTarget.projectId}
         subcontractorCompanyId={subcontractorCompanyId}
+        initialEventId={selectedTarget.eventId}
         onBack={() => {
-          setSelectedProjectId(null);
+          setSelectedTarget(null);
           fetchCompleted();
         }}
       />
@@ -178,7 +179,7 @@ export function SubPortalCompleted({ subcontractorCompanyId }: SubPortalComplete
             <Card
               key={event.id}
               className="cursor-pointer hover:border-valoa-orange/50 transition-colors"
-              onClick={() => setSelectedProjectId(event.project_id)}
+              onClick={() => setSelectedTarget({ projectId: event.project_id, eventId: event.id })}
             >
               <CardContent className="p-3">
                 <div className="flex items-center justify-between gap-2 min-w-0">
