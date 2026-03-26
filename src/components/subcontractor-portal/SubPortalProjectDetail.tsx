@@ -436,6 +436,19 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
     return event.notes.trim();
   };
 
+  const normalizeNotesText = (value: string): string =>
+    value
+      .toLowerCase()
+      .replace(/\s+/g, " ")
+      .trim();
+
+  const isSameNotes = (a: string, b: string): boolean => {
+    const na = normalizeNotesText(a);
+    const nb = normalizeNotesText(b);
+    if (!na || !nb) return false;
+    return na === nb || na.includes(nb) || nb.includes(na);
+  };
+
   const selectedEvent = events.find(e => e.id === selectedEventId);
   const matchingProposal = selectedEventId
     ? (proposalNotes.find(
@@ -448,7 +461,28 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
       proposalNotes.find((p) => !p.effective_event_id && p.project_id === projectId))
     : undefined;
   const scopeNotesFromProposal = getScopeNotesFromProposal(matchingProposal?.line_items ?? null);
-  const scopeNotesText = scopeNotesFromProposal || getScopeNotesFromEvent(selectedEvent);
+  const eventNotesText = getScopeNotesFromEvent(selectedEvent);
+  const checkoutNotesForSelectedEvent = checkoutLogs
+    .filter((log) => {
+      const meta = log.metadata as any;
+      if (meta?.event_id && selectedEventId) return meta.event_id === selectedEventId;
+      if (meta?.event_type && selectedEvent) {
+        return meta.event_type === normalizeEventType(selectedEvent.event_type);
+      }
+      return false;
+    })
+    .map((log) => {
+      const meta = log.metadata as any;
+      return typeof meta?.notes === "string" ? meta.notes.trim() : "";
+    })
+    .filter(Boolean);
+
+  const eventNotesLooksLikeCheckout =
+    eventNotesText.length > 0 &&
+    checkoutNotesForSelectedEvent.some((checkoutNotes) => isSameNotes(eventNotesText, checkoutNotes));
+
+  const cleanEventScopeNotes = eventNotesLooksLikeCheckout ? "" : eventNotesText;
+  const scopeNotesText = scopeNotesFromProposal || cleanEventScopeNotes;
 
   if (loading) {
     return <div className="p-4 md:p-6"><div className="animate-pulse text-muted-foreground">Loading project...</div></div>;
@@ -725,7 +759,7 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                             {metadata?.response_type && <p className="text-xs"><span className="font-medium text-muted-foreground">Response type:</span> {metadata.response_type === 'photos_only' ? 'Photos Only' : 'Report + Photos'}</p>}
                             {metadata?.event_type && <p className="text-xs"><span className="font-medium text-muted-foreground">Event type:</span> {metadata.event_type}</p>}
                             {metadata?.new_status && <p className="text-xs"><span className="font-medium text-muted-foreground">Status:</span> {metadata.new_status}</p>}
-                            {selectedEvent.notes && <p className="text-xs"><span className="font-medium text-muted-foreground">Event notes:</span> {selectedEvent.notes}</p>}
+                            {cleanEventScopeNotes && <p className="text-xs"><span className="font-medium text-muted-foreground">Event notes:</span> {cleanEventScopeNotes}</p>}
                             {metadata?.notes && <p className="text-xs whitespace-pre-wrap"><span className="font-medium text-muted-foreground">Checkout notes:</span> {metadata.notes}</p>}
                             {metadata?.inspection_result && (
                               <p className="text-xs">
@@ -828,7 +862,7 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                 </CardContent>
               </Card>
 
-              {/* Scope of Work — mirrors admin event notes exactly */}
+              {/* Scope of Work — proposal/admin scope only (never checkout notes) */}
               <Card className="border-amber-500/20">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm flex items-center gap-2">
