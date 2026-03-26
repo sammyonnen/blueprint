@@ -437,6 +437,9 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
   }
 
   const cust = project.customers;
+  const projectAddress = [project.address, project.city, project.state, project.zip].filter(Boolean).join(', ');
+  const customerAddress = [cust.address, cust.city, cust.state, cust.zip].filter(Boolean).join(', ');
+  const displayAddress = projectAddress || customerAddress;
 
   return (
     <div className="p-4 md:p-6 space-y-4">
@@ -911,7 +914,7 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                   </div>
                   <div className="flex items-start gap-2">
                     <MapPin className="w-4 h-4 text-muted-foreground mt-0.5" />
-                    <span>{cust.address}, {cust.city}, {cust.state} {cust.zip}</span>
+                    <span>{displayAddress}</span>
                   </div>
                   {cust.email && (
                     <div className="flex items-center gap-2">
