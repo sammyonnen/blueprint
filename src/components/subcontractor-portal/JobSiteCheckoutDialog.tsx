@@ -372,7 +372,6 @@ export function JobSiteCheckoutDialog({
       const updatePayload: any = {
         status: newStatus,
         status_updated_at: new Date().toISOString(),
-        notes: notes.trim() || null,
       };
 
       if (newStatus === "Inspection Passed" || newStatus === "Passed") {
