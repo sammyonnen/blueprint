@@ -236,7 +236,6 @@ Deno.serve(async (req) => {
         const updatePayload: any = {
           status: new_status,
           status_updated_at: new Date().toISOString(),
-          notes: notes?.trim() || null,
         }
 
         if (new_status === 'Inspection Passed' || new_status === 'Passed') {

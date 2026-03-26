@@ -431,6 +431,11 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
       .join("\n\n");
   };
 
+  const getScopeNotesFromEvent = (event: any): string => {
+    if (!event?.notes || typeof event.notes !== "string") return "";
+    return event.notes.trim();
+  };
+
   const selectedEvent = events.find(e => e.id === selectedEventId);
   const matchingProposal = selectedEventId
     ? (proposalNotes.find(
@@ -442,7 +447,8 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
       ) ??
       proposalNotes.find((p) => !p.effective_event_id && p.project_id === projectId))
     : undefined;
-  const scopeNotesText = getScopeNotesFromProposal(matchingProposal?.line_items ?? null);
+  const scopeNotesFromProposal = getScopeNotesFromProposal(matchingProposal?.line_items ?? null);
+  const scopeNotesText = scopeNotesFromProposal || getScopeNotesFromEvent(selectedEvent);
 
   if (loading) {
     return <div className="p-4 md:p-6"><div className="animate-pulse text-muted-foreground">Loading project...</div></div>;
