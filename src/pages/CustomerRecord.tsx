@@ -2035,10 +2035,36 @@ export default function CustomerRecord() {
                   <div className="space-y-2">
                     {serviceCases.map(sc => {
                       const daysIdle = Math.floor((new Date().getTime() - new Date(sc.last_status_changed_at).getTime()) / (1000 * 60 * 60 * 24));
-                      const isIdle = daysIdle >= 4 && sc.status !== 'Complete';
+                      const isIdle = daysIdle >= 4 && sc.status !== 'Complete' && sc.status !== 'Resolved';
+                      const isResolved = sc.status === 'Resolved';
                       return (
-                        <div key={sc.id} className={`p-3 rounded-lg border cursor-pointer hover:bg-muted/60 transition-colors ${isIdle ? 'border-destructive/40 bg-destructive/5' : 'bg-muted/30'}`} onClick={() => { setSelectedServiceCase(sc); setServiceCaseStatus(sc.status); setServiceCaseDetailOpen(true); }}>
-                          <div className="flex items-center justify-between"><Badge variant="outline">{sc.status}</Badge>{isIdle && <Badge variant="destructive" className="text-[10px]">{daysIdle}d idle</Badge>}</div>
+                        <div key={sc.id} className={`p-3 rounded-lg border cursor-pointer hover:bg-muted/60 transition-colors ${isResolved ? 'opacity-60 bg-muted/20' : isIdle ? 'border-destructive/40 bg-destructive/5' : 'bg-muted/30'}`} onClick={() => { setSelectedServiceCase(sc); setServiceCaseStatus(sc.status); setServiceCaseDetailOpen(true); }}>
+                          <div className="flex items-center justify-between">
+                            <Badge variant="outline" className={isResolved ? 'border-green-600/30 text-green-400' : ''}>{sc.status}</Badge>
+                            <div className="flex items-center gap-2">
+                              {isIdle && <Badge variant="destructive" className="text-[10px]">{daysIdle}d idle</Badge>}
+                              {!isResolved && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-6 text-[10px] px-2 border-green-600/30 text-green-400 hover:bg-green-600/10"
+                                  onClick={async (e) => {
+                                    e.stopPropagation();
+                                    const { error } = await supabase.from('service_cases').update({
+                                      status: 'Resolved',
+                                      completed_at: new Date().toISOString(),
+                                      last_status_changed_at: new Date().toISOString(),
+                                    }).eq('id', sc.id);
+                                    if (error) { toast({ title: "Error resolving case", variant: "destructive" }); return; }
+                                    toast({ title: "Service case resolved" });
+                                    fetchData();
+                                  }}
+                                >
+                                  Resolve
+                                </Button>
+                              )}
+                            </div>
+                          </div>
                           <p className="text-xs text-muted-foreground mt-1">Requested: {format(new Date(sc.requested_date), 'MMM d, yyyy')}</p>
                           {sc.description && <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{sc.description}</p>}
                           <p className="text-xs text-muted-foreground mt-1">Last change: {format(new Date(sc.last_status_changed_at), 'MMM d, yyyy')}</p>
