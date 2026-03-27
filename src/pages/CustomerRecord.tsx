@@ -2512,7 +2512,7 @@ export default function CustomerRecord() {
                         status: serviceCaseStatus,
                         last_status_changed_at: new Date().toISOString(),
                       };
-                      if (serviceCaseStatus === 'Complete') updates.completed_at = new Date().toISOString();
+                      if (serviceCaseStatus === 'Complete' || serviceCaseStatus === 'Resolved') updates.completed_at = new Date().toISOString();
                       await supabase.from('service_cases').update(updates).eq('id', selectedServiceCase.id);
                       toast({ title: "Service case updated" });
                       setServiceCaseDetailOpen(false);
