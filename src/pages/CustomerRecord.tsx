@@ -2495,7 +2495,7 @@ export default function CustomerRecord() {
                 <Select value={serviceCaseStatus} onValueChange={setServiceCaseStatus}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    {['Request Received', 'Site Visit Scheduled', 'Order Materials', 'Materials Ordered', 'Service Scheduled', 'Complete'].map(s => (
+                    {['Request Received', 'Site Visit Scheduled', 'Order Materials', 'Materials Ordered', 'Service Scheduled', 'Complete', 'Resolved'].map(s => (
                       <SelectItem key={s} value={s}>{s}</SelectItem>
                     ))}
                   </SelectContent>
