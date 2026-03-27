@@ -1,13 +1,12 @@
 import { useState, useEffect } from "react";
 import { MainLayout } from "@/components/layout/MainLayout";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Search, Loader2, Wrench } from "lucide-react";
+import { Search, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/useAuth";
 import {
   Table,
   TableBody,
@@ -16,6 +15,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 import { format, differenceInDays } from "date-fns";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -50,8 +51,6 @@ interface ServiceCase {
   };
   project?: {
     id: string;
-    inverter_name: string | null;
-    adders: unknown;
     address: string | null;
     city: string | null;
     state: string | null;
@@ -70,10 +69,13 @@ const urgencyColor = (urgency: string | null): string => {
 };
 
 export default function ServiceCases() {
-  const { user } = useAuth();
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [cases, setCases] = useState<ServiceCase[]>([]);
+  const [selectedCase, setSelectedCase] = useState<ServiceCase | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [serviceCaseStatus, setServiceCaseStatus] = useState("");
+  const [updatingCase, setUpdatingCase] = useState(false);
 
   useEffect(() => {
     fetchCases();
@@ -88,7 +90,7 @@ export default function ServiceCases() {
           id, customer_id, project_id, case_type, priority, status, description,
           last_status_changed_at, completed_at, created_at,
           customer:customers(id, first_name, last_name, address, city, state, zip),
-          project:projects(id, inverter_name, adders, address, city, state, zip)
+          project:projects(id, address, city, state, zip)
         `)
         .is("completed_at", null)
         .order("last_status_changed_at", { ascending: false });
@@ -115,6 +117,29 @@ export default function ServiceCases() {
     toast.success("Urgency updated");
   };
 
+  const handleUpdateStatus = async () => {
+    if (!selectedCase) return;
+    setUpdatingCase(true);
+    try {
+      const updates: Record<string, unknown> = {
+        status: serviceCaseStatus,
+        last_status_changed_at: new Date().toISOString(),
+      };
+      if (serviceCaseStatus === 'Complete' || serviceCaseStatus === 'Resolved') {
+        updates.completed_at = new Date().toISOString();
+      }
+      const { error } = await supabase.from('service_cases').update(updates).eq('id', selectedCase.id);
+      if (error) throw error;
+      toast.success("Service case updated");
+      setDetailOpen(false);
+      fetchCases();
+    } catch (error: any) {
+      toast.error("Error updating: " + error.message);
+    } finally {
+      setUpdatingCase(false);
+    }
+  };
+
   const sortedCases = [...cases].sort((a, b) => {
     const aOrder = URGENCY_ORDER[a.priority || ""] ?? 99;
     const bOrder = URGENCY_ORDER[b.priority || ""] ?? 99;
@@ -133,17 +158,6 @@ export default function ServiceCases() {
     );
   });
 
-  const formatAdders = (adders: unknown): string => {
-    if (!adders) return "—";
-    if (Array.isArray(adders)) {
-      return adders.map((a: any) => a.name || a.label || JSON.stringify(a)).join(", ") || "—";
-    }
-    if (typeof adders === "object") {
-      return Object.keys(adders as object).join(", ") || "—";
-    }
-    return String(adders);
-  };
-
   if (loading) {
     return (
       <MainLayout>
@@ -157,30 +171,23 @@ export default function ServiceCases() {
   return (
     <MainLayout>
       <div className="p-4 md:p-8 space-y-6">
-        {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div>
-            <h1 className="text-2xl md:text-3xl font-bold">Service Cases</h1>
-            <p className="text-muted-foreground">
-              {filteredCases.length} open service case{filteredCases.length !== 1 ? "s" : ""}
-            </p>
-          </div>
+        <div>
+          <h1 className="text-2xl md:text-3xl font-bold">Service Cases</h1>
+          <p className="text-muted-foreground">
+            {filteredCases.length} open service case{filteredCases.length !== 1 ? "s" : ""}
+          </p>
         </div>
 
-        {/* Search */}
-        <div className="flex items-center gap-4">
-          <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input
-              placeholder="Search by name, address, or type..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-9"
-            />
-          </div>
+        <div className="relative max-w-md">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Input
+            placeholder="Search by name, address, or type..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-9"
+          />
         </div>
 
-        {/* Table */}
         <Card>
           <CardContent className="p-0">
             {filteredCases.length === 0 ? (
@@ -194,8 +201,6 @@ export default function ServiceCases() {
                       <TableHead>Customer</TableHead>
                       <TableHead className="hidden md:table-cell">Address</TableHead>
                       <TableHead>Service Type</TableHead>
-                      <TableHead className="hidden lg:table-cell">Inverter</TableHead>
-                      <TableHead className="hidden lg:table-cell">Adders</TableHead>
                       <TableHead className="hidden md:table-cell">Last Updated</TableHead>
                       <TableHead>Notes</TableHead>
                     </TableRow>
@@ -235,7 +240,7 @@ export default function ServiceCases() {
                             </Select>
                           </TableCell>
                           <TableCell>
-                            <Link to={`/customers/${c.id}`} className="block hover:text-primary transition-colors">
+                            <Link to={`/customers/${c.id}?tab=service`} className="block hover:text-primary transition-colors">
                               <div className="font-medium">{c.first_name} {c.last_name}</div>
                               <div className="text-xs text-muted-foreground md:hidden">{cityState}</div>
                             </Link>
@@ -249,12 +254,6 @@ export default function ServiceCases() {
                               {sc.case_type}
                             </Badge>
                           </TableCell>
-                          <TableCell className="hidden lg:table-cell text-sm">
-                            {p?.inverter_name || "—"}
-                          </TableCell>
-                          <TableCell className="hidden lg:table-cell text-sm max-w-[200px] truncate">
-                            {formatAdders(p?.adders)}
-                          </TableCell>
                           <TableCell className="hidden md:table-cell">
                             <div className="text-sm">
                               {format(new Date(sc.last_status_changed_at), "MMM d, yyyy")}
@@ -263,8 +262,17 @@ export default function ServiceCases() {
                               <Badge variant="destructive" className="text-xs mt-0.5">{days}d idle</Badge>
                             )}
                           </TableCell>
-                          <TableCell className="max-w-[250px]">
-                            <p className="text-sm text-muted-foreground truncate">{sc.description}</p>
+                          <TableCell className="max-w-[300px]">
+                            <p
+                              className="text-sm text-muted-foreground truncate cursor-pointer hover:text-foreground transition-colors"
+                              onClick={() => {
+                                setSelectedCase(sc);
+                                setServiceCaseStatus(sc.status || "Open");
+                                setDetailOpen(true);
+                              }}
+                            >
+                              {sc.description}
+                            </p>
                           </TableCell>
                         </TableRow>
                       );
@@ -276,6 +284,45 @@ export default function ServiceCases() {
           </CardContent>
         </Card>
       </div>
+
+      <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Service Case Details</DialogTitle>
+          </DialogHeader>
+          {selectedCase && (
+            <div className="space-y-4">
+              <div>
+                <Label className="text-xs text-muted-foreground">Customer</Label>
+                <p className="text-sm font-medium">{selectedCase.customer?.first_name} {selectedCase.customer?.last_name}</p>
+              </div>
+              <div>
+                <Label className="text-xs text-muted-foreground">Service Type</Label>
+                <p className="text-sm capitalize">{selectedCase.case_type}</p>
+              </div>
+              <div>
+                <Label className="text-xs text-muted-foreground">Description</Label>
+                <p className="text-sm whitespace-pre-wrap">{selectedCase.description}</p>
+              </div>
+              <div>
+                <Label>Status</Label>
+                <Select value={serviceCaseStatus} onValueChange={setServiceCaseStatus}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {["Open", "In Progress", "Waiting on Customer", "Scheduled", "Resolved"].map(s => (
+                      <SelectItem key={s} value={s}>{s}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <Button onClick={handleUpdateStatus} disabled={updatingCase} className="w-full">
+                {updatingCase ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+                Update Status
+              </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </MainLayout>
   );
 }
