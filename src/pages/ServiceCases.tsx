@@ -76,6 +76,10 @@ export default function ServiceCases() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [cases, setCases] = useState<ServiceCase[]>([]);
+  const [selectedCase, setSelectedCase] = useState<ServiceCase | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [serviceCaseStatus, setServiceCaseStatus] = useState("");
+  const [updatingCase, setUpdatingCase] = useState(false);
 
   useEffect(() => {
     fetchCases();
