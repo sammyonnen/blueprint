@@ -139,18 +139,205 @@ export default function ServiceCases() {
     );
   });
 
-  const formatAdders = (adders: unknown): string => {
-    if (!adders) return "—";
-    if (Array.isArray(adders)) {
-      return adders.map((a: any) => a.name || a.label || JSON.stringify(a)).join(", ") || "—";
+  const handleUpdateStatus = async () => {
+    if (!selectedCase) return;
+    setUpdatingCase(true);
+    try {
+      const updates: Record<string, unknown> = {
+        status: serviceCaseStatus,
+        last_status_changed_at: new Date().toISOString(),
+      };
+      if (serviceCaseStatus === 'Complete' || serviceCaseStatus === 'Resolved') {
+        updates.completed_at = new Date().toISOString();
+      }
+      const { error } = await supabase.from('service_cases').update(updates).eq('id', selectedCase.id);
+      if (error) throw error;
+      toast.success("Service case updated");
+      setDetailOpen(false);
+      fetchCases();
+    } catch (error: any) {
+      toast.error("Error updating: " + error.message);
+    } finally {
+      setUpdatingCase(false);
     }
-    if (typeof adders === "object") {
-      return Object.keys(adders as object).join(", ") || "—";
-    }
-    return String(adders);
   };
 
   if (loading) {
+    return (
+      <MainLayout>
+        <div className="flex items-center justify-center h-screen">
+          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        </div>
+      </MainLayout>
+    );
+  }
+
+  return (
+    <MainLayout>
+      <div className="p-4 md:p-8 space-y-6">
+        {/* Header */}
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div>
+            <h1 className="text-2xl md:text-3xl font-bold">Service Cases</h1>
+            <p className="text-muted-foreground">
+              {filteredCases.length} open service case{filteredCases.length !== 1 ? "s" : ""}
+            </p>
+          </div>
+        </div>
+
+        {/* Search */}
+        <div className="flex items-center gap-4">
+          <div className="relative flex-1 max-w-md">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Input
+              placeholder="Search by name, address, or type..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9"
+            />
+          </div>
+        </div>
+
+        {/* Table */}
+        <Card>
+          <CardContent className="p-0">
+            {filteredCases.length === 0 ? (
+              <p className="text-center text-muted-foreground py-8">No open service cases</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Urgency</TableHead>
+                      <TableHead>Customer</TableHead>
+                      <TableHead className="hidden md:table-cell">Address</TableHead>
+                      <TableHead>Service Type</TableHead>
+                      <TableHead className="hidden md:table-cell">Last Updated</TableHead>
+                      <TableHead>Notes</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredCases.map((sc) => {
+                      const c = sc.customer;
+                      const p = sc.project;
+                      if (!c) return null;
+                      const days = differenceInDays(new Date(), new Date(sc.last_status_changed_at));
+                      const address = p?.address || c.address || "—";
+                      const cityState = [p?.city || c.city, p?.state || c.state].filter(Boolean).join(", ");
+
+                      return (
+                        <TableRow key={sc.id}>
+                          <TableCell>
+                            <Select
+                              value={sc.priority || ""}
+                              onValueChange={(val) => handleUpdateUrgency(sc.id, val)}
+                            >
+                              <SelectTrigger className="w-[120px] h-8 text-xs">
+                                <SelectValue placeholder="Set">
+                                  {sc.priority ? (
+                                    <Badge variant={urgencyColor(sc.priority) as any} className="text-xs">
+                                      {sc.priority}
+                                    </Badge>
+                                  ) : (
+                                    <span className="text-muted-foreground">Set</span>
+                                  )}
+                                </SelectValue>
+                              </SelectTrigger>
+                              <SelectContent>
+                                {URGENCY_LEVELS.map(u => (
+                                  <SelectItem key={u} value={u}>{u}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </TableCell>
+                          <TableCell>
+                            <Link to={`/customers/${c.id}?tab=service`} className="block hover:text-primary transition-colors">
+                              <div className="font-medium">{c.first_name} {c.last_name}</div>
+                              <div className="text-xs text-muted-foreground md:hidden">{cityState}</div>
+                            </Link>
+                          </TableCell>
+                          <TableCell className="hidden md:table-cell">
+                            <div className="text-sm">{address}</div>
+                            <div className="text-xs text-muted-foreground">{cityState}</div>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="capitalize text-xs">
+                              {sc.case_type}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="hidden md:table-cell">
+                            <div className="text-sm">
+                              {format(new Date(sc.last_status_changed_at), "MMM d, yyyy")}
+                            </div>
+                            {days >= 4 && (
+                              <Badge variant="destructive" className="text-xs mt-0.5">{days}d idle</Badge>
+                            )}
+                          </TableCell>
+                          <TableCell className="max-w-[300px]">
+                            <p
+                              className="text-sm text-muted-foreground truncate cursor-pointer hover:text-foreground transition-colors"
+                              onClick={() => {
+                                setSelectedCase(sc);
+                                setServiceCaseStatus(sc.status || "Open");
+                                setDetailOpen(true);
+                              }}
+                            >
+                              {sc.description}
+                            </p>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Detail Dialog */}
+      <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Service Case Details</DialogTitle>
+          </DialogHeader>
+          {selectedCase && (
+            <div className="space-y-4">
+              <div>
+                <Label className="text-xs text-muted-foreground">Customer</Label>
+                <p className="text-sm font-medium">{selectedCase.customer?.first_name} {selectedCase.customer?.last_name}</p>
+              </div>
+              <div>
+                <Label className="text-xs text-muted-foreground">Service Type</Label>
+                <p className="text-sm capitalize">{selectedCase.case_type}</p>
+              </div>
+              <div>
+                <Label className="text-xs text-muted-foreground">Description</Label>
+                <p className="text-sm whitespace-pre-wrap">{selectedCase.description}</p>
+              </div>
+              <div>
+                <Label>Status</Label>
+                <Select value={serviceCaseStatus} onValueChange={setServiceCaseStatus}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {["Open", "In Progress", "Waiting on Customer", "Scheduled", "Resolved"].map(s => (
+                      <SelectItem key={s} value={s}>{s}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <Button onClick={handleUpdateStatus} disabled={updatingCase} className="w-full">
+                {updatingCase ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+                Update Status
+              </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </MainLayout>
+  );
+}
     return (
       <MainLayout>
         <div className="flex items-center justify-center h-screen">
