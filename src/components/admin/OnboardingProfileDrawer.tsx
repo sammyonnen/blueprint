@@ -522,6 +522,16 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
                     <FileText className="w-4 h-4" /> Sign as Valoa Solar
                   </Button>
                 )}
+                {sub.contract_status === 'Fully Executed' && sub.fully_executed_contract_url && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="mt-2 w-full justify-start gap-2"
+                    onClick={() => getSignedUrl(sub.fully_executed_contract_url)}
+                  >
+                    <Download className="w-4 h-4" /> Download Completed Doc
+                  </Button>
+                )}
 
                 {/* Signature Certificates */}
                 {sigCerts.length > 0 && (
