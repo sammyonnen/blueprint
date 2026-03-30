@@ -78,7 +78,8 @@ export function OnboardingStep2({ companyId, company, onComplete }: Props) {
   const [revisionMode, setRevisionMode] = useState(false);
   const [revisionNotes, setRevisionNotes] = useState("");
 
-  const contractFilePath = company?.contract_file_url;
+  // Always use the bundled master agreement template
+  const contractTemplateUrl = "/contracts/Valoa_Solar_Master_Subcontractor_Agreement.pdf";
 
   // Initialize signature pad when entering sign phase
   useEffect(() => {
