@@ -158,8 +158,11 @@ export function AdminOnboardingTab() {
                     <TableCell className="text-sm text-muted-foreground">{sub.contact_name || "—"}</TableCell>
                     <TableCell><StepDots sub={sub} /></TableCell>
                     <TableCell>
-                      <Badge variant={sub.onboarding_complete ? "default" : "secondary"} className="text-xs">
-                        {sub.onboarding_complete ? "Complete" : "Incomplete"}
+                      <Badge
+                        variant={sub.onboarding_complete ? "default" : "secondary"}
+                        className={`text-xs ${sub.access_override && !sub.onboarding_complete ? "bg-amber-500/20 text-amber-400 border-amber-500/30" : ""}`}
+                      >
+                        {sub.onboarding_complete ? "Complete" : sub.access_override ? "Override" : "Incomplete"}
                       </Badge>
                     </TableCell>
                     <TableCell>
