@@ -48,6 +48,9 @@ export function TopBar({ title }: TopBarProps) {
             />
           </div>
 
+          {/* Onboarding Notifications */}
+          <OnboardingNotificationBell />
+
           {/* Notifications */}
           <Button variant="ghost" size="icon" className="relative" onClick={() => setNotifOpen(true)}>
             <Bell className="w-5 h-5" />
