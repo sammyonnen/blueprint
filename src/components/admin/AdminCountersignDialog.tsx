@@ -167,6 +167,7 @@ export function AdminCountersignDialog({ open, onOpenChange, sub, adminName, adm
 
         await fetch("https://hooks.zapier.com/hooks/catch/20977365/un81a3b/", {
           method: "POST",
+          mode: "no-cors",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             event: "contract_fully_executed",
