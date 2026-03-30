@@ -8,7 +8,6 @@ import { Input } from "@/components/ui/input";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { OnboardingFileUpload } from "./OnboardingFileUpload";
 
 interface Props {
   companyId: string;
@@ -16,22 +15,32 @@ interface Props {
   onComplete: () => void;
 }
 
-const INSTALL_TYPE_OPTIONS = [
+const PROJECT_TYPE_OPTIONS = [
+  "Site Survey",
   "Roof Mount",
   "Ground Mount",
-  "Battery Install",
-  "Main Panel Upgrade",
+  "Battery Only",
+  "Service",
   "EV Charger",
-  "Derate",
-  "Correction",
-  "Service Work",
+];
+
+const EQUIPMENT_OPTIONS = [
+  "SolarEdge",
+  "QCell",
+  "Hyundai",
+  "Enphase",
 ];
 
 export function OnboardingStep4({ companyId, company, onComplete }: Props) {
   const [installTypes, setInstallTypes] = useState<string[]>(company?.install_types || []);
   const [crewSize, setCrewSize] = useState<string>(company?.crew_size?.toString() || "");
-  const [equipmentExperience, setEquipmentExperience] = useState(company?.equipment_experience || "");
-  const [certsUrl, setCertsUrl] = useState(company?.certifications_url || "");
+  const [equipmentExperience, setEquipmentExperience] = useState<string[]>(
+    // migrate from old free-text to array
+    Array.isArray(company?.equipment_experience)
+      ? company.equipment_experience
+      : []
+  );
+  const [equipmentOther, setEquipmentOther] = useState("");
   const [notes, setNotes] = useState(company?.onboarding_notes || "");
   const [submitting, setSubmitting] = useState(false);
   const [attempted, setAttempted] = useState(false);
@@ -42,21 +51,31 @@ export function OnboardingStep4({ companyId, company, onComplete }: Props) {
     );
   };
 
+  const toggleEquipment = (item: string) => {
+    setEquipmentExperience(prev =>
+      prev.includes(item) ? prev.filter(e => e !== item) : [...prev, item]
+    );
+  };
+
   const handleSubmit = async () => {
     setAttempted(true);
     if (installTypes.length === 0) {
-      toast.error("Please select at least one install type.");
+      toast.error("Please select at least one project type.");
       return;
     }
     setSubmitting(true);
     try {
+      const finalEquipment = [...equipmentExperience];
+      if (equipmentOther.trim()) {
+        finalEquipment.push(`Other: ${equipmentOther.trim()}`);
+      }
+
       const { error } = await supabase
         .from('subcontractors')
         .update({
           install_types: installTypes,
           crew_size: crewSize ? parseInt(crewSize) : null,
-          equipment_experience: equipmentExperience || null,
-          certifications_url: certsUrl || null,
+          equipment_experience: JSON.stringify(finalEquipment),
           onboarding_notes: notes || null,
           onboarding_step4_complete: true,
         } as any)
@@ -79,9 +98,9 @@ export function OnboardingStep4({ companyId, company, onComplete }: Props) {
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="space-y-2">
-          <Label>Install Types * (select all that apply)</Label>
+          <Label>Project Types * (select all that apply)</Label>
           <div className="grid grid-cols-2 gap-2">
-            {INSTALL_TYPE_OPTIONS.map(type => (
+            {PROJECT_TYPE_OPTIONS.map(type => (
               <div key={type} className="flex items-center gap-2">
                 <Checkbox
                   id={`install-${type}`}
@@ -93,7 +112,7 @@ export function OnboardingStep4({ companyId, company, onComplete }: Props) {
             ))}
           </div>
           {attempted && installTypes.length === 0 && (
-            <p className="text-xs text-destructive">Please select at least one install type.</p>
+            <p className="text-xs text-destructive">Please select at least one project type.</p>
           )}
         </div>
 
@@ -108,23 +127,35 @@ export function OnboardingStep4({ companyId, company, onComplete }: Props) {
           />
         </div>
 
-        <div className="space-y-1.5">
-          <Label>Equipment Experience</Label>
-          <Textarea
-            value={equipmentExperience}
-            onChange={(e) => setEquipmentExperience(e.target.value)}
-            placeholder="Describe your experience with specific equipment brands/models..."
-            rows={3}
-          />
+        <div className="space-y-2">
+          <Label>Equipment Experience (select all that apply)</Label>
+          <div className="grid grid-cols-2 gap-2">
+            {EQUIPMENT_OPTIONS.map(item => (
+              <div key={item} className="flex items-center gap-2">
+                <Checkbox
+                  id={`equip-${item}`}
+                  checked={equipmentExperience.includes(item)}
+                  onCheckedChange={() => toggleEquipment(item)}
+                />
+                <label htmlFor={`equip-${item}`} className="text-sm cursor-pointer">{item}</label>
+              </div>
+            ))}
+            <div className="col-span-2 flex items-center gap-2">
+              <Checkbox
+                id="equip-other"
+                checked={equipmentOther.length > 0 || equipmentExperience.some(e => e.startsWith("Other:"))}
+                onCheckedChange={(checked) => { if (!checked) setEquipmentOther(""); }}
+              />
+              <label htmlFor="equip-other" className="text-sm cursor-pointer">Other:</label>
+              <Input
+                value={equipmentOther}
+                onChange={(e) => setEquipmentOther(e.target.value)}
+                placeholder="Specify other equipment"
+                className="flex-1 h-8"
+              />
+            </div>
+          </div>
         </div>
-
-        <OnboardingFileUpload
-          label="Certifications (optional)"
-          companyId={companyId}
-          folder="certifications"
-          currentUrl={certsUrl}
-          onUploaded={setCertsUrl}
-        />
 
         <div className="space-y-1.5">
           <Label>Additional Notes</Label>
