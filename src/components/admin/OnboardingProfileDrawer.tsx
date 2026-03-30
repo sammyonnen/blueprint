@@ -66,11 +66,16 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
   const [activities, setActivities] = useState<any[]>([]);
   const [loadingActivities, setLoadingActivities] = useState(false);
   const [replacingFile, setReplacingFile] = useState<string | null>(null);
+  const [sigCerts, setSigCerts] = useState<any[]>([]);
+  const [loadingCerts, setLoadingCerts] = useState(false);
   const contractInputRef = useRef<HTMLInputElement>(null);
   const fileReplaceRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (open && sub) fetchActivities();
+    if (open && sub) {
+      fetchActivities();
+      fetchCerts();
+    }
   }, [open, sub?.id]);
 
   const fetchActivities = async () => {
@@ -84,6 +89,18 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
       .limit(50);
     setActivities(data || []);
     setLoadingActivities(false);
+  };
+
+  const fetchCerts = async () => {
+    if (!sub) return;
+    setLoadingCerts(true);
+    const { data } = await supabase
+      .from('signature_certificates' as any)
+      .select('*')
+      .eq('subcontractor_id', sub.id)
+      .order('created_at', { ascending: false });
+    setSigCerts(data || []);
+    setLoadingCerts(false);
   };
 
   if (!sub) return null;
@@ -246,10 +263,21 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
 
       const { error } = await supabase.from('subcontractors').update(updates).eq('id', sub.id);
       if (error) throw error;
+
+      // Archive signature certificates if resetting Step 2
+      if (resetStepTarget === 2) {
+        await supabase
+          .from('signature_certificates' as any)
+          .update({ is_archived: true, archived_at: new Date().toISOString() })
+          .eq('subcontractor_id', sub.id)
+          .eq('is_archived', false);
+      }
+
       await logActivity(sub.id, 'step_reset', `Step ${resetStepTarget} reset by ${adminName}`, user?.id, adminName);
       toast.success(`Step ${resetStepTarget} reset`);
       setResetStepTarget(null);
       fetchActivities();
+      fetchCerts();
       onRefresh();
     } catch (err: any) {
       toast.error("Error: " + err.message);
@@ -454,6 +482,48 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
               <Section title="Contract" icon={<FileText className="w-4 h-4" />}>
                 <InfoRow label="Status" value={sub.contract_status || "Not Sent"} />
                 {sub.contract_notes && <InfoRow label="Notes" value={sub.contract_notes} />}
+
+                {/* Contract files */}
+                {sub.contract_file_url && (
+                  <div className="flex justify-between items-center py-0.5">
+                    <span className="text-sm text-muted-foreground">Original Contract</span>
+                    <Button size="sm" variant="outline" className="h-6 text-xs" onClick={() => getSignedUrl(sub.contract_file_url)}>
+                      Download
+                    </Button>
+                  </div>
+                )}
+                {sub.signed_contract_url && (
+                  <div className="flex justify-between items-center py-0.5">
+                    <span className="text-sm text-muted-foreground">Signed Contract</span>
+                    <Button size="sm" variant="outline" className="h-6 text-xs" onClick={() => getSignedUrl(sub.signed_contract_url)}>
+                      Download
+                    </Button>
+                  </div>
+                )}
+
+                {/* Signature Certificates */}
+                {sigCerts.length > 0 && (
+                  <div className="mt-3 space-y-3">
+                    {sigCerts.map((cert: any) => (
+                      <div key={cert.id} className={`p-3 rounded-lg border text-xs space-y-1.5 ${cert.is_archived ? 'border-muted bg-muted/20 opacity-60' : 'border-border bg-muted/30'}`}>
+                        <div className="flex items-center justify-between">
+                          <span className="font-semibold text-sm">Signature Certificate</span>
+                          {cert.is_archived && <Badge variant="outline" className="text-[10px]">Archived</Badge>}
+                        </div>
+                        <InfoRow label="Signer" value={cert.signer_name} />
+                        <InfoRow label="Title" value={cert.signer_title} />
+                        <InfoRow label="Entity" value={cert.signer_entity_type} />
+                        <InfoRow label="Email" value={cert.signer_email} />
+                        <InfoRow label="Consent" value={cert.consent_timestamp ? format(new Date(cert.consent_timestamp), "MMM d, yyyy h:mm a") : "—"} />
+                        <InfoRow label="Consent IP" value={cert.consent_ip} />
+                        <InfoRow label="Signed" value={cert.signing_timestamp ? format(new Date(cert.signing_timestamp), "MMM d, yyyy h:mm a") : "—"} />
+                        <InfoRow label="Signing IP" value={cert.signing_ip} />
+                        <InfoRow label="Doc Hash" value={cert.document_hash ? cert.document_hash.substring(0, 16) + "…" : "—"} />
+                        <InfoRow label="PDF Flattened" value={cert.pdf_flattened ? "Yes" : "No"} />
+                      </div>
+                    ))}
+                  </div>
+                )}
               </Section>
 
               <Separator />
