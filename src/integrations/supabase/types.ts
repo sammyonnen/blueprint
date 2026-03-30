@@ -2137,6 +2137,89 @@ export type Database = {
           },
         ]
       }
+      signature_certificates: {
+        Row: {
+          archived_at: string | null
+          company_name: string | null
+          consent_ip: string | null
+          consent_timestamp: string
+          contact_name: string | null
+          created_at: string
+          document_hash: string
+          document_title: string
+          document_version: string | null
+          id: string
+          is_archived: boolean
+          original_pdf_path: string | null
+          pdf_flattened: boolean
+          pre_populated_fields: Json | null
+          signed_pdf_path: string | null
+          signer_email: string | null
+          signer_entity_type: string
+          signer_name: string
+          signer_title: string
+          signing_ip: string | null
+          signing_timestamp: string
+          subcontractor_id: string
+        }
+        Insert: {
+          archived_at?: string | null
+          company_name?: string | null
+          consent_ip?: string | null
+          consent_timestamp: string
+          contact_name?: string | null
+          created_at?: string
+          document_hash: string
+          document_title?: string
+          document_version?: string | null
+          id?: string
+          is_archived?: boolean
+          original_pdf_path?: string | null
+          pdf_flattened?: boolean
+          pre_populated_fields?: Json | null
+          signed_pdf_path?: string | null
+          signer_email?: string | null
+          signer_entity_type: string
+          signer_name: string
+          signer_title: string
+          signing_ip?: string | null
+          signing_timestamp: string
+          subcontractor_id: string
+        }
+        Update: {
+          archived_at?: string | null
+          company_name?: string | null
+          consent_ip?: string | null
+          consent_timestamp?: string
+          contact_name?: string | null
+          created_at?: string
+          document_hash?: string
+          document_title?: string
+          document_version?: string | null
+          id?: string
+          is_archived?: boolean
+          original_pdf_path?: string | null
+          pdf_flattened?: boolean
+          pre_populated_fields?: Json | null
+          signed_pdf_path?: string | null
+          signer_email?: string | null
+          signer_entity_type?: string
+          signer_name?: string
+          signer_title?: string
+          signing_ip?: string | null
+          signing_timestamp?: string
+          subcontractor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "signature_certificates_subcontractor_id_fkey"
+            columns: ["subcontractor_id"]
+            isOneToOne: false
+            referencedRelation: "subcontractors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       subcontractor_hub_webhooks: {
         Row: {
           created_at: string
