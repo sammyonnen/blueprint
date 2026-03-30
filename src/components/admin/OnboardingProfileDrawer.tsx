@@ -263,10 +263,21 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
 
       const { error } = await supabase.from('subcontractors').update(updates).eq('id', sub.id);
       if (error) throw error;
+
+      // Archive signature certificates if resetting Step 2
+      if (resetStepTarget === 2) {
+        await supabase
+          .from('signature_certificates' as any)
+          .update({ is_archived: true, archived_at: new Date().toISOString() })
+          .eq('subcontractor_id', sub.id)
+          .eq('is_archived', false);
+      }
+
       await logActivity(sub.id, 'step_reset', `Step ${resetStepTarget} reset by ${adminName}`, user?.id, adminName);
       toast.success(`Step ${resetStepTarget} reset`);
       setResetStepTarget(null);
       fetchActivities();
+      fetchCerts();
       onRefresh();
     } catch (err: any) {
       toast.error("Error: " + err.message);
