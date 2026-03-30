@@ -21,6 +21,7 @@ import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { format, differenceInDays } from "date-fns";
 import { validateFile } from "@/lib/onboardingValidation";
+import { AdminCountersignDialog } from "./AdminCountersignDialog";
 
 interface Props {
   sub: any;
