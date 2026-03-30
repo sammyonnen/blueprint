@@ -459,19 +459,28 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
                   <Switch checked={sub.insurance_verified} onCheckedChange={handleToggleInsurance} />
                 </div>
                 {[
-                  { label: "GL Expiration", value: sub.general_liability_exp },
-                  { label: "WC Expiration", value: sub.workers_comp_exp },
-                  { label: "Auto Expiration", value: sub.auto_insurance_exp },
-                ].map(({ label, value }) => {
+                  { label: "General Liability", expLabel: "GL Expiration", value: sub.general_liability_exp, fileKey: "general_liability_url" },
+                  { label: "Workers Comp", expLabel: "WC Expiration", value: sub.workers_comp_exp, fileKey: "workers_comp_url" },
+                  { label: "Auto Insurance", expLabel: "Auto Expiration", value: sub.auto_insurance_exp, fileKey: "auto_insurance_url" },
+                ].map(({ label, expLabel, value, fileKey }) => {
                   const warn = getInsuranceDateWarning(value);
                   return (
-                    <div key={label} className="flex justify-between py-0.5 items-center">
-                      <span className="text-sm text-muted-foreground">{label}</span>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-sm font-medium">{value || "—"}</span>
-                        {warn === 'expired' && <AlertTriangle className="w-3.5 h-3.5 text-destructive" />}
-                        {warn === 'expiring' && <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />}
+                    <div key={label} className="space-y-0.5 py-1">
+                      <div className="flex justify-between items-center">
+                        <span className="text-sm text-muted-foreground">{expLabel}</span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-sm font-medium">{value || "—"}</span>
+                          {warn === 'expired' && <AlertTriangle className="w-3.5 h-3.5 text-destructive" />}
+                          {warn === 'expiring' && <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />}
+                        </div>
                       </div>
+                      {sub[fileKey] && (
+                        <div className="flex justify-end">
+                          <Button size="sm" variant="link" className="h-5 text-xs p-0 text-primary" onClick={() => getSignedUrl(sub[fileKey])}>
+                            Open File ↗
+                          </Button>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
