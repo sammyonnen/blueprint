@@ -521,7 +521,12 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
           {events.length === 0 ? (
             <Card><CardContent className="p-4 text-center text-sm text-muted-foreground">No events.</CardContent></Card>
           ) : (
-            events.map((event) => (
+            events.filter((event) => {
+              // Hide events that have ONLY rejected proposals
+              const eventProposals = proposalNotes.filter(p => p.effective_event_id === event.id);
+              if (eventProposals.length > 0 && eventProposals.every(p => p.status === 'Rejected')) return false;
+              return true;
+            }).map((event) => (
               <Card
                 key={event.id}
                 className={`cursor-pointer transition-colors ${
