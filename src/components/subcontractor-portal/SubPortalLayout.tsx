@@ -15,6 +15,7 @@ import {
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
+import { OnboardingNotificationBell } from "@/components/shared/OnboardingNotificationBell";
 
 interface SubPortalLayoutProps {
   children: ReactNode;
@@ -190,8 +191,11 @@ export function SubPortalLayout({
         </nav>
 
         <div className="p-4 border-t border-border">
-          <div className="text-xs text-muted-foreground mb-2 truncate">
-            {profile?.first_name} {profile?.last_name}
+          <div className="flex items-center justify-between mb-2">
+            <div className="text-xs text-muted-foreground truncate">
+              {profile?.first_name} {profile?.last_name}
+            </div>
+            <OnboardingNotificationBell />
           </div>
           <Button variant="ghost" className="w-full justify-start gap-3" onClick={signOut}>
             <LogOut className="w-5 h-5" />

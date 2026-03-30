@@ -14,6 +14,7 @@ import {
 import { GlobalCustomerSearch } from "./GlobalCustomerSearch";
 import { NotificationPanel } from "./NotificationPanel";
 import { useAuth } from "@/hooks/useAuth";
+import { OnboardingNotificationBell } from "@/components/shared/OnboardingNotificationBell";
 
 interface TopBarProps {
   title?: string;
@@ -46,6 +47,9 @@ export function TopBar({ title }: TopBarProps) {
               readOnly
             />
           </div>
+
+          {/* Onboarding Notifications */}
+          <OnboardingNotificationBell />
 
           {/* Notifications */}
           <Button variant="ghost" size="icon" className="relative" onClick={() => setNotifOpen(true)}>

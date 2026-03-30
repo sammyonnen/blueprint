@@ -31,6 +31,7 @@ import ServiceCases from "./pages/ServiceCases";
 import ResetPassword from "./pages/ResetPassword";
 import PublicJobSiteCheckout from "./pages/PublicJobSiteCheckout";
 import PlanSetGenerator from "./pages/PlanSetGenerator";
+import PublicOnboarding from "./pages/PublicOnboarding";
 import NotificationSettings from "./pages/NotificationSettings";
 
 const queryClient = new QueryClient();
@@ -48,6 +49,7 @@ const App = () => (
               <Route path="/auth" element={<Auth />} />
               <Route path="/reset-password" element={<ResetPassword />} />
               <Route path="/public/job-site-checkout/:slug" element={<PublicJobSiteCheckout />} />
+              <Route path="/public/onboarding/:slug" element={<PublicOnboarding />} />
               
               {/* Internal App Routes - Protected */}
               <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />

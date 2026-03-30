@@ -935,6 +935,88 @@ export type Database = {
           },
         ]
       }
+      onboarding_activities: {
+        Row: {
+          created_at: string
+          description: string
+          event_type: string
+          id: string
+          metadata: Json | null
+          subcontractor_id: string
+          triggered_by_name: string | null
+          triggered_by_user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          description: string
+          event_type: string
+          id?: string
+          metadata?: Json | null
+          subcontractor_id: string
+          triggered_by_name?: string | null
+          triggered_by_user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          event_type?: string
+          id?: string
+          metadata?: Json | null
+          subcontractor_id?: string
+          triggered_by_name?: string | null
+          triggered_by_user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "onboarding_activities_subcontractor_id_fkey"
+            columns: ["subcontractor_id"]
+            isOneToOne: false
+            referencedRelation: "subcontractors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      onboarding_notifications: {
+        Row: {
+          created_at: string
+          id: string
+          is_read: boolean
+          message: string
+          notification_type: string
+          recipient_user_id: string
+          subcontractor_id: string | null
+          title: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          message: string
+          notification_type?: string
+          recipient_user_id: string
+          subcontractor_id?: string | null
+          title: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          message?: string
+          notification_type?: string
+          recipient_user_id?: string
+          subcontractor_id?: string | null
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "onboarding_notifications_subcontractor_id_fkey"
+            columns: ["subcontractor_id"]
+            isOneToOne: false
+            referencedRelation: "subcontractors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       pay_proposals: {
         Row: {
           assigned_subcontractor_company_id: string
@@ -2119,6 +2201,10 @@ export type Database = {
       }
       subcontractors: {
         Row: {
+          access_override: boolean | null
+          access_override_at: string | null
+          access_override_by: string | null
+          access_override_reason: string | null
           access_role: string | null
           ach_account: string | null
           ach_routing: string | null
@@ -2167,6 +2253,10 @@ export type Database = {
           workers_comp_url: string | null
         }
         Insert: {
+          access_override?: boolean | null
+          access_override_at?: string | null
+          access_override_by?: string | null
+          access_override_reason?: string | null
           access_role?: string | null
           ach_account?: string | null
           ach_routing?: string | null
@@ -2215,6 +2305,10 @@ export type Database = {
           workers_comp_url?: string | null
         }
         Update: {
+          access_override?: boolean | null
+          access_override_at?: string | null
+          access_override_by?: string | null
+          access_override_reason?: string | null
           access_role?: string | null
           ach_account?: string | null
           ach_routing?: string | null
