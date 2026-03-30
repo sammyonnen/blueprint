@@ -553,10 +553,39 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
               <Separator />
 
               <Section title="Skills" icon={<Wrench className="w-4 h-4" />}>
-                <InfoRow label="Install Types" value={sub.install_types?.join(", ")} />
-                <InfoRow label="Crew Size" value={sub.crew_size} />
-                <InfoRow label="Equipment Experience" value={sub.equipment_experience} />
-                <InfoRow label="Notes" value={sub.onboarding_notes} />
+                <div className="space-y-2">
+                  <div>
+                    <span className="text-sm text-muted-foreground">Project Types</span>
+                    <div className="flex flex-wrap gap-1 mt-1">
+                      {sub.install_types && sub.install_types.length > 0
+                        ? sub.install_types.map((t: string) => (
+                            <Badge key={t} variant="secondary" className="text-xs">{t}</Badge>
+                          ))
+                        : <span className="text-sm text-muted-foreground/60">Not provided</span>}
+                    </div>
+                  </div>
+                  <InfoRow label="Crew Size" value={sub.crew_size || "Not provided"} />
+                  <div>
+                    <span className="text-sm text-muted-foreground">Equipment Experience</span>
+                    <div className="flex flex-wrap gap-1 mt-1">
+                      {(() => {
+                        let equipment: string[] = [];
+                        try {
+                          equipment = typeof sub.equipment_experience === 'string'
+                            ? JSON.parse(sub.equipment_experience)
+                            : Array.isArray(sub.equipment_experience) ? sub.equipment_experience : [];
+                        } catch { equipment = []; }
+                        return equipment.length > 0
+                          ? equipment.map((e: string) => <Badge key={e} variant="outline" className="text-xs">{e}</Badge>)
+                          : <span className="text-sm text-muted-foreground/60">Not provided</span>;
+                      })()}
+                    </div>
+                  </div>
+                  <div>
+                    <span className="text-sm text-muted-foreground">Notes</span>
+                    <p className="text-sm mt-0.5">{sub.onboarding_notes || "Not provided"}</p>
+                  </div>
+                </div>
               </Section>
 
               <Separator />
