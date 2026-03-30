@@ -522,6 +522,16 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
                     <FileText className="w-4 h-4" /> Sign as Valoa Solar
                   </Button>
                 )}
+                {sub.contract_status === 'Fully Executed' && sub.fully_executed_contract_url && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="mt-2 w-full justify-start gap-2"
+                    onClick={() => getSignedUrl(sub.fully_executed_contract_url)}
+                  >
+                    <Download className="w-4 h-4" /> Download Completed Doc
+                  </Button>
+                )}
 
                 {/* Signature Certificates */}
                 {sigCerts.length > 0 && (
@@ -685,14 +695,16 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
                   </Button>
                 )}
 
-                {/* Fully Executed Contract */}
+                {/* Download Completed Doc - shown after fully executed */}
                 {sub.contract_status === 'Fully Executed' && sub.fully_executed_contract_url && (
-                  <div className="flex justify-between items-center py-0.5">
-                    <span className="text-sm text-muted-foreground">Executed Contract</span>
-                    <Button size="sm" variant="outline" className="h-6 text-xs" onClick={() => getSignedUrl(sub.fully_executed_contract_url)}>
-                      Open Executed Contract ↗
-                    </Button>
-                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full justify-start gap-2"
+                    onClick={() => getSignedUrl(sub.fully_executed_contract_url)}
+                  >
+                    <Download className="w-4 h-4" /> Download Completed Doc
+                  </Button>
                 )}
 
                 {/* Public Link */}
