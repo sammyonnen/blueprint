@@ -199,10 +199,10 @@ export function OnboardingStep2({ companyId, company, onComplete }: Props) {
 
     // Notify admins
     const { data: admins } = await supabase
-      .from("user_roles" as any)
+      .from("user_roles")
       .select("user_id")
-      .eq("role", "admin");
-    for (const a of admins || []) {
+      .eq("role", "admin" as any);
+    for (const a of (admins as any[]) || []) {
       await supabase.from("onboarding_notifications" as any).insert({
         recipient_user_id: a.user_id,
         subcontractor_id: companyId,
