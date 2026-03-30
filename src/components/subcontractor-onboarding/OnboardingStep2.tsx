@@ -182,14 +182,14 @@ export function OnboardingStep2({ companyId, company, onComplete }: Props) {
       // Page 1 — fill in company name and address on the blanks
       if (pages.length >= 1) {
         const p1 = pages[0];
-        // Blank after "between": x starts ~415, baseline y ~640 (top=143.3 → y=792-143.3-8≈641)
+        // Line: "...is made by and between ___"
         p1.drawText(company?.company_name || "", {
-          x: 415, y: 641, size: 10, font: fontBold, color: rgb(0, 0, 0),
+          x: 410, y: 672, size: 10, font: fontBold, color: rgb(0, 0, 0),
         });
-        // Blank after "located at": x starts ~337, baseline y ~629 (top=154.8 → y=792-154.8-8≈629)
+        // Line: "...limited liability company located at ___"
         if (company?.address) {
           p1.drawText(company.address, {
-            x: 338, y: 629, size: 9, font, color: rgb(0, 0, 0),
+            x: 310, y: 658, size: 9, font, color: rgb(0, 0, 0),
           });
         }
       }
