@@ -38,6 +38,11 @@ export default function SubcontractorPortal() {
 
       if (!error && data) {
         setSubcontractorCompany(data);
+        // Redirect to onboarding if not complete
+        if (!(data as any).onboarding_complete) {
+          navigate('/portal/subcontractor/onboarding');
+          return;
+        }
       }
       setLoadingCompany(false);
     };

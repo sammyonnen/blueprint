@@ -20,6 +20,7 @@ import CustomerPortal from "./pages/CustomerPortal";
 import CustomerPortalSignup from "./pages/CustomerPortalSignup";
 import SalesRepPortal from "./pages/SalesRepPortal";
 import SubcontractorPortal from "./pages/SubcontractorPortal";
+import SubcontractorOnboarding from "./pages/SubcontractorOnboarding";
 import UserProfile from "./pages/UserProfile";
 import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
@@ -79,6 +80,11 @@ const App = () => (
               <Route path="/portal/subcontractor" element={
                 <ProtectedRoute requiredRoles={['subcontractor']} allowSubcontractor={true}>
                   <SubcontractorPortal />
+                </ProtectedRoute>
+              } />
+              <Route path="/portal/subcontractor/onboarding" element={
+                <ProtectedRoute requiredRoles={['subcontractor']} allowSubcontractor={true}>
+                  <SubcontractorOnboarding />
                 </ProtectedRoute>
               } />
               

@@ -2119,49 +2119,148 @@ export type Database = {
       }
       subcontractors: {
         Row: {
+          access_role: string | null
+          ach_account: string | null
+          ach_routing: string | null
           adder_rates: Json | null
+          address: string | null
+          auto_insurance_exp: string | null
+          auto_insurance_url: string | null
+          certifications_url: string | null
           company_name: string
           contact_name: string | null
+          contract_file_url: string | null
+          contract_notes: string | null
+          contract_status: string | null
           created_at: string | null
+          crew_size: number | null
+          ein_tax_id: string | null
           email: string | null
+          equipment_experience: string | null
+          general_liability_exp: string | null
+          general_liability_url: string | null
           id: string
+          install_types: string[] | null
+          insurance_verified: boolean | null
           is_active: boolean | null
+          license_numbers: string | null
+          onboarding_complete: boolean | null
+          onboarding_notes: string | null
+          onboarding_step1_complete: boolean | null
+          onboarding_step2_complete: boolean | null
+          onboarding_step3_complete: boolean | null
+          onboarding_step4_complete: boolean | null
+          onboarding_step5_complete: boolean | null
+          payment_method: string | null
+          payment_terms_acknowledged: boolean | null
           phone: string | null
+          portal_access_granted: boolean | null
           primary_email: string | null
+          public_link_only: boolean | null
           public_token: string
           service_area: string | null
+          signed_contract_url: string | null
           slug: string
           subcontractor_type: string | null
+          w9_url: string | null
+          workers_comp_exp: string | null
+          workers_comp_url: string | null
         }
         Insert: {
+          access_role?: string | null
+          ach_account?: string | null
+          ach_routing?: string | null
           adder_rates?: Json | null
+          address?: string | null
+          auto_insurance_exp?: string | null
+          auto_insurance_url?: string | null
+          certifications_url?: string | null
           company_name: string
           contact_name?: string | null
+          contract_file_url?: string | null
+          contract_notes?: string | null
+          contract_status?: string | null
           created_at?: string | null
+          crew_size?: number | null
+          ein_tax_id?: string | null
           email?: string | null
+          equipment_experience?: string | null
+          general_liability_exp?: string | null
+          general_liability_url?: string | null
           id?: string
+          install_types?: string[] | null
+          insurance_verified?: boolean | null
           is_active?: boolean | null
+          license_numbers?: string | null
+          onboarding_complete?: boolean | null
+          onboarding_notes?: string | null
+          onboarding_step1_complete?: boolean | null
+          onboarding_step2_complete?: boolean | null
+          onboarding_step3_complete?: boolean | null
+          onboarding_step4_complete?: boolean | null
+          onboarding_step5_complete?: boolean | null
+          payment_method?: string | null
+          payment_terms_acknowledged?: boolean | null
           phone?: string | null
+          portal_access_granted?: boolean | null
           primary_email?: string | null
+          public_link_only?: boolean | null
           public_token?: string
           service_area?: string | null
+          signed_contract_url?: string | null
           slug: string
           subcontractor_type?: string | null
+          w9_url?: string | null
+          workers_comp_exp?: string | null
+          workers_comp_url?: string | null
         }
         Update: {
+          access_role?: string | null
+          ach_account?: string | null
+          ach_routing?: string | null
           adder_rates?: Json | null
+          address?: string | null
+          auto_insurance_exp?: string | null
+          auto_insurance_url?: string | null
+          certifications_url?: string | null
           company_name?: string
           contact_name?: string | null
+          contract_file_url?: string | null
+          contract_notes?: string | null
+          contract_status?: string | null
           created_at?: string | null
+          crew_size?: number | null
+          ein_tax_id?: string | null
           email?: string | null
+          equipment_experience?: string | null
+          general_liability_exp?: string | null
+          general_liability_url?: string | null
           id?: string
+          install_types?: string[] | null
+          insurance_verified?: boolean | null
           is_active?: boolean | null
+          license_numbers?: string | null
+          onboarding_complete?: boolean | null
+          onboarding_notes?: string | null
+          onboarding_step1_complete?: boolean | null
+          onboarding_step2_complete?: boolean | null
+          onboarding_step3_complete?: boolean | null
+          onboarding_step4_complete?: boolean | null
+          onboarding_step5_complete?: boolean | null
+          payment_method?: string | null
+          payment_terms_acknowledged?: boolean | null
           phone?: string | null
+          portal_access_granted?: boolean | null
           primary_email?: string | null
+          public_link_only?: boolean | null
           public_token?: string
           service_area?: string | null
+          signed_contract_url?: string | null
           slug?: string
           subcontractor_type?: string | null
+          w9_url?: string | null
+          workers_comp_exp?: string | null
+          workers_comp_url?: string | null
         }
         Relationships: []
       }
