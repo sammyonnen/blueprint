@@ -546,7 +546,7 @@ export default function Subcontractors() {
           <TabsList>
             <TabsTrigger value="subcontractors">Subcontractors</TabsTrigger>
             <TabsTrigger value="partners">Third-Party Partners</TabsTrigger>
-            {canManage && <TabsTrigger value="onboarding">Onboarding</TabsTrigger>}
+            {canViewOnboarding && <TabsTrigger value="onboarding">Onboarding</TabsTrigger>}
           </TabsList>
 
           {/* Subcontractors Tab */}
