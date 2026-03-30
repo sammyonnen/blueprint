@@ -867,7 +867,7 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                 </CardContent>
               </Card>
 
-              {/* Scope of Work — proposal/admin scope only (never checkout notes) */}
+              {/* Scope of Work — event notes + proposal details */}
               <Card className="border-amber-500/20">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm flex items-center gap-2">
@@ -875,8 +875,57 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                     Scope of Work
                   </CardTitle>
                 </CardHeader>
-                <CardContent>
-                  <p className="text-sm whitespace-pre-wrap">{scopeNotesText}</p>
+                <CardContent className="space-y-3">
+                  {/* Event notes from admin */}
+                  {cleanEventScopeNotes ? (
+                    <p className="text-sm whitespace-pre-wrap">{cleanEventScopeNotes}</p>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">No scope notes provided.</p>
+                  )}
+
+                  {/* Proposal details */}
+                  {matchingProposal && matchingProposal.status !== 'Rejected' && (
+                    <div className="border-t border-border pt-3 space-y-2">
+                      {/* Proposed Amount */}
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-medium text-muted-foreground">Proposed Amount</span>
+                        <span className="text-sm font-semibold text-foreground">${Number(matchingProposal.proposed_amount || 0).toLocaleString()}</span>
+                      </div>
+
+                      {/* Inspection Required */}
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-medium text-muted-foreground">Inspection Required</span>
+                        <Badge variant="outline" className="text-xs">
+                          {selectedEvent?.inspection_required ? 'Yes' : 'No'}
+                        </Badge>
+                      </div>
+
+                      {/* Adders from line_items */}
+                      {(() => {
+                        const items = Array.isArray(matchingProposal.line_items) ? matchingProposal.line_items : [];
+                        const adders = items.filter((item: any) => {
+                          if (!item || typeof item !== 'object') return false;
+                          const name = (item as any).name;
+                          const amount = Number((item as any).amount || 0);
+                          return name && amount > 0;
+                        });
+                        if (adders.length === 0) return null;
+                        return (
+                          <div>
+                            <span className="text-xs font-medium text-muted-foreground">Adders</span>
+                            <div className="mt-1 space-y-1">
+                              {adders.map((item: any, idx: number) => (
+                                <div key={idx} className="flex items-center justify-between bg-secondary/30 rounded px-2 py-1">
+                                  <span className="text-xs text-foreground">{(item as any).name}</span>
+                                  <span className="text-xs font-medium text-foreground">${Number((item as any).amount).toLocaleString()}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  )}
                 </CardContent>
               </Card>
 
