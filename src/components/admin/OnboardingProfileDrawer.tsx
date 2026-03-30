@@ -1,20 +1,25 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Check, Circle, Upload, Shield, FileText, Loader2,
-  User, Phone, Mail, MapPin, Building2, CreditCard, Wrench,
-  Download, AlertTriangle,
+  User, Building2, CreditCard, Wrench,
+  Download, AlertTriangle, ShieldAlert, Link2, Copy, RefreshCw,
+  Clock,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { useAuth } from "@/hooks/useAuth";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { format } from "date-fns";
 
 interface Props {
   sub: any;
@@ -23,13 +28,60 @@ interface Props {
   onRefresh: () => void;
 }
 
+async function logActivity(subId: string, eventType: string, description: string, userId?: string, userName?: string, metadata?: any) {
+  await supabase.from('onboarding_activities' as any).insert({
+    subcontractor_id: subId,
+    event_type: eventType,
+    description,
+    triggered_by_user_id: userId || null,
+    triggered_by_name: userName || null,
+    metadata: metadata || {},
+  });
+}
+
+async function sendNotification(recipientUserId: string, subId: string, title: string, message: string, type: string = 'info') {
+  await supabase.from('onboarding_notifications' as any).insert({
+    recipient_user_id: recipientUserId,
+    subcontractor_id: subId,
+    title,
+    message,
+    notification_type: type,
+  });
+}
+
 export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: Props) {
+  const { user, profile } = useAuth();
+  const adminName = profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : 'Admin';
+
   const [uploading, setUploading] = useState(false);
   const [revisionMode, setRevisionMode] = useState(false);
   const [revisionNotes, setRevisionNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [resetStepTarget, setResetStepTarget] = useState<number | null>(null);
+  const [overrideOpen, setOverrideOpen] = useState(false);
+  const [overrideReason, setOverrideReason] = useState("");
+  const [overrideSubmitting, setOverrideSubmitting] = useState(false);
+  const [revokeConfirmOpen, setRevokeConfirmOpen] = useState(false);
+  const [activities, setActivities] = useState<any[]>([]);
+  const [loadingActivities, setLoadingActivities] = useState(false);
   const contractInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (open && sub) fetchActivities();
+  }, [open, sub?.id]);
+
+  const fetchActivities = async () => {
+    if (!sub) return;
+    setLoadingActivities(true);
+    const { data } = await supabase
+      .from('onboarding_activities' as any)
+      .select('*')
+      .eq('subcontractor_id', sub.id)
+      .order('created_at', { ascending: false })
+      .limit(50);
+    setActivities(data || []);
+    setLoadingActivities(false);
+  };
 
   if (!sub) return null;
 
@@ -50,6 +102,15 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
     { key: "certifications_url", label: "Certifications" },
   ];
 
+  // Find sub's linked user IDs for notifications
+  const getSubUserIds = async (): Promise<string[]> => {
+    const { data } = await supabase
+      .from('profiles')
+      .select('id')
+      .eq('subcontractor_company_id', sub.id);
+    return (data || []).map((p: any) => p.id);
+  };
+
   const handleUploadContract = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -68,7 +129,16 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
         .eq('id', sub.id);
       if (error) throw error;
 
+      await logActivity(sub.id, 'contract_uploaded', `Contract uploaded by ${adminName}`, user?.id, adminName);
+
+      // Notify sub users
+      const userIds = await getSubUserIds();
+      for (const uid of userIds) {
+        await sendNotification(uid, sub.id, "Contract Ready", "Your contract has been uploaded and is ready for review.", "contract");
+      }
+
       toast.success("Contract uploaded & status set to 'Sent'");
+      fetchActivities();
       onRefresh();
     } catch (err: any) {
       toast.error("Upload failed: " + err.message);
@@ -84,11 +154,10 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
       .from('subcontractors')
       .update({ insurance_verified: newVal } as any)
       .eq('id', sub.id);
-    if (error) {
-      toast.error("Error updating");
-      return;
-    }
+    if (error) { toast.error("Error updating"); return; }
+    await logActivity(sub.id, 'insurance_verified', `Insurance ${newVal ? 'verified' : 'unverified'} by ${adminName}`, user?.id, adminName);
     toast.success(newVal ? "Insurance verified" : "Insurance unverified");
+    fetchActivities();
     onRefresh();
   };
 
@@ -101,9 +170,18 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
         .update({ contract_status: 'Revision Requested', contract_notes: revisionNotes } as any)
         .eq('id', sub.id);
       if (error) throw error;
+
+      await logActivity(sub.id, 'revision_requested', `Contract revision requested by ${adminName}: ${revisionNotes}`, user?.id, adminName);
+
+      const userIds = await getSubUserIds();
+      for (const uid of userIds) {
+        await sendNotification(uid, sub.id, "Contract Revision Requested", revisionNotes, "revision");
+      }
+
       toast.success("Revision requested");
       setRevisionMode(false);
       setRevisionNotes("");
+      fetchActivities();
       onRefresh();
     } catch (err: any) {
       toast.error("Error: " + err.message);
@@ -118,13 +196,99 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
       const updates: any = {};
       updates[`onboarding_step${resetStepTarget}_complete`] = false;
       updates.onboarding_complete = false;
-      const { error } = await supabase
-        .from('subcontractors')
-        .update(updates)
-        .eq('id', sub.id);
+      const { error } = await supabase.from('subcontractors').update(updates).eq('id', sub.id);
       if (error) throw error;
+      await logActivity(sub.id, 'step_reset', `Step ${resetStepTarget} reset by ${adminName}`, user?.id, adminName);
       toast.success(`Step ${resetStepTarget} reset`);
       setResetStepTarget(null);
+      fetchActivities();
+      onRefresh();
+    } catch (err: any) {
+      toast.error("Error: " + err.message);
+    }
+  };
+
+  const handleOverride = async () => {
+    if (!overrideReason.trim()) return;
+    setOverrideSubmitting(true);
+    try {
+      const { error } = await supabase
+        .from('subcontractors')
+        .update({
+          portal_access_granted: true,
+          access_override: true,
+          access_override_reason: overrideReason,
+          access_override_by: adminName,
+          access_override_at: new Date().toISOString(),
+        } as any)
+        .eq('id', sub.id);
+      if (error) throw error;
+
+      await logActivity(sub.id, 'access_override', `Portal access granted via override by ${adminName}. Reason: ${overrideReason}`, user?.id, adminName);
+
+      const userIds = await getSubUserIds();
+      for (const uid of userIds) {
+        await sendNotification(uid, sub.id, "Portal Access Granted", "You've been granted access to the subcontractor portal.", "access");
+      }
+
+      toast.success("Portal access granted via override");
+      setOverrideOpen(false);
+      setOverrideReason("");
+      fetchActivities();
+      onRefresh();
+    } catch (err: any) {
+      toast.error("Error: " + err.message);
+    } finally {
+      setOverrideSubmitting(false);
+    }
+  };
+
+  const handleRevokeAccess = async () => {
+    try {
+      const { error } = await supabase
+        .from('subcontractors')
+        .update({
+          portal_access_granted: false,
+          access_override: false,
+        } as any)
+        .eq('id', sub.id);
+      if (error) throw error;
+
+      await logActivity(sub.id, 'access_revoked', `Portal access revoked by ${adminName}`, user?.id, adminName);
+
+      const userIds = await getSubUserIds();
+      for (const uid of userIds) {
+        await sendNotification(uid, sub.id, "Portal Access Revoked", "Your portal access has been revoked. Contact admin for assistance.", "access");
+      }
+
+      toast.success("Portal access revoked");
+      setRevokeConfirmOpen(false);
+      fetchActivities();
+      onRefresh();
+    } catch (err: any) {
+      toast.error("Error: " + err.message);
+    }
+  };
+
+  const handleCopyPublicLink = () => {
+    const url = `${window.location.origin}/public/onboarding/${sub.slug}?token=${sub.public_token}`;
+    navigator.clipboard.writeText(url);
+    toast.success("Public link copied to clipboard");
+  };
+
+  const handleRegenerateLink = async () => {
+    try {
+      // Generate new token
+      const newToken = Array.from(crypto.getRandomValues(new Uint8Array(24)))
+        .map(b => b.toString(16).padStart(2, '0')).join('');
+      const { error } = await supabase
+        .from('subcontractors')
+        .update({ public_token: newToken } as any)
+        .eq('id', sub.id);
+      if (error) throw error;
+      await logActivity(sub.id, 'public_link_regenerated', `Public link regenerated by ${adminName}`, user?.id, adminName);
+      toast.success("Public link regenerated — previous link is now invalid");
+      fetchActivities();
       onRefresh();
     } catch (err: any) {
       toast.error("Error: " + err.message);
@@ -133,15 +297,12 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
 
   const getSignedUrl = async (path: string) => {
     if (!path) return;
-    const { data, error } = await supabase.storage
-      .from('subcontractor-onboarding')
-      .createSignedUrl(path, 3600);
-    if (error) {
-      toast.error("Error generating download link");
-      return;
-    }
+    const { data, error } = await supabase.storage.from('subcontractor-onboarding').createSignedUrl(path, 3600);
+    if (error) { toast.error("Error generating download link"); return; }
     window.open(data.signedUrl, '_blank');
   };
+
+  const portalAccessActive = sub.portal_access_granted || sub.onboarding_complete;
 
   return (
     <>
@@ -151,6 +312,9 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
             <SheetTitle className="flex items-center gap-2">
               <Building2 className="w-5 h-5" />
               {sub.company_name}
+              {sub.access_override && (
+                <Badge className="bg-amber-500/20 text-amber-400 border-amber-500/30 text-xs">Override</Badge>
+              )}
             </SheetTitle>
           </SheetHeader>
 
@@ -163,20 +327,10 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
                   {steps.map(step => (
                     <div key={step.num} className="flex items-center justify-between py-1.5">
                       <div className="flex items-center gap-2">
-                        {step.complete ? (
-                          <Check className="w-4 h-4 text-green-500" />
-                        ) : (
-                          <Circle className="w-4 h-4 text-muted-foreground/40" />
-                        )}
+                        {step.complete ? <Check className="w-4 h-4 text-green-500" /> : <Circle className="w-4 h-4 text-muted-foreground/40" />}
                         <span className="text-sm">{step.label}</span>
                       </div>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-6 text-xs text-muted-foreground hover:text-destructive"
-                        onClick={() => setResetStepTarget(step.num)}
-                        disabled={!step.complete}
-                      >
+                      <Button size="sm" variant="ghost" className="h-6 text-xs text-muted-foreground hover:text-destructive" onClick={() => setResetStepTarget(step.num)} disabled={!step.complete}>
                         Reset
                       </Button>
                     </div>
@@ -198,7 +352,6 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
 
               <Separator />
 
-              {/* Insurance */}
               <Section title="Insurance" icon={<Shield className="w-4 h-4" />}>
                 <div className="flex items-center justify-between py-1">
                   <Label className="text-sm">Insurance Verified</Label>
@@ -211,7 +364,6 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
 
               <Separator />
 
-              {/* Contract */}
               <Section title="Contract" icon={<FileText className="w-4 h-4" />}>
                 <InfoRow label="Status" value={sub.contract_status || "Not Sent"} />
                 {sub.contract_notes && <InfoRow label="Notes" value={sub.contract_notes} />}
@@ -219,7 +371,6 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
 
               <Separator />
 
-              {/* Payment */}
               <Section title="Payment" icon={<CreditCard className="w-4 h-4" />}>
                 <InfoRow label="Method" value={sub.payment_method} />
                 <InfoRow label="Terms Acknowledged" value={sub.payment_terms_acknowledged ? "Yes" : "No"} />
@@ -227,7 +378,6 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
 
               <Separator />
 
-              {/* Skills */}
               <Section title="Skills" icon={<Wrench className="w-4 h-4" />}>
                 <InfoRow label="Install Types" value={sub.install_types?.join(", ")} />
                 <InfoRow label="Equipment Experience" value={sub.equipment_experience} />
@@ -246,9 +396,7 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
                     <div key={f.key} className="flex items-center justify-between py-1">
                       <span className="text-sm text-muted-foreground">{f.label}</span>
                       {sub[f.key] ? (
-                        <Button size="sm" variant="outline" className="h-6 text-xs" onClick={() => getSignedUrl(sub[f.key])}>
-                          Download
-                        </Button>
+                        <Button size="sm" variant="outline" className="h-6 text-xs" onClick={() => getSignedUrl(sub[f.key])}>Download</Button>
                       ) : (
                         <span className="text-xs text-muted-foreground/50">Not uploaded</span>
                       )}
@@ -265,53 +413,85 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
                   <AlertTriangle className="w-4 h-4" /> Admin Actions
                 </h3>
 
+                {/* Portal Access Toggle */}
+                <div className="flex items-center justify-between p-3 rounded-lg border border-border bg-muted/30">
+                  <div>
+                    <p className="text-sm font-medium">Portal Access</p>
+                    <p className="text-xs text-muted-foreground">{portalAccessActive ? "Active" : "Inactive"}</p>
+                  </div>
+                  {portalAccessActive ? (
+                    <Button size="sm" variant="destructive" onClick={() => setRevokeConfirmOpen(true)}>Revoke</Button>
+                  ) : !sub.onboarding_complete ? (
+                    <Button size="sm" variant="outline" className="border-amber-500/30 text-amber-400 hover:bg-amber-500/10" onClick={() => setOverrideOpen(true)}>
+                      <ShieldAlert className="w-4 h-4 mr-1" /> Override & Grant
+                    </Button>
+                  ) : null}
+                </div>
+
                 {/* Upload Contract */}
-                <input
-                  ref={contractInputRef}
-                  type="file"
-                  className="hidden"
-                  accept=".pdf,.doc,.docx"
-                  onChange={handleUploadContract}
-                />
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="w-full justify-start gap-2"
-                  onClick={() => contractInputRef.current?.click()}
-                  disabled={uploading}
-                >
+                <input ref={contractInputRef} type="file" className="hidden" accept=".pdf,.doc,.docx" onChange={handleUploadContract} />
+                <Button variant="outline" size="sm" className="w-full justify-start gap-2" onClick={() => contractInputRef.current?.click()} disabled={uploading}>
                   {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
                   Upload / Replace Contract
                 </Button>
 
                 {/* Request Revision */}
                 {!revisionMode ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="w-full justify-start gap-2"
-                    onClick={() => setRevisionMode(true)}
-                  >
-                    <FileText className="w-4 h-4" />
-                    Request Contract Revision
+                  <Button variant="outline" size="sm" className="w-full justify-start gap-2" onClick={() => setRevisionMode(true)}>
+                    <FileText className="w-4 h-4" /> Request Contract Revision
                   </Button>
                 ) : (
                   <div className="space-y-2 p-3 border border-border rounded-lg">
-                    <Textarea
-                      value={revisionNotes}
-                      onChange={(e) => setRevisionNotes(e.target.value)}
-                      placeholder="Describe the revision needed..."
-                      rows={3}
-                    />
+                    <Textarea value={revisionNotes} onChange={(e) => setRevisionNotes(e.target.value)} placeholder="Describe the revision needed..." rows={3} />
                     <div className="flex gap-2">
                       <Button size="sm" onClick={handleRequestRevision} disabled={!revisionNotes.trim() || submitting} className="flex-1">
-                        {submitting && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
-                        Submit
+                        {submitting && <Loader2 className="w-4 h-4 animate-spin mr-2" />} Submit
                       </Button>
-                      <Button size="sm" variant="ghost" onClick={() => { setRevisionMode(false); setRevisionNotes(""); }}>
-                        Cancel
-                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => { setRevisionMode(false); setRevisionNotes(""); }}>Cancel</Button>
                     </div>
+                  </div>
+                )}
+
+                {/* Public Link */}
+                <div className="space-y-2 p-3 border border-border rounded-lg">
+                  <div className="flex items-center gap-2">
+                    <Link2 className="w-4 h-4 text-muted-foreground" />
+                    <span className="text-sm font-medium">Public Onboarding Link</span>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="outline" className="flex-1 gap-1" onClick={handleCopyPublicLink}>
+                      <Copy className="w-3 h-3" /> Copy Link
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={handleRegenerateLink}>
+                      <RefreshCw className="w-3 h-3" />
+                    </Button>
+                  </div>
+                </div>
+              </div>
+
+              <Separator />
+
+              {/* Activity Feed */}
+              <div className="space-y-3">
+                <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                  <Clock className="w-4 h-4" /> Activity Feed
+                </h3>
+                {loadingActivities ? (
+                  <div className="flex justify-center py-4"><Loader2 className="w-4 h-4 animate-spin" /></div>
+                ) : activities.length === 0 ? (
+                  <p className="text-xs text-muted-foreground text-center py-4">No activity yet</p>
+                ) : (
+                  <div className="space-y-0 border-l-2 border-border ml-2">
+                    {activities.map((a: any) => (
+                      <div key={a.id} className="pl-4 pb-4 relative">
+                        <div className="absolute -left-[5px] top-1 w-2 h-2 rounded-full bg-primary" />
+                        <p className="text-sm">{a.description}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {format(new Date(a.created_at), "MMM d, yyyy h:mm a")}
+                          {a.triggered_by_name && ` · ${a.triggered_by_name}`}
+                        </p>
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
@@ -320,6 +500,7 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
         </SheetContent>
       </Sheet>
 
+      {/* Reset Step Confirmation */}
       <DeleteConfirmDialog
         open={resetStepTarget !== null}
         onOpenChange={(open) => { if (!open) setResetStepTarget(null); }}
@@ -327,6 +508,56 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
         title={`Reset Step ${resetStepTarget}?`}
         description="This will mark the step as incomplete. The subcontractor will need to redo it."
       />
+
+      {/* Revoke Confirmation */}
+      <DeleteConfirmDialog
+        open={revokeConfirmOpen}
+        onOpenChange={setRevokeConfirmOpen}
+        onConfirm={handleRevokeAccess}
+        title="Revoke Portal Access?"
+        description="This will immediately remove the subcontractor's access to the portal."
+      />
+
+      {/* Override Modal */}
+      <Dialog open={overrideOpen} onOpenChange={setOverrideOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-amber-400">
+              <ShieldAlert className="w-5 h-5" /> Override Portal Access
+            </DialogTitle>
+            <DialogDescription>
+              This subcontractor has not completed all onboarding steps. Granting access will allow them into the portal with incomplete information on file.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/20">
+              <p className="text-sm text-amber-300">⚠️ This action should only be used when absolutely necessary. The subcontractor may have missing insurance, contracts, or payment information.</p>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Reason for override *</Label>
+              <Textarea
+                value={overrideReason}
+                onChange={(e) => setOverrideReason(e.target.value)}
+                placeholder="Explain why this override is necessary..."
+                rows={3}
+              />
+            </div>
+            <div className="flex gap-3">
+              <Button variant="ghost" onClick={() => { setOverrideOpen(false); setOverrideReason(""); }} className="flex-1">
+                Cancel
+              </Button>
+              <Button
+                onClick={handleOverride}
+                disabled={!overrideReason.trim() || overrideSubmitting}
+                className="flex-1 bg-amber-600 hover:bg-amber-700 text-white"
+              >
+                {overrideSubmitting && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
+                Confirm Override
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
