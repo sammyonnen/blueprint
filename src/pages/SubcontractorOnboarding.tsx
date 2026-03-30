@@ -1,8 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import { Loader2 } from "lucide-react";
+import { Loader2, LogOut, AlertCircle } from "lucide-react";
 import { OnboardingProgress } from "@/components/subcontractor-onboarding/OnboardingProgress";
 import { OnboardingStep1 } from "@/components/subcontractor-onboarding/OnboardingStep1";
 import { OnboardingStep2 } from "@/components/subcontractor-onboarding/OnboardingStep2";
@@ -10,7 +10,7 @@ import { OnboardingStep3 } from "@/components/subcontractor-onboarding/Onboardin
 import { OnboardingStep4 } from "@/components/subcontractor-onboarding/OnboardingStep4";
 import { OnboardingStep5 } from "@/components/subcontractor-onboarding/OnboardingStep5";
 import { Button } from "@/components/ui/button";
-import { LogOut } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 
 export default function SubcontractorOnboarding() {
   const { user, loading, hasRole, profile, signOut } = useAuth();
@@ -18,6 +18,7 @@ export default function SubcontractorOnboarding() {
   const [company, setCompany] = useState<any>(null);
   const [loadingCompany, setLoadingCompany] = useState(true);
   const [currentStep, setCurrentStep] = useState(1);
+  const [accessRevoked, setAccessRevoked] = useState(false);
 
   useEffect(() => {
     if (!loading && (!user || !hasRole('subcontractor'))) {
@@ -52,6 +53,29 @@ export default function SubcontractorOnboarding() {
     if (profile) fetchCompany();
   }, [profile]);
 
+  // Listen for access revocation in real-time
+  useEffect(() => {
+    if (!profile?.subcontractor_company_id) return;
+
+    const channel = supabase
+      .channel('access-check')
+      .on('postgres_changes', {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'subcontractors',
+        filter: `id=eq.${profile.subcontractor_company_id}`,
+      }, (payload) => {
+        const newData = payload.new as any;
+        if (newData.portal_access_granted === false && !newData.onboarding_complete) {
+          // Access has been revoked
+          setAccessRevoked(true);
+        }
+      })
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
+  }, [profile?.subcontractor_company_id]);
+
   const refreshCompany = async () => {
     if (!profile?.subcontractor_company_id) return;
     const { data } = await supabase
@@ -61,7 +85,6 @@ export default function SubcontractorOnboarding() {
       .single();
     if (data) {
       setCompany(data);
-      // Check if onboarding complete
       if ((data as any).onboarding_complete) {
         navigate('/portal/subcontractor');
         return;
@@ -78,6 +101,24 @@ export default function SubcontractorOnboarding() {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  // Access revoked screen
+  if (accessRevoked) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <div className="text-center max-w-md space-y-4">
+          <AlertCircle className="w-12 h-12 text-destructive mx-auto" />
+          <h1 className="text-xl font-bold text-foreground">Access Suspended</h1>
+          <p className="text-muted-foreground">
+            Your portal access has been suspended. Please contact your administrator.
+          </p>
+          <Button variant="outline" onClick={signOut} className="gap-2">
+            <LogOut className="w-4 h-4" /> Sign Out
+          </Button>
+        </div>
       </div>
     );
   }
@@ -104,6 +145,10 @@ export default function SubcontractorOnboarding() {
     { num: 5, complete: company?.onboarding_step5_complete },
   ];
 
+  // Check if current step is in draft state (not yet submitted)
+  const currentStepComplete = steps.find(s => s.num === currentStep)?.complete;
+  const isDraft = !currentStepComplete && currentStep <= 5;
+
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
@@ -120,6 +165,14 @@ export default function SubcontractorOnboarding() {
 
       <div className="max-w-2xl mx-auto px-4 py-8 space-y-8">
         <OnboardingProgress steps={steps} currentStep={currentStep} />
+
+        {isDraft && (
+          <div className="flex items-center gap-2 justify-center">
+            <Badge variant="outline" className="text-xs text-muted-foreground">
+              Draft — not yet submitted
+            </Badge>
+          </div>
+        )}
 
         {currentStep === 1 && (
           <OnboardingStep1 companyId={companyId} company={company} onComplete={() => advanceStep(1)} />
