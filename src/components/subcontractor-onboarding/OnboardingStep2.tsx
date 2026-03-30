@@ -194,40 +194,41 @@ export function OnboardingStep2({ companyId, company, onComplete }: Props) {
         }
       }
 
-      // Signature block — page 11 (index 10)
+      // Signature block — page 11 (index 10) of 11-page PDF
       const sigPageIndex = Math.min(10, pages.length - 1);
       const sigPage = pages[sigPageIndex];
 
-      // Date blank after "effective as of": x starts ~427, y ~378
+      // Date blank: "effective as of ___"
       const today = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
-      sigPage.drawText(today, { x: 427, y: 378, size: 10, font, color: rgb(0, 0, 0) });
+      sigPage.drawText(today, { x: 430, y: 688, size: 10, font, color: rgb(0, 0, 0) });
 
-      // Signature image — placed above the "By:" line (y~285), so image bottom at ~290
+      // Signature image — above the "By:" line
       const sigImage = await pdfDoc.embedPng(sigBytes);
-      const sigDims = sigImage.scale(0.35);
-      const sigImgWidth = Math.min(sigDims.width, 170);
-      const sigImgHeight = Math.min(sigDims.height, 50);
+      const sigDims = sigImage.scale(0.3);
+      const sigImgWidth = Math.min(sigDims.width, 160);
+      const sigImgHeight = Math.min(sigDims.height, 45);
       sigPage.drawImage(sigImage, {
-        x: 90, y: 290,
+        x: 85, y: 582,
         width: sigImgWidth,
         height: sigImgHeight,
       });
 
-      // "By:" blank at x~89, baseline y ~285
-      sigPage.drawText(signerName, { x: 90, y: 285, size: 10, font, color: rgb(0, 0, 0) });
-      // "Printed Name:" blank at x~133, baseline y ~252
-      sigPage.drawText(signerName, { x: 133, y: 252, size: 10, font, color: rgb(0, 0, 0) });
-      // "Title:" blank at x~96, baseline y ~219
-      sigPage.drawText(signerTitle, { x: 97, y: 219, size: 10, font, color: rgb(0, 0, 0) });
-      // "Type of Entity:" blank at x~136, baseline y ~186
-      sigPage.drawText(entityType, { x: 136, y: 186, size: 10, font, color: rgb(0, 0, 0) });
-      // "Tax ID:" blank at x~106, baseline y ~153
+      // SUBCONTRACTOR fields — page 11 left column
+      // "By:" blank
+      sigPage.drawText(signerName, { x: 85, y: 576, size: 10, font, color: rgb(0, 0, 0) });
+      // "Printed Name:" blank
+      sigPage.drawText(signerName, { x: 155, y: 540, size: 10, font, color: rgb(0, 0, 0) });
+      // "Title:" blank
+      sigPage.drawText(signerTitle, { x: 90, y: 504, size: 10, font, color: rgb(0, 0, 0) });
+      // "Type of Entity:" blank
+      sigPage.drawText(entityType, { x: 150, y: 468, size: 10, font, color: rgb(0, 0, 0) });
+      // "Tax ID:" blank
       if (company?.ein_tax_id) {
-        sigPage.drawText(company.ein_tax_id, { x: 106, y: 153, size: 10, font, color: rgb(0, 0, 0) });
+        sigPage.drawText(company.ein_tax_id, { x: 105, y: 432, size: 10, font, color: rgb(0, 0, 0) });
       }
-      // "License No (if applicable):" blank at x~182, baseline y ~120
+      // "License No (if applicable):" blank
       if (company?.license_number) {
-        sigPage.drawText(company.license_number, { x: 182, y: 120, size: 10, font, color: rgb(0, 0, 0) });
+        sigPage.drawText(company.license_number, { x: 205, y: 396, size: 10, font, color: rgb(0, 0, 0) });
       }
 
       // Compliance footer
