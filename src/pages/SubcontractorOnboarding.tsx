@@ -163,7 +163,7 @@ export default function SubcontractorOnboarding() {
         </Button>
       </header>
 
-      <div className="max-w-2xl mx-auto px-4 py-8 space-y-8">
+      <div className={`${currentStep === 2 ? 'max-w-5xl' : 'max-w-2xl'} mx-auto px-4 py-8 space-y-8 transition-all duration-300`}>
         <OnboardingProgress steps={steps} currentStep={currentStep} />
 
         {isDraft && (
