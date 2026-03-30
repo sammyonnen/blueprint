@@ -4,6 +4,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -28,10 +29,12 @@ const INSTALL_TYPE_OPTIONS = [
 
 export function OnboardingStep4({ companyId, company, onComplete }: Props) {
   const [installTypes, setInstallTypes] = useState<string[]>(company?.install_types || []);
+  const [crewSize, setCrewSize] = useState<string>(company?.crew_size?.toString() || "");
   const [equipmentExperience, setEquipmentExperience] = useState(company?.equipment_experience || "");
   const [certsUrl, setCertsUrl] = useState(company?.certifications_url || "");
   const [notes, setNotes] = useState(company?.onboarding_notes || "");
   const [submitting, setSubmitting] = useState(false);
+  const [attempted, setAttempted] = useState(false);
 
   const toggleInstallType = (type: string) => {
     setInstallTypes(prev =>
@@ -39,16 +42,19 @@ export function OnboardingStep4({ companyId, company, onComplete }: Props) {
     );
   };
 
-  const canSubmit = installTypes.length > 0;
-
   const handleSubmit = async () => {
-    if (!canSubmit) return;
+    setAttempted(true);
+    if (installTypes.length === 0) {
+      toast.error("Please select at least one install type.");
+      return;
+    }
     setSubmitting(true);
     try {
       const { error } = await supabase
         .from('subcontractors')
         .update({
           install_types: installTypes,
+          crew_size: crewSize ? parseInt(crewSize) : null,
           equipment_experience: equipmentExperience || null,
           certifications_url: certsUrl || null,
           onboarding_notes: notes || null,
@@ -86,6 +92,20 @@ export function OnboardingStep4({ companyId, company, onComplete }: Props) {
               </div>
             ))}
           </div>
+          {attempted && installTypes.length === 0 && (
+            <p className="text-xs text-destructive">Please select at least one install type.</p>
+          )}
+        </div>
+
+        <div className="space-y-1.5">
+          <Label>Crew Size</Label>
+          <Input
+            type="number"
+            min="1"
+            value={crewSize}
+            onChange={(e) => setCrewSize(e.target.value)}
+            placeholder="Number of crew members"
+          />
         </div>
 
         <div className="space-y-1.5">
@@ -116,7 +136,7 @@ export function OnboardingStep4({ companyId, company, onComplete }: Props) {
           />
         </div>
 
-        <Button onClick={handleSubmit} disabled={!canSubmit || submitting} className="w-full">
+        <Button onClick={handleSubmit} disabled={submitting} className="w-full">
           {submitting && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
           Submit & Continue
         </Button>
