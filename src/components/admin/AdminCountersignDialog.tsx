@@ -113,25 +113,23 @@ export function AdminCountersignDialog({ open, onOpenChange, sub, adminName, adm
       const sigPage = pages[sigPageIndex];
       const today = new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
 
-      // Valoa Solar signature block positioning (right column of page 12)
-      const sigDims = sigImage.scale(0.3);
+      // Valoa Solar signature block positioning (left column of page 12)
+      // Fields: "By: ___", "Printed Name: ___", "Title: ___"
+      const sigDims = sigImage.scale(0.25);
       
-      // Draw signature image
+      // Draw signature image on the "By:" line
       sigPage.drawImage(sigImage, {
-        x: 340,
-        y: 285,
-        width: Math.min(sigDims.width, 150),
-        height: Math.min(sigDims.height, 45),
+        x: 185,
+        y: 390,
+        width: Math.min(sigDims.width, 160),
+        height: Math.min(sigDims.height, 40),
       });
 
-      // Draw printed name
-      sigPage.drawText(printedName, { x: 395, y: 252, size: 10, font, color: rgb(0, 0, 0) });
+      // Draw printed name on the "Printed Name:" line
+      sigPage.drawText(printedName, { x: 255, y: 345, size: 11, font, color: rgb(0, 0, 0) });
 
-      // Draw title
-      sigPage.drawText(title, { x: 370, y: 219, size: 10, font, color: rgb(0, 0, 0) });
-
-      // Draw date
-      sigPage.drawText(today, { x: 355, y: 186, size: 10, font, color: rgb(0, 0, 0) });
+      // Draw title on the "Title:" line
+      sigPage.drawText(title, { x: 195, y: 298, size: 11, font, color: rgb(0, 0, 0) });
 
       // 4. Save the fully executed PDF
       const executedPdfBytes = await pdfDoc.save();
@@ -169,6 +167,7 @@ export function AdminCountersignDialog({ open, onOpenChange, sub, adminName, adm
 
         await fetch("https://hooks.zapier.com/hooks/catch/20977365/un81a3b/", {
           method: "POST",
+          mode: "no-cors",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             event: "contract_fully_executed",
