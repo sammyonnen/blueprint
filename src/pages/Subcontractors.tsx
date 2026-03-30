@@ -77,6 +77,7 @@ export default function Subcontractors() {
   const { toast } = useToast();
   const { isAdmin, hasRole } = useAuth();
   const canManage = isAdmin() || hasRole('field_ops');
+  const canViewOnboarding = isAdmin();
 
   const [searchTerm, setSearchTerm] = useState("");
   const [marketFilter, setMarketFilter] = useState("All Markets");
@@ -545,7 +546,7 @@ export default function Subcontractors() {
           <TabsList>
             <TabsTrigger value="subcontractors">Subcontractors</TabsTrigger>
             <TabsTrigger value="partners">Third-Party Partners</TabsTrigger>
-            {canManage && <TabsTrigger value="onboarding">Onboarding</TabsTrigger>}
+            {canViewOnboarding && <TabsTrigger value="onboarding">Onboarding</TabsTrigger>}
           </TabsList>
 
           {/* Subcontractors Tab */}
@@ -949,7 +950,7 @@ export default function Subcontractors() {
             </div>
           </TabsContent>
 
-          {canManage && (
+          {canViewOnboarding && (
             <TabsContent value="onboarding">
               <AdminOnboardingTab />
             </TabsContent>

@@ -2306,6 +2306,7 @@ export type Database = {
           ein_tax_id: string | null
           email: string | null
           equipment_experience: string | null
+          fully_executed_contract_url: string | null
           general_liability_exp: string | null
           general_liability_url: string | null
           id: string
@@ -2358,6 +2359,7 @@ export type Database = {
           ein_tax_id?: string | null
           email?: string | null
           equipment_experience?: string | null
+          fully_executed_contract_url?: string | null
           general_liability_exp?: string | null
           general_liability_url?: string | null
           id?: string
@@ -2410,6 +2412,7 @@ export type Database = {
           ein_tax_id?: string | null
           email?: string | null
           equipment_experience?: string | null
+          fully_executed_contract_url?: string | null
           general_liability_exp?: string | null
           general_liability_url?: string | null
           id?: string

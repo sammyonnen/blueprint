@@ -21,6 +21,7 @@ import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { format, differenceInDays } from "date-fns";
 import { validateFile } from "@/lib/onboardingValidation";
+import { AdminCountersignDialog } from "./AdminCountersignDialog";
 
 interface Props {
   sub: any;
@@ -68,6 +69,7 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
   const [replacingFile, setReplacingFile] = useState<string | null>(null);
   const [sigCerts, setSigCerts] = useState<any[]>([]);
   const [loadingCerts, setLoadingCerts] = useState(false);
+  const [countersignOpen, setCountersignOpen] = useState(false);
   const contractInputRef = useRef<HTMLInputElement>(null);
   const fileReplaceRef = useRef<HTMLInputElement>(null);
 
@@ -459,19 +461,28 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
                   <Switch checked={sub.insurance_verified} onCheckedChange={handleToggleInsurance} />
                 </div>
                 {[
-                  { label: "GL Expiration", value: sub.general_liability_exp },
-                  { label: "WC Expiration", value: sub.workers_comp_exp },
-                  { label: "Auto Expiration", value: sub.auto_insurance_exp },
-                ].map(({ label, value }) => {
+                  { label: "General Liability", expLabel: "GL Expiration", value: sub.general_liability_exp, fileKey: "general_liability_url" },
+                  { label: "Workers Comp", expLabel: "WC Expiration", value: sub.workers_comp_exp, fileKey: "workers_comp_url" },
+                  { label: "Auto Insurance", expLabel: "Auto Expiration", value: sub.auto_insurance_exp, fileKey: "auto_insurance_url" },
+                ].map(({ label, expLabel, value, fileKey }) => {
                   const warn = getInsuranceDateWarning(value);
                   return (
-                    <div key={label} className="flex justify-between py-0.5 items-center">
-                      <span className="text-sm text-muted-foreground">{label}</span>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-sm font-medium">{value || "—"}</span>
-                        {warn === 'expired' && <AlertTriangle className="w-3.5 h-3.5 text-destructive" />}
-                        {warn === 'expiring' && <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />}
+                    <div key={label} className="space-y-0.5 py-1">
+                      <div className="flex justify-between items-center">
+                        <span className="text-sm text-muted-foreground">{expLabel}</span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-sm font-medium">{value || "—"}</span>
+                          {warn === 'expired' && <AlertTriangle className="w-3.5 h-3.5 text-destructive" />}
+                          {warn === 'expiring' && <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />}
+                        </div>
                       </div>
+                      {sub[fileKey] && (
+                        <div className="flex justify-end">
+                          <Button size="sm" variant="link" className="h-5 text-xs p-0 text-primary" onClick={() => getSignedUrl(sub[fileKey])}>
+                            Open File ↗
+                          </Button>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -529,17 +540,54 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
               <Separator />
 
               <Section title="Payment" icon={<CreditCard className="w-4 h-4" />}>
-                <InfoRow label="Method" value={sub.payment_method} />
+                <InfoRow label="Method" value={sub.payment_method || "Not provided"} />
+                {sub.payment_method === 'ACH' && (
+                  <>
+                    <InfoRow label="Bank Name" value={sub.ach_bank_name || "Not provided"} />
+                    <InfoRow label="Routing Number" value={sub.ach_routing_number || "Not provided"} />
+                    <InfoRow label="Account Number" value={sub.ach_account_number || "Not provided"} />
+                    <InfoRow label="Account Type" value={sub.ach_account_type || "Not provided"} />
+                  </>
+                )}
                 <InfoRow label="Terms Acknowledged" value={sub.payment_terms_acknowledged ? "Yes" : "No"} />
               </Section>
 
               <Separator />
 
               <Section title="Skills" icon={<Wrench className="w-4 h-4" />}>
-                <InfoRow label="Install Types" value={sub.install_types?.join(", ")} />
-                <InfoRow label="Crew Size" value={sub.crew_size} />
-                <InfoRow label="Equipment Experience" value={sub.equipment_experience} />
-                <InfoRow label="Notes" value={sub.onboarding_notes} />
+                <div className="space-y-2">
+                  <div>
+                    <span className="text-sm text-muted-foreground">Project Types</span>
+                    <div className="flex flex-wrap gap-1 mt-1">
+                      {sub.install_types && sub.install_types.length > 0
+                        ? sub.install_types.map((t: string) => (
+                            <Badge key={t} variant="secondary" className="text-xs">{t}</Badge>
+                          ))
+                        : <span className="text-sm text-muted-foreground/60">Not provided</span>}
+                    </div>
+                  </div>
+                  <InfoRow label="Crew Size" value={sub.crew_size || "Not provided"} />
+                  <div>
+                    <span className="text-sm text-muted-foreground">Equipment Experience</span>
+                    <div className="flex flex-wrap gap-1 mt-1">
+                      {(() => {
+                        let equipment: string[] = [];
+                        try {
+                          equipment = typeof sub.equipment_experience === 'string'
+                            ? JSON.parse(sub.equipment_experience)
+                            : Array.isArray(sub.equipment_experience) ? sub.equipment_experience : [];
+                        } catch { equipment = []; }
+                        return equipment.length > 0
+                          ? equipment.map((e: string) => <Badge key={e} variant="outline" className="text-xs">{e}</Badge>)
+                          : <span className="text-sm text-muted-foreground/60">Not provided</span>;
+                      })()}
+                    </div>
+                  </div>
+                  <div>
+                    <span className="text-sm text-muted-foreground">Notes</span>
+                    <p className="text-sm mt-0.5">{sub.onboarding_notes || "Not provided"}</p>
+                  </div>
+                </div>
               </Section>
 
               <Separator />
@@ -614,20 +662,25 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
                 {/* Replace file hidden input */}
                 <input ref={fileReplaceRef} type="file" className="hidden" accept=".pdf,.jpg,.jpeg,.png" onChange={handleReplaceFile} />
 
-                {/* Request Revision */}
-                {!revisionMode ? (
-                  <Button variant="outline" size="sm" className="w-full justify-start gap-2" onClick={() => setRevisionMode(true)}>
-                    <FileText className="w-4 h-4" /> Request Contract Revision
+                {/* Countersign Button - shown when contract is signed but not fully executed */}
+                {sub.contract_status === 'Signed' && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full justify-start gap-2 border-primary/30 text-primary hover:bg-primary/10"
+                    onClick={() => setCountersignOpen(true)}
+                  >
+                    <FileText className="w-4 h-4" /> Sign as Valoa Solar
                   </Button>
-                ) : (
-                  <div className="space-y-2 p-3 border border-border rounded-lg">
-                    <Textarea value={revisionNotes} onChange={(e) => setRevisionNotes(e.target.value)} placeholder="Describe the revision needed..." rows={3} />
-                    <div className="flex gap-2">
-                      <Button size="sm" onClick={handleRequestRevision} disabled={!revisionNotes.trim() || submitting} className="flex-1">
-                        {submitting && <Loader2 className="w-4 h-4 animate-spin mr-2" />} Submit
-                      </Button>
-                      <Button size="sm" variant="ghost" onClick={() => { setRevisionMode(false); setRevisionNotes(""); }}>Cancel</Button>
-                    </div>
+                )}
+
+                {/* Fully Executed Contract */}
+                {sub.contract_status === 'Fully Executed' && sub.fully_executed_contract_url && (
+                  <div className="flex justify-between items-center py-0.5">
+                    <span className="text-sm text-muted-foreground">Executed Contract</span>
+                    <Button size="sm" variant="outline" className="h-6 text-xs" onClick={() => getSignedUrl(sub.fully_executed_contract_url)}>
+                      Open Executed Contract ↗
+                    </Button>
                   </div>
                 )}
 
@@ -737,6 +790,20 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Admin Countersign Dialog */}
+      <AdminCountersignDialog
+        open={countersignOpen}
+        onOpenChange={setCountersignOpen}
+        sub={sub}
+        adminName={adminName}
+        adminUserId={user?.id}
+        onComplete={() => {
+          fetchActivities();
+          fetchCerts();
+          onRefresh();
+        }}
+      />
     </>
   );
 }
