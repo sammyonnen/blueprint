@@ -127,7 +127,25 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
           }
         }
 
+        // Build rejected-only event set
+        const rejectedOnly = new Set<string>();
+        // Group proposals by event
+        const eventProposalMap = new Map<string, string[]>();
+        for (const p of proposals) {
+          if (p.effective_event_id) {
+            const statuses = eventProposalMap.get(p.effective_event_id) || [];
+            statuses.push(p.status);
+            eventProposalMap.set(p.effective_event_id, statuses);
+          }
+        }
+        for (const [eventId, statuses] of eventProposalMap) {
+          if (statuses.every(s => s === 'Rejected')) {
+            rejectedOnly.add(eventId);
+          }
+        }
+
         setAcceptedEventIds(acceptedEvents);
+        setRejectedOnlyEventIds(rejectedOnly);
         setEventsWithProposals(eventsWithAny);
         setAcceptedProjectIds(acceptedProjects);
         setProjectsWithProposals(withProposals);
