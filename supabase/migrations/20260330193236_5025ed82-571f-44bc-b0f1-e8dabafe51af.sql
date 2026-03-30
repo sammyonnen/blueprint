@@ -1,0 +1,1 @@
+ALTER TABLE public.subcontractors ADD COLUMN IF NOT EXISTS fully_executed_contract_url TEXT;
