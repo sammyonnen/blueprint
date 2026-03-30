@@ -107,29 +107,27 @@ export function AdminCountersignDialog({ open, onOpenChange, sub, adminName, adm
       const sigBytes = Uint8Array.from(atob(sigDataUrl.split(",")[1]), c => c.charCodeAt(0));
       const sigImage = await pdfDoc.embedPng(sigBytes);
 
-      // 3. Stamp Valoa Solar signature block on page 11-12
-      // The Valoa Solar block is on page 12 (index 11) — right side
-      const sigPageIndex = Math.min(11, pages.length - 1);
+      // 3. Stamp Valoa Solar signature block on page 11 (index 10)
+      const sigPageIndex = Math.min(10, pages.length - 1);
       const sigPage = pages[sigPageIndex];
       const today = new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
 
-      // Valoa Solar signature block positioning (left column of page 12)
-      // Fields: "By: ___", "Printed Name: ___", "Title: ___"
+      // Valoa Solar block positioning — below the Subcontractor block
       const sigDims = sigImage.scale(0.25);
-      
-      // Draw signature image on the "By:" line
+
+      // Draw signature image on the "By:" line (Valoa Solar section)
       sigPage.drawImage(sigImage, {
-        x: 185,
-        y: 390,
+        x: 85,
+        y: 268,
         width: Math.min(sigDims.width, 160),
         height: Math.min(sigDims.height, 40),
       });
 
       // Draw printed name on the "Printed Name:" line
-      sigPage.drawText(printedName, { x: 255, y: 345, size: 11, font, color: rgb(0, 0, 0) });
+      sigPage.drawText(printedName, { x: 155, y: 232, size: 11, font, color: rgb(0, 0, 0) });
 
       // Draw title on the "Title:" line
-      sigPage.drawText(title, { x: 195, y: 298, size: 11, font, color: rgb(0, 0, 0) });
+      sigPage.drawText(title, { x: 90, y: 196, size: 11, font, color: rgb(0, 0, 0) });
 
       // 4. Save the fully executed PDF
       const executedPdfBytes = await pdfDoc.save();
