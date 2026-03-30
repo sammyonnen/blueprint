@@ -790,6 +790,20 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Admin Countersign Dialog */}
+      <AdminCountersignDialog
+        open={countersignOpen}
+        onOpenChange={setCountersignOpen}
+        sub={sub}
+        adminName={adminName}
+        adminUserId={user?.id}
+        onComplete={() => {
+          fetchActivities();
+          fetchCerts();
+          onRefresh();
+        }}
+      />
     </>
   );
 }
