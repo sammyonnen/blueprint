@@ -49,14 +49,20 @@ export function AdminCountersignDialog({ open, onOpenChange, sub, adminName, adm
     }
   }, [open, sub?.signed_contract_url]);
 
-  // Init signature pad
+  // Init signature pad — delay to let dialog animation finish rendering
   useEffect(() => {
-    if (open && canvasRef.current) {
+    if (!open) return;
+
+    const timer = setTimeout(() => {
       const canvas = canvasRef.current;
-      canvas.width = canvas.offsetWidth * 2;
-      canvas.height = canvas.offsetHeight * 2;
+      if (!canvas) return;
+
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 2;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
       const ctx = canvas.getContext("2d");
-      if (ctx) ctx.scale(2, 2);
+      if (ctx) ctx.scale(dpr, dpr);
 
       const pad = new SignaturePad(canvas, {
         backgroundColor: "rgba(255,255,255,0)",
@@ -65,9 +71,12 @@ export function AdminCountersignDialog({ open, onOpenChange, sub, adminName, adm
       sigPadRef.current = pad;
 
       pad.addEventListener("endStroke", () => setHasSig(!pad.isEmpty()));
+    }, 350);
 
-      return () => { pad.off(); };
-    }
+    return () => {
+      clearTimeout(timer);
+      sigPadRef.current?.off();
+    };
   }, [open]);
 
   const clearSig = () => {
