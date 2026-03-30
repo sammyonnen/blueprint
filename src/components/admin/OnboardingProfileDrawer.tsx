@@ -66,6 +66,8 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
   const [activities, setActivities] = useState<any[]>([]);
   const [loadingActivities, setLoadingActivities] = useState(false);
   const [replacingFile, setReplacingFile] = useState<string | null>(null);
+  const [sigCerts, setSigCerts] = useState<any[]>([]);
+  const [loadingCerts, setLoadingCerts] = useState(false);
   const contractInputRef = useRef<HTMLInputElement>(null);
   const fileReplaceRef = useRef<HTMLInputElement>(null);
 
