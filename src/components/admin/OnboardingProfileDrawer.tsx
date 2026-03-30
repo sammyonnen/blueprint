@@ -72,7 +72,10 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
   const fileReplaceRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (open && sub) fetchActivities();
+    if (open && sub) {
+      fetchActivities();
+      fetchCerts();
+    }
   }, [open, sub?.id]);
 
   const fetchActivities = async () => {
@@ -86,6 +89,18 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
       .limit(50);
     setActivities(data || []);
     setLoadingActivities(false);
+  };
+
+  const fetchCerts = async () => {
+    if (!sub) return;
+    setLoadingCerts(true);
+    const { data } = await supabase
+      .from('signature_certificates' as any)
+      .select('*')
+      .eq('subcontractor_id', sub.id)
+      .order('created_at', { ascending: false });
+    setSigCerts(data || []);
+    setLoadingCerts(false);
   };
 
   if (!sub) return null;
