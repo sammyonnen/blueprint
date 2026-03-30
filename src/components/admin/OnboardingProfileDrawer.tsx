@@ -821,7 +821,7 @@ function InfoRow({ label, value }: { label: string; value: any }) {
   return (
     <div className="flex justify-between py-0.5">
       <span className="text-sm text-muted-foreground">{label}</span>
-      <span className="text-sm font-medium text-right max-w-[60%] truncate">{value || "—"}</span>
+      <span className="text-sm font-medium text-right max-w-[60%] break-words">{value || "—"}</span>
     </div>
   );
 }
