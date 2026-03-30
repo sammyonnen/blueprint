@@ -42,6 +42,7 @@ import { useAuth } from "@/hooks/useAuth";
 import type { Json } from "@/integrations/supabase/types";
 import { AdderRatesForm, DEFAULT_RATES, EMPTY_RATES_FORM, ratesToJson, jsonToRatesForm, type AdderRatesFormData } from "@/components/subcontractors/AdderRatesForm";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
+import { AdminOnboardingTab } from "@/components/admin/AdminOnboardingTab";
 
 const MARKETS = ['Kansas City', 'St. Louis', 'Wichita', 'Illinois', 'All Markets'];
 
@@ -544,6 +545,7 @@ export default function Subcontractors() {
           <TabsList>
             <TabsTrigger value="subcontractors">Subcontractors</TabsTrigger>
             <TabsTrigger value="partners">Third-Party Partners</TabsTrigger>
+            {canManage && <TabsTrigger value="onboarding">Onboarding</TabsTrigger>}
           </TabsList>
 
           {/* Subcontractors Tab */}
@@ -946,6 +948,12 @@ export default function Subcontractors() {
               )}
             </div>
           </TabsContent>
+
+          {canManage && (
+            <TabsContent value="onboarding">
+              <AdminOnboardingTab />
+            </TabsContent>
+          )}
         </Tabs>
       </div>
 
