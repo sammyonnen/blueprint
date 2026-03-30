@@ -950,7 +950,7 @@ export default function Subcontractors() {
             </div>
           </TabsContent>
 
-          {canManage && (
+          {canViewOnboarding && (
             <TabsContent value="onboarding">
               <AdminOnboardingTab />
             </TabsContent>
