@@ -830,9 +830,9 @@ function Section({ title, icon, children }: { title: string; icon: React.ReactNo
 
 function InfoRow({ label, value }: { label: string; value: any }) {
   return (
-    <div className="flex justify-between py-0.5">
-      <span className="text-sm text-muted-foreground">{label}</span>
-      <span className="text-sm font-medium text-right max-w-[60%] break-words">{value || "—"}</span>
+    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,60%)] items-start gap-3 py-0.5">
+      <span className="min-w-0 text-sm text-muted-foreground">{label}</span>
+      <span className="min-w-0 text-sm font-medium text-right break-words whitespace-normal">{value || "—"}</span>
     </div>
   );
 }
