@@ -89,6 +89,7 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
   const [sortBy, setSortBy] = useState<SortOption>("scheduled_asc");
   const [acceptedProjectIds, setAcceptedProjectIds] = useState<Set<string>>(new Set());
   const [acceptedEventIds, setAcceptedEventIds] = useState<Set<string>>(new Set());
+  const [rejectedOnlyEventIds, setRejectedOnlyEventIds] = useState<Set<string>>(new Set());
   const [eventsWithProposals, setEventsWithProposals] = useState<Set<string>>(new Set());
   const [projectsWithProposals, setProjectsWithProposals] = useState<Set<string>>(new Set());
 
@@ -126,7 +127,25 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
           }
         }
 
+        // Build rejected-only event set
+        const rejectedOnly = new Set<string>();
+        // Group proposals by event
+        const eventProposalMap = new Map<string, string[]>();
+        for (const p of proposals) {
+          if (p.effective_event_id) {
+            const statuses = eventProposalMap.get(p.effective_event_id) || [];
+            statuses.push(p.status);
+            eventProposalMap.set(p.effective_event_id, statuses);
+          }
+        }
+        for (const [eventId, statuses] of eventProposalMap) {
+          if (statuses.every(s => s === 'Rejected')) {
+            rejectedOnly.add(eventId);
+          }
+        }
+
         setAcceptedEventIds(acceptedEvents);
+        setRejectedOnlyEventIds(rejectedOnly);
         setEventsWithProposals(eventsWithAny);
         setAcceptedProjectIds(acceptedProjects);
         setProjectsWithProposals(withProposals);
@@ -208,6 +227,8 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
   const activeEvents = events.filter(e => {
     // Exclude completed events
     if (e.is_sub_completed || isStatusComplete(e.status)) return false;
+    // Exclude events that have ONLY rejected proposals
+    if (rejectedOnlyEventIds.has(e.id)) return false;
     // Check if THIS specific event has an accepted proposal
     const hasAcceptedEvent = acceptedEventIds.has(e.id);
     // Fallback: legacy proposals without effective_event_id — accept at project level
