@@ -49,6 +49,7 @@ const App = () => (
               <Route path="/auth" element={<Auth />} />
               <Route path="/reset-password" element={<ResetPassword />} />
               <Route path="/public/job-site-checkout/:slug" element={<PublicJobSiteCheckout />} />
+              <Route path="/public/onboarding/:slug" element={<PublicOnboarding />} />
               
               {/* Internal App Routes - Protected */}
               <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
