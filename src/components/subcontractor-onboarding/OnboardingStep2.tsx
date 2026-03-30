@@ -179,50 +179,60 @@ export function OnboardingStep2({ companyId, company, onComplete }: Props) {
       const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
       const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
 
-      // Page 1 — pre-populate header
+      // Page 1 — fill in company name and address on the blanks
       if (pages.length >= 1) {
         const p1 = pages[0];
-        const { height: p1h } = p1.getSize();
+        // Blank after "between": x starts ~415, baseline y ~640 (top=143.3 → y=792-143.3-8≈641)
         p1.drawText(company?.company_name || "", {
-          x: 72, y: p1h - 180, size: 11, font: fontBold, color: rgb(0, 0, 0),
+          x: 415, y: 641, size: 10, font: fontBold, color: rgb(0, 0, 0),
         });
+        // Blank after "located at": x starts ~337, baseline y ~629 (top=154.8 → y=792-154.8-8≈629)
         if (company?.address) {
           p1.drawText(company.address, {
-            x: 72, y: p1h - 200, size: 10, font, color: rgb(0, 0, 0),
+            x: 338, y: 629, size: 9, font, color: rgb(0, 0, 0),
           });
         }
       }
 
-      // Signature block page
+      // Signature block — page 11 (index 10)
       const sigPageIndex = Math.min(10, pages.length - 1);
       const sigPage = pages[sigPageIndex];
 
-      const sigImage = await pdfDoc.embedPng(sigBytes);
-      const sigDims = sigImage.scale(0.4);
-      const sigX = 72;
-      const sigY = 340;
+      // Date blank after "effective as of": x starts ~427, y ~378
+      const today = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+      sigPage.drawText(today, { x: 427, y: 378, size: 10, font, color: rgb(0, 0, 0) });
 
+      // Signature image — placed above the "By:" line (y~285), so image bottom at ~290
+      const sigImage = await pdfDoc.embedPng(sigBytes);
+      const sigDims = sigImage.scale(0.35);
+      const sigImgWidth = Math.min(sigDims.width, 170);
+      const sigImgHeight = Math.min(sigDims.height, 50);
       sigPage.drawImage(sigImage, {
-        x: sigX, y: sigY,
-        width: Math.min(sigDims.width, 200),
-        height: Math.min(sigDims.height, 60),
+        x: 90, y: 290,
+        width: sigImgWidth,
+        height: sigImgHeight,
       });
 
-      const today = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
-      sigPage.drawText(today, { x: 300, y: 500, size: 10, font, color: rgb(0, 0, 0) });
-      sigPage.drawText(signerName, { x: 130, y: sigY - 20, size: 10, font, color: rgb(0, 0, 0) });
-      sigPage.drawText(signerTitle, { x: 130, y: sigY - 40, size: 10, font, color: rgb(0, 0, 0) });
-      sigPage.drawText(entityType, { x: 180, y: sigY - 60, size: 10, font, color: rgb(0, 0, 0) });
-
+      // "By:" blank at x~89, baseline y ~285
+      sigPage.drawText(signerName, { x: 90, y: 285, size: 10, font, color: rgb(0, 0, 0) });
+      // "Printed Name:" blank at x~133, baseline y ~252
+      sigPage.drawText(signerName, { x: 133, y: 252, size: 10, font, color: rgb(0, 0, 0) });
+      // "Title:" blank at x~96, baseline y ~219
+      sigPage.drawText(signerTitle, { x: 97, y: 219, size: 10, font, color: rgb(0, 0, 0) });
+      // "Type of Entity:" blank at x~136, baseline y ~186
+      sigPage.drawText(entityType, { x: 136, y: 186, size: 10, font, color: rgb(0, 0, 0) });
+      // "Tax ID:" blank at x~106, baseline y ~153
       if (company?.ein_tax_id) {
-        sigPage.drawText(company.ein_tax_id, { x: 130, y: sigY - 80, size: 10, font, color: rgb(0, 0, 0) });
+        sigPage.drawText(company.ein_tax_id, { x: 106, y: 153, size: 10, font, color: rgb(0, 0, 0) });
       }
+      // "License No (if applicable):" blank at x~182, baseline y ~120
       if (company?.license_number) {
-        sigPage.drawText(company.license_number, { x: 200, y: sigY - 100, size: 10, font, color: rgb(0, 0, 0) });
+        sigPage.drawText(company.license_number, { x: 182, y: 120, size: 10, font, color: rgb(0, 0, 0) });
       }
 
+      // Compliance footer
       const footerText = `Electronically signed via Valoa Solar Subcontractor Portal | ${signingTimestamp} | IP: ${signingIp} | Document Hash: ${docHash}`;
-      sigPage.drawText(footerText, { x: 36, y: 40, size: 6, font, color: rgb(0.4, 0.4, 0.4) });
+      sigPage.drawText(footerText, { x: 36, y: 30, size: 6, font, color: rgb(0.4, 0.4, 0.4) });
 
       const signedPdfBytes = await pdfDoc.save();
 
