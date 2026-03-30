@@ -660,20 +660,25 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
                 {/* Replace file hidden input */}
                 <input ref={fileReplaceRef} type="file" className="hidden" accept=".pdf,.jpg,.jpeg,.png" onChange={handleReplaceFile} />
 
-                {/* Request Revision */}
-                {!revisionMode ? (
-                  <Button variant="outline" size="sm" className="w-full justify-start gap-2" onClick={() => setRevisionMode(true)}>
-                    <FileText className="w-4 h-4" /> Request Contract Revision
+                {/* Countersign Button - shown when contract is signed but not fully executed */}
+                {sub.contract_status === 'Signed' && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full justify-start gap-2 border-primary/30 text-primary hover:bg-primary/10"
+                    onClick={() => setCountersignOpen(true)}
+                  >
+                    <FileText className="w-4 h-4" /> Sign as Valoa Solar
                   </Button>
-                ) : (
-                  <div className="space-y-2 p-3 border border-border rounded-lg">
-                    <Textarea value={revisionNotes} onChange={(e) => setRevisionNotes(e.target.value)} placeholder="Describe the revision needed..." rows={3} />
-                    <div className="flex gap-2">
-                      <Button size="sm" onClick={handleRequestRevision} disabled={!revisionNotes.trim() || submitting} className="flex-1">
-                        {submitting && <Loader2 className="w-4 h-4 animate-spin mr-2" />} Submit
-                      </Button>
-                      <Button size="sm" variant="ghost" onClick={() => { setRevisionMode(false); setRevisionNotes(""); }}>Cancel</Button>
-                    </div>
+                )}
+
+                {/* Fully Executed Contract */}
+                {sub.contract_status === 'Fully Executed' && sub.fully_executed_contract_url && (
+                  <div className="flex justify-between items-center py-0.5">
+                    <span className="text-sm text-muted-foreground">Executed Contract</span>
+                    <Button size="sm" variant="outline" className="h-6 text-xs" onClick={() => getSignedUrl(sub.fully_executed_contract_url)}>
+                      Open Executed Contract ↗
+                    </Button>
                   </div>
                 )}
 
