@@ -3,13 +3,13 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { Search, Loader2, Check, Circle } from "lucide-react";
+import { Search, Loader2, Check, Circle, AlertTriangle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
-import { format } from "date-fns";
+import { format, differenceInDays } from "date-fns";
 import { OnboardingProfileDrawer } from "./OnboardingProfileDrawer";
 
 interface OnboardingSub {
@@ -29,8 +29,33 @@ interface OnboardingSub {
   insurance_verified: boolean;
   contract_status: string | null;
   updated_at: string | null;
-  // all other fields
+  general_liability_exp: string | null;
+  workers_comp_exp: string | null;
+  auto_insurance_exp: string | null;
   [key: string]: any;
+}
+
+function getInsuranceWarning(sub: OnboardingSub): 'expired' | 'expiring' | null {
+  const now = new Date();
+  const dates = [sub.general_liability_exp, sub.workers_comp_exp, sub.auto_insurance_exp].filter(Boolean);
+  for (const d of dates) {
+    const exp = new Date(d!);
+    if (exp <= now) return 'expired';
+  }
+  for (const d of dates) {
+    const exp = new Date(d!);
+    if (differenceInDays(exp, now) <= 30) return 'expiring';
+  }
+  return null;
+}
+
+function getOnboardingStatus(sub: OnboardingSub): { label: string; variant: 'default' | 'secondary' | 'outline'; className: string } {
+  if (sub.onboarding_complete) return { label: 'Complete', variant: 'default', className: '' };
+  if (sub.access_override) return { label: 'Override', variant: 'secondary', className: 'bg-amber-500/20 text-amber-400 border-amber-500/30' };
+  const anyStarted = sub.onboarding_step1_complete || sub.onboarding_step2_complete ||
+    sub.onboarding_step3_complete || sub.onboarding_step4_complete || sub.onboarding_step5_complete;
+  if (!anyStarted) return { label: 'Not Started', variant: 'outline', className: 'text-muted-foreground' };
+  return { label: 'Incomplete', variant: 'secondary', className: '' };
 }
 
 export function AdminOnboardingTab() {
@@ -77,7 +102,6 @@ export function AdminOnboardingTab() {
       (s.contact_name || "").toLowerCase().includes(q);
   });
 
-  // Sort: incomplete first, then by updated_at desc
   const sorted = [...filtered].sort((a, b) => {
     if (a.onboarding_complete !== b.onboarding_complete) {
       return a.onboarding_complete ? 1 : -1;
@@ -148,40 +172,49 @@ export function AdminOnboardingTab() {
                       No subcontractors found
                     </TableCell>
                   </TableRow>
-                ) : sorted.map(sub => (
-                  <TableRow
-                    key={sub.id}
-                    className="cursor-pointer hover:bg-muted/50"
-                    onClick={() => { setSelectedSub(sub); setDrawerOpen(true); }}
-                  >
-                    <TableCell className="font-medium">{sub.company_name}</TableCell>
-                    <TableCell className="text-sm text-muted-foreground">{sub.contact_name || "—"}</TableCell>
-                    <TableCell><StepDots sub={sub} /></TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={sub.onboarding_complete ? "default" : "secondary"}
-                        className={`text-xs ${sub.access_override && !sub.onboarding_complete ? "bg-amber-500/20 text-amber-400 border-amber-500/30" : ""}`}
-                      >
-                        {sub.onboarding_complete ? "Complete" : sub.access_override ? "Override" : "Incomplete"}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <Switch
-                        checked={sub.insurance_verified}
-                        onCheckedChange={() => toggleInsuranceVerified(sub)}
-                        onClick={(e) => e.stopPropagation()}
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className="text-xs">
-                        {sub.contract_status || "Not Sent"}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="hidden md:table-cell text-sm text-muted-foreground">
-                      {sub.updated_at ? format(new Date(sub.updated_at), "MMM d, yyyy") : "—"}
-                    </TableCell>
-                  </TableRow>
-                ))}
+                ) : sorted.map(sub => {
+                  const insuranceWarn = getInsuranceWarning(sub);
+                  const status = getOnboardingStatus(sub);
+                  return (
+                    <TableRow
+                      key={sub.id}
+                      className="cursor-pointer hover:bg-muted/50"
+                      onClick={() => { setSelectedSub(sub); setDrawerOpen(true); }}
+                    >
+                      <TableCell className="font-medium">{sub.company_name}</TableCell>
+                      <TableCell className="text-sm text-muted-foreground">{sub.contact_name || "—"}</TableCell>
+                      <TableCell><StepDots sub={sub} /></TableCell>
+                      <TableCell>
+                        <Badge variant={status.variant} className={`text-xs ${status.className}`}>
+                          {status.label}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <Switch
+                            checked={sub.insurance_verified}
+                            onCheckedChange={() => toggleInsuranceVerified(sub)}
+                            onClick={(e) => e.stopPropagation()}
+                          />
+                          {insuranceWarn === 'expired' && (
+                            <AlertTriangle className="w-4 h-4 text-destructive" />
+                          )}
+                          {insuranceWarn === 'expiring' && (
+                            <AlertTriangle className="w-4 h-4 text-amber-500" />
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className="text-xs">
+                          {sub.contract_status || "Not Sent"}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell text-sm text-muted-foreground">
+                        {sub.updated_at ? format(new Date(sub.updated_at), "MMM d, yyyy") : "—"}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           </div>

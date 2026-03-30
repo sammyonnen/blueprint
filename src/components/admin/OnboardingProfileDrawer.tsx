@@ -12,14 +12,15 @@ import {
   Check, Circle, Upload, Shield, FileText, Loader2,
   User, Building2, CreditCard, Wrench,
   Download, AlertTriangle, ShieldAlert, Link2, Copy, RefreshCw,
-  Clock,
+  Clock, Replace,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { format } from "date-fns";
+import { format, differenceInDays } from "date-fns";
+import { validateFile } from "@/lib/onboardingValidation";
 
 interface Props {
   sub: any;
@@ -64,7 +65,9 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
   const [revokeConfirmOpen, setRevokeConfirmOpen] = useState(false);
   const [activities, setActivities] = useState<any[]>([]);
   const [loadingActivities, setLoadingActivities] = useState(false);
+  const [replacingFile, setReplacingFile] = useState<string | null>(null);
   const contractInputRef = useRef<HTMLInputElement>(null);
+  const fileReplaceRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (open && sub) fetchActivities();
@@ -94,15 +97,14 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
   ];
 
   const fileFields = [
-    { key: "general_liability_url", label: "General Liability" },
-    { key: "workers_comp_url", label: "Workers Comp" },
-    { key: "auto_insurance_url", label: "Auto Insurance" },
-    { key: "signed_contract_url", label: "Signed Contract" },
-    { key: "w9_url", label: "W9" },
-    { key: "certifications_url", label: "Certifications" },
+    { key: "general_liability_url", label: "General Liability", folder: "general-liability" },
+    { key: "workers_comp_url", label: "Workers Comp", folder: "workers-comp" },
+    { key: "auto_insurance_url", label: "Auto Insurance", folder: "auto-insurance" },
+    { key: "signed_contract_url", label: "Signed Contract", folder: "signed-contract" },
+    { key: "w9_url", label: "W9", folder: "w9" },
+    { key: "certifications_url", label: "Certifications", folder: "certifications" },
   ];
 
-  // Find sub's linked user IDs for notifications
   const getSubUserIds = async (): Promise<string[]> => {
     const { data } = await supabase
       .from('profiles')
@@ -114,6 +116,8 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
   const handleUploadContract = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    const validErr = validateFile(file);
+    if (validErr) { toast.error(validErr); return; }
     setUploading(true);
     try {
       const ext = file.name.split('.').pop();
@@ -131,7 +135,6 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
 
       await logActivity(sub.id, 'contract_uploaded', `Contract uploaded by ${adminName}`, user?.id, adminName);
 
-      // Notify sub users
       const userIds = await getSubUserIds();
       for (const uid of userIds) {
         await sendNotification(uid, sub.id, "Contract Ready", "Your contract has been uploaded and is ready for review.", "contract");
@@ -145,6 +148,43 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
     } finally {
       setUploading(false);
       if (contractInputRef.current) contractInputRef.current.value = '';
+    }
+  };
+
+  const handleReplaceFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !replacingFile) return;
+    const validErr = validateFile(file);
+    if (validErr) { toast.error(validErr); setReplacingFile(null); return; }
+
+    const field = fileFields.find(f => f.key === replacingFile);
+    if (!field) return;
+
+    setUploading(true);
+    try {
+      const ext = file.name.split('.').pop();
+      const path = `${sub.id}/${field.folder}/${Date.now()}.${ext}`;
+      const { error: uploadError } = await supabase.storage
+        .from('subcontractor-onboarding')
+        .upload(path, file, { upsert: true });
+      if (uploadError) throw uploadError;
+
+      const { error } = await supabase
+        .from('subcontractors')
+        .update({ [replacingFile]: path } as any)
+        .eq('id', sub.id);
+      if (error) throw error;
+
+      await logActivity(sub.id, 'file_replaced', `${field.label} replaced by ${adminName}`, user?.id, adminName);
+      toast.success(`${field.label} replaced`);
+      fetchActivities();
+      onRefresh();
+    } catch (err: any) {
+      toast.error("Upload failed: " + err.message);
+    } finally {
+      setUploading(false);
+      setReplacingFile(null);
+      if (fileReplaceRef.current) fileReplaceRef.current.value = '';
     }
   };
 
@@ -195,7 +235,15 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
     try {
       const updates: any = {};
       updates[`onboarding_step${resetStepTarget}_complete`] = false;
-      updates.onboarding_complete = false;
+
+      // If not an override record, auto-revoke access on reset
+      if (!sub.access_override) {
+        updates.onboarding_complete = false;
+        updates.portal_access_granted = false;
+      } else {
+        updates.onboarding_complete = false;
+      }
+
       const { error } = await supabase.from('subcontractors').update(updates).eq('id', sub.id);
       if (error) throw error;
       await logActivity(sub.id, 'step_reset', `Step ${resetStepTarget} reset by ${adminName}`, user?.id, adminName);
@@ -206,6 +254,21 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
     } catch (err: any) {
       toast.error("Error: " + err.message);
     }
+  };
+
+  const getResetDescription = () => {
+    if (!resetStepTarget) return "";
+    const wasComplete = sub.onboarding_complete;
+    const hasPortalAccess = sub.portal_access_granted;
+    const isOverride = sub.access_override;
+
+    if (isOverride) {
+      return "This will mark the step as incomplete. The subcontractor will need to redo it. Portal access will NOT be revoked because this is an override record.";
+    }
+    if (wasComplete || hasPortalAccess) {
+      return "⚠️ This will mark the step as incomplete AND revoke portal access. The subcontractor will lose access to the portal until onboarding is re-completed.";
+    }
+    return "This will mark the step as incomplete. The subcontractor will need to redo it.";
   };
 
   const handleOverride = async () => {
@@ -278,7 +341,6 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
 
   const handleRegenerateLink = async () => {
     try {
-      // Generate new token
       const newToken = Array.from(crypto.getRandomValues(new Uint8Array(24)))
         .map(b => b.toString(16).padStart(2, '0')).join('');
       const { error } = await supabase
@@ -303,6 +365,16 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
   };
 
   const portalAccessActive = sub.portal_access_granted || sub.onboarding_complete;
+
+  // Insurance expiry helpers
+  const getInsuranceDateWarning = (dateStr: string | null): 'expired' | 'expiring' | null => {
+    if (!dateStr) return null;
+    const exp = new Date(dateStr);
+    const now = new Date();
+    if (exp <= now) return 'expired';
+    if (differenceInDays(exp, now) <= 30) return 'expiring';
+    return null;
+  };
 
   return (
     <>
@@ -347,6 +419,7 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
                 <InfoRow label="Email" value={sub.email} />
                 <InfoRow label="Phone" value={sub.phone} />
                 <InfoRow label="Address" value={sub.address} />
+                <InfoRow label="EIN / Tax ID" value={sub.ein_tax_id} />
                 <InfoRow label="Service Area" value={sub.service_area} />
               </Section>
 
@@ -357,9 +430,23 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
                   <Label className="text-sm">Insurance Verified</Label>
                   <Switch checked={sub.insurance_verified} onCheckedChange={handleToggleInsurance} />
                 </div>
-                <InfoRow label="GL Expiration" value={sub.general_liability_exp} />
-                <InfoRow label="WC Expiration" value={sub.workers_comp_exp} />
-                <InfoRow label="Auto Expiration" value={sub.auto_insurance_exp} />
+                {[
+                  { label: "GL Expiration", value: sub.general_liability_exp },
+                  { label: "WC Expiration", value: sub.workers_comp_exp },
+                  { label: "Auto Expiration", value: sub.auto_insurance_exp },
+                ].map(({ label, value }) => {
+                  const warn = getInsuranceDateWarning(value);
+                  return (
+                    <div key={label} className="flex justify-between py-0.5 items-center">
+                      <span className="text-sm text-muted-foreground">{label}</span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-sm font-medium">{value || "—"}</span>
+                        {warn === 'expired' && <AlertTriangle className="w-3.5 h-3.5 text-destructive" />}
+                        {warn === 'expiring' && <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />}
+                      </div>
+                    </div>
+                  );
+                })}
               </Section>
 
               <Separator />
@@ -380,6 +467,7 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
 
               <Section title="Skills" icon={<Wrench className="w-4 h-4" />}>
                 <InfoRow label="Install Types" value={sub.install_types?.join(", ")} />
+                <InfoRow label="Crew Size" value={sub.crew_size} />
                 <InfoRow label="Equipment Experience" value={sub.equipment_experience} />
                 <InfoRow label="Notes" value={sub.onboarding_notes} />
               </Section>
@@ -395,11 +483,29 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
                   {fileFields.map(f => (
                     <div key={f.key} className="flex items-center justify-between py-1">
                       <span className="text-sm text-muted-foreground">{f.label}</span>
-                      {sub[f.key] ? (
-                        <Button size="sm" variant="outline" className="h-6 text-xs" onClick={() => getSignedUrl(sub[f.key])}>Download</Button>
-                      ) : (
-                        <span className="text-xs text-muted-foreground/50">Not uploaded</span>
-                      )}
+                      <div className="flex items-center gap-1">
+                        {sub[f.key] ? (
+                          <>
+                            <Button size="sm" variant="outline" className="h-6 text-xs" onClick={() => getSignedUrl(sub[f.key])}>
+                              Download
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-6 text-xs"
+                              onClick={() => {
+                                setReplacingFile(f.key);
+                                setTimeout(() => fileReplaceRef.current?.click(), 100);
+                              }}
+                              disabled={uploading}
+                            >
+                              <Replace className="w-3 h-3" />
+                            </Button>
+                          </>
+                        ) : (
+                          <span className="text-xs text-muted-foreground/50">Not uploaded</span>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -429,11 +535,14 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
                 </div>
 
                 {/* Upload Contract */}
-                <input ref={contractInputRef} type="file" className="hidden" accept=".pdf,.doc,.docx" onChange={handleUploadContract} />
+                <input ref={contractInputRef} type="file" className="hidden" accept=".pdf,.jpg,.jpeg,.png" onChange={handleUploadContract} />
                 <Button variant="outline" size="sm" className="w-full justify-start gap-2" onClick={() => contractInputRef.current?.click()} disabled={uploading}>
                   {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
                   Upload / Replace Contract
                 </Button>
+
+                {/* Replace file hidden input */}
+                <input ref={fileReplaceRef} type="file" className="hidden" accept=".pdf,.jpg,.jpeg,.png" onChange={handleReplaceFile} />
 
                 {/* Request Revision */}
                 {!revisionMode ? (
@@ -479,7 +588,7 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
                 {loadingActivities ? (
                   <div className="flex justify-center py-4"><Loader2 className="w-4 h-4 animate-spin" /></div>
                 ) : activities.length === 0 ? (
-                  <p className="text-xs text-muted-foreground text-center py-4">No activity yet</p>
+                  <p className="text-xs text-muted-foreground text-center py-4">No activity recorded yet</p>
                 ) : (
                   <div className="space-y-0 border-l-2 border-border ml-2">
                     {activities.map((a: any) => (
@@ -506,7 +615,7 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
         onOpenChange={(open) => { if (!open) setResetStepTarget(null); }}
         onConfirm={handleResetStep}
         title={`Reset Step ${resetStepTarget}?`}
-        description="This will mark the step as incomplete. The subcontractor will need to redo it."
+        description={getResetDescription()}
       />
 
       {/* Revoke Confirmation */}
