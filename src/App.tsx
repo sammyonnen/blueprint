@@ -82,6 +82,11 @@ const App = () => (
                   <SubcontractorPortal />
                 </ProtectedRoute>
               } />
+              <Route path="/portal/subcontractor/onboarding" element={
+                <ProtectedRoute requiredRoles={['subcontractor']} allowSubcontractor={true}>
+                  <SubcontractorOnboarding />
+                </ProtectedRoute>
+              } />
               
               <Route path="*" element={<NotFound />} />
             </Routes>
