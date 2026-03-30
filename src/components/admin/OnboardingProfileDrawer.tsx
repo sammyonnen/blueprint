@@ -663,7 +663,7 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
                 <input ref={fileReplaceRef} type="file" className="hidden" accept=".pdf,.jpg,.jpeg,.png" onChange={handleReplaceFile} />
 
                 {/* Countersign Button - shown when contract is signed but not fully executed */}
-                {sub.contract_status === 'Signed' && (
+                {(sub.contract_status === 'Signed' || sub.signed_contract_url) && sub.contract_status !== 'Fully Executed' && (
                   <Button
                     variant="outline"
                     size="sm"
