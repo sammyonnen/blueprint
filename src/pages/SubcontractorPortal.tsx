@@ -39,7 +39,7 @@ export default function SubcontractorPortal() {
       if (!error && data) {
         setSubcontractorCompany(data);
         // Redirect to onboarding if not complete
-        if (!(data as any).onboarding_complete) {
+        if (!(data as any).onboarding_complete && !(data as any).access_override) {
           navigate('/portal/subcontractor/onboarding');
           return;
         }
