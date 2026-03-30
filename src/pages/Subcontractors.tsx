@@ -77,6 +77,7 @@ export default function Subcontractors() {
   const { toast } = useToast();
   const { isAdmin, hasRole } = useAuth();
   const canManage = isAdmin() || hasRole('field_ops');
+  const canViewOnboarding = isAdmin();
 
   const [searchTerm, setSearchTerm] = useState("");
   const [marketFilter, setMarketFilter] = useState("All Markets");
