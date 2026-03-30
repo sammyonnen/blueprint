@@ -1,56 +1,38 @@
 
 
-# Fix: Event-Level Proposal Filtering in Subcontractor Portal
+# Fix E-Sign PDF Stamp Positioning
 
 ## Problem
-The Projects page in the subcontractor portal currently checks if a **project** has any accepted proposal (`acceptedProjectIds`). This means:
-- Events whose proposals were accepted show up, but so do OTHER events on the same project that haven't been accepted yet
-- Events without ANY proposal row (like Lois Schleuter) are completely invisible -- they don't appear in Projects, Proposals, or Completed
+The hardcoded x/y coordinates in `OnboardingStep2.tsx` don't align with the actual blank fields in the PDF. The company name/address overlap paragraph text on page 1, and the signature block data (name, title, entity, tax ID, etc.) lands on top of labels instead of on the blank lines on page 11.
 
-## Solution
-Switch from project-level to **event-level** acceptance checking, with a fallback for legacy proposals that lack `effective_event_id`. No data will be edited or deleted. No webhooks or notifications will be affected.
+## Approach
+Re-map all `drawText` and `drawImage` coordinates based on the actual PDF layout (US Letter: 612x792 points, origin bottom-left). I'll use the parsed page screenshots to estimate correct positions.
 
-## Changes
+## Changes — single file: `src/components/subcontractor-onboarding/OnboardingStep2.tsx`
 
-### 1. `SubPortalProjects.tsx` -- Event-level acceptance filtering
+### 1. Page 1 — Company name and address
+The first paragraph reads: *"...made by and between _______ ("Subcontractor"), a Missouri limited liability company located at _______"*
 
-**`fetchAcceptedProjects`** currently builds `acceptedProjectIds` from proposals grouped by `project_id`. Change to:
-- Fetch `project_id, status, effective_event_id` from `pay_proposals`
-- Build `acceptedEventIds: Set<string>` from accepted proposals using `effective_event_id`
-- Keep `acceptedProjectIds` as a **fallback** for legacy proposals where `effective_event_id` is null
-- Build `eventsWithProposals: Set<string>` similarly at the event level
+Current code places text at fixed `y: p1h - 180` and `y: p1h - 200`, which overlaps the paragraph body. Instead, position the company name on the blank after "between" (~x:420, y:~668) and the address on the "located at" blank (~x:205, y:~655). These are approximate — the key fix is aligning with the blanks rather than placing below the paragraph.
 
-**`activeEvents` filter** (line 188-197) changes from:
-```
-if (!acceptedProjectIds.has(e.project_id)) return false;
-```
-to:
-```
-// Check if THIS specific event has an accepted proposal
-const hasAcceptedEvent = acceptedEventIds.has(e.id);
-// Fallback: legacy proposals without effective_event_id
-const hasAcceptedProject = acceptedProjectIds.has(e.project_id) && !eventHasAnyProposal(e.id);
-if (!hasAcceptedEvent && !hasAcceptedProject) return false;
-```
+### 2. Page 11 (index 10) — Signature block fields
+From the screenshot, the fields descend in this order with approximate PDF y-coordinates:
+- **Date** ("effective as of ___"): x:370, y:~305
+- **Signature image** (above "By:" line): x:72, y:~235, scaled to fit
+- **By / Printed Name** (on the "By:" blank): x:95, y:~218
+- **Printed Name** line: x:155, y:~190
+- **Title** line: x:95, y:~162
+- **Type of Entity** line: x:150, y:~133
+- **Tax ID** line: x:110, y:~105
+- **License No** line: x:210, y:~77
 
-This ensures:
-- Events with their own accepted proposal appear in Projects
-- Events on a project with a legacy accepted proposal (no `effective_event_id`) still appear (backward compat)
-- Events with only a "Proposed" proposal stay in the Proposals tab until accepted
-- Events with no proposal at all remain in the Proposals tab (they need a proposal first)
+These replace the current hardcoded values (`sigY = 340`, `x: 130`, etc.) that cause the overlapping.
 
-### 2. `SubPortalDashboard.tsx` -- No filtering changes
+### 3. Compliance footer
+Keep the footer at `y: 20` (bottom margin) — current `y: 40` is fine but may need slight adjustment.
 
-The dashboard shows ALL events regardless of proposal status (counts, "This Week", "Upcoming"). This is intentional -- it gives the subcontractor a full picture. No changes needed here, keeping it as-is to avoid hiding data.
-
-### 3. No database changes, no data edits
-
-- Zero migrations
-- Zero data modifications
-- Existing proposals, events, messages, and webhook configurations remain untouched
-
-## Files Modified
-| File | Change |
-|------|--------|
-| `src/components/subcontractor-portal/SubPortalProjects.tsx` | Switch `fetchAcceptedProjects` to build event-level sets; update filter logic with legacy fallback |
+## Technical notes
+- The sig page index is correctly `10` (page 11 of 12) — the current `Math.min(10, pages.length - 1)` already resolves to 10.
+- No database or schema changes needed.
+- Coordinates may need one round of fine-tuning after visual QA of the generated PDF.
 
