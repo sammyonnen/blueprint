@@ -15,6 +15,7 @@ import {
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
+import { OnboardingNotificationBell } from "@/components/shared/OnboardingNotificationBell";
 
 interface SubPortalLayoutProps {
   children: ReactNode;
