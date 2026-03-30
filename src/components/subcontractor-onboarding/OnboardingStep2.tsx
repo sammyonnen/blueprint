@@ -366,11 +366,23 @@ export function OnboardingStep2({ companyId, company, onComplete }: Props) {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="border border-border rounded-lg overflow-hidden">
-            <iframe
-              src={CONTRACT_TEMPLATE_URL}
+            <object
+              data={CONTRACT_TEMPLATE_URL}
+              type="application/pdf"
               className="w-full h-[500px] sm:h-[600px]"
-              title="Contract Document"
-            />
+            >
+              <div className="flex flex-col items-center justify-center h-[400px] gap-4 bg-muted/30">
+                <FileText className="w-10 h-10 text-muted-foreground" />
+                <p className="text-sm text-muted-foreground text-center px-4">
+                  Your browser cannot display the PDF inline.
+                </p>
+                <Button variant="outline" size="sm" asChild>
+                  <a href={CONTRACT_TEMPLATE_URL} target="_blank" rel="noopener noreferrer">
+                    <Download className="w-4 h-4 mr-2" /> Open Contract PDF
+                  </a>
+                </Button>
+              </div>
+            </object>
           </div>
 
           <div className="flex items-start gap-3 p-4 rounded-lg border border-border bg-muted/30">
