@@ -538,7 +538,15 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
               <Separator />
 
               <Section title="Payment" icon={<CreditCard className="w-4 h-4" />}>
-                <InfoRow label="Method" value={sub.payment_method} />
+                <InfoRow label="Method" value={sub.payment_method || "Not provided"} />
+                {sub.payment_method === 'ACH' && (
+                  <>
+                    <InfoRow label="Bank Name" value={sub.ach_bank_name || "Not provided"} />
+                    <InfoRow label="Routing Number" value={sub.ach_routing_number || "Not provided"} />
+                    <InfoRow label="Account Number" value={sub.ach_account_number || "Not provided"} />
+                    <InfoRow label="Account Type" value={sub.ach_account_type || "Not provided"} />
+                  </>
+                )}
                 <InfoRow label="Terms Acknowledged" value={sub.payment_terms_acknowledged ? "Yes" : "No"} />
               </Section>
 
