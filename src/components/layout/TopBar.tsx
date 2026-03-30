@@ -14,6 +14,7 @@ import {
 import { GlobalCustomerSearch } from "./GlobalCustomerSearch";
 import { NotificationPanel } from "./NotificationPanel";
 import { useAuth } from "@/hooks/useAuth";
+import { OnboardingNotificationBell } from "@/components/shared/OnboardingNotificationBell";
 
 interface TopBarProps {
   title?: string;
