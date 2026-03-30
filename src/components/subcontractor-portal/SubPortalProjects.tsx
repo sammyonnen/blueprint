@@ -227,6 +227,8 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
   const activeEvents = events.filter(e => {
     // Exclude completed events
     if (e.is_sub_completed || isStatusComplete(e.status)) return false;
+    // Exclude events that have ONLY rejected proposals
+    if (rejectedOnlyEventIds.has(e.id)) return false;
     // Check if THIS specific event has an accepted proposal
     const hasAcceptedEvent = acceptedEventIds.has(e.id);
     // Fallback: legacy proposals without effective_event_id — accept at project level
