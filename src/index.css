@@ -7,62 +7,64 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Valoa Brand Design System - Dark Mode
+/* Sisu Brand Design System - Dark Mode
    Colors from brand guide:
-   - Mint: #9BC8E3 (HSL: 200, 58%, 75%)
-   - Teal: #4D9CB9 (HSL: 195, 43%, 51%)
-   - Deep Navy: #001319 (HSL: 193, 100%, 5%)
-   - Gold: #F4BA41 (HSL: 43, 89%, 61%)
-   - Orange: #EC8B33 (HSL: 28, 83%, 56%)
+   - Sisu Cyan: #00AAE9 (HSL: 199, 100%, 46%)
+   - Royal Blue: #2762A0 (HSL: 211, 60%, 39%)
+   - Navy: #223953 (HSL: 211, 42%, 23%)
+   - Charcoal: #1F242A (HSL: 213, 15%, 14%)
+   - Cool White: #F6F7FA (HSL: 228, 33%, 97%)
+   - Sisu Orange: #E06637 (HSL: 17, 73%, 55%)
 */
 
 @layer base {
   :root {
-    --background: 193 100% 5%;
-    --foreground: 200 58% 90%;
+    --background: 213 15% 14%;
+    --foreground: 210 20% 90%;
 
-    --card: 193 60% 8%;
-    --card-foreground: 200 58% 90%;
+    --card: 211 42% 17%;
+    --card-foreground: 210 20% 90%;
 
-    --popover: 193 60% 8%;
-    --popover-foreground: 200 58% 90%;
+    --popover: 211 42% 17%;
+    --popover-foreground: 210 20% 90%;
 
-    --primary: 195 43% 51%;
-    --primary-foreground: 193 100% 5%;
+    --primary: 199 100% 46%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 193 40% 12%;
-    --secondary-foreground: 200 58% 90%;
+    --secondary: 211 42% 20%;
+    --secondary-foreground: 210 20% 90%;
 
-    --muted: 193 30% 15%;
-    --muted-foreground: 200 30% 60%;
+    --muted: 211 25% 22%;
+    --muted-foreground: 210 15% 60%;
 
-    --accent: 43 89% 61%;
-    --accent-foreground: 193 100% 5%;
+    --accent: 17 73% 55%;
+    --accent-foreground: 0 0% 100%;
 
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 193 30% 18%;
-    --input: 193 30% 15%;
-    --ring: 195 43% 51%;
+    --border: 211 25% 25%;
+    --input: 211 25% 22%;
+    --ring: 199 100% 46%;
 
     --radius: 0.75rem;
 
-    /* Valoa brand colors */
-    --valoa-mint: 200 58% 75%;
-    --valoa-teal: 195 43% 51%;
-    --valoa-navy: 193 100% 5%;
-    --valoa-gold: 43 89% 61%;
-    --valoa-orange: 28 83% 56%;
+    /* Sisu brand colors */
+    --sisu-cyan: 199 100% 46%;
+    --sisu-blue: 211 60% 39%;
+    --sisu-charcoal: 213 15% 14%;
+    --sisu-navy: 211 42% 23%;
+    --sisu-orange: 17 73% 55%;
+    --sisu-accent: 17 73% 55%;
 
-    --sidebar-background: 193 60% 6%;
-    --sidebar-foreground: 200 58% 85%;
-    --sidebar-primary: 195 43% 51%;
-    --sidebar-primary-foreground: 193 100% 5%;
-    --sidebar-accent: 193 40% 12%;
-    --sidebar-accent-foreground: 200 58% 90%;
-    --sidebar-border: 193 30% 15%;
-    --sidebar-ring: 195 43% 51%;
+    --sidebar-background: 211 42% 15%;
+    --sidebar-foreground: 210 20% 85%;
+    --sidebar-primary: 199 100% 46%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 211 42% 20%;
+    --sidebar-accent-foreground: 210 20% 90%;
+    --sidebar-border: 211 25% 22%;
+    --sidebar-ring: 199 100% 46%;
   }
 }
 
@@ -78,26 +80,26 @@
 }
 
 @layer utilities {
-  .gradient-valoa {
-    background: linear-gradient(135deg, hsl(var(--valoa-teal)) 0%, hsl(var(--valoa-mint)) 100%);
+  .gradient-sisu {
+    background: linear-gradient(135deg, hsl(var(--sisu-cyan)) 0%, hsl(var(--sisu-blue)) 100%);
   }
 
   .gradient-accent {
-    background: linear-gradient(135deg, hsl(var(--valoa-gold)) 0%, hsl(var(--valoa-orange)) 100%);
+    background: linear-gradient(135deg, hsl(var(--sisu-orange)) 0%, hsl(var(--sisu-accent)) 100%);
   }
 
-  .text-gradient-valoa {
-    background: linear-gradient(135deg, hsl(var(--valoa-teal)) 0%, hsl(var(--valoa-mint)) 100%);
+  .text-gradient-sisu {
+    background: linear-gradient(135deg, hsl(var(--sisu-cyan)) 0%, hsl(var(--sisu-blue)) 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
   }
 
-  .glow-teal {
-    box-shadow: 0 0 40px -10px hsl(var(--valoa-teal) / 0.5);
+  .glow-cyan {
+    box-shadow: 0 0 40px -10px hsl(var(--sisu-cyan) / 0.5);
   }
 
-  .glow-gold {
-    box-shadow: 0 0 40px -10px hsl(var(--valoa-gold) / 0.5);
+  .glow-orange {
+    box-shadow: 0 0 40px -10px hsl(var(--sisu-orange) / 0.5);
   }
 }
