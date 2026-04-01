@@ -58,7 +58,7 @@ export function CustomerContactInfo({ lender }: CustomerContactInfoProps) {
         </CardHeader>
         <CardContent className="space-y-3">
           <a 
-            href="mailto:support@valoasolar.com" 
+            href="mailto:support@sisuhome.co" 
             className="flex items-center gap-3 p-3 rounded-lg bg-secondary/50 hover:bg-secondary/70 transition-colors"
           >
             <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
@@ -66,7 +66,7 @@ export function CustomerContactInfo({ lender }: CustomerContactInfoProps) {
             </div>
             <div className="min-w-0">
               <p className="font-semibold text-foreground">Email Support</p>
-              <p className="text-sm text-muted-foreground break-all">support@valoasolar.com</p>
+              <p className="text-sm text-muted-foreground break-all">support@sisuhome.co</p>
             </div>
           </a>
 

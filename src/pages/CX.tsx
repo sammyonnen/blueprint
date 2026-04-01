@@ -1566,7 +1566,7 @@ function PlaceholderScript({ title, color, agentName, customer }: {
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Closing</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
-          <p>Thank you for your time today. If you have any questions, you can reach us at <strong>816-857-2637</strong> or <strong>support@valoasolar.com</strong>.</p>
+          <p>Thank you for your time today. If you have any questions, you can reach us at <strong>816-857-2637</strong> or <strong>support@sisuhome.co</strong>.</p>
           <p className="mt-2">Have a great day!</p>
         </div>
         <div className="space-y-2">
@@ -1905,7 +1905,7 @@ function PTOCallScript({ customer, agentName }: { customer: Customer; agentName:
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Closing</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
-          <p>If you ever need support or want to report a referral, you can reach us at <strong>816-857-2637</strong> or <strong>support@valoasolar.com</strong>.</p>
+          <p>If you ever need support or want to report a referral, you can reach us at <strong>816-857-2637</strong> or <strong>support@sisuhome.co</strong>.</p>
           <p className="mt-2">Congratulations again, and welcome to solar!</p>
         </div>
         <div className="space-y-2">
@@ -1983,7 +1983,7 @@ function DesignApprovalScript({ customer, agentName }: {
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Closing</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
-          <p>Please take your time reviewing the design in your portal. If you have any questions, don't hesitate to reach out to us at <strong>816-857-2637</strong> or <strong>support@valoasolar.com</strong>.</p>
+          <p>Please take your time reviewing the design in your portal. If you have any questions, don't hesitate to reach out to us at <strong>816-857-2637</strong> or <strong>support@sisuhome.co</strong>.</p>
           <p className="mt-2">Thank you for choosing Sisu Solar!</p>
         </div>
         <div className="space-y-2">

@@ -31,7 +31,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 
-const MS_BOOKINGS_URL = "https://outlook.office.com/book/EnergyProgramConsultation1@valoasolar.com/";
+const MS_BOOKINGS_URL = "https://outlook.office.com/book/EnergyProgramConsultation1@sisuhome.co/";
 
 const SETTER_STATUSES = [
   "New Lead",

@@ -136,7 +136,7 @@ export function ScheduleSiteSurveyScript({ customer, agentName, onChange }: Scri
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Closing</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
-          <p>Great! I'll get that scheduled for you. You'll receive a confirmation with details. If anything changes, please call us at <strong>816-857-2637</strong> or email <strong>support@valoasolar.com</strong>.</p>
+          <p>Great! I'll get that scheduled for you. You'll receive a confirmation with details. If anything changes, please call us at <strong>816-857-2637</strong> or email <strong>support@sisuhome.co</strong>.</p>
           <p className="mt-2">Thank you and have a great day!</p>
         </div>
         <div className="space-y-2">
@@ -233,7 +233,7 @@ export function ScheduleInstallScript({ customer, agentName, onChange }: ScriptP
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Closing</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
-          <p>I'll get your installation date confirmed and you'll receive a confirmation with all the details. If anything changes, call us at <strong>816-857-2637</strong> or email <strong>support@valoasolar.com</strong>.</p>
+          <p>I'll get your installation date confirmed and you'll receive a confirmation with all the details. If anything changes, call us at <strong>816-857-2637</strong> or email <strong>support@sisuhome.co</strong>.</p>
           <p className="mt-2">We're excited to get your system installed — thank you!</p>
         </div>
         <div className="space-y-2">
@@ -332,7 +332,7 @@ export function MidInstallUpdateScript({ customer, agentName, onChange }: Script
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Closing</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
-          <p>Thank you for the update. If anything comes up, don't hesitate to call us at <strong>816-857-2637</strong> or email <strong>support@valoasolar.com</strong>.</p>
+          <p>Thank you for the update. If anything comes up, don't hesitate to call us at <strong>816-857-2637</strong> or email <strong>support@sisuhome.co</strong>.</p>
           <p className="mt-2">Have a great day!</p>
         </div>
         <div className="space-y-2">
@@ -423,7 +423,7 @@ export function InspectionNotificationScript({ customer, agentName, onChange }: 
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Closing</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
-          <p>We'll keep you posted as things progress. If you have any questions, reach us at <strong>816-857-2637</strong> or <strong>support@valoasolar.com</strong>.</p>
+          <p>We'll keep you posted as things progress. If you have any questions, reach us at <strong>816-857-2637</strong> or <strong>support@sisuhome.co</strong>.</p>
           <p className="mt-2">Thank you for your patience!</p>
         </div>
         <div className="space-y-2">
@@ -486,7 +486,7 @@ export function OtherCallScript({ customer, agentName, onChange }: ScriptProps) 
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Closing</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
-          <p>Thank you for your time today. If you have any questions, you can reach us at <strong>816-857-2637</strong> or <strong>support@valoasolar.com</strong>.</p>
+          <p>Thank you for your time today. If you have any questions, you can reach us at <strong>816-857-2637</strong> or <strong>support@sisuhome.co</strong>.</p>
           <p className="mt-2">Have a great day!</p>
         </div>
         <div className="space-y-2">

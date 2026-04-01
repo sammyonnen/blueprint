@@ -34,12 +34,12 @@ interface SalesPortalLayoutProps {
 
 // Quick Links - external tools
 const quickLinksItems = [
-  { id: "proposal", label: "New Proposal", icon: ExternalLink, isExternal: true, externalUrl: "https://app.subcontractorhub.com/valoa-solar-llc/home" },
+  { id: "proposal", label: "New Proposal", icon: ExternalLink, isExternal: true, externalUrl: "https://app.subcontractorhub.com/sisu-home/home" },
   { id: "teams", label: "Microsoft Teams", icon: MessageSquare, isExternal: true, externalUrl: "https://teams.microsoft.com/v2/" },
 ];
 
 const setterQuickLinksItems = [
-  { id: "bookings", label: "Bookings", icon: ExternalLink, isExternal: true, externalUrl: "https://outlook.office.com/book/EnergyProgramConsultation1@valoasolar.com/" },
+  { id: "bookings", label: "Bookings", icon: ExternalLink, isExternal: true, externalUrl: "https://outlook.office.com/book/EnergyProgramConsultation1@sisuhome.co/" },
   { id: "teams", label: "Microsoft Teams", icon: MessageSquare, isExternal: true, externalUrl: "https://teams.microsoft.com/v2/" },
 ];
 

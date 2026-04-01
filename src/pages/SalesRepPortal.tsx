@@ -1011,7 +1011,7 @@ export default function SalesRepPortal() {
                   {/* New Proposal */}
                   <Card 
                     className="cursor-pointer hover:border-sisu-orange/50 transition-colors"
-                    onClick={() => window.open("https://app.subcontractorhub.com/valoa-solar-llc/home", "_blank")}
+                    onClick={() => window.open("https://app.subcontractorhub.com/sisu-home/home", "_blank")}
                   >
                     <CardContent className="p-5">
                       <div className="flex items-center gap-3 mb-3">
