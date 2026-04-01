@@ -90,7 +90,6 @@ export function Sidebar() {
             <h1 className="text-xl font-bold text-foreground tracking-tight">
               {isSubcontractor ? "Contractor Portal" : "Sisu"}
             </h1>
-            <p className="text-xs text-muted-foreground">by Sisu</p>
           </div>
         </div>
       </div>
