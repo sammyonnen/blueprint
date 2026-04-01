@@ -129,10 +129,10 @@ function RateInputGrid({ category, fields, data, onChange }: {
 }
 
 const SECTIONS = [
-  { key: 'main_rates', label: 'Main Rates', icon: DollarSign, color: 'text-valoa-orange' },
-  { key: 'batteries', label: 'Batteries', icon: Battery, color: 'text-valoa-teal' },
-  { key: 'electrical_upgrades', label: 'Electrical Upgrades', icon: Zap, color: 'text-valoa-gold' },
-  { key: 'site_adders', label: 'Site Adders', icon: Wrench, color: 'text-valoa-mint' },
+  { key: 'main_rates', label: 'Main Rates', icon: DollarSign, color: 'text-sisu-accent' },
+  { key: 'batteries', label: 'Batteries', icon: Battery, color: 'text-sisu-blue' },
+  { key: 'electrical_upgrades', label: 'Electrical Upgrades', icon: Zap, color: 'text-sisu-orange' },
+  { key: 'site_adders', label: 'Site Adders', icon: Wrench, color: 'text-sisu-cyan' },
   { key: 'travel', label: 'Travel', icon: Truck, color: 'text-blue-400' },
   { key: 'other', label: 'Other Adders', icon: Package, color: 'text-purple-400' },
 ];

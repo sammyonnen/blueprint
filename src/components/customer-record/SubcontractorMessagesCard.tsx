@@ -160,7 +160,7 @@ export function SubcontractorMessagesCard({ projectId, customerId, customerName,
                   key={msg.id}
                   className={`p-2 rounded-lg text-sm ${
                     msg.author_type === 'subcontractor'
-                      ? 'bg-valoa-orange/10 mr-6'
+                      ? 'bg-sisu-accent/10 mr-6'
                       : 'bg-muted/50 ml-6'
                   }`}
                 >
@@ -192,7 +192,7 @@ export function SubcontractorMessagesCard({ projectId, customerId, customerName,
           <Button
             onClick={handleSend}
             disabled={!newMessage.trim() || sending}
-            className="gradient-valoa"
+            className="gradient-sisu"
           >
             <Send className="w-3 h-3" />
           </Button>

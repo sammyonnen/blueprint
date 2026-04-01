@@ -82,7 +82,7 @@ export function MobileNav() {
       {/* Mobile Header */}
       <header className="fixed top-0 left-0 right-0 h-16 bg-sidebar border-b border-sidebar-border flex items-center justify-between px-4 z-50">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg gradient-valoa flex items-center justify-center">
+          <div className="w-8 h-8 rounded-lg gradient-sisu flex items-center justify-center">
             <Sun className="w-5 h-5 text-primary-foreground" />
           </div>
           <div>
@@ -101,14 +101,14 @@ export function MobileNav() {
           <SheetContent side="right" className="w-72 bg-sidebar border-sidebar-border p-0 flex flex-col">
             <div className="p-6 border-b border-sidebar-border">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg gradient-valoa flex items-center justify-center">
+                <div className="w-10 h-10 rounded-lg gradient-sisu flex items-center justify-center">
                   <Sun className="w-6 h-6 text-primary-foreground" />
                 </div>
                 <div>
                   <h1 className="text-xl font-bold text-foreground">
                     {isSubcontractor ? "Contractor Portal" : "Blueprint"}
                   </h1>
-                  <p className="text-xs text-muted-foreground">by Valoa</p>
+                  <p className="text-xs text-muted-foreground">by Sisu</p>
                 </div>
               </div>
             </div>
@@ -120,7 +120,7 @@ export function MobileNav() {
                   to={item.path}
                   onClick={() => setOpen(false)}
                   className="flex items-center gap-3 px-4 py-3 rounded-lg text-sidebar-foreground hover:bg-sidebar-accent transition-all duration-200"
-                  activeClassName="bg-sidebar-accent text-valoa-mint"
+                  activeClassName="bg-sidebar-accent text-sisu-cyan"
                 >
                   <item.icon className="w-5 h-5" />
                   <span className="font-medium">{item.name}</span>

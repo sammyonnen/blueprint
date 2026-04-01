@@ -49,7 +49,7 @@ export function MobileCustomerSearch({ customers, onSelectCustomer }: MobileCust
             <div className="min-w-0 flex-1">
               <Link
                 to={`/customers/${customer.id}`}
-                className="font-medium text-sm text-valoa-teal hover:underline"
+                className="font-medium text-sm text-sisu-blue hover:underline"
                 onClick={(e) => e.stopPropagation()}
               >
                 {customer.first_name} {customer.last_name}

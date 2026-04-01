@@ -23,7 +23,7 @@ export default function CustomerPortalSignup() {
       <div className="min-h-screen bg-background flex items-center justify-center p-4">
         <Card className="max-w-md w-full">
           <CardContent className="p-8 text-center">
-            <p className="text-muted-foreground">Invalid signup link. Please contact Valoa for a new link.</p>
+            <p className="text-muted-foreground">Invalid signup link. Please contact Sisu for a new link.</p>
           </CardContent>
         </Card>
       </div>
@@ -68,11 +68,11 @@ export default function CustomerPortalSignup() {
       <div className="w-full max-w-md space-y-6">
         <div className="text-center space-y-2">
           <div className="flex items-center justify-center gap-3">
-            <div className="w-12 h-12 rounded-lg gradient-valoa flex items-center justify-center">
+            <div className="w-12 h-12 rounded-lg gradient-sisu flex items-center justify-center">
               <Sun className="w-7 h-7 text-primary-foreground" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-foreground">Valoa</h1>
+              <h1 className="text-2xl font-bold text-foreground">Sisu</h1>
               <p className="text-xs text-muted-foreground">Customer Portal</p>
             </div>
           </div>
@@ -86,7 +86,7 @@ export default function CustomerPortalSignup() {
               </div>
               <h3 className="text-lg font-semibold text-foreground">Account Created!</h3>
               <p className="text-sm text-muted-foreground">You can now sign in to your customer portal.</p>
-              <Button className="gradient-valoa text-primary-foreground" onClick={() => navigate('/auth')}>
+              <Button className="gradient-sisu text-primary-foreground" onClick={() => navigate('/auth')}>
                 Go to Sign In
               </Button>
             </CardContent>
@@ -113,7 +113,7 @@ export default function CustomerPortalSignup() {
                     </div>
                   </div>
                   {error && <p className="text-sm text-destructive">{error}</p>}
-                  <Button type="submit" className="w-full gradient-valoa text-primary-foreground" disabled={isSubmitting}>
+                  <Button type="submit" className="w-full gradient-sisu text-primary-foreground" disabled={isSubmitting}>
                     {isSubmitting ? "Creating Account..." : "Create Account"}
                   </Button>
                 </form>

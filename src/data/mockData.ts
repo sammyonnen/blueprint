@@ -5,13 +5,13 @@ import {
 
 // Mock Users
 export const mockUsers: User[] = [
-  { id: 'u1', email: 'admin@valoa.com', name: 'Alex Admin', roles: ['admin'], isActive: true, createdAt: new Date('2024-01-01') },
-  { id: 'u2', email: 'john@valoa.com', name: 'John Smith', roles: ['sales_rep'], isActive: true, createdAt: new Date('2024-01-15') },
-  { id: 'u3', email: 'sarah@valoa.com', name: 'Sarah Johnson', roles: ['sales_admin', 'sales_rep'], isActive: true, createdAt: new Date('2024-02-01') },
-  { id: 'u4', email: 'mike@valoa.com', name: 'Mike Wilson', roles: ['customer_service'], isActive: true, createdAt: new Date('2024-02-15') },
-  { id: 'u5', email: 'emily@valoa.com', name: 'Emily Brown', roles: ['permitting'], isActive: true, createdAt: new Date('2024-03-01') },
-  { id: 'u6', email: 'david@valoa.com', name: 'David Lee', roles: ['field_ops'], isActive: true, createdAt: new Date('2024-03-15') },
-  { id: 'u7', email: 'lisa@valoa.com', name: 'Lisa Chen', roles: ['funding'], isActive: true, createdAt: new Date('2024-04-01') },
+  { id: 'u1', email: 'admin@sisuhome.co', name: 'Alex Admin', roles: ['admin'], isActive: true, createdAt: new Date('2024-01-01') },
+  { id: 'u2', email: 'john@sisuhome.co', name: 'John Smith', roles: ['sales_rep'], isActive: true, createdAt: new Date('2024-01-15') },
+  { id: 'u3', email: 'sarah@sisuhome.co', name: 'Sarah Johnson', roles: ['sales_admin', 'sales_rep'], isActive: true, createdAt: new Date('2024-02-01') },
+  { id: 'u4', email: 'mike@sisuhome.co', name: 'Mike Wilson', roles: ['customer_service'], isActive: true, createdAt: new Date('2024-02-15') },
+  { id: 'u5', email: 'emily@sisuhome.co', name: 'Emily Brown', roles: ['permitting'], isActive: true, createdAt: new Date('2024-03-01') },
+  { id: 'u6', email: 'david@sisuhome.co', name: 'David Lee', roles: ['field_ops'], isActive: true, createdAt: new Date('2024-03-15') },
+  { id: 'u7', email: 'lisa@sisuhome.co', name: 'Lisa Chen', roles: ['funding'], isActive: true, createdAt: new Date('2024-04-01') },
 ];
 
 // Mock Customers

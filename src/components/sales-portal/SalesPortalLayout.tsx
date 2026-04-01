@@ -138,11 +138,11 @@ export function SalesPortalLayout({
       <aside className="hidden md:flex md:w-64 flex-shrink-0 flex-col bg-card border-r border-border">
         <div className="p-4 border-b border-border">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg gradient-valoa flex items-center justify-center flex-shrink-0">
+            <div className="w-10 h-10 rounded-lg gradient-sisu flex items-center justify-center flex-shrink-0">
               <Sun className="w-6 h-6 text-primary-foreground" />
             </div>
             <div className="min-w-0">
-              <h1 className="font-bold text-lg text-foreground">Valoa</h1>
+              <h1 className="font-bold text-lg text-foreground">Sisu</h1>
               <p className="text-xs text-muted-foreground">
                 {isManager && isRep ? 'Sales Portal' : isManager ? 'Manager Portal' : 'Sales Portal'}
               </p>
@@ -178,7 +178,7 @@ export function SalesPortalLayout({
                   variant={activeTab === item.id ? "secondary" : "ghost"}
                   className={cn(
                     "w-full justify-start gap-3",
-                    activeTab === item.id && "bg-valoa-gold/10 text-valoa-gold hover:bg-valoa-gold/20"
+                    activeTab === item.id && "bg-sisu-orange/10 text-sisu-orange hover:bg-sisu-orange/20"
                   )}
                   onClick={() => handleNavClick(item)}
                 >
@@ -197,7 +197,7 @@ export function SalesPortalLayout({
                   variant={activeTab === item.id ? "secondary" : "ghost"}
                   className={cn(
                     "w-full justify-start gap-3 relative",
-                    activeTab === item.id && "bg-valoa-gold/10 text-valoa-gold hover:bg-valoa-gold/20"
+                    activeTab === item.id && "bg-sisu-orange/10 text-sisu-orange hover:bg-sisu-orange/20"
                   )}
                   onClick={() => handleNavClick(item)}
                 >
@@ -220,21 +220,21 @@ export function SalesPortalLayout({
 
               <p className="text-[9px] font-medium text-muted-foreground/60 uppercase tracking-wider px-3 pt-2 pb-0.5">Overview</p>
               {managerOverviewItems.map((item) => (
-                <Button key={item.id} variant={activeTab === item.id ? "secondary" : "ghost"} className={cn("w-full justify-start gap-3", activeTab === item.id && "bg-valoa-gold/10 text-valoa-gold hover:bg-valoa-gold/20")} onClick={() => handleNavClick(item)}>
+                <Button key={item.id} variant={activeTab === item.id ? "secondary" : "ghost"} className={cn("w-full justify-start gap-3", activeTab === item.id && "bg-sisu-orange/10 text-sisu-orange hover:bg-sisu-orange/20")} onClick={() => handleNavClick(item)}>
                   <item.icon className="w-5 h-5" /> {item.label}
                 </Button>
               ))}
 
               <p className="text-[9px] font-medium text-muted-foreground/60 uppercase tracking-wider px-3 pt-2 pb-0.5">Reps</p>
               {managerRepsItems.map((item) => (
-                <Button key={item.id} variant={activeTab === item.id ? "secondary" : "ghost"} className={cn("w-full justify-start gap-3", activeTab === item.id && "bg-valoa-gold/10 text-valoa-gold hover:bg-valoa-gold/20")} onClick={() => handleNavClick(item)}>
+                <Button key={item.id} variant={activeTab === item.id ? "secondary" : "ghost"} className={cn("w-full justify-start gap-3", activeTab === item.id && "bg-sisu-orange/10 text-sisu-orange hover:bg-sisu-orange/20")} onClick={() => handleNavClick(item)}>
                   <item.icon className="w-5 h-5" /> {item.label}
                 </Button>
               ))}
 
               <p className="text-[9px] font-medium text-muted-foreground/60 uppercase tracking-wider px-3 pt-2 pb-0.5">Setters</p>
               {managerSettersItems.map((item) => (
-                <Button key={item.id} variant={activeTab === item.id ? "secondary" : "ghost"} className={cn("w-full justify-start gap-3", activeTab === item.id && "bg-valoa-gold/10 text-valoa-gold hover:bg-valoa-gold/20")} onClick={() => handleNavClick(item)}>
+                <Button key={item.id} variant={activeTab === item.id ? "secondary" : "ghost"} className={cn("w-full justify-start gap-3", activeTab === item.id && "bg-sisu-orange/10 text-sisu-orange hover:bg-sisu-orange/20")} onClick={() => handleNavClick(item)}>
                   <item.icon className="w-5 h-5" /> {item.label}
                 </Button>
               ))}
@@ -257,11 +257,11 @@ export function SalesPortalLayout({
       <div className="flex-1 flex flex-col min-h-0 min-w-0 w-full">
         <header className="md:hidden flex items-center justify-between p-4 bg-card border-b border-border">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-8 h-8 rounded-lg gradient-valoa flex items-center justify-center flex-shrink-0">
+            <div className="w-8 h-8 rounded-lg gradient-sisu flex items-center justify-center flex-shrink-0">
               <Sun className="w-5 h-5 text-primary-foreground" />
             </div>
             <div className="min-w-0">
-              <h1 className="font-bold text-foreground">Valoa</h1>
+              <h1 className="font-bold text-foreground">Sisu</h1>
               <p className="text-xs text-muted-foreground">Sales Portal</p>
             </div>
           </div>
@@ -275,7 +275,7 @@ export function SalesPortalLayout({
           <div className="md:hidden fixed inset-0 z-50 bg-background/95 backdrop-blur-sm">
             <div className="flex flex-col h-full">
               <div className="flex items-center justify-between p-4 border-b border-border">
-                <h1 className="font-bold text-foreground">Valoa</h1>
+                <h1 className="font-bold text-foreground">Sisu</h1>
                 <Button variant="ghost" size="icon" onClick={() => setMobileMenuOpen(false)}>
                   <X className="w-6 h-6" />
                 </Button>
@@ -308,7 +308,7 @@ export function SalesPortalLayout({
                         variant={activeTab === item.id ? "secondary" : "ghost"}
                         className={cn(
                           "w-full justify-start gap-3 text-lg py-6",
-                          activeTab === item.id && "bg-valoa-gold/10 text-valoa-gold"
+                          activeTab === item.id && "bg-sisu-orange/10 text-sisu-orange"
                         )}
                         onClick={() => handleNavClick(item)}
                       >
@@ -324,7 +324,7 @@ export function SalesPortalLayout({
                     variant={activeTab === item.id ? "secondary" : "ghost"}
                     className={cn(
                       "w-full justify-start gap-3 text-lg py-6 relative",
-                      activeTab === item.id && "bg-valoa-gold/10 text-valoa-gold"
+                      activeTab === item.id && "bg-sisu-orange/10 text-sisu-orange"
                     )}
                     onClick={() => handleNavClick(item)}
                   >
@@ -344,21 +344,21 @@ export function SalesPortalLayout({
 
                     <p className="text-[10px] font-medium text-muted-foreground/60 uppercase tracking-wider px-3 pt-1 pb-0.5">Overview</p>
                     {managerOverviewItems.map((item) => (
-                      <Button key={item.id} variant={activeTab === item.id ? "secondary" : "ghost"} className={cn("w-full justify-start gap-3 text-lg py-6", activeTab === item.id && "bg-valoa-gold/10 text-valoa-gold")} onClick={() => handleNavClick(item)}>
+                      <Button key={item.id} variant={activeTab === item.id ? "secondary" : "ghost"} className={cn("w-full justify-start gap-3 text-lg py-6", activeTab === item.id && "bg-sisu-orange/10 text-sisu-orange")} onClick={() => handleNavClick(item)}>
                         <item.icon className="w-6 h-6" /> {item.label}
                       </Button>
                     ))}
 
                     <p className="text-[10px] font-medium text-muted-foreground/60 uppercase tracking-wider px-3 pt-1 pb-0.5">Reps</p>
                     {managerRepsItems.map((item) => (
-                      <Button key={item.id} variant={activeTab === item.id ? "secondary" : "ghost"} className={cn("w-full justify-start gap-3 text-lg py-6", activeTab === item.id && "bg-valoa-gold/10 text-valoa-gold")} onClick={() => handleNavClick(item)}>
+                      <Button key={item.id} variant={activeTab === item.id ? "secondary" : "ghost"} className={cn("w-full justify-start gap-3 text-lg py-6", activeTab === item.id && "bg-sisu-orange/10 text-sisu-orange")} onClick={() => handleNavClick(item)}>
                         <item.icon className="w-6 h-6" /> {item.label}
                       </Button>
                     ))}
 
                     <p className="text-[10px] font-medium text-muted-foreground/60 uppercase tracking-wider px-3 pt-1 pb-0.5">Setters</p>
                     {managerSettersItems.map((item) => (
-                      <Button key={item.id} variant={activeTab === item.id ? "secondary" : "ghost"} className={cn("w-full justify-start gap-3 text-lg py-6", activeTab === item.id && "bg-valoa-gold/10 text-valoa-gold")} onClick={() => handleNavClick(item)}>
+                      <Button key={item.id} variant={activeTab === item.id ? "secondary" : "ghost"} className={cn("w-full justify-start gap-3 text-lg py-6", activeTab === item.id && "bg-sisu-orange/10 text-sisu-orange")} onClick={() => handleNavClick(item)}>
                         <item.icon className="w-6 h-6" /> {item.label}
                       </Button>
                     ))}

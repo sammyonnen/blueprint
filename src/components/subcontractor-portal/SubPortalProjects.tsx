@@ -41,10 +41,10 @@ const STATUS_ORDER = ['Scheduled', 'In Progress', 'Install Complete', 'Inspectio
 const EVENT_TYPE_ORDER = ['Install', 'Service', 'Site Survey', 'Correction', 'Inspection'];
 
 const EVENT_TYPE_COLORS: Record<string, string> = {
-  'Install': 'bg-valoa-teal text-white',
-  'install': 'bg-valoa-teal text-white',
-  'Site Survey': 'bg-valoa-gold text-black',
-  'site_survey': 'bg-valoa-gold text-black',
+  'Install': 'bg-sisu-blue text-white',
+  'install': 'bg-sisu-blue text-white',
+  'Site Survey': 'bg-sisu-orange text-black',
+  'site_survey': 'bg-sisu-orange text-black',
   'Service': 'bg-blue-500 text-white',
   'service': 'bg-blue-500 text-white',
   'Correction': 'bg-red-500 text-white',
@@ -384,7 +384,7 @@ export function SubPortalProjects({ subcontractorCompanyId }: SubPortalProjectsP
                 {grouped[type][status].map((event) => (
                   <Card
                     key={event.id}
-                    className="cursor-pointer hover:border-valoa-orange/50 transition-colors ml-4"
+                    className="cursor-pointer hover:border-sisu-accent/50 transition-colors ml-4"
                     onClick={() => setSelectedProject({ projectId: event.project_id, eventId: event.id })}
                   >
                     <CardContent className="p-3">

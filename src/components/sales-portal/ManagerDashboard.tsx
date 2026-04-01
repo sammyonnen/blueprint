@@ -174,13 +174,13 @@ export function ManagerDashboard({
       </div>
 
       {/* Team Commission */}
-      <Card className="border-valoa-gold/30">
+      <Card className="border-sisu-orange/30">
         <CardContent className="p-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Award className="w-6 h-6 text-valoa-gold" />
+            <Award className="w-6 h-6 text-sisu-orange" />
             <div>
               <p className="text-sm text-muted-foreground">Total Team Revenue Pipeline</p>
-              <p className="text-2xl font-bold text-valoa-gold">
+              <p className="text-2xl font-bold text-sisu-orange">
                 ${teamCommission.toLocaleString(undefined, { maximumFractionDigits: 0 })}
               </p>
             </div>

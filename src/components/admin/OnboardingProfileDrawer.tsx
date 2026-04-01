@@ -519,7 +519,7 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
                     className="mt-2 w-full justify-start gap-2 border-primary/30 text-primary hover:bg-primary/10"
                     onClick={() => setCountersignOpen(true)}
                   >
-                    <FileText className="w-4 h-4" /> Sign as Valoa Solar
+                    <FileText className="w-4 h-4" /> Sign as Sisu Solar
                   </Button>
                 )}
                 {sub.contract_status === 'Fully Executed' && sub.fully_executed_contract_url && (
@@ -691,7 +691,7 @@ export function OnboardingProfileDrawer({ sub, open, onOpenChange, onRefresh }: 
                     className="w-full justify-start gap-2 border-primary/30 text-primary hover:bg-primary/10"
                     onClick={() => setCountersignOpen(true)}
                   >
-                    <FileText className="w-4 h-4" /> Sign as Valoa Solar
+                    <FileText className="w-4 h-4" /> Sign as Sisu Solar
                   </Button>
                 )}
 

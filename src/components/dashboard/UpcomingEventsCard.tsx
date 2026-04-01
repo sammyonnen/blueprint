@@ -18,10 +18,10 @@ interface UpcomingEvent {
 }
 
 const EVENT_TYPE_COLORS: Record<string, string> = {
-  install: "bg-valoa-teal/20 text-valoa-teal",
-  site_survey: "bg-valoa-gold/20 text-valoa-gold",
-  service: "bg-valoa-orange/20 text-valoa-orange",
-  inspection: "bg-valoa-mint/20 text-valoa-mint",
+  install: "bg-sisu-blue/20 text-sisu-blue",
+  site_survey: "bg-sisu-orange/20 text-sisu-orange",
+  service: "bg-sisu-accent/20 text-sisu-accent",
+  inspection: "bg-sisu-cyan/20 text-sisu-cyan",
   correction: "bg-destructive/20 text-destructive",
 };
 
@@ -76,7 +76,7 @@ export function UpcomingEventsCard() {
     <Card className="h-full">
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-base">
-          <Calendar className="w-5 h-5 text-valoa-mint" />
+          <Calendar className="w-5 h-5 text-sisu-cyan" />
           This Week
           {!loading && <Badge variant="secondary" className="ml-auto">{events.length}</Badge>}
         </CardTitle>

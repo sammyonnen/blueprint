@@ -349,7 +349,7 @@ export function ScheduleAppointmentDialog({
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={loading} className="gradient-valoa text-primary-foreground">
+            <Button type="submit" disabled={loading} className="gradient-sisu text-primary-foreground">
               {loading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
               Schedule Appointment
             </Button>

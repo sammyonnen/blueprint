@@ -174,7 +174,7 @@ export function SubPortalLayout({
                 variant={activeTab === item.id ? "secondary" : "ghost"}
                 className={cn(
                   "w-full justify-start gap-3 relative",
-                  activeTab === item.id && "bg-valoa-orange/10 text-valoa-orange hover:bg-valoa-orange/20"
+                  activeTab === item.id && "bg-sisu-accent/10 text-sisu-accent hover:bg-sisu-accent/20"
                 )}
                 onClick={() => handleNavClick(item.id)}
               >
@@ -239,7 +239,7 @@ export function SubPortalLayout({
                       variant={activeTab === item.id ? "secondary" : "ghost"}
                       className={cn(
                         "w-full justify-start gap-3 text-lg py-6 relative",
-                        activeTab === item.id && "bg-valoa-orange/10 text-valoa-orange"
+                        activeTab === item.id && "bg-sisu-accent/10 text-sisu-accent"
                       )}
                       onClick={() => handleNavClick(item.id)}
                     >
@@ -283,7 +283,7 @@ export function SubPortalLayout({
                 size="sm"
                 className={cn(
                   "flex-col gap-1 h-auto py-2 px-2 relative",
-                  activeTab === item.id && "text-valoa-orange"
+                  activeTab === item.id && "text-sisu-accent"
                 )}
                 onClick={() => handleNavClick(item.id)}
               >

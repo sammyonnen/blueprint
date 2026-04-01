@@ -170,12 +170,12 @@ export default function Auth() {
         {/* Logo */}
         <div className="text-center space-y-2">
           <div className="flex items-center justify-center gap-3">
-            <div className="w-12 h-12 rounded-lg gradient-valoa flex items-center justify-center">
+            <div className="w-12 h-12 rounded-lg gradient-sisu flex items-center justify-center">
               <Sun className="w-7 h-7 text-primary-foreground" />
             </div>
             <div>
               <h1 className="text-2xl font-bold text-foreground">Blueprint</h1>
-              <p className="text-xs text-muted-foreground">by Valoa</p>
+              <p className="text-xs text-muted-foreground">by Sisu</p>
             </div>
           </div>
         </div>
@@ -199,7 +199,7 @@ export default function Auth() {
                       <Input
                         id="loginEmail"
                         type="email"
-                        placeholder="email@valoa.com"
+                        placeholder="email@sisuhome.co"
                         className="pl-10"
                         value={loginEmail}
                         onChange={(e) => setLoginEmail(e.target.value)}
@@ -226,7 +226,7 @@ export default function Auth() {
 
                   <Button 
                     type="submit" 
-                    className="w-full gradient-valoa text-primary-foreground font-semibold"
+                    className="w-full gradient-sisu text-primary-foreground font-semibold"
                     disabled={isLoading}
                   >
                     {isLoading ? "Signing in..." : "Sign In"}
@@ -284,7 +284,7 @@ export default function Auth() {
                         <Input
                           id="requestEmail"
                           type="email"
-                          placeholder="email@valoa.com"
+                          placeholder="email@sisuhome.co"
                           className="pl-10"
                           value={requestEmail}
                           onChange={(e) => setRequestEmail(e.target.value)}
@@ -311,7 +311,7 @@ export default function Auth() {
 
                     <Button 
                       type="submit" 
-                      className="w-full gradient-valoa text-primary-foreground font-semibold"
+                      className="w-full gradient-sisu text-primary-foreground font-semibold"
                       disabled={isLoading}
                     >
                       {isLoading ? "Submitting..." : "Request Access"}

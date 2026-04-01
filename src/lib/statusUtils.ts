@@ -51,10 +51,10 @@ export function getMilestoneColor(milestone: InstallMilestone): string {
   const index = getMilestoneIndex(milestone);
   const progress = index / (INSTALL_MILESTONE_SEQUENCE.length - 1);
   
-  if (progress < 0.25) return 'text-valoa-mint';
-  if (progress < 0.5) return 'text-valoa-teal';
-  if (progress < 0.75) return 'text-valoa-gold';
-  if (progress < 1) return 'text-valoa-orange';
+  if (progress < 0.25) return 'text-sisu-cyan';
+  if (progress < 0.5) return 'text-sisu-blue';
+  if (progress < 0.75) return 'text-sisu-orange';
+  if (progress < 1) return 'text-sisu-accent';
   return 'text-green-500';
 }
 
@@ -88,10 +88,10 @@ export function getMilestoneBgColor(milestone: InstallMilestone): string {
   const index = getMilestoneIndex(milestone);
   const progress = index / (INSTALL_MILESTONE_SEQUENCE.length - 1);
   
-  if (progress < 0.25) return 'bg-valoa-mint/20';
-  if (progress < 0.5) return 'bg-valoa-teal/20';
-  if (progress < 0.75) return 'bg-valoa-gold/20';
-  if (progress < 1) return 'bg-valoa-orange/20';
+  if (progress < 0.25) return 'bg-sisu-cyan/20';
+  if (progress < 0.5) return 'bg-sisu-blue/20';
+  if (progress < 0.75) return 'bg-sisu-orange/20';
+  if (progress < 1) return 'bg-sisu-accent/20';
   return 'bg-green-500/20';
 }
 

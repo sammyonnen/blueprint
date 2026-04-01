@@ -627,7 +627,7 @@ export function SetterAllLeads({ userId, userEmail }: SetterDashboardProps) {
       <div className="flex flex-wrap gap-3 items-center flex-shrink-0">
         <Button
           size="lg"
-          className="gradient-valoa text-primary-foreground font-semibold text-base gap-2"
+          className="gradient-sisu text-primary-foreground font-semibold text-base gap-2"
           onClick={callNextLead}
         >
           <ArrowRight className="w-5 h-5" /> Call Next Lead

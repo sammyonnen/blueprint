@@ -89,7 +89,7 @@ export function CustomerServiceRequests({
 
   const statusColors: Record<string, string> = {
     Submitted: 'bg-blue-600/20 text-blue-400 border-blue-600/30',
-    'In Progress': 'bg-valoa-gold/20 text-valoa-gold border-valoa-gold/30',
+    'In Progress': 'bg-sisu-orange/20 text-sisu-orange border-sisu-orange/30',
     Scheduled: 'bg-purple-600/20 text-purple-400 border-purple-600/30',
     Resolved: 'bg-green-600/20 text-green-400 border-green-600/30',
   };
@@ -162,7 +162,7 @@ export function CustomerServiceRequests({
 
               <Button 
                 type="submit" 
-                className="gradient-valoa text-primary-foreground"
+                className="gradient-sisu text-primary-foreground"
                 disabled={!description.trim() || isSubmitting}
               >
                 <Send className="w-4 h-4 mr-2" />

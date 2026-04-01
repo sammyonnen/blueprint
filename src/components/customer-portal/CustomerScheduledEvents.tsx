@@ -135,7 +135,7 @@ export function CustomerScheduledEvents({ events, projectId, customerId }: Custo
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Calendar className="w-5 h-5 text-valoa-gold" />
+            <Calendar className="w-5 h-5 text-sisu-orange" />
             Upcoming
           </CardTitle>
         </CardHeader>
@@ -186,7 +186,7 @@ export function CustomerScheduledEvents({ events, projectId, customerId }: Custo
             <Button 
               onClick={handleRescheduleRequest} 
               disabled={!rescheduleReason.trim() || isSubmitting}
-              className="gradient-valoa text-primary-foreground"
+              className="gradient-sisu text-primary-foreground"
             >
               <Send className="w-4 h-4 mr-2" />
               {isSubmitting ? "Submitting..." : "Submit Request"}

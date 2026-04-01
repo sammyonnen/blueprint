@@ -162,7 +162,7 @@ const FUNDING_MILESTONES: Record<string, string[]> = {
 };
 
 const PROJECT_TYPES = [
-  { value: 'valoa', label: 'Valoa' },
+  { value: 'valoa', label: 'Sisu' },
   { value: 'subcontract', label: 'Partner' },
   { value: 'service', label: 'Service' }
 ];
@@ -190,7 +190,7 @@ const activityColors: Record<string, string> = {
   status_change: "bg-amber-600/20 text-amber-400",
   call: "bg-green-600/20 text-green-400",
   email: "bg-purple-600/20 text-purple-400",
-  payment: "bg-valoa-gold/20 text-valoa-gold",
+  payment: "bg-sisu-orange/20 text-sisu-orange",
   system: "bg-muted text-muted-foreground"
 };
 
@@ -199,7 +199,7 @@ const statusColors: Record<string, string> = {
   paid: "bg-green-600/20 text-green-400 border-green-600/30",
   partially_paid: "bg-blue-600/20 text-blue-400 border-blue-600/30",
   on_hold: "bg-red-600/20 text-red-400 border-red-600/30",
-  owed: "bg-valoa-gold/20 text-valoa-gold border-valoa-gold/30"
+  owed: "bg-sisu-orange/20 text-sisu-orange border-sisu-orange/30"
 };
 
 export default function AccountingDetail() {
@@ -883,9 +883,9 @@ export default function AccountingDetail() {
               </h1>
               <Badge 
                 variant="outline" 
-                className={project.type === 'valoa' ? 'bg-valoa-teal/20 text-valoa-teal border-valoa-teal/30' : 'bg-valoa-gold/20 text-valoa-gold border-valoa-gold/30'}
+                className={project.type === 'valoa' ? 'bg-sisu-blue/20 text-sisu-blue border-sisu-blue/30' : 'bg-sisu-orange/20 text-sisu-orange border-sisu-orange/30'}
               >
-                {project.type === 'valoa' ? 'Valoa' : project.type === 'subcontract' ? 'Partner' : project.type || 'Unknown'}
+                {project.type === 'valoa' ? 'Sisu' : project.type === 'subcontract' ? 'Partner' : project.type || 'Unknown'}
               </Badge>
               <Button variant="ghost" size="sm" onClick={() => openEditDialog('type', project.type)}>
                 <Edit className="w-3 h-3" />
@@ -937,7 +937,7 @@ export default function AccountingDetail() {
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <DollarSign className="w-5 h-5 text-valoa-gold" />
+                  <DollarSign className="w-5 h-5 text-sisu-orange" />
                   Commission Milestones
                 </CardTitle>
                 <CardDescription>
@@ -1021,7 +1021,7 @@ export default function AccountingDetail() {
               <CardHeader>
                 <div>
                   <CardTitle className="flex items-center gap-2">
-                    <Wrench className="w-5 h-5 text-valoa-teal" />
+                    <Wrench className="w-5 h-5 text-sisu-blue" />
                     Subcontractor
                   </CardTitle>
                   <CardDescription>
@@ -1231,7 +1231,7 @@ export default function AccountingDetail() {
                         <div className="flex items-center justify-between pt-3 border-t">
                           <div className="flex items-center gap-2">
                             <span className="font-semibold">Total Owed</span>
-                            <span className="text-xl font-bold text-valoa-teal">
+                            <span className="text-xl font-bold text-sisu-blue">
                               ${calculatedSubPayment.total.toLocaleString()}
                             </span>
                           </div>
@@ -1265,7 +1265,7 @@ export default function AccountingDetail() {
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <DollarSign className="w-5 h-5 text-valoa-gold" />
+                  <DollarSign className="w-5 h-5 text-sisu-orange" />
                   Financial Details
                 </CardTitle>
               </CardHeader>
@@ -1373,7 +1373,7 @@ export default function AccountingDetail() {
                 <Separator />
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-muted-foreground">Redline</span>
-                  <span className="font-medium text-valoa-gold">
+                  <span className="font-medium text-sisu-orange">
                     ${effectiveRedline.toFixed(2)} /W
                   </span>
                 </div>

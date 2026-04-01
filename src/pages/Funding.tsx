@@ -288,14 +288,14 @@ export default function Funding() {
                 const projectIsAging = isAging(project.funding_milestone, daysInMilestone);
                 
                 return (
-                  <TableRow key={project.id} className={projectIsAging ? 'bg-valoa-orange/5' : ''}>
+                  <TableRow key={project.id} className={projectIsAging ? 'bg-sisu-accent/5' : ''}>
                     <TableCell>
-                      <Link to={`/customers/${project.customer.id}`} className="hover:text-valoa-teal transition-colors">
+                      <Link to={`/customers/${project.customer.id}`} className="hover:text-sisu-blue transition-colors">
                         <span className="font-medium">
                           {project.customer.first_name} {project.customer.last_name}
                         </span>
                         {projectIsAging && (
-                          <Badge variant="outline" className="ml-2 bg-valoa-orange/20 text-valoa-orange border-valoa-orange/30 text-xs">
+                          <Badge variant="outline" className="ml-2 bg-sisu-accent/20 text-sisu-accent border-sisu-accent/30 text-xs">
                             {daysInMilestone}d
                           </Badge>
                         )}
@@ -380,16 +380,16 @@ export default function Funding() {
             <CardHeader className="pb-2 pt-3 px-4"><CardTitle className="text-sm font-semibold flex items-center justify-between"><span className="text-destructive">Needs Attention</span><Badge variant="destructive">{agingProjects.length}</Badge></CardTitle></CardHeader>
             <CardContent className="px-4 pb-3"><div className="max-h-40 overflow-y-auto space-y-0.5">{renderFundingList(agingProjects)}</div></CardContent>
           </Card>
-          <Card className={readyToSubmitFunding.length > 0 ? "border-valoa-teal/40 bg-valoa-teal/5" : ""}>
-            <CardHeader className="pb-2 pt-3 px-4"><CardTitle className="text-sm font-semibold flex items-center justify-between"><span className="text-valoa-teal">Ready to Submit</span><Badge variant="secondary">{readyToSubmitFunding.length}</Badge></CardTitle></CardHeader>
+          <Card className={readyToSubmitFunding.length > 0 ? "border-sisu-blue/40 bg-sisu-blue/5" : ""}>
+            <CardHeader className="pb-2 pt-3 px-4"><CardTitle className="text-sm font-semibold flex items-center justify-between"><span className="text-sisu-blue">Ready to Submit</span><Badge variant="secondary">{readyToSubmitFunding.length}</Badge></CardTitle></CardHeader>
             <CardContent className="px-4 pb-3"><div className="max-h-40 overflow-y-auto space-y-0.5">{renderFundingList(readyToSubmitFunding)}</div></CardContent>
           </Card>
           <Card>
             <CardHeader className="pb-2 pt-3 px-4"><CardTitle className="text-sm font-semibold flex items-center justify-between"><span>Pending Install</span><Badge variant="secondary">{pendingDesignApproval.length}</Badge></CardTitle></CardHeader>
             <CardContent className="px-4 pb-3"><div className="max-h-40 overflow-y-auto space-y-0.5">{renderFundingList(pendingDesignApproval)}</div></CardContent>
           </Card>
-          <Card className={pendingPTO.length > 0 ? "border-valoa-gold/40 bg-valoa-gold/5" : ""}>
-            <CardHeader className="pb-2 pt-3 px-4"><CardTitle className="text-sm font-semibold flex items-center justify-between"><span className="text-valoa-gold">Pending PTO</span><Badge variant="outline" className="border-valoa-gold/50 text-valoa-gold">{pendingPTO.length}</Badge></CardTitle></CardHeader>
+          <Card className={pendingPTO.length > 0 ? "border-sisu-orange/40 bg-sisu-orange/5" : ""}>
+            <CardHeader className="pb-2 pt-3 px-4"><CardTitle className="text-sm font-semibold flex items-center justify-between"><span className="text-sisu-orange">Pending PTO</span><Badge variant="outline" className="border-sisu-orange/50 text-sisu-orange">{pendingPTO.length}</Badge></CardTitle></CardHeader>
             <CardContent className="px-4 pb-3"><div className="max-h-40 overflow-y-auto space-y-0.5">{renderFundingList(pendingPTO)}</div></CardContent>
           </Card>
         </div>
@@ -535,7 +535,7 @@ export default function Funding() {
               <Button variant="outline" onClick={() => setStatusDialogOpen(false)}>
                 Cancel
               </Button>
-              <Button className="gradient-valoa text-primary-foreground" onClick={handleUpdateMilestone}>
+              <Button className="gradient-sisu text-primary-foreground" onClick={handleUpdateMilestone}>
                 Update Milestone
               </Button>
             </div>

@@ -216,7 +216,7 @@ export function SubPortalProposals({ subcontractorCompanyId }: SubPortalProposal
             {pendingProposals.map((proposal) => (
               <Card 
                 key={proposal.id}
-                className="cursor-pointer hover:border-valoa-orange/50 transition-colors"
+                className="cursor-pointer hover:border-sisu-accent/50 transition-colors"
                 onClick={() => setSelectedProposal(proposal)}
               >
                 <CardContent className="p-4">
@@ -232,7 +232,7 @@ export function SubPortalProposals({ subcontractorCompanyId }: SubPortalProposal
                         <Badge variant="outline" className={STATUS_COLORS[proposal.status]?.bg}>
                           {proposal.status}
                         </Badge>
-                        <span className="text-lg font-bold text-valoa-teal">
+                        <span className="text-lg font-bold text-sisu-blue">
                           ${proposal.proposed_amount.toLocaleString()}
                         </span>
                       </div>
@@ -403,7 +403,7 @@ export function SubPortalProposals({ subcontractorCompanyId }: SubPortalProposal
                 {/* Proposed Amount */}
                 <div className="bg-muted/50 rounded-lg p-4 text-center">
                   <p className="text-sm text-muted-foreground">Proposed Amount</p>
-                  <p className="text-3xl font-bold text-valoa-teal">
+                  <p className="text-3xl font-bold text-sisu-blue">
                     ${selectedProposal.proposed_amount.toLocaleString()}
                   </p>
                 </div>

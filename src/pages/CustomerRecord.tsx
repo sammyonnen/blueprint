@@ -231,7 +231,7 @@ const activityColors: Record<string, string> = {
   status_change: "bg-amber-600/20 text-amber-400",
   call: "bg-green-600/20 text-green-400",
   email: "bg-purple-600/20 text-purple-400",
-  payment: "bg-valoa-gold/20 text-valoa-gold",
+  payment: "bg-sisu-orange/20 text-sisu-orange",
   system: "bg-muted text-muted-foreground"
 };
 
@@ -1139,7 +1139,7 @@ export default function CustomerRecord() {
     return parts.map((part, index) => {
       const isMatch = allProfiles.some(p => `${p.first_name} ${p.last_name}` === part);
       if (isMatch) {
-        return <span key={index} className="text-valoa-teal font-medium">@{part}</span>;
+        return <span key={index} className="text-sisu-blue font-medium">@{part}</span>;
       }
       return part;
     });
@@ -1311,7 +1311,7 @@ export default function CustomerRecord() {
                 <h1 className="text-2xl font-bold">
                   {customer.first_name} {customer.last_name}
                 </h1>
-                <Badge variant="outline" className={isLead ? "bg-valoa-gold/20 text-valoa-gold border-valoa-gold/30" : "bg-valoa-teal/20 text-valoa-teal border-valoa-teal/30"}>
+                <Badge variant="outline" className={isLead ? "bg-sisu-orange/20 text-sisu-orange border-sisu-orange/30" : "bg-sisu-blue/20 text-sisu-blue border-sisu-blue/30"}>
                   {isLead ? 'Lead' : 'Customer'}
                 </Badge>
                 {projects.length > 1 && (
@@ -1477,7 +1477,7 @@ export default function CustomerRecord() {
         {selectedProject && (
           <div className="grid lg:grid-cols-2 gap-6">
             {/* Status Rings Card */}
-            <Card className="border-2 border-valoa-teal/20 h-fit">
+            <Card className="border-2 border-sisu-blue/20 h-fit">
               <CardHeader className="pb-1 pt-3 px-4">
                 <CardTitle className="text-base font-semibold">Project Status</CardTitle>
               </CardHeader>
@@ -1591,7 +1591,7 @@ export default function CustomerRecord() {
                 />
 
                 <Button
-                  className="w-full gradient-valoa text-primary-foreground"
+                  className="w-full gradient-sisu text-primary-foreground"
                   disabled={!newStatusValue || updatingStatus}
                   onClick={async () => {
                     if (!selectedProjectId || !newStatusValue) return;
@@ -1780,7 +1780,7 @@ export default function CustomerRecord() {
                           <div className="flex gap-2">
                             <input type="file" accept="image/*" multiple id="activity-image-input" className="hidden" onChange={(e) => { if (e.target.files) { setAttachedImages(prev => [...prev, ...Array.from(e.target.files!)]); e.target.value = ''; } }} />
                             <Button type="button" variant="outline" size="sm" className="h-8 px-2" onClick={() => document.getElementById('activity-image-input')?.click()}><Paperclip className="w-4 h-4" /></Button>
-                            <Button className="flex-1 gradient-valoa text-primary-foreground h-8 text-sm" onClick={handleAddNote} disabled={submitting || (!newNote.trim() && attachedImages.length === 0)}><Send className="w-3 h-3 mr-2" />{submitting ? "Adding..." : "Add Note"}</Button>
+                            <Button className="flex-1 gradient-sisu text-primary-foreground h-8 text-sm" onClick={handleAddNote} disabled={submitting || (!newNote.trim() && attachedImages.length === 0)}><Send className="w-3 h-3 mr-2" />{submitting ? "Adding..." : "Add Note"}</Button>
                           </div>
                         </div>
                         <ScrollArea className="h-[400px] pr-2 border rounded-lg p-2 overflow-hidden">
@@ -1846,7 +1846,7 @@ export default function CustomerRecord() {
                 {/* Accordion for detailed project data */}
                 <Accordion type="multiple" className="space-y-2">
                   <AccordionItem value="costs" className="border rounded-lg px-4 bg-card">
-                    <AccordionTrigger className="hover:no-underline"><div className="flex items-center gap-2"><DollarSign className="w-5 h-5 text-valoa-gold" /><span className="font-semibold">Costs</span></div></AccordionTrigger>
+                    <AccordionTrigger className="hover:no-underline"><div className="flex items-center gap-2"><DollarSign className="w-5 h-5 text-sisu-orange" /><span className="font-semibold">Costs</span></div></AccordionTrigger>
                     <AccordionContent className="space-y-3 pt-2">
                       <div className="grid grid-cols-2 gap-3 text-sm">
                         <div className="flex justify-between"><span className="text-muted-foreground">Net PPW</span><span className="font-medium">{selectedProject.net_ppw ? `$${selectedProject.net_ppw.toFixed(2)}` : '-'}</span></div>
@@ -1856,13 +1856,13 @@ export default function CustomerRecord() {
                         <div className="flex justify-between"><span className="text-muted-foreground">Discounts</span><span className="font-medium">{selectedProject.discounts !== null ? `$${selectedProject.discounts.toLocaleString()}` : '$0'}</span></div>
                         <div className="flex justify-between"><span className="text-muted-foreground">Dealer Fees ({selectedProject.dealer_fee_percent || 0}%)</span><span className="font-medium">{selectedProject.dealer_fees !== null ? `$${selectedProject.dealer_fees.toLocaleString()}` : '$0'}</span></div>
                         <div className="flex justify-between"><span className="text-muted-foreground">Net w/ Adders</span><span className="font-medium">{selectedProject.net_cost_with_adders ? `$${selectedProject.net_cost_with_adders.toLocaleString()}` : '-'}</span></div>
-                        <div className="flex justify-between"><span className="text-muted-foreground">Adders Total</span><span className="font-medium text-valoa-teal">{selectedProject.adders_total ? `-$${Math.abs(selectedProject.adders_total).toLocaleString()}` : '-'}</span></div>
+                        <div className="flex justify-between"><span className="text-muted-foreground">Adders Total</span><span className="font-medium text-sisu-blue">{selectedProject.adders_total ? `-$${Math.abs(selectedProject.adders_total).toLocaleString()}` : '-'}</span></div>
                         <div className="flex justify-between font-semibold border-t pt-2"><span>Net Cost</span><span>{selectedProject.net_cost ? `$${selectedProject.net_cost.toLocaleString()}` : '-'}</span></div>
                       </div>
                     </AccordionContent>
                   </AccordionItem>
                   <AccordionItem value="equipment" className="border rounded-lg px-4 bg-card">
-                    <AccordionTrigger className="hover:no-underline"><div className="flex items-center gap-2"><Package className="w-5 h-5 text-valoa-teal" /><span className="font-semibold">Equipment</span></div></AccordionTrigger>
+                    <AccordionTrigger className="hover:no-underline"><div className="flex items-center gap-2"><Package className="w-5 h-5 text-sisu-blue" /><span className="font-semibold">Equipment</span></div></AccordionTrigger>
                     <AccordionContent className="space-y-4 pt-2 text-sm">
                       {(() => {
                         const eq = selectedProject.equipment as Record<string, unknown> | null;
@@ -1882,7 +1882,7 @@ export default function CustomerRecord() {
                     </AccordionContent>
                   </AccordionItem>
                   <AccordionItem value="adders" className="border rounded-lg px-4 bg-card">
-                    <AccordionTrigger className="hover:no-underline"><div className="flex items-center gap-2"><Receipt className="w-5 h-5 text-valoa-orange" /><span className="font-semibold">Adders</span></div></AccordionTrigger>
+                    <AccordionTrigger className="hover:no-underline"><div className="flex items-center gap-2"><Receipt className="w-5 h-5 text-sisu-accent" /><span className="font-semibold">Adders</span></div></AccordionTrigger>
                     <AccordionContent className="space-y-2 pt-2 text-sm">
                       {Array.isArray(selectedProject.adders) && selectedProject.adders.length > 0 ? (<>{selectedProject.adders.map((adder, index) => { const a = adder as { name?: string; amount?: number }; return <div key={index} className="flex justify-between"><span className="text-muted-foreground">{a.name || 'Unknown'}</span><span className="font-medium">${(a.amount || 0).toLocaleString()}</span></div>; })}<div className="flex justify-between font-semibold border-t pt-2"><span>Total</span><span>${Math.abs(selectedProject.adders_total || 0).toLocaleString()}</span></div></>) : <p className="text-muted-foreground">No adders</p>}
                     </AccordionContent>
@@ -2097,7 +2097,7 @@ export default function CustomerRecord() {
             </div>
             <div className="flex justify-end gap-3">
               <Button variant="outline" onClick={() => setOpenSolarDialogOpen(false)}>Cancel</Button>
-              <Button className="gradient-valoa text-primary-foreground" onClick={handleUpdateOpenSolarUrl}>Save</Button>
+              <Button className="gradient-sisu text-primary-foreground" onClick={handleUpdateOpenSolarUrl}>Save</Button>
             </div>
           </div>
         </DialogContent>
@@ -2120,7 +2120,7 @@ export default function CustomerRecord() {
                   ))}
                 </SelectContent>
               </Select>
-              <p className="text-xs text-muted-foreground">Valoa = we sold it. Partner = another company sold it.</p>
+              <p className="text-xs text-muted-foreground">Sisu = we sold it. Partner = another company sold it.</p>
             </div>
             <div className="space-y-2">
               <Label>Installer</Label>
@@ -2128,15 +2128,15 @@ export default function CustomerRecord() {
                 <SelectTrigger><SelectValue placeholder="Select installer..." /></SelectTrigger>
                 <SelectContent>
                   {INSTALLER_TYPES.map(type => (
-                    <SelectItem key={type} value={type} className="capitalize">{type === 'subcontractor' ? 'Subcontractor' : 'Valoa'}</SelectItem>
+                    <SelectItem key={type} value={type} className="capitalize">{type === 'subcontractor' ? 'Subcontractor' : 'Sisu'}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-              <p className="text-xs text-muted-foreground">Valoa = our crews. Subcontractor = contracted labor.</p>
+              <p className="text-xs text-muted-foreground">Sisu = our crews. Subcontractor = contracted labor.</p>
             </div>
             <div className="flex justify-end gap-3">
               <Button variant="outline" onClick={() => setProjectTypeDialogOpen(false)}>Cancel</Button>
-              <Button className="gradient-valoa text-primary-foreground" onClick={handleUpdateProjectType}>Save</Button>
+              <Button className="gradient-sisu text-primary-foreground" onClick={handleUpdateProjectType}>Save</Button>
             </div>
           </div>
         </DialogContent>
@@ -2206,7 +2206,7 @@ export default function CustomerRecord() {
             <div className="flex justify-end gap-3">
               <Button variant="outline" onClick={() => setEditAppointmentDialogOpen(false)}>Cancel</Button>
               <Button 
-                className="gradient-valoa text-primary-foreground" 
+                className="gradient-sisu text-primary-foreground" 
                 onClick={handleUpdateAppointment}
                 disabled={submitting}
               >
@@ -2382,7 +2382,7 @@ export default function CustomerRecord() {
             <div className="flex justify-end gap-3">
               <Button variant="outline" onClick={() => setAssignTaskOpen(false)}>Cancel</Button>
               <Button
-                className="gradient-valoa text-primary-foreground"
+                className="gradient-sisu text-primary-foreground"
                 disabled={!taskTitle.trim() || (taskAssignType === 'person' ? !taskAssigneeId : !taskAssignedDept) || submittingTask}
                 onClick={async () => {
                   const isValid = taskTitle.trim() && (taskAssignType === 'person' ? taskAssigneeId : taskAssignedDept);
@@ -2673,7 +2673,7 @@ export default function CustomerRecord() {
             </div>
             <div className="flex justify-end gap-3 pt-2">
               <Button variant="outline" onClick={() => setEditCustomerOpen(false)}>Cancel</Button>
-              <Button className="gradient-valoa text-primary-foreground" onClick={handleSaveCustomer} disabled={savingCustomer}>
+              <Button className="gradient-sisu text-primary-foreground" onClick={handleSaveCustomer} disabled={savingCustomer}>
                 {savingCustomer && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
                 Save
               </Button>
@@ -2905,7 +2905,7 @@ export default function CustomerRecord() {
 
             <div className="flex justify-end gap-3 pt-2">
               <Button variant="outline" onClick={() => setEditProjectOpen(false)}>Cancel</Button>
-              <Button className="gradient-valoa text-primary-foreground" onClick={handleSaveProject} disabled={savingProject}>
+              <Button className="gradient-sisu text-primary-foreground" onClick={handleSaveProject} disabled={savingProject}>
                 {savingProject && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
                 Save
               </Button>
@@ -2969,7 +2969,7 @@ export default function CustomerRecord() {
               <Label htmlFor="notify-customer" className="text-sm cursor-pointer">Notify customer?</Label>
             </div>
             <Button
-              className="w-full gradient-valoa text-primary-foreground"
+              className="w-full gradient-sisu text-primary-foreground"
               onClick={handleUploadPlans}
               disabled={uploadingPlan || !selectedPlanFile}
             >

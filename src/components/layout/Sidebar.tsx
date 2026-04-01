@@ -93,14 +93,14 @@ export function Sidebar() {
       {/* Logo */}
       <div className="p-6 border-b border-sidebar-border">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg gradient-valoa flex items-center justify-center">
+          <div className="w-10 h-10 rounded-lg gradient-sisu flex items-center justify-center">
             <Sun className="w-6 h-6 text-primary-foreground" />
           </div>
           <div>
             <h1 className="text-xl font-bold text-foreground tracking-tight">
               {isSubcontractor ? "Contractor Portal" : "Blueprint"}
             </h1>
-            <p className="text-xs text-muted-foreground">by Valoa</p>
+            <p className="text-xs text-muted-foreground">by Sisu</p>
           </div>
         </div>
       </div>
@@ -112,11 +112,11 @@ export function Sidebar() {
             key={item.path}
             to={item.path}
             className="flex items-center gap-3 px-4 py-3 rounded-lg text-sidebar-foreground hover:bg-sidebar-accent transition-all duration-200 group"
-            activeClassName="bg-sidebar-accent text-valoa-mint glow-teal"
+            activeClassName="bg-sidebar-accent text-sisu-cyan glow-cyan"
           >
             <item.icon className={cn(
               "w-5 h-5 transition-colors",
-              "group-hover:text-valoa-teal"
+              "group-hover:text-sisu-blue"
             )} />
             <span className="font-medium">{item.name}</span>
           </NavLink>

@@ -1,4 +1,4 @@
-// Core data types for Valoa Blueprint
+// Core data types for Sisu Blueprint
 
 export type UserRole = 
   | 'admin' 

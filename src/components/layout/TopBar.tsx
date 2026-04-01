@@ -60,7 +60,7 @@ export function TopBar({ title }: TopBarProps) {
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" className="rounded-full">
-                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-valoa-teal to-valoa-mint flex items-center justify-center">
+                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-sisu-blue to-sisu-cyan flex items-center justify-center">
                   <User className="w-4 h-4 text-primary-foreground" />
                 </div>
               </Button>

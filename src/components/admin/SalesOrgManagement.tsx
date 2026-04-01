@@ -163,7 +163,7 @@ export function SalesOrgManagement() {
           </div>
           <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (!open) resetForm(); }}>
             <DialogTrigger asChild>
-              <Button className="gradient-valoa text-primary-foreground">
+              <Button className="gradient-sisu text-primary-foreground">
                 <Plus className="w-4 h-4 mr-2" />
                 Add Sales Org
               </Button>
@@ -232,7 +232,7 @@ export function SalesOrgManagement() {
                 </div>
                 <div className="flex justify-end gap-2 pt-4">
                   <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
-                  <Button type="submit" className="gradient-valoa text-primary-foreground">
+                  <Button type="submit" className="gradient-sisu text-primary-foreground">
                     {editingOrg ? "Update" : "Create"} Sales Org
                   </Button>
                 </div>

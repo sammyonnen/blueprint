@@ -214,7 +214,7 @@ export function InspectionRequiredModal({
       onOpenChange(false);
       onOpenScheduleEvent({
         eventType: "inspection",
-        notes: "Scheduled by Valoa.",
+        notes: "Scheduled by Sisu.",
       });
       onResolved();
     } catch (err) {
@@ -287,7 +287,7 @@ export function InspectionRequiredModal({
                   onClick={handleSubScheduling}
                   disabled={submitting}
                 >
-                  <Users className="w-4 h-4 text-valoa-orange" />
+                  <Users className="w-4 h-4 text-sisu-accent" />
                   Subcontractor is scheduling
                 </Button>
                 <Button
@@ -296,7 +296,7 @@ export function InspectionRequiredModal({
                   onClick={handleWeScheduling}
                   disabled={submitting}
                 >
-                  <Calendar className="w-4 h-4 text-valoa-teal" />
+                  <Calendar className="w-4 h-4 text-sisu-blue" />
                   We are scheduling
                 </Button>
               </div>

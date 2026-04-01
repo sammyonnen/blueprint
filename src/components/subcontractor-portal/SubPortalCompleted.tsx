@@ -29,10 +29,10 @@ interface CompletedEvent {
 }
 
 const EVENT_TYPE_COLORS: Record<string, string> = {
-  'Install': 'bg-valoa-teal text-white',
-  'install': 'bg-valoa-teal text-white',
-  'Site Survey': 'bg-valoa-gold text-black',
-  'site_survey': 'bg-valoa-gold text-black',
+  'Install': 'bg-sisu-blue text-white',
+  'install': 'bg-sisu-blue text-white',
+  'Site Survey': 'bg-sisu-orange text-black',
+  'site_survey': 'bg-sisu-orange text-black',
   'Service': 'bg-blue-500 text-white',
   'service': 'bg-blue-500 text-white',
   'Correction': 'bg-red-500 text-white',
@@ -178,7 +178,7 @@ export function SubPortalCompleted({ subcontractorCompanyId }: SubPortalComplete
           {filtered.map((event) => (
             <Card
               key={event.id}
-              className="cursor-pointer hover:border-valoa-orange/50 transition-colors"
+              className="cursor-pointer hover:border-sisu-accent/50 transition-colors"
               onClick={() => setSelectedTarget({ projectId: event.project_id, eventId: event.id })}
             >
               <CardContent className="p-3">

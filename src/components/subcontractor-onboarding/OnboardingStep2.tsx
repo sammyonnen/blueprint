@@ -21,7 +21,7 @@ interface Props {
 
 type Phase = "consent" | "review" | "sign" | "confirmation";
 
-const CONTRACT_TEMPLATE_URL = "/contracts/Valoa_Solar_Master_Subcontractor_Agreement.pdf";
+const CONTRACT_TEMPLATE_URL = "/contracts/Sisu_Solar_Master_Subcontractor_Agreement.pdf";
 
 async function getClientIp(): Promise<string> {
   try {
@@ -232,7 +232,7 @@ export function OnboardingStep2({ companyId, company, onComplete }: Props) {
       }
 
       // Compliance footer
-      const footerText = `Electronically signed via Valoa Solar Subcontractor Portal | ${signingTimestamp} | IP: ${signingIp} | Document Hash: ${docHash}`;
+      const footerText = `Electronically signed via Sisu Solar Subcontractor Portal | ${signingTimestamp} | IP: ${signingIp} | Document Hash: ${docHash}`;
       sigPage.drawText(footerText, { x: 36, y: 30, size: 6, font, color: rgb(0.4, 0.4, 0.4) });
 
       const signedPdfBytes = await pdfDoc.save();
@@ -264,7 +264,7 @@ export function OnboardingStep2({ companyId, company, onComplete }: Props) {
         signing_timestamp: signingTimestamp,
         signing_ip: signingIp,
         document_hash: docHash,
-        document_version: "Valoa_Solar_Master_Subcontractor_Agreement.pdf",
+        document_version: "Sisu_Solar_Master_Subcontractor_Agreement.pdf",
         signed_pdf_path: signedPath,
         original_pdf_path: CONTRACT_TEMPLATE_URL,
         pre_populated_fields: prePopulatedFields,
@@ -321,7 +321,7 @@ export function OnboardingStep2({ companyId, company, onComplete }: Props) {
         <CardHeader>
           <CardTitle>Step 2 — Contract</CardTitle>
           <CardDescription>
-            Valoa Solar Master Subcontractor Agreement
+            Sisu Solar Master Subcontractor Agreement
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
@@ -403,7 +403,7 @@ export function OnboardingStep2({ companyId, company, onComplete }: Props) {
               onCheckedChange={(v) => setHasReviewed(!!v)}
             />
             <Label htmlFor="reviewed" className="text-sm cursor-pointer leading-snug">
-              I confirm I have reviewed the entire Valoa Solar Master
+              I confirm I have reviewed the entire Sisu Solar Master
               Subcontractor Agreement, including the signature block on the
               final pages.
             </Label>
@@ -481,7 +481,7 @@ export function OnboardingStep2({ companyId, company, onComplete }: Props) {
 
           <div className="p-4 rounded-lg border border-destructive/30 bg-destructive/5">
             <p className="text-xs text-destructive leading-relaxed">
-              By clicking "Sign & Submit" you are signing the Valoa Solar Master
+              By clicking "Sign & Submit" you are signing the Sisu Solar Master
               Subcontractor Agreement electronically. This action is legally
               binding and cannot be undone.
             </p>
