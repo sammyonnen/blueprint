@@ -60,7 +60,7 @@ Deno.serve(async (req) => {
 
     // Parse request body
     const body = await req.json()
-    const { action, email, password, first_name, last_name, office, roles, user_id } = body
+    const { action, email, password, first_name, last_name, office, roles, user_id, subcontractor_company_id } = body
 
     // Handle delete action
     if (action === 'delete') {
@@ -148,14 +148,33 @@ Deno.serve(async (req) => {
       })
     }
 
-    // The trigger should create the profile, but let's update it with office and must_reset_password
-    const profileUpdate: Record<string, unknown> = { must_reset_password: true }
-    if (office) profileUpdate.office = office
+    // Ensure a profile exists for every created user so they appear in admin/user lists
+    const profilePayload: Record<string, unknown> = {
+      id: newUser.user.id,
+      email,
+      first_name: first_name ?? null,
+      last_name: last_name ?? null,
+      office: office ?? null,
+      must_reset_password: true,
+      subcontractor_company_id:
+        Array.isArray(roles) && roles.includes('subcontractor')
+          ? subcontractor_company_id ?? null
+          : null,
+    }
 
-    await adminClient
+    const { error: profileUpsertError } = await adminClient
       .from('profiles')
-      .update(profileUpdate)
-      .eq('id', newUser.user.id)
+      .upsert(profilePayload, { onConflict: 'id' })
+
+    if (profileUpsertError) {
+      console.error('Error creating profile for new user:', profileUpsertError)
+      await adminClient.auth.admin.deleteUser(newUser.user.id)
+
+      return new Response(JSON.stringify({ error: 'Failed to create user profile' }), {
+        status: 500,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      })
+    }
 
     // Assign roles if provided
     if (roles && Array.isArray(roles) && roles.length > 0) {

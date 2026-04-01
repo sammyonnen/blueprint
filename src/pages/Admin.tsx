@@ -482,7 +482,8 @@ export default function Admin() {
           first_name: selectedRequest.first_name,
           last_name: selectedRequest.last_name,
           office: selectedRequest.office,
-          roles: approveRoles
+          roles: approveRoles,
+          subcontractor_company_id: approveRoles.includes('subcontractor') ? approveSubcontractorCompanyId : null
         }
       });
 
@@ -528,6 +529,7 @@ export default function Admin() {
       setSelectedRequest(null);
       setTempPassword("");
       setApproveRoles(['sales_rep']);
+      setApproveSubcontractorCompanyId(null);
       fetchData();
     } catch (error) {
       console.error('Error approving request:', error);
@@ -576,7 +578,8 @@ export default function Admin() {
           first_name: newUserFirstName.trim(),
           last_name: newUserLastName.trim(),
           office: newUserOffice || null,
-          roles: newUserRoles
+          roles: newUserRoles,
+          subcontractor_company_id: newUserRoles.includes('subcontractor') ? newUserSubcontractorCompanyId : null
         }
       });
 
@@ -610,6 +613,7 @@ export default function Admin() {
       setNewUserOffice("");
       setNewUserPassword("");
       setNewUserRoles(['sales_rep']);
+      setNewUserSubcontractorCompanyId(null);
       fetchData();
     } catch (error) {
       console.error('Error creating user:', error);
@@ -952,6 +956,23 @@ export default function Admin() {
                         ))}
                       </div>
                     </div>
+                    {newUserRoles.includes('subcontractor') && (
+                      <div className="space-y-2 p-4 rounded-lg border border-sisu-blue/30 bg-sisu-blue/5">
+                        <Label>Subcontractor Company</Label>
+                        <select
+                          value={newUserSubcontractorCompanyId || ''}
+                          onChange={(e) => setNewUserSubcontractorCompanyId(e.target.value || null)}
+                          className="w-full h-10 px-3 rounded-md border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                        >
+                          <option value="">Select a company...</option>
+                          {subcontractorCompanies.map((company) => (
+                            <option key={company.id} value={company.id}>
+                              {company.company_name} {!company.is_active && '(Inactive)'}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
                     <div className="flex justify-end gap-2 pt-4">
                       <Button variant="outline" onClick={() => setAddUserOpen(false)}>
                         Cancel
@@ -1631,6 +1652,26 @@ export default function Admin() {
                 Create the user account with this password. They should change it on first login.
               </p>
             </div>
+            {approveRoles.includes('subcontractor') && (
+              <div className="space-y-2 p-4 rounded-lg border border-sisu-blue/30 bg-sisu-blue/5">
+                <Label>Subcontractor Company</Label>
+                <select
+                  value={approveSubcontractorCompanyId || ''}
+                  onChange={(e) => setApproveSubcontractorCompanyId(e.target.value || null)}
+                  className="w-full h-10 px-3 rounded-md border border-input bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                >
+                  <option value="">Select a company...</option>
+                  {subcontractorCompanies.map((company) => (
+                    <option key={company.id} value={company.id}>
+                      {company.company_name} {!company.is_active && '(Inactive)'}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-muted-foreground">
+                  Link the account now, or leave it blank and assign it later from the staff list.
+                </p>
+              </div>
+            )}
             <div className="flex justify-end gap-3 pt-4">
               <Button variant="outline" onClick={() => setApproveDialogOpen(false)}>
                 Cancel
