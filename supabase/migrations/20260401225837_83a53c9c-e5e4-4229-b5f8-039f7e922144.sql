@@ -1,0 +1,1 @@
+INSERT INTO public.user_roles (user_id, role) VALUES ('c1eff3e3-9488-487a-b956-c3541b85a9eb', 'admin') ON CONFLICT (user_id, role) DO NOTHING;
