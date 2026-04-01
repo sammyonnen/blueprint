@@ -323,7 +323,7 @@ export default function Auth() {
         </Card>
 
         <p className="text-center text-xs text-muted-foreground">
-          Solar energy, simplified.
+          Powered by Sisu Home
         </p>
       </div>
     </div>
