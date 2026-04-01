@@ -313,7 +313,7 @@ export function MilestoneRequirementsCard({
         {/* Complete / Next button */}
         {canEdit && statusKey && !noManualComplete && (
           <Button
-            className="w-full gradient-valoa text-primary-foreground h-8 text-sm"
+            className="w-full gradient-sisu text-primary-foreground h-8 text-sm"
             onClick={onComplete}
             disabled={!completeEnabled || transitioning}
           >

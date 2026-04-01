@@ -39,10 +39,10 @@ interface SubPortalProjectDetailProps {
 }
 
 const EVENT_TYPE_COLORS: Record<string, string> = {
-  'Install': 'bg-valoa-teal text-white',
-  'install': 'bg-valoa-teal text-white',
-  'Site Survey': 'bg-valoa-gold text-black',
-  'site_survey': 'bg-valoa-gold text-black',
+  'Install': 'bg-sisu-blue text-white',
+  'install': 'bg-sisu-blue text-white',
+  'Site Survey': 'bg-sisu-orange text-black',
+  'site_survey': 'bg-sisu-orange text-black',
   'Service': 'bg-blue-500 text-white',
   'service': 'bg-blue-500 text-white',
   'Correction': 'bg-red-500 text-white',
@@ -530,7 +530,7 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
               <Card
                 key={event.id}
                 className={`cursor-pointer transition-colors ${
-                  selectedEventId === event.id ? 'border-valoa-orange ring-1 ring-valoa-orange/50' : 'hover:border-muted-foreground/30'
+                  selectedEventId === event.id ? 'border-sisu-accent ring-1 ring-sisu-accent/50' : 'hover:border-muted-foreground/30'
                 }`}
                 onClick={() => setSelectedEventId(event.id)}
               >
@@ -589,7 +589,7 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                   <EventProgressBar status={selectedEvent.status} eventType={selectedEvent.event_type} />
                   <div className="flex gap-2">
                     <Button 
-                      className="flex-1 gradient-valoa" 
+                      className="flex-1 gradient-sisu" 
                       onClick={() => setCheckoutOpen(true)}
                     >
                       <ClipboardCheck className="w-4 h-4 mr-2" />
@@ -622,7 +622,7 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                         className="flex-1"
                       />
                       <Button
-                        className="gradient-valoa"
+                        className="gradient-sisu"
                         disabled={!newDateValue}
                         onClick={async () => {
                           if (!newDateValue) return;
@@ -847,7 +847,7 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                         <p className="text-muted-foreground text-xs">No messages for this event yet.</p>
                       ) : (
                         reversed.map((msg) => (
-                          <div key={msg.id} className={`p-2 rounded-lg text-sm ${msg.author_type === 'subcontractor' ? 'bg-valoa-orange/10 ml-6' : 'bg-muted/50 mr-6'}`}>
+                          <div key={msg.id} className={`p-2 rounded-lg text-sm ${msg.author_type === 'subcontractor' ? 'bg-sisu-accent/10 ml-6' : 'bg-muted/50 mr-6'}`}>
                             <div className="flex items-center justify-between mb-0.5">
                               <span className="text-xs font-medium">{msg.profiles?.first_name} {msg.profiles?.last_name}</span>
                               <span className="text-[10px] text-muted-foreground">{format(parseISO(msg.created_at), "MMM d, h:mm a")}</span>
@@ -860,7 +860,7 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                   </div>
                   <div className="flex gap-2">
                     <Textarea placeholder="Type a message..." value={newMessage} onChange={(e) => setNewMessage(e.target.value)} className="min-h-[50px] text-sm" />
-                    <Button onClick={handleSendMessage} disabled={!newMessage.trim() || sendingMessage} className="gradient-valoa">
+                    <Button onClick={handleSendMessage} disabled={!newMessage.trim() || sendingMessage} className="gradient-sisu">
                       <Send className="w-4 h-4" />
                     </Button>
                   </div>
@@ -974,7 +974,7 @@ export function SubPortalProjectDetail({ projectId, subcontractorCompanyId, onBa
                           className="text-sm"
                         />
                         <div className="flex gap-2">
-                          <Button size="sm" className="gradient-valoa" onClick={handleSaveDriveUrl}>Save</Button>
+                          <Button size="sm" className="gradient-sisu" onClick={handleSaveDriveUrl}>Save</Button>
                           <Button size="sm" variant="ghost" onClick={() => setEditingDriveUrl(false)}>Cancel</Button>
                         </div>
                       </div>

@@ -18,8 +18,8 @@ export function ProjectCard({ project }: ProjectCardProps) {
   return (
     <Link to={`/projects/${project.id}`}>
       <Card className={cn(
-        "hover:border-valoa-teal/50 transition-all cursor-pointer",
-        isAging && "border-valoa-orange/50"
+        "hover:border-sisu-blue/50 transition-all cursor-pointer",
+        isAging && "border-sisu-accent/50"
       )}>
         <CardHeader className="pb-2">
           <div className="flex items-start justify-between">
@@ -64,7 +64,7 @@ export function ProjectCard({ project }: ProjectCardProps) {
             <span className="text-xs text-muted-foreground">
               {project.systemSize} kW
             </span>
-            <span className="text-sm font-semibold text-valoa-gold">
+            <span className="text-sm font-semibold text-sisu-orange">
               ${project.contractValue.toLocaleString()}
             </span>
           </div>

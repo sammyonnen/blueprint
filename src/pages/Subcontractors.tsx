@@ -347,7 +347,7 @@ export default function Subcontractors() {
       <div className="space-y-4">
         {adderRates.main_rates && (
           <div className="space-y-2">
-            <div className="flex items-center gap-2 text-sm font-medium text-valoa-orange">
+            <div className="flex items-center gap-2 text-sm font-medium text-sisu-accent">
               <DollarSign className="w-4 h-4" />
               Main Rates
               {adderRates.main_rates.pricing_mode && (
@@ -384,9 +384,9 @@ export default function Subcontractors() {
             other: Package,
           };
           const colors: Record<string, string> = {
-            batteries: 'text-valoa-teal',
-            electrical_upgrades: 'text-valoa-gold',
-            site_adders: 'text-valoa-mint',
+            batteries: 'text-sisu-blue',
+            electrical_upgrades: 'text-sisu-orange',
+            site_adders: 'text-sisu-cyan',
             travel: 'text-blue-400',
             other: 'text-purple-400',
           };
@@ -429,8 +429,8 @@ export default function Subcontractors() {
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
           <div>
             <div className="flex items-center gap-3 mb-2">
-              <div className="w-10 h-10 rounded-lg bg-valoa-orange/20 flex items-center justify-center">
-                <Building2 className="w-5 h-5 text-valoa-orange" />
+              <div className="w-10 h-10 rounded-lg bg-sisu-accent/20 flex items-center justify-center">
+                <Building2 className="w-5 h-5 text-sisu-accent" />
               </div>
               <h1 className="text-2xl md:text-3xl font-bold text-foreground">Subcontractors & Partners</h1>
             </div>
@@ -441,7 +441,7 @@ export default function Subcontractors() {
           {canManage && (
             <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
               <DialogTrigger asChild>
-                <Button className="gradient-valoa text-primary-foreground font-semibold w-full md:w-auto">
+                <Button className="gradient-sisu text-primary-foreground font-semibold w-full md:w-auto">
                   <Plus className="w-4 h-4 mr-2" />
                   Add Subcontractor
                 </Button>
@@ -507,7 +507,7 @@ export default function Subcontractors() {
                     <Button type="button" variant="outline" onClick={() => setIsAddDialogOpen(false)}>
                       Cancel
                     </Button>
-                    <Button type="submit" className="gradient-valoa text-primary-foreground" disabled={inviteSubmitting}>
+                    <Button type="submit" className="gradient-sisu text-primary-foreground" disabled={inviteSubmitting}>
                       <Plus className="w-4 h-4 mr-2" />
                       {inviteSubmitting ? 'Creating...' : 'Create Company'}
                     </Button>
@@ -553,12 +553,12 @@ export default function Subcontractors() {
           <TabsContent value="subcontractors">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               {filteredSubcontractors.map((sub) => (
-                <Card key={sub.id} className="hover:border-valoa-teal/50 transition-colors">
+                <Card key={sub.id} className="hover:border-sisu-blue/50 transition-colors">
                   <CardHeader className="pb-3">
                     <div className="flex items-start justify-between">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-valoa-orange/20 flex items-center justify-center">
-                          <Building2 className="w-5 h-5 text-valoa-orange" />
+                        <div className="w-10 h-10 rounded-lg bg-sisu-accent/20 flex items-center justify-center">
+                          <Building2 className="w-5 h-5 text-sisu-accent" />
                         </div>
                         <div>
                           {editingId === sub.id ? (
@@ -834,12 +834,12 @@ export default function Subcontractors() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredPartners.map((partner) => (
-                <Card key={partner.id} className="hover:border-valoa-mint/50 transition-colors">
+                <Card key={partner.id} className="hover:border-sisu-cyan/50 transition-colors">
                   <CardHeader className="pb-3">
                     <div className="flex items-start justify-between">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-valoa-mint/20 flex items-center justify-center">
-                          <Users className="w-5 h-5 text-valoa-mint" />
+                        <div className="w-10 h-10 rounded-lg bg-sisu-cyan/20 flex items-center justify-center">
+                          <Users className="w-5 h-5 text-sisu-cyan" />
                         </div>
                         <div>
                           {editingId === partner.id ? (
@@ -851,7 +851,7 @@ export default function Subcontractors() {
                           ) : (
                             <CardTitle className="text-lg">{partner.company_name}</CardTitle>
                           )}
-                          <Badge variant="outline" className="text-xs bg-valoa-mint/10 text-valoa-mint">
+                          <Badge variant="outline" className="text-xs bg-sisu-cyan/10 text-sisu-cyan">
                             Partner
                           </Badge>
                         </div>

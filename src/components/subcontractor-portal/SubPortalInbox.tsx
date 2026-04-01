@@ -311,7 +311,7 @@ export function SubPortalInbox({ subcontractorCompanyId }: SubPortalInboxProps) 
                       key={msg.id}
                       className={`p-3 rounded-lg text-sm ${
                         msg.author_type === 'subcontractor'
-                          ? 'bg-valoa-orange/10 ml-8'
+                          ? 'bg-sisu-accent/10 ml-8'
                           : 'bg-muted/50 mr-8'
                       }`}
                     >
@@ -338,7 +338,7 @@ export function SubPortalInbox({ subcontractorCompanyId }: SubPortalInboxProps) 
               <Button
                 onClick={handleSendMessage}
                 disabled={!newMessage.trim() || sending}
-                className="gradient-valoa"
+                className="gradient-sisu"
               >
                 <Send className="w-4 h-4" />
               </Button>
@@ -376,8 +376,8 @@ export function SubPortalInbox({ subcontractorCompanyId }: SubPortalInboxProps) 
           {threads.map((thread) => (
             <Card
               key={thread.project_id}
-              className={`cursor-pointer hover:border-valoa-orange/50 transition-colors ${
-                thread.unread_count > 0 ? 'border-valoa-orange/40 bg-valoa-orange/5' : ''
+              className={`cursor-pointer hover:border-sisu-accent/50 transition-colors ${
+                thread.unread_count > 0 ? 'border-sisu-accent/40 bg-sisu-accent/5' : ''
               }`}
               onClick={() => openThread(thread)}
             >
@@ -386,7 +386,7 @@ export function SubPortalInbox({ subcontractorCompanyId }: SubPortalInboxProps) 
                   <div className="flex-1 min-w-0 space-y-1">
                     <div className="flex items-center gap-2">
                       {thread.unread_count > 0 && (
-                        <div className="w-2 h-2 rounded-full bg-valoa-orange flex-shrink-0" />
+                        <div className="w-2 h-2 rounded-full bg-sisu-accent flex-shrink-0" />
                       )}
                       <p className={`text-sm truncate ${
                         thread.unread_count > 0 ? 'font-bold text-foreground' : 'font-semibold text-foreground'
@@ -411,7 +411,7 @@ export function SubPortalInbox({ subcontractorCompanyId }: SubPortalInboxProps) 
                       {format(parseISO(thread.latest_at), "MMM d, h:mm a")}
                     </span>
                     {thread.unread_count > 0 && (
-                      <Badge className="bg-valoa-orange text-white text-[10px] px-1.5 py-0 min-w-[20px] h-5 flex items-center justify-center">
+                      <Badge className="bg-sisu-accent text-white text-[10px] px-1.5 py-0 min-w-[20px] h-5 flex items-center justify-center">
                         {thread.unread_count}
                       </Badge>
                     )}

@@ -133,9 +133,9 @@ export function NotificationPanel({ open, onOpenChange }: NotificationPanelProps
                 >
                   <div className="mt-0.5 shrink-0">
                     {item.type === "task" ? (
-                      <CheckSquare className="w-4 h-4 text-valoa-teal" />
+                      <CheckSquare className="w-4 h-4 text-sisu-blue" />
                     ) : (
-                      <AtSign className="w-4 h-4 text-valoa-gold" />
+                      <AtSign className="w-4 h-4 text-sisu-orange" />
                     )}
                   </div>
                   <div className="flex-1 min-w-0">

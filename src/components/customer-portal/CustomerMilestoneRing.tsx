@@ -103,11 +103,11 @@ export function CustomerMilestoneRing({
           </div>
 
           {isActionRequired ? (
-            <Card className="border-valoa-orange/30 bg-valoa-orange/5">
+            <Card className="border-sisu-accent/30 bg-sisu-accent/5">
               <CardContent className="p-4 flex items-center gap-3">
-                <AlertCircle className="w-5 h-5 text-valoa-orange flex-shrink-0" />
+                <AlertCircle className="w-5 h-5 text-sisu-accent flex-shrink-0" />
                 <div>
-                  <p className="font-semibold text-valoa-orange">Action Required</p>
+                  <p className="font-semibold text-sisu-accent">Action Required</p>
                   <p className="text-sm text-muted-foreground">
                     Please review and approve your system design on the Project Details page to proceed.
                   </p>

@@ -528,14 +528,14 @@ export function JobSiteCheckoutDialog({
               <div className="flex rounded-lg border border-border overflow-hidden">
                 <button
                   type="button"
-                  className={`flex-1 py-2 px-3 text-sm font-medium transition-colors ${responseType === 'report_photos' ? 'bg-valoa-orange text-white' : 'bg-muted/30 text-muted-foreground hover:bg-muted/50'}`}
+                  className={`flex-1 py-2 px-3 text-sm font-medium transition-colors ${responseType === 'report_photos' ? 'bg-sisu-accent text-white' : 'bg-muted/30 text-muted-foreground hover:bg-muted/50'}`}
                   onClick={() => setResponseType('report_photos')}
                 >
                   Report + Photos
                 </button>
                 <button
                   type="button"
-                  className={`flex-1 py-2 px-3 text-sm font-medium transition-colors ${responseType === 'photos_only' ? 'bg-valoa-orange text-white' : 'bg-muted/30 text-muted-foreground hover:bg-muted/50'}`}
+                  className={`flex-1 py-2 px-3 text-sm font-medium transition-colors ${responseType === 'photos_only' ? 'bg-sisu-accent text-white' : 'bg-muted/30 text-muted-foreground hover:bg-muted/50'}`}
                   onClick={() => { setResponseType('photos_only'); setNewStatus(""); }}
                 >
                   Photos Only
@@ -680,7 +680,7 @@ export function JobSiteCheckoutDialog({
 
           {/* Submit */}
           {(newStatus || isPhotosOnly) && selectedEventId && (
-            <Button className="w-full gradient-valoa" onClick={handleSubmit} disabled={submitting}>
+            <Button className="w-full gradient-sisu" onClick={handleSubmit} disabled={submitting}>
               {submitting ? "Submitting..." : "Complete Checkout"}
             </Button>
           )}

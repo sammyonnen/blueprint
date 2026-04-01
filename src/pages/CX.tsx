@@ -676,15 +676,15 @@ export default function CX() {
 
   // Card color config per type
   const cardColors: Record<string, { border: string; bg: string; text: string }> = {
-    welcome: { border: "border-valoa-gold/40", bg: "bg-valoa-gold/5", text: "text-valoa-gold" },
-    "schedule-site-survey": { border: "border-valoa-teal/40", bg: "bg-valoa-teal/5", text: "" },
-    "design-approval": { border: "border-valoa-orange/40", bg: "bg-valoa-orange/5", text: "text-valoa-orange" },
-    "schedule-install": { border: "border-valoa-teal/40", bg: "bg-valoa-teal/5", text: "text-valoa-teal" },
-    "mid-install": { border: "border-valoa-mint/40", bg: "bg-valoa-mint/5", text: "" },
-    "post-install": { border: "border-valoa-teal/40", bg: "bg-valoa-teal/5", text: "" },
+    welcome: { border: "border-sisu-orange/40", bg: "bg-sisu-orange/5", text: "text-sisu-orange" },
+    "schedule-site-survey": { border: "border-sisu-blue/40", bg: "bg-sisu-blue/5", text: "" },
+    "design-approval": { border: "border-sisu-accent/40", bg: "bg-sisu-accent/5", text: "text-sisu-accent" },
+    "schedule-install": { border: "border-sisu-blue/40", bg: "bg-sisu-blue/5", text: "text-sisu-blue" },
+    "mid-install": { border: "border-sisu-cyan/40", bg: "bg-sisu-cyan/5", text: "" },
+    "post-install": { border: "border-sisu-blue/40", bg: "bg-sisu-blue/5", text: "" },
     inspection: { border: "border-destructive/40", bg: "bg-destructive/5", text: "text-destructive" },
-    pto: { border: "border-valoa-mint/40", bg: "bg-valoa-mint/5", text: "text-valoa-mint" },
-    callback: { border: "border-valoa-orange/40", bg: "bg-valoa-orange/5", text: "text-valoa-orange" },
+    pto: { border: "border-sisu-cyan/40", bg: "bg-sisu-cyan/5", text: "text-sisu-cyan" },
+    callback: { border: "border-sisu-accent/40", bg: "bg-sisu-accent/5", text: "text-sisu-accent" },
     other: { border: "", bg: "", text: "" },
   };
 
@@ -701,8 +701,8 @@ export default function CX() {
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
             <div className="flex items-center gap-3 mb-1">
-              <div className="w-10 h-10 rounded-lg bg-valoa-gold/20 flex items-center justify-center">
-                <Phone className="w-5 h-5 text-valoa-gold" />
+              <div className="w-10 h-10 rounded-lg bg-sisu-orange/20 flex items-center justify-center">
+                <Phone className="w-5 h-5 text-sisu-orange" />
               </div>
               <h1 className="text-2xl md:text-3xl font-bold text-foreground">CX</h1>
             </div>
@@ -710,7 +710,7 @@ export default function CX() {
               Customer experience management and call logging
             </p>
           </div>
-          <Button onClick={() => setCreateCallOpen(true)} className="gradient-valoa text-primary-foreground">
+          <Button onClick={() => setCreateCallOpen(true)} className="gradient-sisu text-primary-foreground">
             <Plus className="w-4 h-4 mr-2" />
             Create Task / Call
           </Button>
@@ -718,10 +718,10 @@ export default function CX() {
 
         {/* Requested Calls / CX Tasks Card */}
         {cxTasks.length > 0 && (
-          <Card className="border-valoa-teal/40 bg-valoa-teal/5">
+          <Card className="border-sisu-blue/40 bg-sisu-blue/5">
             <CardHeader className="pb-2 pt-3 px-4">
               <CardTitle className="text-sm font-semibold flex items-center justify-between">
-                <span className="text-valoa-teal flex items-center gap-1.5">
+                <span className="text-sisu-blue flex items-center gap-1.5">
                   <ClipboardList className="w-4 h-4" />
                   Requested Calls / Tasks
                 </span>
@@ -906,7 +906,7 @@ export default function CX() {
                               <TableCell className="font-medium">
                                 <Link 
                                   to={`/customers/${customer.id}`}
-                                  className="text-valoa-teal hover:underline"
+                                  className="text-sisu-blue hover:underline"
                                   onClick={(e) => e.stopPropagation()}
                                 >
                                   {customer.first_name} {customer.last_name}
@@ -924,7 +924,7 @@ export default function CX() {
                               <TableCell>
                                 <a 
                                   href={`tel:${customer.phone}`} 
-                                  className="text-valoa-teal hover:underline"
+                                  className="text-sisu-blue hover:underline"
                                   onClick={(e) => e.stopPropagation()}
                                 >
                                   {customer.phone || '—'}
@@ -1020,7 +1020,7 @@ export default function CX() {
                             <TableRow key={log.id}>
                               <TableCell>
                                 {customer ? (
-                                  <Link to={`/customers/${customer.id}`} className="text-valoa-teal hover:underline">
+                                  <Link to={`/customers/${customer.id}`} className="text-sisu-blue hover:underline">
                                     {customer.first_name} {customer.last_name}
                                   </Link>
                                 ) : '—'}
@@ -1074,8 +1074,8 @@ export default function CX() {
                         onClick={() => setSelectedCustomer(customer)}
                         className={`p-3 rounded-lg border cursor-pointer transition-all ${
                           selectedCustomer?.id === customer.id
-                            ? "border-valoa-gold bg-valoa-gold/10"
-                            : "border-border hover:border-valoa-gold/50"
+                            ? "border-sisu-orange bg-sisu-orange/10"
+                            : "border-border hover:border-sisu-orange/50"
                         }`}
                       >
                         <p className="font-medium text-foreground">{customer.first_name} {customer.last_name}</p>
@@ -1087,7 +1087,7 @@ export default function CX() {
                     ))}
                   </div>
                   {selectedCustomer && (
-                    <div className="p-3 rounded-lg bg-valoa-gold/10 border border-valoa-gold/30">
+                    <div className="p-3 rounded-lg bg-sisu-orange/10 border border-sisu-orange/30">
                       <p className="text-sm font-semibold">Selected: {selectedCustomer.first_name} {selectedCustomer.last_name}</p>
                       <p className="text-xs text-muted-foreground">{selectedCustomer.phone || 'No phone'}</p>
                     </div>
@@ -1119,8 +1119,8 @@ export default function CX() {
                     </div>
 
                     {outboundCallType && !selectedCustomer && (
-                      <div className="p-4 rounded-lg bg-valoa-orange/10 border border-valoa-orange/30 text-center">
-                        <p className="text-valoa-orange font-medium">Please select a customer to view the call script</p>
+                      <div className="p-4 rounded-lg bg-sisu-accent/10 border border-sisu-accent/30 text-center">
+                        <p className="text-sisu-accent font-medium">Please select a customer to view the call script</p>
                       </div>
                     )}
 
@@ -1235,8 +1235,8 @@ export default function CX() {
                         onClick={() => setSelectedCustomer(customer)}
                         className={`p-3 rounded-lg border cursor-pointer transition-all ${
                           selectedCustomer?.id === customer.id
-                            ? "border-valoa-gold bg-valoa-gold/10"
-                            : "border-border hover:border-valoa-gold/50"
+                            ? "border-sisu-orange bg-sisu-orange/10"
+                            : "border-border hover:border-sisu-orange/50"
                         }`}
                       >
                         <p className="font-medium text-foreground">{customer.first_name} {customer.last_name}</p>
@@ -1336,8 +1336,8 @@ export default function CX() {
 
                     {/* Service Request Form */}
                     {incomingCallType === "service" && (
-                      <div className="space-y-4 p-4 rounded-lg bg-valoa-teal/10 border border-valoa-teal/30">
-                        <h3 className="font-semibold text-valoa-teal">Service Request Details</h3>
+                      <div className="space-y-4 p-4 rounded-lg bg-sisu-blue/10 border border-sisu-blue/30">
+                        <h3 className="font-semibold text-sisu-blue">Service Request Details</h3>
                         <div className="space-y-4">
                           <div className="space-y-2">
                             <Label>Service Type</Label>
@@ -1503,7 +1503,7 @@ export default function CX() {
                       key={c.id}
                       onClick={() => { setManualSelectedCustomer(c); setManualCustomerSearch(`${c.first_name} ${c.last_name}`); }}
                       className={`p-2 rounded-lg border text-sm cursor-pointer transition-all ${
-                        manualSelectedCustomer?.id === c.id ? "border-valoa-gold bg-valoa-gold/10" : "hover:border-valoa-gold/50"
+                        manualSelectedCustomer?.id === c.id ? "border-sisu-orange bg-sisu-orange/10" : "hover:border-sisu-orange/50"
                       }`}
                     >
                       {c.first_name} {c.last_name} — <span className="text-muted-foreground">{c.address}</span>
@@ -1535,10 +1535,10 @@ function PlaceholderScript({ title, color, agentName, customer }: {
   customer: Customer 
 }) {
   const colorClasses: Record<string, string> = {
-    teal: "bg-valoa-teal/10 border-valoa-teal/30 text-valoa-teal",
-    mint: "bg-valoa-mint/10 border-valoa-mint/30 text-valoa-mint",
-    orange: "bg-valoa-orange/10 border-valoa-orange/30 text-valoa-orange",
-    gold: "bg-valoa-gold/10 border-valoa-gold/30 text-valoa-gold",
+    teal: "bg-sisu-blue/10 border-sisu-blue/30 text-sisu-blue",
+    mint: "bg-sisu-cyan/10 border-sisu-cyan/30 text-sisu-cyan",
+    orange: "bg-sisu-accent/10 border-sisu-accent/30 text-sisu-accent",
+    gold: "bg-sisu-orange/10 border-sisu-orange/30 text-sisu-orange",
   };
   const cls = colorClasses[color] || colorClasses.teal;
 
@@ -1549,7 +1549,7 @@ function PlaceholderScript({ title, color, agentName, customer }: {
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Introduction</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
-          <p>Hello, this is <strong>{agentName}</strong> calling from Valoa Solar.</p>
+          <p>Hello, this is <strong>{agentName}</strong> calling from Sisu Solar.</p>
           <p className="mt-2">Am I speaking with <strong>{customer.first_name} {customer.last_name}</strong>?</p>
           <p className="mt-2">[Placeholder: Customize this script for {title} calls]</p>
         </div>
@@ -1566,7 +1566,7 @@ function PlaceholderScript({ title, color, agentName, customer }: {
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Closing</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
-          <p>Thank you for your time today. If you have any questions, you can reach us at <strong>816-857-2637</strong> or <strong>support@valoasolar.com</strong>.</p>
+          <p>Thank you for your time today. If you have any questions, you can reach us at <strong>816-857-2637</strong> or <strong>support@sisuhome.co</strong>.</p>
           <p className="mt-2">Have a great day!</p>
         </div>
         <div className="space-y-2">
@@ -1588,13 +1588,13 @@ function WelcomeCallScript({ customer, agentName, project, salesRepName }: {
   salesRepName: string;
 }) {
   return (
-    <div className="space-y-6 p-4 rounded-lg bg-valoa-gold/10 border border-valoa-gold/30 max-h-[60vh] overflow-y-auto">
-      <h3 className="font-semibold text-valoa-gold text-lg">Welcome Call Script</h3>
+    <div className="space-y-6 p-4 rounded-lg bg-sisu-orange/10 border border-sisu-orange/30 max-h-[60vh] overflow-y-auto">
+      <h3 className="font-semibold text-sisu-orange text-lg">Welcome Call Script</h3>
       
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Introduction</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
-          <p>Hello, this is <strong>{agentName}</strong> calling from Valoa Solar.</p>
+          <p>Hello, this is <strong>{agentName}</strong> calling from Sisu Solar.</p>
           <p className="mt-2">Am I speaking with <strong>{customer.first_name} {customer.last_name}</strong>?</p>
           <p className="mt-2">First, congratulations on signing for your new solar energy system, and thank you for your business.</p>
           <p className="mt-2">Do you have a few minutes so I can confirm some important details with you?</p>
@@ -1644,7 +1644,7 @@ function WelcomeCallScript({ customer, agentName, project, salesRepName }: {
           <p className="mt-2">You typically won't make your first payment until about three months after installation. Do you have any questions?</p>
         </div>
         <div className="p-3 rounded bg-background/50 italic text-sm mt-2">
-          <p>Just a reminder — financing is handled directly by <strong>{project?.finance_type || '[lender]'}</strong>. Valoa Solar is responsible for installation and system performance, but payment questions go directly to them.</p>
+          <p>Just a reminder — financing is handled directly by <strong>{project?.finance_type || '[lender]'}</strong>. Sisu Solar is responsible for installation and system performance, but payment questions go directly to them.</p>
           <p className="mt-2">Does that make sense?</p>
         </div>
         <div className="space-y-2">
@@ -1681,9 +1681,9 @@ function WelcomeCallScript({ customer, agentName, project, salesRepName }: {
           </RadioGroup>
         </div>
         {customer.state?.toUpperCase() === 'IL' && (
-          <div className="p-3 rounded bg-valoa-orange/10 border border-valoa-orange/30 italic text-sm">
-            <p className="text-valoa-orange font-medium mb-1">(Illinois only)</p>
-            <p>If applicable, the Illinois Shines incentive is applied by Valoa Solar to reduce your system cost. It does not come as cash or a check to you.</p>
+          <div className="p-3 rounded bg-sisu-accent/10 border border-sisu-accent/30 italic text-sm">
+            <p className="text-sisu-accent font-medium mb-1">(Illinois only)</p>
+            <p>If applicable, the Illinois Shines incentive is applied by Sisu Solar to reduce your system cost. It does not come as cash or a check to you.</p>
           </div>
         )}
       </div>
@@ -1763,7 +1763,7 @@ function WelcomeCallScript({ customer, agentName, project, salesRepName }: {
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Closing</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
-          <p>Thank you so much for your time today. If you ever have questions or need service, Valoa Solar will be your point of contact.</p>
+          <p>Thank you so much for your time today. If you ever have questions or need service, Sisu Solar will be your point of contact.</p>
           <p className="mt-2">If possible, we recommend saving our number so you can reach us quickly if needed.</p>
           <p className="mt-2">Have a great day!</p>
         </div>
@@ -1779,13 +1779,13 @@ function WelcomeCallScript({ customer, agentName, project, salesRepName }: {
 // Post-Install Survey Script Component
 function PostInstallSurveyScript({ agentName }: { agentName: string }) {
   return (
-    <div className="space-y-6 p-4 rounded-lg bg-valoa-teal/10 border border-valoa-teal/30 max-h-[60vh] overflow-y-auto">
-      <h3 className="font-semibold text-valoa-teal text-lg">Post-Install Survey Script</h3>
+    <div className="space-y-6 p-4 rounded-lg bg-sisu-blue/10 border border-sisu-blue/30 max-h-[60vh] overflow-y-auto">
+      <h3 className="font-semibold text-sisu-blue text-lg">Post-Install Survey Script</h3>
       
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Introduction</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
-          <p>Hi, this is <strong>{agentName}</strong> from Valoa Solar.</p>
+          <p>Hi, this is <strong>{agentName}</strong> from Sisu Solar.</p>
           <p className="mt-2">I'm calling to follow up on your recent installation and make sure everything went smoothly.</p>
           <p className="mt-2">Do you have a few minutes for some quick questions?</p>
         </div>
@@ -1849,13 +1849,13 @@ function PostInstallSurveyScript({ agentName }: { agentName: string }) {
 // PTO Call Script Component
 function PTOCallScript({ customer, agentName }: { customer: Customer; agentName: string }) {
   return (
-    <div className="space-y-6 p-4 rounded-lg bg-valoa-mint/10 border border-valoa-mint/30 max-h-[60vh] overflow-y-auto">
-      <h3 className="font-semibold text-valoa-mint text-lg">PTO (Permission to Operate) Call Script</h3>
+    <div className="space-y-6 p-4 rounded-lg bg-sisu-cyan/10 border border-sisu-cyan/30 max-h-[60vh] overflow-y-auto">
+      <h3 className="font-semibold text-sisu-cyan text-lg">PTO (Permission to Operate) Call Script</h3>
       
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Introduction</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
-          <p>Hi, this is <strong>{agentName}</strong> from Valoa Solar calling on a recorded line.</p>
+          <p>Hi, this is <strong>{agentName}</strong> from Sisu Solar calling on a recorded line.</p>
           <p className="mt-2">Am I speaking with <strong>{customer.first_name} {customer.last_name}</strong>?</p>
           <p className="mt-2">I'm calling with great news — your system has officially received Permission to Operate from the utility. Congratulations!</p>
         </div>
@@ -1898,14 +1898,14 @@ function PTOCallScript({ customer, agentName }: { customer: Customer; agentName:
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Utility Reminder</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
-          <p>Valoa Solar does not have access to your utility account. If production ever seems off or your bill seems higher than expected, please contact us so we can help.</p>
+          <p>Sisu Solar does not have access to your utility account. If production ever seems off or your bill seems higher than expected, please contact us so we can help.</p>
         </div>
       </div>
 
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Closing</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
-          <p>If you ever need support or want to report a referral, you can reach us at <strong>816-857-2637</strong> or <strong>support@valoasolar.com</strong>.</p>
+          <p>If you ever need support or want to report a referral, you can reach us at <strong>816-857-2637</strong> or <strong>support@sisuhome.co</strong>.</p>
           <p className="mt-2">Congratulations again, and welcome to solar!</p>
         </div>
         <div className="space-y-2">
@@ -1923,13 +1923,13 @@ function DesignApprovalScript({ customer, agentName }: {
   agentName: string;
 }) {
   return (
-    <div className="space-y-6 p-4 rounded-lg bg-valoa-teal/10 border border-valoa-teal/30 max-h-[60vh] overflow-y-auto">
-      <h3 className="font-semibold text-valoa-teal text-lg">Design Approval Call Script</h3>
+    <div className="space-y-6 p-4 rounded-lg bg-sisu-blue/10 border border-sisu-blue/30 max-h-[60vh] overflow-y-auto">
+      <h3 className="font-semibold text-sisu-blue text-lg">Design Approval Call Script</h3>
       
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Introduction</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
-          <p>Hello, this is <strong>{agentName}</strong> calling from Valoa Solar.</p>
+          <p>Hello, this is <strong>{agentName}</strong> calling from Sisu Solar.</p>
           <p className="mt-2">Am I speaking with <strong>{customer.first_name} {customer.last_name}</strong>?</p>
           <p className="mt-2">I'm calling with great news — your solar system design has been completed by our engineering team and is ready for your review!</p>
         </div>
@@ -1983,8 +1983,8 @@ function DesignApprovalScript({ customer, agentName }: {
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Closing</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
-          <p>Please take your time reviewing the design in your portal. If you have any questions, don't hesitate to reach out to us at <strong>816-857-2637</strong> or <strong>support@valoasolar.com</strong>.</p>
-          <p className="mt-2">Thank you for choosing Valoa Solar!</p>
+          <p>Please take your time reviewing the design in your portal. If you have any questions, don't hesitate to reach out to us at <strong>816-857-2637</strong> or <strong>support@sisuhome.co</strong>.</p>
+          <p className="mt-2">Thank you for choosing Sisu Solar!</p>
         </div>
         <div className="space-y-2">
           <Label>Additional notes</Label>

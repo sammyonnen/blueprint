@@ -107,15 +107,15 @@ export function AdminCountersignDialog({ open, onOpenChange, sub, adminName, adm
       const sigBytes = Uint8Array.from(atob(sigDataUrl.split(",")[1]), c => c.charCodeAt(0));
       const sigImage = await pdfDoc.embedPng(sigBytes);
 
-      // 3. Stamp Valoa Solar signature block on page 11 (index 10)
+      // 3. Stamp Sisu Solar signature block on page 11 (index 10)
       const sigPageIndex = Math.min(10, pages.length - 1);
       const sigPage = pages[sigPageIndex];
       const today = new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
 
-      // Valoa Solar block positioning — below the Subcontractor block
+      // Sisu Solar block positioning — below the Subcontractor block
       const sigDims = sigImage.scale(0.25);
 
-      // Draw signature image on the "By:" line (Valoa Solar section)
+      // Draw signature image on the "By:" line (Sisu Solar section)
       sigPage.drawImage(sigImage, {
         x: 85,
         y: 268,
@@ -152,7 +152,7 @@ export function AdminCountersignDialog({ open, onOpenChange, sub, adminName, adm
       await supabase.from('onboarding_activities' as any).insert({
         subcontractor_id: sub.id,
         event_type: 'contract_countersigned',
-        description: `Contract countersigned by Valoa Solar — ${printedName} — ${new Date().toLocaleString()}`,
+        description: `Contract countersigned by Sisu Solar — ${printedName} — ${new Date().toLocaleString()}`,
         triggered_by_user_id: adminUserId || null,
         triggered_by_name: adminName,
       });
@@ -211,7 +211,7 @@ export function AdminCountersignDialog({ open, onOpenChange, sub, adminName, adm
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Countersign — Valoa Solar</DialogTitle>
+          <DialogTitle>Countersign — Sisu Solar</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-6">
@@ -233,7 +233,7 @@ export function AdminCountersignDialog({ open, onOpenChange, sub, adminName, adm
 
           {/* Signature Block */}
           <div className="space-y-4 p-4 border border-border rounded-lg">
-            <h3 className="font-semibold text-sm">Valoa Solar Signature Block</h3>
+            <h3 className="font-semibold text-sm">Sisu Solar Signature Block</h3>
 
             {/* Signature Pad */}
             <div className="space-y-1">
@@ -270,13 +270,13 @@ export function AdminCountersignDialog({ open, onOpenChange, sub, adminName, adm
                 className="mt-0.5"
               />
               <label htmlFor="admin-consent" className="text-xs leading-relaxed cursor-pointer">
-                By checking the box below, you consent to signing this document electronically on behalf of Valoa Solar, LLC. This signature is legally binding.
+                By checking the box below, you consent to signing this document electronically on behalf of Sisu Solar, LLC. This signature is legally binding.
               </label>
             </div>
 
             {/* Disclosure */}
             <p className="text-xs text-muted-foreground border-t border-border pt-3">
-              By clicking "Sign & Submit" you are countersigning the Valoa Solar Master Subcontractor Agreement on behalf of Valoa Solar, LLC. This action is legally binding and cannot be undone.
+              By clicking "Sign & Submit" you are countersigning the Sisu Solar Master Subcontractor Agreement on behalf of Sisu Solar, LLC. This action is legally binding and cannot be undone.
             </p>
 
             <Button

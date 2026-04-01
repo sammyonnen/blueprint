@@ -97,7 +97,7 @@ export default function ProjectDetail() {
                 </a>
               </Button>
             )}
-            <Button className="gradient-valoa text-primary-foreground">
+            <Button className="gradient-sisu text-primary-foreground">
               Update Status
             </Button>
           </div>
@@ -109,7 +109,7 @@ export default function ProjectDetail() {
             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-4">
               <div>
                 <p className="text-sm text-muted-foreground mb-1">Current Status</p>
-                <p className="text-xl font-bold text-valoa-gold">{project.installStatus}</p>
+                <p className="text-xl font-bold text-sisu-orange">{project.installStatus}</p>
               </div>
               <div className="flex items-center gap-4 text-sm">
                 <div className="flex items-center gap-1 text-muted-foreground">
@@ -133,7 +133,7 @@ export default function ProjectDetail() {
                     i < currentStatusIndex 
                       ? 'bg-green-600/20 text-green-400' 
                       : i === currentStatusIndex 
-                        ? 'bg-valoa-gold/20 text-valoa-gold font-semibold' 
+                        ? 'bg-sisu-orange/20 text-sisu-orange font-semibold' 
                         : 'bg-muted text-muted-foreground'
                   }`}
                 >
@@ -171,7 +171,7 @@ export default function ProjectDetail() {
                       <div>
                         <p className="text-sm text-muted-foreground">System Size</p>
                         <p className="text-lg font-semibold flex items-center gap-1">
-                          <Zap className="w-4 h-4 text-valoa-gold" />
+                          <Zap className="w-4 h-4 text-sisu-orange" />
                           {project.systemSize} kW
                         </p>
                       </div>
@@ -221,7 +221,7 @@ export default function ProjectDetail() {
                         </div>
                       </div>
                       <div className="flex items-center gap-3 p-3 rounded-lg bg-secondary/50">
-                        <Calendar className="w-8 h-8 text-valoa-gold" />
+                        <Calendar className="w-8 h-8 text-sisu-orange" />
                         <div>
                           <p className="text-sm text-muted-foreground">Installation</p>
                           <p className="font-semibold">
@@ -264,7 +264,7 @@ export default function ProjectDetail() {
                     <CardContent className="p-8 text-center">
                       <CalendarDays className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
                       <p className="text-muted-foreground">No events scheduled yet</p>
-                      <Button className="mt-4 gradient-valoa text-primary-foreground">
+                      <Button className="mt-4 gradient-sisu text-primary-foreground">
                         Schedule Event
                       </Button>
                     </CardContent>
@@ -463,7 +463,7 @@ export default function ProjectDetail() {
 
             {/* OpenSolar Info */}
             {project.openSolarProjectId && (
-              <Card className="border-valoa-gold/30">
+              <Card className="border-sisu-orange/30">
                 <CardHeader className="pb-3">
                   <CardTitle className="text-lg flex items-center gap-2">
                     <span>☀️</span>

@@ -380,7 +380,7 @@ export default function NotificationSettings() {
               </CardContent>
             </Card>
 
-            <Button onClick={handleSave} disabled={saving} className="gradient-valoa text-primary-foreground">
+            <Button onClick={handleSave} disabled={saving} className="gradient-sisu text-primary-foreground">
               {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
               Save Preferences
             </Button>

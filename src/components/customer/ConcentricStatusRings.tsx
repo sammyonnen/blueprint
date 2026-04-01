@@ -10,11 +10,11 @@ interface ConcentricStatusRingsProps {
   compact?: boolean;
 }
 
-// Valoa brand colors
+// Sisu brand colors
 const COLORS = {
-  permitting: "hsl(168, 76%, 46%)", // Valoa teal (inner)
-  install: "hsl(45, 93%, 47%)",     // Valoa gold (middle)
-  funding: "hsl(24, 100%, 50%)"     // Valoa orange (outer)
+  permitting: "hsl(168, 76%, 46%)", // Sisu teal (inner)
+  install: "hsl(45, 93%, 47%)",     // Sisu gold (middle)
+  funding: "hsl(24, 100%, 50%)"     // Sisu orange (outer)
 };
 
 const MUTED = "hsl(var(--muted))";

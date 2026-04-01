@@ -5,7 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sun, Mail, Lock, User, Building, CheckCircle2 } from "lucide-react";
+import { Mail, Lock, User, Building, CheckCircle2 } from "lucide-react";
+import sisuPrimary from "@/assets/sisu_primary.png";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -170,13 +171,7 @@ export default function Auth() {
         {/* Logo */}
         <div className="text-center space-y-2">
           <div className="flex items-center justify-center gap-3">
-            <div className="w-12 h-12 rounded-lg gradient-valoa flex items-center justify-center">
-              <Sun className="w-7 h-7 text-primary-foreground" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold text-foreground">Blueprint</h1>
-              <p className="text-xs text-muted-foreground">by Valoa</p>
-            </div>
+            <img src={sisuPrimary} alt="Sisu Home" className="h-12" />
           </div>
         </div>
 
@@ -199,7 +194,7 @@ export default function Auth() {
                       <Input
                         id="loginEmail"
                         type="email"
-                        placeholder="email@valoa.com"
+                        placeholder="email@sisuhome.co"
                         className="pl-10"
                         value={loginEmail}
                         onChange={(e) => setLoginEmail(e.target.value)}
@@ -226,7 +221,7 @@ export default function Auth() {
 
                   <Button 
                     type="submit" 
-                    className="w-full gradient-valoa text-primary-foreground font-semibold"
+                    className="w-full gradient-sisu text-primary-foreground font-semibold"
                     disabled={isLoading}
                   >
                     {isLoading ? "Signing in..." : "Sign In"}
@@ -284,7 +279,7 @@ export default function Auth() {
                         <Input
                           id="requestEmail"
                           type="email"
-                          placeholder="email@valoa.com"
+                          placeholder="email@sisuhome.co"
                           className="pl-10"
                           value={requestEmail}
                           onChange={(e) => setRequestEmail(e.target.value)}
@@ -311,7 +306,7 @@ export default function Auth() {
 
                     <Button 
                       type="submit" 
-                      className="w-full gradient-valoa text-primary-foreground font-semibold"
+                      className="w-full gradient-sisu text-primary-foreground font-semibold"
                       disabled={isLoading}
                     >
                       {isLoading ? "Submitting..." : "Request Access"}
@@ -328,7 +323,7 @@ export default function Auth() {
         </Card>
 
         <p className="text-center text-xs text-muted-foreground">
-          Solar energy, simplified.
+          Powered by Sisu Home
         </p>
       </div>
     </div>

@@ -225,7 +225,7 @@ export function CustomerPortalActions({
                   </p>
                 </div>
                 <Button
-                  className="w-full gradient-valoa text-primary-foreground"
+                  className="w-full gradient-sisu text-primary-foreground"
                   onClick={handleGenerateLink}
                   disabled={generatingLink || !linkEmail.trim()}
                 >
@@ -312,7 +312,7 @@ export function CustomerPortalActions({
               />
             </div>
             <Button
-              className="w-full gradient-valoa text-primary-foreground"
+              className="w-full gradient-sisu text-primary-foreground"
               onClick={handleUploadDesignDoc}
               disabled={uploading || !selectedFile}
             >

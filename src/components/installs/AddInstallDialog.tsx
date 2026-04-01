@@ -42,7 +42,7 @@ interface AddInstallDialogProps {
 }
 
 const PROJECT_TYPES = [
-  { value: 'valoa', label: 'Valoa' },
+  { value: 'valoa', label: 'Sisu' },
   { value: 'subcontract', label: 'Subcontract' },
   { value: 'service', label: 'Service' }
 ];
@@ -455,7 +455,7 @@ export function AddInstallDialog({ open, onOpenChange, onSuccess, customers }: A
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" className="gradient-valoa text-primary-foreground" disabled={submitting}>
+            <Button type="submit" className="gradient-sisu text-primary-foreground" disabled={submitting}>
               {submitting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
               Create Install
             </Button>

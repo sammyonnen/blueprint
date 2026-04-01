@@ -275,7 +275,7 @@ export default function Permitting() {
   const getComplianceColor = (status: string | null) => {
     switch (status) {
       case 'compliant': return 'bg-green-500/20 text-green-500';
-      case 'pending': return 'bg-valoa-gold/20 text-valoa-gold';
+      case 'pending': return 'bg-sisu-orange/20 text-sisu-orange';
       case 'issue': return 'bg-destructive/20 text-destructive';
       default: return 'bg-muted text-muted-foreground';
     }
@@ -396,7 +396,7 @@ export default function Permitting() {
                 return (
                   <TableRow key={project.id}>
                     <TableCell>
-                      <Link to={`/customers/${project.customer_id}`} className="block hover:text-valoa-teal transition-colors">
+                      <Link to={`/customers/${project.customer_id}`} className="block hover:text-sisu-blue transition-colors">
                         <div className="font-medium">
                           {project.customer?.first_name} {project.customer?.last_name}
                         </div>
@@ -458,7 +458,7 @@ export default function Permitting() {
                 return (
                   <TableRow key={project.id}>
                     <TableCell>
-                      <Link to={`/customers/${project.customer_id}`} className="block hover:text-valoa-teal transition-colors">
+                      <Link to={`/customers/${project.customer_id}`} className="block hover:text-sisu-blue transition-colors">
                         <div className="font-medium">
                           {project.customer?.first_name} {project.customer?.last_name}
                         </div>
@@ -530,10 +530,10 @@ export default function Permitting() {
           </Card>
 
           {/* Ready to Submit */}
-          <Card className={readyToSubmitProjects.length > 0 ? "border-valoa-teal/40 bg-valoa-teal/5" : ""}>
+          <Card className={readyToSubmitProjects.length > 0 ? "border-sisu-blue/40 bg-sisu-blue/5" : ""}>
             <CardHeader className="pb-2 pt-3 px-4">
               <CardTitle className="text-sm font-semibold flex items-center justify-between">
-                <span className="text-valoa-teal">Ready to Submit</span>
+                <span className="text-sisu-blue">Ready to Submit</span>
                 <Badge variant="secondary">{readyToSubmitProjects.length}</Badge>
               </CardTitle>
             </CardHeader>
@@ -543,7 +543,7 @@ export default function Permitting() {
           </Card>
 
           {/* Pending Design */}
-          <Card className={pendingDesignProjects.length > 0 ? "border-valoa-gold/40 bg-valoa-gold/5" : ""}>
+          <Card className={pendingDesignProjects.length > 0 ? "border-sisu-orange/40 bg-sisu-orange/5" : ""}>
             <CardHeader className="pb-2 pt-3 px-4">
               <CardTitle className="text-sm font-semibold flex items-center justify-between">
                 <span>Pending Design</span>
@@ -582,11 +582,11 @@ export default function Permitting() {
           </Card>
 
           {/* Inspection Failed */}
-          <Card className={inspectionFailedProjects.length > 0 ? "border-valoa-orange/40 bg-valoa-orange/5" : ""}>
+          <Card className={inspectionFailedProjects.length > 0 ? "border-sisu-accent/40 bg-sisu-accent/5" : ""}>
             <CardHeader className="pb-2 pt-3 px-4">
               <CardTitle className="text-sm font-semibold flex items-center justify-between">
-                <span className="text-valoa-orange">Inspection Failed</span>
-                <Badge variant="outline" className="border-valoa-orange/50 text-valoa-orange">{inspectionFailedProjects.length}</Badge>
+                <span className="text-sisu-accent">Inspection Failed</span>
+                <Badge variant="outline" className="border-sisu-accent/50 text-sisu-accent">{inspectionFailedProjects.length}</Badge>
               </CardTitle>
             </CardHeader>
             <CardContent className="px-4 pb-3">
@@ -731,7 +731,7 @@ export default function Permitting() {
               </div>
               <Dialog open={newAhjDialogOpen} onOpenChange={setNewAhjDialogOpen}>
                 <DialogTrigger asChild>
-                  <Button className="gradient-valoa text-primary-foreground">
+                  <Button className="gradient-sisu text-primary-foreground">
                     <Plus className="w-4 h-4 mr-2" />
                     Add AHJ Record
                   </Button>
@@ -799,7 +799,7 @@ export default function Permitting() {
                     </div>
                     <div className="flex justify-end gap-2 pt-4">
                       <Button type="button" variant="outline" onClick={() => setNewAhjDialogOpen(false)}>Cancel</Button>
-                      <Button type="submit" className="gradient-valoa text-primary-foreground">Create AHJ Record</Button>
+                      <Button type="submit" className="gradient-sisu text-primary-foreground">Create AHJ Record</Button>
                     </div>
                   </form>
                 </DialogContent>
@@ -849,7 +849,7 @@ export default function Permitting() {
                             key={ahj.id}
                             onClick={() => setSelectedAHJ(ahj)}
                             className={`w-full text-left px-3 py-2 rounded-lg transition-colors ${
-                              selectedAHJ?.id === ahj.id ? 'bg-valoa-teal/20 text-valoa-teal' : 'hover:bg-muted'
+                              selectedAHJ?.id === ahj.id ? 'bg-sisu-blue/20 text-sisu-blue' : 'hover:bg-muted'
                             }`}
                           >
                             <div className="flex items-center justify-between">

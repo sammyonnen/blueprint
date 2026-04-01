@@ -397,7 +397,7 @@ export default function Sales() {
   };
 
   const getRankIcon = (index: number) => {
-    if (index === 0) return <Crown className="w-5 h-5 text-valoa-gold" />;
+    if (index === 0) return <Crown className="w-5 h-5 text-sisu-orange" />;
     if (index === 1) return <Medal className="w-5 h-5 text-gray-400" />;
     if (index === 2) return <Award className="w-5 h-5 text-amber-600" />;
     return <span className="w-5 h-5 text-center text-muted-foreground">{index + 1}</span>;
@@ -434,8 +434,8 @@ export default function Sales() {
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
             <div className="flex items-center gap-3 mb-2">
-              <div className="w-10 h-10 rounded-lg bg-valoa-gold/20 flex items-center justify-center">
-                <Send className="w-5 h-5 text-valoa-gold" />
+              <div className="w-10 h-10 rounded-lg bg-sisu-orange/20 flex items-center justify-center">
+                <Send className="w-5 h-5 text-sisu-orange" />
               </div>
               <h1 className="text-2xl md:text-3xl font-bold text-foreground">Sales</h1>
             </div>
@@ -473,8 +473,8 @@ export default function Sales() {
               <Card>
                 <CardContent className="p-4">
                   <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-lg bg-valoa-gold/20">
-                      <Trophy className="w-5 h-5 text-valoa-gold" />
+                    <div className="p-2 rounded-lg bg-sisu-orange/20">
+                      <Trophy className="w-5 h-5 text-sisu-orange" />
                     </div>
                     <div>
                       <p className="text-2xl font-bold">{totalKw.toFixed(1)} kW</p>
@@ -486,8 +486,8 @@ export default function Sales() {
               <Card>
                 <CardContent className="p-4">
                   <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-lg bg-valoa-teal/20">
-                      <Target className="w-5 h-5 text-valoa-teal" />
+                    <div className="p-2 rounded-lg bg-sisu-blue/20">
+                      <Target className="w-5 h-5 text-sisu-blue" />
                     </div>
                     <div>
                       <p className="text-2xl font-bold">{totalSales}</p>
@@ -499,8 +499,8 @@ export default function Sales() {
               <Card>
                 <CardContent className="p-4">
                   <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-lg bg-valoa-mint/20">
-                      <TrendingUp className="w-5 h-5 text-valoa-mint" />
+                    <div className="p-2 rounded-lg bg-sisu-cyan/20">
+                      <TrendingUp className="w-5 h-5 text-sisu-cyan" />
                     </div>
                     <div>
                       <p className="text-2xl font-bold">{repStats.length}</p>
@@ -512,8 +512,8 @@ export default function Sales() {
               <Card>
                 <CardContent className="p-4">
                   <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-lg bg-valoa-orange/20">
-                      <Sun className="w-5 h-5 text-valoa-orange" />
+                    <div className="p-2 rounded-lg bg-sisu-accent/20">
+                      <Sun className="w-5 h-5 text-sisu-accent" />
                     </div>
                     <div>
                       <p className="text-2xl font-bold">{totalSales > 0 ? (totalKw / totalSales).toFixed(1) : 0} kW</p>
@@ -528,7 +528,7 @@ export default function Sales() {
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <Trophy className="w-5 h-5 text-valoa-gold" />
+                  <Trophy className="w-5 h-5 text-sisu-orange" />
                   Sales Leaderboard
                 </CardTitle>
                 <CardDescription>Top performers by total kW sold</CardDescription>

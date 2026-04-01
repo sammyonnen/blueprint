@@ -178,7 +178,7 @@ export default function UserProfile() {
       <div className="max-w-4xl mx-auto space-y-6">
         {/* Header */}
         <div className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-full bg-gradient-to-br from-valoa-teal to-valoa-mint flex items-center justify-center">
+          <div className="w-16 h-16 rounded-full bg-gradient-to-br from-sisu-blue to-sisu-cyan flex items-center justify-center">
             <User className="w-8 h-8 text-primary-foreground" />
           </div>
           <div>
@@ -230,7 +230,7 @@ export default function UserProfile() {
                         <Badge 
                           key={role} 
                           variant="outline" 
-                          className="text-sm py-1 px-3 bg-valoa-teal/10 border-valoa-teal/30 text-valoa-teal"
+                          className="text-sm py-1 px-3 bg-sisu-blue/10 border-sisu-blue/30 text-sisu-blue"
                         >
                           <CheckCircle2 className="w-3 h-3 mr-1" />
                           {getRoleLabel(role)}
@@ -309,7 +309,7 @@ export default function UserProfile() {
                   <Button
                     onClick={handleSavePhone}
                     disabled={savingPhone}
-                    className="w-full gradient-valoa text-primary-foreground"
+                    className="w-full gradient-sisu text-primary-foreground"
                   >
                     {savingPhone ? (
                       <>
@@ -358,7 +358,7 @@ export default function UserProfile() {
                   <Button 
                     onClick={handlePasswordChange}
                     disabled={passwordLoading}
-                    className="w-full gradient-valoa text-primary-foreground"
+                    className="w-full gradient-sisu text-primary-foreground"
                   >
                     {passwordLoading ? (
                       <>

@@ -60,13 +60,13 @@ export function ScheduleSiteSurveyScript({ customer, agentName, onChange }: Scri
   ], onChange);
 
   return (
-    <div className="space-y-6 p-4 rounded-lg bg-valoa-teal/10 border border-valoa-teal/30 max-h-[60vh] overflow-y-auto">
-      <h3 className="font-semibold text-valoa-teal text-lg">Schedule Site Survey Script</h3>
+    <div className="space-y-6 p-4 rounded-lg bg-sisu-blue/10 border border-sisu-blue/30 max-h-[60vh] overflow-y-auto">
+      <h3 className="font-semibold text-sisu-blue text-lg">Schedule Site Survey Script</h3>
 
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Introduction</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
-          <p>Hello, this is <strong>{agentName}</strong> calling from Valoa Solar.</p>
+          <p>Hello, this is <strong>{agentName}</strong> calling from Sisu Solar.</p>
           <p className="mt-2">Am I speaking with <strong>{customer.first_name} {customer.last_name}</strong>?</p>
           <p className="mt-2">I'm reaching out because your project is moving forward and it's time to schedule your site survey. This is when our engineer comes out to take measurements and photos of your roof and electrical panel to finalize your system design.</p>
         </div>
@@ -136,7 +136,7 @@ export function ScheduleSiteSurveyScript({ customer, agentName, onChange }: Scri
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Closing</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
-          <p>Great! I'll get that scheduled for you. You'll receive a confirmation with details. If anything changes, please call us at <strong>816-857-2637</strong> or email <strong>support@valoasolar.com</strong>.</p>
+          <p>Great! I'll get that scheduled for you. You'll receive a confirmation with details. If anything changes, please call us at <strong>816-857-2637</strong> or email <strong>support@sisuhome.co</strong>.</p>
           <p className="mt-2">Thank you and have a great day!</p>
         </div>
         <div className="space-y-2">
@@ -156,13 +156,13 @@ export function ScheduleInstallScript({ customer, agentName, onChange }: ScriptP
   ], onChange);
 
   return (
-    <div className="space-y-6 p-4 rounded-lg bg-valoa-teal/10 border border-valoa-teal/30 max-h-[60vh] overflow-y-auto">
-      <h3 className="font-semibold text-valoa-teal text-lg">Schedule Install Script</h3>
+    <div className="space-y-6 p-4 rounded-lg bg-sisu-blue/10 border border-sisu-blue/30 max-h-[60vh] overflow-y-auto">
+      <h3 className="font-semibold text-sisu-blue text-lg">Schedule Install Script</h3>
 
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Introduction</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
-          <p>Hello, this is <strong>{agentName}</strong> calling from Valoa Solar.</p>
+          <p>Hello, this is <strong>{agentName}</strong> calling from Sisu Solar.</p>
           <p className="mt-2">Am I speaking with <strong>{customer.first_name} {customer.last_name}</strong>?</p>
           <p className="mt-2">Great news — your permits have been approved and we're ready to schedule your solar installation!</p>
         </div>
@@ -233,7 +233,7 @@ export function ScheduleInstallScript({ customer, agentName, onChange }: ScriptP
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Closing</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
-          <p>I'll get your installation date confirmed and you'll receive a confirmation with all the details. If anything changes, call us at <strong>816-857-2637</strong> or email <strong>support@valoasolar.com</strong>.</p>
+          <p>I'll get your installation date confirmed and you'll receive a confirmation with all the details. If anything changes, call us at <strong>816-857-2637</strong> or email <strong>support@sisuhome.co</strong>.</p>
           <p className="mt-2">We're excited to get your system installed — thank you!</p>
         </div>
         <div className="space-y-2">
@@ -253,13 +253,13 @@ export function MidInstallUpdateScript({ customer, agentName, onChange }: Script
   ], onChange);
 
   return (
-    <div className="space-y-6 p-4 rounded-lg bg-valoa-mint/10 border border-valoa-mint/30 max-h-[60vh] overflow-y-auto">
-      <h3 className="font-semibold text-valoa-mint text-lg">Mid-Install Update Script</h3>
+    <div className="space-y-6 p-4 rounded-lg bg-sisu-cyan/10 border border-sisu-cyan/30 max-h-[60vh] overflow-y-auto">
+      <h3 className="font-semibold text-sisu-cyan text-lg">Mid-Install Update Script</h3>
 
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Introduction</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
-          <p>Hello, this is <strong>{agentName}</strong> calling from Valoa Solar.</p>
+          <p>Hello, this is <strong>{agentName}</strong> calling from Sisu Solar.</p>
           <p className="mt-2">Am I speaking with <strong>{customer.first_name} {customer.last_name}</strong>?</p>
           <p className="mt-2">I'm calling to give you a quick update on your solar installation.</p>
         </div>
@@ -332,7 +332,7 @@ export function MidInstallUpdateScript({ customer, agentName, onChange }: Script
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Closing</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
-          <p>Thank you for the update. If anything comes up, don't hesitate to call us at <strong>816-857-2637</strong> or email <strong>support@valoasolar.com</strong>.</p>
+          <p>Thank you for the update. If anything comes up, don't hesitate to call us at <strong>816-857-2637</strong> or email <strong>support@sisuhome.co</strong>.</p>
           <p className="mt-2">Have a great day!</p>
         </div>
         <div className="space-y-2">
@@ -352,13 +352,13 @@ export function InspectionNotificationScript({ customer, agentName, onChange }: 
   ], onChange);
 
   return (
-    <div className="space-y-6 p-4 rounded-lg bg-valoa-orange/10 border border-valoa-orange/30 max-h-[60vh] overflow-y-auto">
-      <h3 className="font-semibold text-valoa-orange text-lg">Inspection Notification Script</h3>
+    <div className="space-y-6 p-4 rounded-lg bg-sisu-accent/10 border border-sisu-accent/30 max-h-[60vh] overflow-y-auto">
+      <h3 className="font-semibold text-sisu-accent text-lg">Inspection Notification Script</h3>
 
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Introduction</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
-          <p>Hello, this is <strong>{agentName}</strong> calling from Valoa Solar.</p>
+          <p>Hello, this is <strong>{agentName}</strong> calling from Sisu Solar.</p>
           <p className="mt-2">Am I speaking with <strong>{customer.first_name} {customer.last_name}</strong>?</p>
           <p className="mt-2">I'm calling with an update regarding your inspection.</p>
         </div>
@@ -423,7 +423,7 @@ export function InspectionNotificationScript({ customer, agentName, onChange }: 
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Closing</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
-          <p>We'll keep you posted as things progress. If you have any questions, reach us at <strong>816-857-2637</strong> or <strong>support@valoasolar.com</strong>.</p>
+          <p>We'll keep you posted as things progress. If you have any questions, reach us at <strong>816-857-2637</strong> or <strong>support@sisuhome.co</strong>.</p>
           <p className="mt-2">Thank you for your patience!</p>
         </div>
         <div className="space-y-2">
@@ -442,13 +442,13 @@ export function OtherCallScript({ customer, agentName, onChange }: ScriptProps) 
   ], onChange);
 
   return (
-    <div className="space-y-6 p-4 rounded-lg bg-valoa-teal/10 border border-valoa-teal/30 max-h-[60vh] overflow-y-auto">
-      <h3 className="font-semibold text-valoa-teal text-lg">General Outbound Call Script</h3>
+    <div className="space-y-6 p-4 rounded-lg bg-sisu-blue/10 border border-sisu-blue/30 max-h-[60vh] overflow-y-auto">
+      <h3 className="font-semibold text-sisu-blue text-lg">General Outbound Call Script</h3>
 
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Introduction</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
-          <p>Hello, this is <strong>{agentName}</strong> calling from Valoa Solar.</p>
+          <p>Hello, this is <strong>{agentName}</strong> calling from Sisu Solar.</p>
           <p className="mt-2">Am I speaking with <strong>{customer.first_name} {customer.last_name}</strong>?</p>
           <p className="mt-2">I'm reaching out regarding your solar project. Do you have a few minutes?</p>
         </div>
@@ -486,7 +486,7 @@ export function OtherCallScript({ customer, agentName, onChange }: ScriptProps) 
       <div className="space-y-3">
         <h4 className="font-medium text-foreground">Closing</h4>
         <div className="p-3 rounded bg-background/50 italic text-sm">
-          <p>Thank you for your time today. If you have any questions, you can reach us at <strong>816-857-2637</strong> or <strong>support@valoasolar.com</strong>.</p>
+          <p>Thank you for your time today. If you have any questions, you can reach us at <strong>816-857-2637</strong> or <strong>support@sisuhome.co</strong>.</p>
           <p className="mt-2">Have a great day!</p>
         </div>
         <div className="space-y-2">

@@ -12,17 +12,17 @@ interface DepartmentCardProps {
 }
 
 const accentStyles = {
-  teal: "border-valoa-teal/30 hover:border-valoa-teal/60 hover:glow-teal",
-  gold: "border-valoa-gold/30 hover:border-valoa-gold/60 hover:glow-gold",
-  orange: "border-valoa-orange/30 hover:border-valoa-orange/60",
-  mint: "border-valoa-mint/30 hover:border-valoa-mint/60",
+  teal: "border-sisu-blue/30 hover:border-sisu-blue/60 hover:glow-cyan",
+  gold: "border-sisu-orange/30 hover:border-sisu-orange/60 hover:glow-orange",
+  orange: "border-sisu-accent/30 hover:border-sisu-accent/60",
+  mint: "border-sisu-cyan/30 hover:border-sisu-cyan/60",
 };
 
 const iconStyles = {
-  teal: "text-valoa-teal",
-  gold: "text-valoa-gold",
-  orange: "text-valoa-orange",
-  mint: "text-valoa-mint",
+  teal: "text-sisu-blue",
+  gold: "text-sisu-orange",
+  orange: "text-sisu-accent",
+  mint: "text-sisu-cyan",
 };
 
 export function DepartmentCard({

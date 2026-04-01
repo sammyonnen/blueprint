@@ -177,7 +177,7 @@ export function CustomerProjectDetails({
                 </Badge>
               )}
               {status === 'pending' && (
-                <Badge className="bg-valoa-gold/20 text-valoa-gold border-valoa-gold/30">
+                <Badge className="bg-sisu-orange/20 text-sisu-orange border-sisu-orange/30">
                   <Clock className="w-3 h-3 mr-1" /> Awaiting Your Review
                 </Badge>
               )}
@@ -245,7 +245,7 @@ export function CustomerProjectDetails({
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Sun className="w-5 h-5 text-valoa-gold" />
+            <Sun className="w-5 h-5 text-sisu-orange" />
             System Specifications
           </CardTitle>
         </CardHeader>

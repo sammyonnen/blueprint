@@ -48,17 +48,17 @@ export function CustomerContactInfo({ lender }: CustomerContactInfoProps) {
         <p className="text-sm text-muted-foreground">Reach out to us anytime — we're here to help.</p>
       </div>
 
-      {/* Valoa Contact */}
+      {/* Sisu Contact */}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Building className="w-5 h-5 text-valoa-gold flex-shrink-0" />
-            Valoa
+            <Building className="w-5 h-5 text-sisu-orange flex-shrink-0" />
+            Sisu
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           <a 
-            href="mailto:support@valoasolar.com" 
+            href="mailto:support@sisuhome.co" 
             className="flex items-center gap-3 p-3 rounded-lg bg-secondary/50 hover:bg-secondary/70 transition-colors"
           >
             <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
@@ -66,7 +66,7 @@ export function CustomerContactInfo({ lender }: CustomerContactInfoProps) {
             </div>
             <div className="min-w-0">
               <p className="font-semibold text-foreground">Email Support</p>
-              <p className="text-sm text-muted-foreground break-all">support@valoasolar.com</p>
+              <p className="text-sm text-muted-foreground break-all">support@sisuhome.co</p>
             </div>
           </a>
 
@@ -146,7 +146,7 @@ export function CustomerContactInfo({ lender }: CustomerContactInfoProps) {
             )}
 
             <p className="text-xs text-muted-foreground">
-              For all project-related questions, please contact Valoa directly.
+              For all project-related questions, please contact Sisu directly.
             </p>
           </CardContent>
         </Card>

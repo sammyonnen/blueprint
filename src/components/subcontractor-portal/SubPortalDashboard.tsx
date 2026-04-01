@@ -23,8 +23,8 @@ interface SubPortalDashboardProps {
 
 const EVENT_TYPES = ['Install', 'Site Survey', 'Service', 'Correction', 'Inspection'];
 const EVENT_TYPE_COLORS: Record<string, string> = {
-  'Install': 'bg-valoa-teal text-white',
-  'Site Survey': 'bg-valoa-gold text-black',
+  'Install': 'bg-sisu-blue text-white',
+  'Site Survey': 'bg-sisu-orange text-black',
   'Service': 'bg-blue-500 text-white',
   'Correction': 'bg-red-500 text-white',
   'Inspection': 'bg-purple-500 text-white',
@@ -160,11 +160,11 @@ export function SubPortalDashboard({ subcontractorCompanyId, setActiveTab }: Sub
 
       {/* Summary Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card className="cursor-pointer hover:border-valoa-orange/50 transition-colors" onClick={() => setActiveTab('calendar')}>
+        <Card className="cursor-pointer hover:border-sisu-accent/50 transition-colors" onClick={() => setActiveTab('calendar')}>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-valoa-mint/20 flex items-center justify-center">
-                <Calendar className="w-5 h-5 text-valoa-mint" />
+              <div className="w-10 h-10 rounded-lg bg-sisu-cyan/20 flex items-center justify-center">
+                <Calendar className="w-5 h-5 text-sisu-cyan" />
               </div>
               <div>
                 <p className="text-2xl font-bold">{thisWeekEvents.length}</p>
@@ -174,11 +174,11 @@ export function SubPortalDashboard({ subcontractorCompanyId, setActiveTab }: Sub
           </CardContent>
         </Card>
 
-        <Card className="cursor-pointer hover:border-valoa-orange/50 transition-colors" onClick={() => setActiveTab('calendar')}>
+        <Card className="cursor-pointer hover:border-sisu-accent/50 transition-colors" onClick={() => setActiveTab('calendar')}>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-valoa-teal/20 flex items-center justify-center">
-                <Calendar className="w-5 h-5 text-valoa-teal" />
+              <div className="w-10 h-10 rounded-lg bg-sisu-blue/20 flex items-center justify-center">
+                <Calendar className="w-5 h-5 text-sisu-blue" />
               </div>
               <div>
                 <p className="text-2xl font-bold">{upcomingEvents.length}</p>
@@ -188,11 +188,11 @@ export function SubPortalDashboard({ subcontractorCompanyId, setActiveTab }: Sub
           </CardContent>
         </Card>
 
-        <Card className="cursor-pointer hover:border-valoa-orange/50 transition-colors" onClick={() => setActiveTab('projects')}>
+        <Card className="cursor-pointer hover:border-sisu-accent/50 transition-colors" onClick={() => setActiveTab('projects')}>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-valoa-gold/20 flex items-center justify-center">
-                <Wrench className="w-5 h-5 text-valoa-gold" />
+              <div className="w-10 h-10 rounded-lg bg-sisu-orange/20 flex items-center justify-center">
+                <Wrench className="w-5 h-5 text-sisu-orange" />
               </div>
               <div>
                 <p className="text-2xl font-bold">{eventTypeCounts['Install'] || 0}</p>
@@ -202,7 +202,7 @@ export function SubPortalDashboard({ subcontractorCompanyId, setActiveTab }: Sub
           </CardContent>
         </Card>
 
-        <Card className="cursor-pointer hover:border-valoa-orange/50 transition-colors" onClick={() => setActiveTab('proposals')}>
+        <Card className="cursor-pointer hover:border-sisu-accent/50 transition-colors" onClick={() => setActiveTab('proposals')}>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-lg bg-purple-500/20 flex items-center justify-center">
@@ -219,10 +219,10 @@ export function SubPortalDashboard({ subcontractorCompanyId, setActiveTab }: Sub
 
       {/* Public Job Site Checkout Link */}
       {checkoutLink && (
-        <Card className="border-valoa-teal/30">
+        <Card className="border-sisu-blue/30">
           <CardHeader className="pb-3">
             <CardTitle className="text-lg flex items-center gap-2">
-              <Link2 className="w-5 h-5 text-valoa-teal" />
+              <Link2 className="w-5 h-5 text-sisu-blue" />
               Public Job Site Checkout Link
             </CardTitle>
           </CardHeader>
@@ -262,7 +262,7 @@ export function SubPortalDashboard({ subcontractorCompanyId, setActiveTab }: Sub
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-lg flex items-center gap-2">
-            <Calendar className="w-5 h-5 text-valoa-mint" />
+            <Calendar className="w-5 h-5 text-sisu-cyan" />
             This Week
             <Badge variant="secondary" className="ml-auto">{thisWeekEvents.length}</Badge>
           </CardTitle>
@@ -303,7 +303,7 @@ export function SubPortalDashboard({ subcontractorCompanyId, setActiveTab }: Sub
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-lg flex items-center gap-2">
-            <Calendar className="w-5 h-5 text-valoa-teal" />
+            <Calendar className="w-5 h-5 text-sisu-blue" />
             Upcoming Events
           </CardTitle>
         </CardHeader>
@@ -325,7 +325,7 @@ export function SubPortalDashboard({ subcontractorCompanyId, setActiveTab }: Sub
             ))
           )}
           {upcomingEvents.length > 0 && (
-            <Button variant="ghost" className="w-full text-valoa-orange hover:text-valoa-orange/80" onClick={() => setActiveTab('calendar')}>
+            <Button variant="ghost" className="w-full text-sisu-accent hover:text-sisu-accent/80" onClick={() => setActiveTab('calendar')}>
               View Full Calendar
               <ChevronRight className="w-4 h-4 ml-2" />
             </Button>

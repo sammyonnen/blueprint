@@ -309,7 +309,7 @@ export default function Accounting() {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <div className="flex items-center gap-3 mb-2">
-              <div className="w-10 h-10 rounded-lg gradient-valoa flex items-center justify-center">
+              <div className="w-10 h-10 rounded-lg gradient-sisu flex items-center justify-center">
                 <Calculator className="w-5 h-5 text-primary-foreground" />
               </div>
               <h1 className="text-2xl font-bold">Accounting</h1>
@@ -321,11 +321,11 @@ export default function Accounting() {
         </div>
 
         {/* QuickBooks Note */}
-        <Card className="border-valoa-gold/30 bg-valoa-gold/5">
+        <Card className="border-sisu-orange/30 bg-sisu-orange/5">
           <CardContent className="py-3 flex items-center gap-2">
-            <FileText className="w-4 h-4 text-valoa-gold" />
+            <FileText className="w-4 h-4 text-sisu-orange" />
             <p className="text-sm text-muted-foreground">
-              <span className="text-valoa-gold font-medium">QuickBooks integration coming soon.</span>
+              <span className="text-sisu-orange font-medium">QuickBooks integration coming soon.</span>
               {" "}Payment data is structured for future export.
             </p>
           </CardContent>
@@ -338,11 +338,11 @@ export default function Accounting() {
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <DollarSign className="w-5 h-5 text-valoa-gold" />
+                  <DollarSign className="w-5 h-5 text-sisu-orange" />
                   <CardTitle className="text-base">Commission Due</CardTitle>
                 </div>
                 {commissionsDue.length > 0 && (
-                  <span className="text-lg font-bold text-valoa-gold">
+                  <span className="text-lg font-bold text-sisu-orange">
                     ${commissionsDue.reduce((sum, item) => sum + item.amount, 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
                 )}
@@ -365,7 +365,7 @@ export default function Accounting() {
                           <p className="text-sm font-medium truncate">{item.customerName}</p>
                           <p className="text-xs text-muted-foreground truncate">{item.repName}</p>
                         </div>
-                        <span className="text-sm font-bold text-valoa-gold ml-2">
+                        <span className="text-sm font-bold text-sisu-orange ml-2">
                           ${item.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </span>
                       </div>
@@ -386,11 +386,11 @@ export default function Accounting() {
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Wrench className="w-5 h-5 text-valoa-teal" />
+                  <Wrench className="w-5 h-5 text-sisu-blue" />
                   <CardTitle className="text-base">Sub Payments Due</CardTitle>
                 </div>
                 {subPaymentsDue.length > 0 && (
-                  <Badge variant="secondary" className="text-valoa-teal">
+                  <Badge variant="secondary" className="text-sisu-blue">
                     {subPaymentsDue.length} pending
                   </Badge>
                 )}
@@ -413,7 +413,7 @@ export default function Accounting() {
                           <p className="text-sm font-medium truncate">{item.customerName}</p>
                           <p className="text-xs text-muted-foreground truncate">{item.subName}</p>
                         </div>
-                        <span className="text-sm font-medium text-valoa-teal ml-2">
+                        <span className="text-sm font-medium text-sisu-blue ml-2">
                           Due at PTO
                         </span>
                       </div>
@@ -505,7 +505,7 @@ export default function Accounting() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Types</SelectItem>
-                  <SelectItem value="valoa">Valoa</SelectItem>
+                  <SelectItem value="valoa">Sisu</SelectItem>
                   <SelectItem value="subcontract">Partner</SelectItem>
                   <SelectItem value="service">Service</SelectItem>
                 </SelectContent>
@@ -575,9 +575,9 @@ export default function Accounting() {
                         <TableCell>
                           <Badge 
                             variant="outline" 
-                            className={project.type === 'valoa' ? 'bg-valoa-teal/20 text-valoa-teal border-valoa-teal/30' : 'bg-valoa-gold/20 text-valoa-gold border-valoa-gold/30'}
+                            className={project.type === 'valoa' ? 'bg-sisu-blue/20 text-sisu-blue border-sisu-blue/30' : 'bg-sisu-orange/20 text-sisu-orange border-sisu-orange/30'}
                           >
-                            {project.type === 'valoa' ? 'Valoa' : project.type === 'subcontract' ? 'Partner' : project.type || 'Unknown'}
+                            {project.type === 'valoa' ? 'Sisu' : project.type === 'subcontract' ? 'Partner' : project.type || 'Unknown'}
                           </Badge>
                         </TableCell>
                         <TableCell>

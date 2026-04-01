@@ -154,7 +154,7 @@ export function StatsCard() {
     <Card className="h-full">
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-base">
-          <BarChart3 className="w-5 h-5 text-valoa-orange" />
+          <BarChart3 className="w-5 h-5 text-sisu-accent" />
           Performance Stats
         </CardTitle>
       </CardHeader>

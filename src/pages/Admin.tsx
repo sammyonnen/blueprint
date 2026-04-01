@@ -65,15 +65,15 @@ const roleLabels: Record<string, string> = {
 
 const roleColors: Record<string, string> = {
   admin: 'bg-red-600/20 text-red-400 border-red-600/30',
-  sales_rep: 'bg-valoa-gold/20 text-valoa-gold border-valoa-gold/30',
-  sales_admin: 'bg-valoa-orange/20 text-valoa-orange border-valoa-orange/30',
+  sales_rep: 'bg-sisu-orange/20 text-sisu-orange border-sisu-orange/30',
+  sales_admin: 'bg-sisu-accent/20 text-sisu-accent border-sisu-accent/30',
   sales_rep_manager: 'bg-amber-600/20 text-amber-400 border-amber-600/30',
   setter: 'bg-yellow-600/20 text-yellow-400 border-yellow-600/30',
   customer_service: 'bg-blue-600/20 text-blue-400 border-blue-600/30',
   permitting: 'bg-purple-600/20 text-purple-400 border-purple-600/30',
   field_ops: 'bg-green-600/20 text-green-400 border-green-600/30',
   funding: 'bg-cyan-600/20 text-cyan-400 border-cyan-600/30',
-  subcontractor: 'bg-valoa-teal/20 text-valoa-teal border-valoa-teal/30',
+  subcontractor: 'bg-sisu-blue/20 text-sisu-blue border-sisu-blue/30',
   accounting: 'bg-emerald-600/20 text-emerald-400 border-emerald-600/30',
   customer: 'bg-sky-600/20 text-sky-400 border-sky-600/30'
 };
@@ -747,7 +747,7 @@ export default function Admin() {
         {/* Header */}
         <div className="mb-6">
           <div className="flex items-center gap-3 mb-2">
-            <div className="w-10 h-10 rounded-lg gradient-valoa flex items-center justify-center">
+            <div className="w-10 h-10 rounded-lg gradient-sisu flex items-center justify-center">
               <Settings className="w-5 h-5 text-primary-foreground" />
             </div>
             <h1 className="text-2xl md:text-3xl font-bold text-foreground">Admin</h1>
@@ -837,7 +837,7 @@ export default function Admin() {
                           </Button>
                           <Button 
                             size="sm"
-                            className="gradient-valoa text-primary-foreground"
+                            className="gradient-sisu text-primary-foreground"
                             onClick={() => {
                               setSelectedRequest(request);
                               setApproveDialogOpen(true);
@@ -869,7 +869,7 @@ export default function Admin() {
               </div>
               <Dialog open={addUserOpen} onOpenChange={setAddUserOpen}>
                 <DialogTrigger asChild>
-                  <Button className="gradient-valoa text-primary-foreground">
+                  <Button className="gradient-sisu text-primary-foreground">
                     <UserPlus className="w-4 h-4 mr-2" />
                     Add User
                   </Button>
@@ -951,7 +951,7 @@ export default function Admin() {
                       <Button 
                         onClick={handleAddUser} 
                         disabled={creatingUser}
-                        className="gradient-valoa text-primary-foreground"
+                        className="gradient-sisu text-primary-foreground"
                       >
                         {creatingUser ? "Creating..." : "Create User"}
                       </Button>
@@ -1021,7 +1021,7 @@ export default function Admin() {
                                 </TableCell>
                                 <TableCell className="hidden lg:table-cell">
                                   {linkedCompany ? (
-                                    <Badge variant="outline" className="bg-valoa-teal/10 text-valoa-teal border-valoa-teal/30">
+                                    <Badge variant="outline" className="bg-sisu-blue/10 text-sisu-blue border-sisu-blue/30">
                                       {linkedCompany.company_name}
                                     </Badge>
                                   ) : user.roles.includes('subcontractor') ? (
@@ -1225,7 +1225,7 @@ export default function Admin() {
                   </div>
                   <Dialog open={addLeadSourceOpen} onOpenChange={setAddLeadSourceOpen}>
                     <DialogTrigger asChild>
-                      <Button className="gradient-valoa text-primary-foreground">
+                      <Button className="gradient-sisu text-primary-foreground">
                         <Plus className="w-4 h-4 mr-2" />
                         Add Lead Source
                       </Button>
@@ -1247,7 +1247,7 @@ export default function Admin() {
                           <Button type="button" variant="outline" onClick={() => setAddLeadSourceOpen(false)}>
                             Cancel
                           </Button>
-                          <Button type="submit" className="gradient-valoa text-primary-foreground">
+                          <Button type="submit" className="gradient-sisu text-primary-foreground">
                             Add Source
                           </Button>
                         </div>
@@ -1286,11 +1286,11 @@ export default function Admin() {
           {/* Integrations Tab */}
           <TabsContent value="integrations" className="space-y-4">
             {/* OpenSolar Integration */}
-            <Card className="border-valoa-gold/30">
+            <Card className="border-sisu-orange/30">
               <CardHeader>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-lg bg-valoa-gold/20 flex items-center justify-center">
+                    <div className="w-12 h-12 rounded-lg bg-sisu-orange/20 flex items-center justify-center">
                       <span className="text-2xl">☀️</span>
                     </div>
                     <div>
@@ -1329,7 +1329,7 @@ export default function Admin() {
                       <Switch id="osEnabled" />
                       <Label htmlFor="osEnabled" className="text-sm">Enable Integration</Label>
                     </div>
-                    <Button className="gradient-valoa text-primary-foreground">
+                    <Button className="gradient-sisu text-primary-foreground">
                       Save Configuration
                     </Button>
                   </div>
@@ -1487,7 +1487,7 @@ export default function Admin() {
                     key={role} 
                     className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
                       selectedRoles.includes(role) 
-                        ? 'border-valoa-teal bg-valoa-teal/10' 
+                        ? 'border-sisu-blue bg-sisu-blue/10' 
                         : 'border-border hover:bg-secondary/50'
                     }`}
                   >
@@ -1503,7 +1503,7 @@ export default function Admin() {
             
             {/* Subcontractor company selector - only show when subcontractor role is selected */}
             {selectedRoles.includes('subcontractor') && (
-              <div className="space-y-2 p-4 rounded-lg border border-valoa-teal/30 bg-valoa-teal/5">
+              <div className="space-y-2 p-4 rounded-lg border border-sisu-blue/30 bg-sisu-blue/5">
                 <Label>Subcontractor Company</Label>
                 <select
                   value={selectedSubcontractorCompanyId || ''}
@@ -1565,7 +1565,7 @@ export default function Admin() {
               <Button variant="outline" onClick={() => setEditRolesOpen(false)}>
                 Cancel
               </Button>
-              <Button className="gradient-valoa text-primary-foreground" onClick={handleSaveRoles}>
+              <Button className="gradient-sisu text-primary-foreground" onClick={handleSaveRoles}>
                 Save Changes
               </Button>
             </div>
@@ -1591,7 +1591,7 @@ export default function Admin() {
                     key={role} 
                     className={`flex items-center gap-2 p-2 rounded-lg border cursor-pointer transition-colors text-sm ${
                       approveRoles.includes(role) 
-                        ? 'border-valoa-teal bg-valoa-teal/10' 
+                        ? 'border-sisu-blue bg-sisu-blue/10' 
                         : 'border-border hover:bg-secondary/50'
                     }`}
                   >
@@ -1628,7 +1628,7 @@ export default function Admin() {
                 Cancel
               </Button>
               <Button 
-                className="gradient-valoa text-primary-foreground" 
+                className="gradient-sisu text-primary-foreground" 
                 onClick={handleApproveRequest}
                 disabled={!tempPassword || approveRoles.length === 0}
               >

@@ -467,7 +467,7 @@ export default function Marketing() {
             <p className="text-muted-foreground">Appointment analytics and performance tracking</p>
           </div>
           <div className="flex items-center gap-2">
-            <Button onClick={() => setScheduleDialogOpen(true)} className="gradient-valoa text-primary-foreground">
+            <Button onClick={() => setScheduleDialogOpen(true)} className="gradient-sisu text-primary-foreground">
               <Plus className="w-4 h-4 mr-2" />
               Schedule Appointment
             </Button>
@@ -533,16 +533,16 @@ export default function Marketing() {
             <SummaryCard
               title="Sat (incl. DQ, Credit Fail)"
               total={getSatCount()}
-              icon={<Users className="w-6 h-6 text-valoa-teal" />}
-              iconBgClass="bg-valoa-teal/10"
+              icon={<Users className="w-6 h-6 text-sisu-blue" />}
+              iconBgClass="bg-sisu-blue/10"
               breakdown={satBreakdown || undefined}
             />
             
             <SummaryCard
               title="Sale"
               total={reportData?.by_status.find(s => s.status === "Sale")?.count || 0}
-              icon={<TrendingUp className="w-6 h-6 text-valoa-mint" />}
-              iconBgClass="bg-valoa-mint/10"
+              icon={<TrendingUp className="w-6 h-6 text-sisu-cyan" />}
+              iconBgClass="bg-sisu-cyan/10"
               breakdown={soldBreakdown || undefined}
             />
           </div>

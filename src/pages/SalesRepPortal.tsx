@@ -1010,17 +1010,17 @@ export default function SalesRepPortal() {
 
                   {/* New Proposal */}
                   <Card 
-                    className="cursor-pointer hover:border-valoa-gold/50 transition-colors"
-                    onClick={() => window.open("https://app.subcontractorhub.com/valoa-solar-llc/home", "_blank")}
+                    className="cursor-pointer hover:border-sisu-orange/50 transition-colors"
+                    onClick={() => window.open("https://app.subcontractorhub.com/sisu-home/home", "_blank")}
                   >
                     <CardContent className="p-5">
                       <div className="flex items-center gap-3 mb-3">
-                        <div className="w-10 h-10 rounded-lg bg-valoa-gold/20 flex items-center justify-center">
-                          <ExternalLink className="w-5 h-5 text-valoa-gold" />
+                        <div className="w-10 h-10 rounded-lg bg-sisu-orange/20 flex items-center justify-center">
+                          <ExternalLink className="w-5 h-5 text-sisu-orange" />
                         </div>
                         <p className="text-sm text-muted-foreground">Create New Proposal</p>
                       </div>
-                      <p className="font-semibold text-valoa-gold flex items-center gap-1">
+                      <p className="font-semibold text-sisu-orange flex items-center gap-1">
                         Open Subcontractor Hub <ExternalLink className="w-3 h-3" />
                       </p>
                     </CardContent>
@@ -1043,7 +1043,7 @@ export default function SalesRepPortal() {
                   </Card>
                   <Card>
                     <CardContent className="p-4 text-center">
-                      <p className="text-2xl font-bold text-valoa-gold">
+                      <p className="text-2xl font-bold text-sisu-orange">
                         ${commissionData.mtd.toLocaleString(undefined, { maximumFractionDigits: 0 })}
                       </p>
                       <p className="text-xs text-muted-foreground">MTD Commission</p>
@@ -1309,16 +1309,16 @@ export default function SalesRepPortal() {
               selectedProject ? renderProjectDetail(selectedProject) : (
                 <div className="space-y-6">
                   <div className="flex items-center gap-3">
-                    <Award className="w-5 h-5 text-valoa-gold" />
+                    <Award className="w-5 h-5 text-sisu-orange" />
                     <h2 className="text-xl font-bold">Commissions</h2>
                   </div>
 
                   {/* Summary Cards */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <Card className="border-valoa-gold/30">
+                    <Card className="border-sisu-orange/30">
                       <CardContent className="p-4">
                         <p className="text-sm text-muted-foreground">Month to Date</p>
-                        <p className="text-2xl font-bold text-valoa-gold">
+                        <p className="text-2xl font-bold text-sisu-orange">
                           ${commissionData.mtd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </p>
                       </CardContent>
@@ -1368,7 +1368,7 @@ export default function SalesRepPortal() {
                                   <TableCell className="hidden md:table-cell">
                                     <Badge variant="outline" className="text-xs">{milestone?.label || '—'}</Badge>
                                   </TableCell>
-                                  <TableCell className="text-right font-semibold text-valoa-gold">
+                                  <TableCell className="text-right font-semibold text-sisu-orange">
                                     {c.m1 > 0 ? `$${c.m1.toLocaleString(undefined, { maximumFractionDigits: 2 })}` : '—'}
                                   </TableCell>
                                   <TableCell className="text-right hidden sm:table-cell">

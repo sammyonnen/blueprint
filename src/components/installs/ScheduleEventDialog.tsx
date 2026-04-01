@@ -623,7 +623,7 @@ export function ScheduleEventDialog({
           customer_address: `${activeProject.address || selectedCustomer?.address}, ${activeProject.city || selectedCustomer?.city}, ${activeProject.state || selectedCustomer?.state} ${activeProject.zip || selectedCustomer?.zip}`,
           customer_phone: selectedCustomer?.phone || '',
           customer_email: selectedCustomer?.email || '',
-          subcontractor: isInternal ? 'Valoa Crew (Internal)' : (selectedSubcontractor?.company_name || ''),
+          subcontractor: isInternal ? 'Sisu Crew (Internal)' : (selectedSubcontractor?.company_name || ''),
           scheduled_start: new Date(startDateTime).toISOString(),
           scheduled_end: new Date(endDateTime).toISOString(),
           subcontractor_email: isInternal ? '' : (selectedSubcontractor?.primary_email || selectedSubcontractor?.email || ''),
@@ -778,7 +778,7 @@ export function ScheduleEventDialog({
                 {loadingProject ? (
                   <p className="text-muted-foreground">Loading project...</p>
                 ) : allProjects.length > 1 && !selectedProjectId ? (
-                  <p className="text-valoa-orange">Please select a project above</p>
+                  <p className="text-sisu-accent">Please select a project above</p>
                 ) : project ? (
                   <div className="pt-2 border-t border-border">
                     <p className="font-medium">Project Details:</p>
@@ -793,7 +793,7 @@ export function ScheduleEventDialog({
                     )}
                   </div>
                 ) : (
-                  <p className="text-valoa-orange">No project found for this customer</p>
+                  <p className="text-sisu-accent">No project found for this customer</p>
                 )}
               </div>
             )}
@@ -825,7 +825,7 @@ export function ScheduleEventDialog({
                         variant={fixedPrice === price ? "default" : "outline"}
                         size="sm"
                         onClick={() => setFixedPrice(price)}
-                        className={fixedPrice === price ? "gradient-valoa text-primary-foreground" : ""}
+                        className={fixedPrice === price ? "gradient-sisu text-primary-foreground" : ""}
                       >
                         ${price}
                       </Button>
@@ -905,7 +905,7 @@ export function ScheduleEventDialog({
                     }}
                     className="accent-primary"
                   />
-                  <span>Internal (Valoa Crew)</span>
+                  <span>Internal (Sisu Crew)</span>
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
@@ -1071,7 +1071,7 @@ export function ScheduleEventDialog({
                       ))}
                       <div className="flex justify-between font-bold pt-2 border-t">
                         <span>Total</span>
-                        <span className="text-valoa-teal">${totalAmount.toFixed(2)}</span>
+                        <span className="text-sisu-blue">${totalAmount.toFixed(2)}</span>
                       </div>
                     </div>
                   </div>
@@ -1096,7 +1096,7 @@ export function ScheduleEventDialog({
               </Button>
               <Button 
                 type="submit" 
-                className="gradient-valoa text-primary-foreground" 
+                className="gradient-sisu text-primary-foreground" 
                 disabled={submitting || !project}
               >
                 {submitting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}

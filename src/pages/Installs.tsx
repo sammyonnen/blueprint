@@ -267,7 +267,7 @@ export default function Installs() {
     });
   };
 
-  // Group by project_type - Valoa vs Partner
+  // Group by project_type - Sisu vs Partner
   const projectType = (p: Project) => (p as any).project_type?.toLowerCase() || p.type?.toLowerCase() || '';
   const valoaProjects = projects.filter(p => projectType(p) === 'valoa' || projectType(p) === '' || (!p.type && !(p as any).project_type));
   const partnerProjects = projects.filter(p => projectType(p) === 'partner' || projectType(p) === 'subcontract');
@@ -314,7 +314,7 @@ export default function Installs() {
                 return (
                   <TableRow key={project.id}>
                     <TableCell>
-                      <Link to={`/customers/${customer.id}`} className="block hover:text-valoa-teal transition-colors">
+                      <Link to={`/customers/${customer.id}`} className="block hover:text-sisu-blue transition-colors">
                         <div className="font-medium">
                           {customer.first_name} {customer.last_name}
                         </div>
@@ -381,7 +381,7 @@ export default function Installs() {
     return (
       <MainLayout>
         <div className="flex items-center justify-center h-screen">
-          <Loader2 className="w-8 h-8 animate-spin text-valoa-teal" />
+          <Loader2 className="w-8 h-8 animate-spin text-sisu-blue" />
         </div>
       </MainLayout>
     );
@@ -431,7 +431,7 @@ export default function Installs() {
             />
 
             <AddInstallDialog open={addInstallOpen} onOpenChange={setAddInstallOpen} onSuccess={fetchData} customers={customers} />
-            <Button className="gradient-valoa text-primary-foreground" onClick={() => setAddInstallOpen(true)}>
+            <Button className="gradient-sisu text-primary-foreground" onClick={() => setAddInstallOpen(true)}>
               <Plus className="w-4 h-4 mr-2" />
               Add Install
             </Button>
@@ -460,7 +460,7 @@ export default function Installs() {
             </CardContent>
           </Card>
           {/* In Progress */}
-          <Card className={inProgress.length > 0 ? "border-valoa-teal/40 bg-valoa-teal/5" : ""}>
+          <Card className={inProgress.length > 0 ? "border-sisu-blue/40 bg-sisu-blue/5" : ""}>
             <CardHeader className="pb-2 pt-3 px-4">
               <CardTitle className="text-sm font-semibold flex items-center justify-between">
                 <span>In Progress</span>
@@ -479,11 +479,11 @@ export default function Installs() {
             </CardContent>
           </Card>
           {/* Ready to Schedule */}
-          <Card className={readyToSchedule.length > 0 ? "border-valoa-gold/40 bg-valoa-gold/5" : ""}>
+          <Card className={readyToSchedule.length > 0 ? "border-sisu-orange/40 bg-sisu-orange/5" : ""}>
             <CardHeader className="pb-2 pt-3 px-4">
               <CardTitle className="text-sm font-semibold flex items-center justify-between">
-                <span className="text-valoa-gold">Ready to Schedule</span>
-                <Badge variant="outline" className="border-valoa-gold/50 text-valoa-gold">{readyToSchedule.length}</Badge>
+                <span className="text-sisu-orange">Ready to Schedule</span>
+                <Badge variant="outline" className="border-sisu-orange/50 text-sisu-orange">{readyToSchedule.length}</Badge>
               </CardTitle>
             </CardHeader>
             <CardContent className="px-4 pb-3">
@@ -536,11 +536,11 @@ export default function Installs() {
             </CardContent>
           </Card>
           {/* Failed Inspections */}
-          <Card className={failedInspections.length > 0 ? "border-valoa-orange/40 bg-valoa-orange/5" : ""}>
+          <Card className={failedInspections.length > 0 ? "border-sisu-accent/40 bg-sisu-accent/5" : ""}>
             <CardHeader className="pb-2 pt-3 px-4">
               <CardTitle className="text-sm font-semibold flex items-center justify-between">
-                <span className="text-valoa-orange">Failed Inspections</span>
-                <Badge variant="outline" className="border-valoa-orange/50 text-valoa-orange">{failedInspections.length}</Badge>
+                <span className="text-sisu-accent">Failed Inspections</span>
+                <Badge variant="outline" className="border-sisu-accent/50 text-sisu-accent">{failedInspections.length}</Badge>
               </CardTitle>
             </CardHeader>
             <CardContent className="px-4 pb-3">
@@ -635,7 +635,7 @@ export default function Installs() {
         <Tabs defaultValue="valoa" className="space-y-4">
           <TabsList>
             <TabsTrigger value="valoa">
-              Valoa ({filterProjects(valoaProjects).length})
+              Sisu ({filterProjects(valoaProjects).length})
             </TabsTrigger>
             <TabsTrigger value="partner">
               Partner ({filterProjects(partnerProjects).length})
@@ -645,8 +645,8 @@ export default function Installs() {
           <TabsContent value="valoa">
             <Card>
               <CardHeader>
-                <CardTitle>Valoa Installs</CardTitle>
-                <CardDescription>Full lifecycle installations handled by Valoa</CardDescription>
+                <CardTitle>Sisu Installs</CardTitle>
+                <CardDescription>Full lifecycle installations handled by Sisu</CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
                 {getExistingStatuses(valoaProjects).map(status => (

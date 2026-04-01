@@ -39,10 +39,10 @@ interface EventsTabProps {
 }
 
 const EVENT_TYPE_COLORS: Record<string, string> = {
-  'Install': 'bg-valoa-teal text-white',
-  'install': 'bg-valoa-teal text-white',
-  'Site Survey': 'bg-valoa-gold text-black',
-  'site_survey': 'bg-valoa-gold text-black',
+  'Install': 'bg-sisu-blue text-white',
+  'install': 'bg-sisu-blue text-white',
+  'Site Survey': 'bg-sisu-orange text-black',
+  'site_survey': 'bg-sisu-orange text-black',
   'Service': 'bg-blue-500 text-white',
   'service': 'bg-blue-500 text-white',
   'Correction': 'bg-red-500 text-white',
@@ -317,7 +317,7 @@ export function EventsTab({
                         {normalizeEventType(event.event_type)}
                       </Badge>
                       {unreadMap[event.id] && (
-                        <div className="w-2 h-2 rounded-full bg-valoa-teal flex-shrink-0" />
+                        <div className="w-2 h-2 rounded-full bg-sisu-blue flex-shrink-0" />
                       )}
                     </div>
                     <Badge variant="outline" className={cn("text-[10px]", 
@@ -549,7 +549,7 @@ export function EventsTab({
               />
             </div>
             <Button
-              className="w-full gradient-valoa text-primary-foreground"
+              className="w-full gradient-sisu text-primary-foreground"
               onClick={handleSaveEvent}
               disabled={savingEvent}
             >

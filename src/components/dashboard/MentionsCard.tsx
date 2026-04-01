@@ -80,7 +80,7 @@ export function MentionsCard() {
     <Card className="h-full">
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-base">
-          <AtSign className="w-5 h-5 text-valoa-gold" />
+          <AtSign className="w-5 h-5 text-sisu-orange" />
           Mentions
           {!loading && <Badge variant="secondary" className="ml-auto">{mentions.length}</Badge>}
         </CardTitle>
@@ -103,7 +103,7 @@ export function MentionsCard() {
                 <p className="text-sm line-clamp-2">{m.content}</p>
                 <div className="flex items-center justify-between mt-1.5">
                   {m.customer && (
-                    <span className="text-xs font-medium text-valoa-teal">
+                    <span className="text-xs font-medium text-sisu-blue">
                       {m.customer.first_name} {m.customer.last_name}
                     </span>
                   )}

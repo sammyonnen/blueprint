@@ -282,7 +282,7 @@ export function SalesRepManagement() {
           </div>
           <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (!open) resetForm(); }}>
             <DialogTrigger asChild>
-              <Button className="gradient-valoa text-primary-foreground">
+              <Button className="gradient-sisu text-primary-foreground">
                 <Plus className="w-4 h-4 mr-2" />
                 Add Sales Rep
               </Button>
@@ -383,7 +383,7 @@ export function SalesRepManagement() {
                 
                 <div className="flex justify-end gap-2 pt-4">
                   <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
-                  <Button type="submit" className="gradient-valoa text-primary-foreground">
+                  <Button type="submit" className="gradient-sisu text-primary-foreground">
                     {editingRep ? "Update" : "Create"} Sales Rep
                   </Button>
                 </div>
@@ -423,7 +423,7 @@ export function SalesRepManagement() {
                     </div>
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline" className={rep.rep_type === "internal" ? "bg-valoa-teal/20 text-valoa-teal" : "bg-valoa-orange/20 text-valoa-orange"}>
+                    <Badge variant="outline" className={rep.rep_type === "internal" ? "bg-sisu-blue/20 text-sisu-blue" : "bg-sisu-accent/20 text-sisu-accent"}>
                       {rep.rep_type}
                     </Badge>
                   </TableCell>
