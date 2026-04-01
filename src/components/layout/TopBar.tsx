@@ -38,7 +38,6 @@ export function TopBar({ title }: TopBarProps) {
         </div>
 
         <div className="flex items-center gap-4">
-          {/* Search */}
           <div className="relative cursor-pointer" onClick={() => setSearchOpen(true)}>
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
@@ -48,19 +47,16 @@ export function TopBar({ title }: TopBarProps) {
             />
           </div>
 
-          {/* Onboarding Notifications */}
           <OnboardingNotificationBell />
 
-          {/* Notifications */}
           <Button variant="ghost" size="icon" className="relative" onClick={() => setNotifOpen(true)}>
             <Bell className="w-5 h-5" />
           </Button>
 
-          {/* User Menu */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" className="rounded-full">
-                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-sisu-blue to-sisu-cyan flex items-center justify-center">
+                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-sisu-cyan to-sisu-blue flex items-center justify-center">
                   <User className="w-4 h-4 text-primary-foreground" />
                 </div>
               </Button>

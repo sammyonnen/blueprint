@@ -9,7 +9,6 @@ import {
   DollarSign,
   Users,
   Settings,
-  Sun,
   Calculator,
   LogOut,
   BarChart3,
@@ -22,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
+import sisuIcon from "@/assets/sisu_icon.png";
 
 // page_key values must match what's stored in role_permissions table
 const internalNavigation = [
@@ -53,37 +53,29 @@ export function Sidebar() {
   const { hasRole, hasAnyRole, isAdmin, signOut, profile, roles } = useAuth();
   const [permittedPageKeys, setPermittedPageKeys] = useState<string[] | null>(null);
 
-  // Check if user is a subcontractor (and not also an admin)
   const isSubcontractor = hasRole('subcontractor') && !isAdmin();
 
   useEffect(() => {
     if (isSubcontractor || isAdmin() || roles.length === 0) return;
-    // Fetch role_permissions for all of the user's roles
     supabase
       .from('role_permissions')
       .select('page_key, can_access, role')
       .in('role', roles)
       .then(({ data }) => {
         if (!data) return;
-        // A page is permitted if ANY of the user's roles have can_access=true
         const allowed = data.filter(p => p.can_access).map(p => p.page_key);
         setPermittedPageKeys(allowed);
       });
   }, [roles, isSubcontractor]);
 
-  // Use appropriate navigation based on user type
   const visibleNav = isSubcontractor 
     ? subcontractorNavigation 
     : internalNavigation.filter(item => {
-        // Hard role-based gates (accounting, admin)
         if (item.roles) {
           return isAdmin() || hasAnyRole(item.roles as any);
         }
-        // Dashboard always visible
         if (!item.pageKey) return true;
-        // Admins see everything
         if (isAdmin()) return true;
-        // If permissions not yet loaded, show all (graceful degradation)
         if (permittedPageKeys === null) return true;
         return permittedPageKeys.includes(item.pageKey);
       });
@@ -93,9 +85,7 @@ export function Sidebar() {
       {/* Logo */}
       <div className="p-6 border-b border-sidebar-border">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg gradient-sisu flex items-center justify-center">
-            <Sun className="w-6 h-6 text-primary-foreground" />
-          </div>
+          <img src={sisuIcon} alt="Sisu" className="w-10 h-10" />
           <div>
             <h1 className="text-xl font-bold text-foreground tracking-tight">
               {isSubcontractor ? "Contractor Portal" : "Blueprint"}
@@ -116,7 +106,7 @@ export function Sidebar() {
           >
             <item.icon className={cn(
               "w-5 h-5 transition-colors",
-              "group-hover:text-sisu-blue"
+              "group-hover:text-sisu-cyan"
             )} />
             <span className="font-medium">{item.name}</span>
           </NavLink>
@@ -143,7 +133,7 @@ export function Sidebar() {
         </Button>
         <div className="px-4 py-3 rounded-lg bg-sidebar-accent">
           <p className="text-xs text-muted-foreground">
-            {isSubcontractor ? "Your partner portal" : "Solar energy, simplified."}
+            {isSubcontractor ? "Your partner portal" : "Powered by Sisu Home"}
           </p>
         </div>
       </div>

@@ -9,7 +9,6 @@ import {
   DollarSign,
   Users,
   Settings,
-  Sun,
   Menu,
   BarChart3,
   Calendar,
@@ -23,6 +22,7 @@ import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
+import sisuIcon from "@/assets/sisu_icon.png";
 
 const internalNavigation = [
   { name: "Dashboard", path: "/", icon: LayoutDashboard, pageKey: null },
@@ -39,7 +39,6 @@ const internalNavigation = [
   { name: "Admin", path: "/admin", icon: Settings, pageKey: "admin" },
 ];
 
-// Subcontractor portal navigation
 const subcontractorNavigation = [
   { name: "Dashboard", path: "/portal/subcontractor", icon: LayoutDashboard, pageKey: null },
   { name: "Projects", path: "/portal/subcontractor?tab=projects", icon: FolderOpen, pageKey: null },
@@ -52,7 +51,6 @@ export function MobileNav() {
   const { hasRole, isAdmin, signOut, profile, roles } = useAuth();
   const [permittedPageKeys, setPermittedPageKeys] = useState<string[] | null>(null);
 
-  // Check if user is a subcontractor (and not also an admin)
   const isSubcontractor = hasRole('subcontractor') && !isAdmin();
 
   useEffect(() => {
@@ -71,7 +69,7 @@ export function MobileNav() {
   const visibleNav = isSubcontractor
     ? subcontractorNavigation
     : internalNavigation.filter(item => {
-        if (!item.pageKey) return true; // Dashboard always shown
+        if (!item.pageKey) return true;
         if (isAdmin()) return true;
         if (permittedPageKeys === null) return true;
         return permittedPageKeys.includes(item.pageKey);
@@ -79,12 +77,9 @@ export function MobileNav() {
 
   return (
     <div className="lg:hidden">
-      {/* Mobile Header */}
       <header className="fixed top-0 left-0 right-0 h-16 bg-sidebar border-b border-sidebar-border flex items-center justify-between px-4 z-50">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg gradient-sisu flex items-center justify-center">
-            <Sun className="w-5 h-5 text-primary-foreground" />
-          </div>
+          <img src={sisuIcon} alt="Sisu" className="w-8 h-8" />
           <div>
             <h1 className="text-lg font-bold text-foreground">
               {isSubcontractor ? "Contractor Portal" : "Blueprint"}
@@ -101,9 +96,7 @@ export function MobileNav() {
           <SheetContent side="right" className="w-72 bg-sidebar border-sidebar-border p-0 flex flex-col">
             <div className="p-6 border-b border-sidebar-border">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg gradient-sisu flex items-center justify-center">
-                  <Sun className="w-6 h-6 text-primary-foreground" />
-                </div>
+                <img src={sisuIcon} alt="Sisu" className="w-10 h-10" />
                 <div>
                   <h1 className="text-xl font-bold text-foreground">
                     {isSubcontractor ? "Contractor Portal" : "Blueprint"}
@@ -150,7 +143,7 @@ export function MobileNav() {
               </Button>
               <div className="px-4 py-3 rounded-lg bg-sidebar-accent">
                 <p className="text-xs text-muted-foreground">
-                  {isSubcontractor ? "Your partner portal" : "Solar energy, simplified."}
+                  {isSubcontractor ? "Your partner portal" : "Powered by Sisu Home"}
                 </p>
               </div>
             </div>
@@ -158,7 +151,6 @@ export function MobileNav() {
         </Sheet>
       </header>
 
-      {/* Spacer for fixed header */}
       <div className="h-16" />
     </div>
   );
