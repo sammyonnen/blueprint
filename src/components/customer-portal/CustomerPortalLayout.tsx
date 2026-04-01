@@ -9,11 +9,9 @@ import {
   LogOut,
   Menu,
   X,
-  Sun
 } from "lucide-react";
 import sisuIcon from "@/assets/sisu_icon.png";
 import { cn } from "@/lib/utils";
-
 interface CustomerPortalLayoutProps {
   children: ReactNode;
   activeTab: string;
@@ -22,7 +20,6 @@ interface CustomerPortalLayoutProps {
   onSignOut: () => void;
   hasDesignPendingApproval?: boolean;
 }
-
 const navItems = [
   { id: "status", label: "Project Status", icon: LayoutDashboard },
   { id: "events", label: "Scheduled Events", icon: Calendar },
@@ -30,7 +27,6 @@ const navItems = [
   { id: "service", label: "Service Request", icon: Wrench },
   { id: "contact", label: "Contact", icon: Phone },
 ];
-
 export function CustomerPortalLayout({ 
   children, 
   activeTab, 
@@ -40,12 +36,10 @@ export function CustomerPortalLayout({
   hasDesignPendingApproval
 }: CustomerPortalLayoutProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
   const handleNavClick = (tabId: string) => {
     setActiveTab(tabId);
     setMobileMenuOpen(false);
   };
-
   return (
     <div className="min-h-screen bg-background flex w-full overflow-x-hidden">
       {/* Desktop Sidebar */}
@@ -81,7 +75,6 @@ export function CustomerPortalLayout({
             </Button>
           ))}
         </nav>
-
         <div className="p-4 border-t border-border">
           <div className="text-xs text-muted-foreground mb-2 truncate">
             {customerName}
@@ -92,7 +85,6 @@ export function CustomerPortalLayout({
           </Button>
         </div>
       </aside>
-
       {/* Mobile Header */}
       <div className="flex-1 flex flex-col min-h-0 min-w-0 w-full">
         <header className="md:hidden flex items-center justify-between p-4 bg-card border-b border-border">
@@ -109,7 +101,6 @@ export function CustomerPortalLayout({
             {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
           </Button>
         </header>
-
         {/* Mobile Menu Overlay */}
         {mobileMenuOpen && (
           <div className="md:hidden fixed inset-0 z-50 bg-background/95 backdrop-blur-sm">
@@ -148,12 +139,10 @@ export function CustomerPortalLayout({
             </div>
           </div>
         )}
-
         {/* Main Content */}
         <main className="flex-1 overflow-auto min-h-0 w-full">
           {children}
         </main>
-
         {/* Mobile Bottom Navigation */}
         <nav className="md:hidden flex items-center justify-around p-2 bg-card border-t border-border safe-area-pb">
           {navItems.map((item) => (

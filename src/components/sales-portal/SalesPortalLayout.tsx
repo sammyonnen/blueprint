@@ -9,13 +9,14 @@ import {
   LogOut,
   Menu,
   X,
-  Sun,
+  ,
   LayoutDashboard,
   BarChart3,
   UserCog,
   MessageSquare,
   TrendingUp
 } from "lucide-react";
+import sisuIcon from "@/assets/sisu_icon.png";
 import { cn } from "@/lib/utils";
 import { Separator } from "@/components/ui/separator";
 import { supabase } from "@/integrations/supabase/client";
@@ -60,7 +61,7 @@ const managerOverviewItems = [
   { id: "manager-leads", label: "All Leads", icon: Users },
   { id: "manager-appointments", label: "All Appointments", icon: Calendar },
   { id: "manager-calendar", label: "Team Calendar", icon: Calendar },
-  { id: "manager-marketing", label: "Marketing", icon: Sun, isInternal: true, internalUrl: "/marketing-report" },
+  { id: "manager-marketing", label: "Marketing", icon: BarChart3, isInternal: true, internalUrl: "/marketing-report" },
 ];
 
 const managerRepsItems = [
@@ -138,8 +139,8 @@ export function SalesPortalLayout({
       <aside className="hidden md:flex md:w-64 flex-shrink-0 flex-col bg-card border-r border-border">
         <div className="p-4 border-b border-border">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg gradient-sisu flex items-center justify-center flex-shrink-0">
-              <Sun className="w-6 h-6 text-primary-foreground" />
+            <div className="flex-shrink-0">
+              <img src={sisuIcon} alt="Sisu" className="w-10 h-10" />
             </div>
             <div className="min-w-0">
               <h1 className="font-bold text-lg text-foreground">Sisu</h1>
@@ -257,8 +258,8 @@ export function SalesPortalLayout({
       <div className="flex-1 flex flex-col min-h-0 min-w-0 w-full">
         <header className="md:hidden flex items-center justify-between p-4 bg-card border-b border-border">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-8 h-8 rounded-lg gradient-sisu flex items-center justify-center flex-shrink-0">
-              <Sun className="w-5 h-5 text-primary-foreground" />
+            <div className="flex-shrink-0">
+              <img src={sisuIcon} alt="Sisu" className="w-8 h-8" />
             </div>
             <div className="min-w-0">
               <h1 className="font-bold text-foreground">Sisu</h1>
