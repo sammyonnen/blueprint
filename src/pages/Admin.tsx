@@ -366,24 +366,32 @@ export default function Admin() {
 
       if (profileUpdateError) throw profileUpdateError;
 
-      // Delete existing roles
-      const { error: deleteError } = await supabase
-        .from('user_roles')
-        .delete()
-        .eq('user_id', selectedUser.id);
+      // Sync roles: insert new ones first (before deleting old) to avoid losing admin access mid-operation
+      const currentRolesSet = new Set(selectedUser.roles);
+      const newRolesSet = new Set(selectedRoles);
+      
+      const rolesToAdd = selectedRoles.filter(r => !currentRolesSet.has(r));
+      const rolesToRemove = selectedUser.roles.filter(r => !newRolesSet.has(r));
 
-      if (deleteError) throw deleteError;
-
-      // Insert new roles
-      if (selectedRoles.length > 0) {
+      if (rolesToAdd.length > 0) {
         const { error: insertError } = await supabase
           .from('user_roles')
-          .insert(selectedRoles.map(role => ({
+          .insert(rolesToAdd.map(role => ({
             user_id: selectedUser.id,
             role
           })));
-
         if (insertError) throw insertError;
+      }
+
+      if (rolesToRemove.length > 0) {
+        for (const role of rolesToRemove) {
+          const { error: deleteError } = await supabase
+            .from('user_roles')
+            .delete()
+            .eq('user_id', selectedUser.id)
+            .eq('role', role);
+          if (deleteError) throw deleteError;
+        }
       }
 
       // Update subcontractor company link if user has subcontractor role
