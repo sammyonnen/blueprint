@@ -69,13 +69,7 @@ export default function CustomerPortalSignup() {
       <div className="w-full max-w-md space-y-6">
         <div className="text-center space-y-2">
           <div className="flex items-center justify-center gap-3">
-            <div className="w-12 h-12 rounded-lg gradient-sisu flex items-center justify-center">
-              <Sun className="w-7 h-7 text-primary-foreground" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold text-foreground">Sisu</h1>
-              <p className="text-xs text-muted-foreground">Customer Portal</p>
-            </div>
+            <img src={sisuPrimary} alt="Sisu Home" className="h-12" />
           </div>
         </div>
 
