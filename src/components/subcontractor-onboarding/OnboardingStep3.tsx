@@ -22,8 +22,6 @@ export function OnboardingStep3({ companyId, company, onComplete }: Props) {
   const [achRouting, setAchRouting] = useState(company?.ach_routing || "");
   const [achAccount, setAchAccount] = useState(company?.ach_account || "");
   const [w9Url, setW9Url] = useState(company?.w9_url || "");
-  const [paymentTerms, setPaymentTerms] = useState(company?.payment_terms_acknowledged || false);
-  const [safetyAgreed, setSafetyAgreed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [attempted, setAttempted] = useState(false);
