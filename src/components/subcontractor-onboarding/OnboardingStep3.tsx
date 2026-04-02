@@ -128,34 +128,6 @@ export function OnboardingStep3({ companyId, company, onComplete }: Props) {
           </div>
         )}
 
-        <div className="space-y-3 pt-4 border-t border-border">
-          <div className="space-y-1">
-            <div className="flex items-start gap-3">
-              <Checkbox
-                id="payment-terms"
-                checked={paymentTerms}
-                onCheckedChange={(v) => setPaymentTerms(!!v)}
-              />
-              <label htmlFor="payment-terms" className="text-sm leading-tight cursor-pointer">
-                I agree to the Payment Terms *
-              </label>
-            </div>
-            {attempted && errors.paymentTerms && <p className="text-xs text-destructive pl-6">{errors.paymentTerms}</p>}
-          </div>
-          <div className="space-y-1">
-            <div className="flex items-start gap-3">
-              <Checkbox
-                id="safety-sop"
-                checked={safetyAgreed}
-                onCheckedChange={(v) => setSafetyAgreed(!!v)}
-              />
-              <label htmlFor="safety-sop" className="text-sm leading-tight cursor-pointer">
-                I have read and agree to the Safety & SOP guidelines *
-              </label>
-            </div>
-            {attempted && errors.safety && <p className="text-xs text-destructive pl-6">{errors.safety}</p>}
-          </div>
-        </div>
 
         <Button onClick={handleSubmit} disabled={submitting} className="w-full">
           {submitting && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
