@@ -32,8 +32,6 @@ export function OnboardingStep3({ companyId, company, onComplete }: Props) {
     const e: Record<string, string> = {};
     if (!w9Url) e.w9 = "W9 document is required.";
     if (!paymentMethod) e.paymentMethod = "Payment method is required.";
-    if (!paymentTerms) e.paymentTerms = "You must agree to payment terms.";
-    if (!safetyAgreed) e.safety = "You must agree to the Safety & SOP guidelines.";
     if (achRequired) {
       const routingErr = validateACHRouting(achRouting);
       if (routingErr) e.achRouting = routingErr;
