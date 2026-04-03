@@ -405,9 +405,9 @@ export function OnboardingStep2({ companyId, company, onComplete }: Props) {
               onCheckedChange={(v) => setHasReviewed(!!v)}
             />
             <Label htmlFor="reviewed" className="text-sm cursor-pointer leading-snug">
-              I confirm I have reviewed the entire Sisu Solar Master
-              Subcontractor Agreement, including the signature block on the
-              final pages.
+               I confirm I have reviewed the entire Sisu Home Master
+               Subcontractor Agreement, including the signature block on the
+               final pages.
             </Label>
           </div>
 
