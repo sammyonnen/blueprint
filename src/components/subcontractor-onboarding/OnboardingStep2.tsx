@@ -183,14 +183,14 @@ export function OnboardingStep2({ companyId, company, onComplete }: Props) {
       if (pages.length >= 1) {
         const p1 = pages[0];
         const p1h = p1.getHeight();
-        // Line 2: "_____ ("Subcontractor"), a Missouri..."
+        // Blank before ("Subcontractor") — pdfplumber top=140
         p1.drawText(company?.company_name || "", {
-          x: 72, y: p1h - 138, size: 10, font: fontBold, color: rgb(0, 0, 0),
+          x: 72, y: p1h - 148, size: 10, font: fontBold, color: rgb(0, 0, 0),
         });
-        // Line 3: address blank "...located at ___"
+        // Address blank on next line — pdfplumber top≈153
         if (company?.address) {
           p1.drawText(company.address, {
-            x: 72, y: p1h - 152, size: 9, font, color: rgb(0, 0, 0),
+            x: 72, y: p1h - 161, size: 9, font, color: rgb(0, 0, 0),
           });
         }
       }
@@ -200,37 +200,37 @@ export function OnboardingStep2({ companyId, company, onComplete }: Props) {
       const sigPage = pages[sigPageIndex];
       const spH = sigPage.getHeight();
 
-      // Date blank: "effective as of ___"
+      // Date blank: "____" at pdfplumber top=136.5
       const today = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
-      sigPage.drawText(today, { x: 72, y: spH - 115, size: 10, font, color: rgb(0, 0, 0) });
+      sigPage.drawText(today, { x: 74, y: spH - 145, size: 10, font, color: rgb(0, 0, 0) });
 
-      // Signature image — above the "By:" line
+      // Signature image — between SUBCONTRACTOR label (top=183) and By: (top=219)
       const sigImage = await pdfDoc.embedPng(sigBytes);
       const sigDims = sigImage.scale(0.3);
       const sigImgWidth = Math.min(sigDims.width, 160);
       const sigImgHeight = Math.min(sigDims.height, 45);
       sigPage.drawImage(sigImage, {
-        x: 85, y: spH - 200,
+        x: 91, y: spH - 215,
         width: sigImgWidth,
         height: sigImgHeight,
       });
 
       // SUBCONTRACTOR fields — page 13 left column
-      // "By:" blank
-      sigPage.drawText(signerName, { x: 100, y: spH - 210, size: 10, font, color: rgb(0, 0, 0) });
-      // "Printed Name:" blank (line below "Printed Name:" label)
-      sigPage.drawText(signerName, { x: 72, y: spH - 240, size: 10, font, color: rgb(0, 0, 0) });
-      // "Title:" blank
-      sigPage.drawText(signerTitle, { x: 100, y: spH - 272, size: 10, font, color: rgb(0, 0, 0) });
-      // "Type of Entity:" blank
-      sigPage.drawText(entityType, { x: 155, y: spH - 296, size: 10, font, color: rgb(0, 0, 0) });
-      // "Tax ID:" blank
+      // "By:" blank — pdfplumber top=218.9, blank starts x=91
+      sigPage.drawText(signerName, { x: 91, y: spH - 227, size: 10, font, color: rgb(0, 0, 0) });
+      // "Printed Name:" — pdfplumber top=236.5, after label x=139
+      sigPage.drawText(signerName, { x: 139, y: spH - 245, size: 10, font, color: rgb(0, 0, 0) });
+      // "Title:" blank — pdfplumber top=271.8, blank starts x=99
+      sigPage.drawText(signerTitle, { x: 99, y: spH - 280, size: 10, font, color: rgb(0, 0, 0) });
+      // "Type of Entity:" blank — pdfplumber top=288.4, blank starts x=143
+      sigPage.drawText(entityType, { x: 143, y: spH - 296, size: 10, font, color: rgb(0, 0, 0) });
+      // "Tax ID:" blank — pdfplumber top=306.1, blank starts x=110
       if (company?.ein_tax_id) {
-        sigPage.drawText(company.ein_tax_id, { x: 110, y: spH - 320, size: 10, font, color: rgb(0, 0, 0) });
+        sigPage.drawText(company.ein_tax_id, { x: 110, y: spH - 314, size: 10, font, color: rgb(0, 0, 0) });
       }
-      // "License No (if applicable):" blank
+      // "License No (if applicable):" blank — pdfplumber top=323.7, blank starts x=194
       if (company?.license_number) {
-        sigPage.drawText(company.license_number, { x: 210, y: spH - 344, size: 10, font, color: rgb(0, 0, 0) });
+        sigPage.drawText(company.license_number, { x: 194, y: spH - 332, size: 10, font, color: rgb(0, 0, 0) });
       }
 
       // Compliance footer
