@@ -149,7 +149,8 @@ interface ManagerAssignment {
 
 export default function Admin() {
   const { toast } = useToast();
-  const { user } = useAuth();
+  const { user, startImpersonation } = useAuth();
+  const navigate = useNavigate();
   const [userSearchTerm, setUserSearchTerm] = useState("");
   const [users, setUsers] = useState<UserWithRoles[]>([]);
   const [accessRequests, setAccessRequests] = useState<AccessRequest[]>([]);
