@@ -8,7 +8,6 @@ import { OnboardingStep1 } from "@/components/subcontractor-onboarding/Onboardin
 import { OnboardingStep2 } from "@/components/subcontractor-onboarding/OnboardingStep2";
 import { OnboardingStep3 } from "@/components/subcontractor-onboarding/OnboardingStep3";
 import { OnboardingStep4 } from "@/components/subcontractor-onboarding/OnboardingStep4";
-import { OnboardingStep5 } from "@/components/subcontractor-onboarding/OnboardingStep5";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
