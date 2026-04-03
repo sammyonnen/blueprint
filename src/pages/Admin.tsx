@@ -1085,6 +1085,14 @@ export default function Admin() {
                                     <Button
                                       variant="outline"
                                       size="sm"
+                                      title="View as this user"
+                                      onClick={() => handleImpersonate(user.id)}
+                                    >
+                                      <Eye className="w-4 h-4" />
+                                    </Button>
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
                                       title="Set temporary password"
                                       onClick={() => {
                                         setTempPasswordUser(user);
