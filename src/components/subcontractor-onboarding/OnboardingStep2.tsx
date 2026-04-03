@@ -266,7 +266,7 @@ export function OnboardingStep2({ companyId, company, onComplete }: Props) {
         signing_timestamp: signingTimestamp,
         signing_ip: signingIp,
         document_hash: docHash,
-        document_version: "Sisu_Solar_Master_Subcontractor_Agreement.pdf",
+        document_version: "Sisu_Home_Master_Subcontractor_Agreement.pdf",
         signed_pdf_path: signedPath,
         original_pdf_path: CONTRACT_TEMPLATE_URL,
         pre_populated_fields: prePopulatedFields,
