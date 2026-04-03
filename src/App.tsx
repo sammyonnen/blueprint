@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "@/hooks/useAuth";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
+import { ImpersonationBanner } from "@/components/admin/ImpersonationBanner";
 import Dashboard from "./pages/Dashboard";
 import Sales from "./pages/Sales";
 import Installs from "./pages/Installs";
