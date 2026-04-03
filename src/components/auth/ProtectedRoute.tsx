@@ -8,7 +8,32 @@ interface ProtectedRouteProps {
 }
 
 export function ProtectedRoute({ children, requiredRoles, allowSubcontractor = false }: ProtectedRouteProps) {
-  const { user, loading, hasRole, hasAnyRole, isAdmin } = useAuth();
+  const { user, loading, hasRole, hasAnyRole, isAdmin, isImpersonating, realIsAdmin } = useAuth();
+  const location = useLocation();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="animate-pulse text-muted-foreground">Loading...</div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <Navigate to="/auth" replace />;
+  }
+
+  // When an admin is impersonating, skip all portal redirects — let them see whichever page
+  // the impersonated role would see, but don't force-redirect them away
+  if (isImpersonating && realIsAdmin) {
+    // Still check requiredRoles so they see the right content
+    if (requiredRoles && requiredRoles.length > 0) {
+      if (!isAdmin() && !hasAnyRole(requiredRoles)) {
+        return <Navigate to="/" replace />;
+      }
+    }
+    return <>{children}</>;
+  }
   const location = useLocation();
 
   if (loading) {
