@@ -144,7 +144,7 @@ export default function SubcontractorOnboarding() {
 
   // Check if current step is in draft state (not yet submitted)
   const currentStepComplete = steps.find(s => s.num === currentStep)?.complete;
-  const isDraft = !currentStepComplete && currentStep <= 5;
+  const isDraft = !currentStepComplete && currentStep <= 4;
 
   return (
     <div className="min-h-screen bg-background">
