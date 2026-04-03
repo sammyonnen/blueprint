@@ -31,7 +31,8 @@ import {
   Upload,
   Building2,
   Trash2,
-  Lock
+  Lock,
+  Eye
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { DataImportCard } from "@/components/admin/DataImportCard";
