@@ -9,8 +9,9 @@ interface MainLayoutProps {
 }
 
 export function MainLayout({ children, title }: MainLayoutProps) {
+  const { isImpersonating } = useAuth();
   return (
-    <div className="min-h-screen bg-background">
+    <div className={`min-h-screen bg-background ${isImpersonating ? 'pt-10' : ''}`}>
       {/* Desktop Sidebar */}
       <Sidebar />
       
