@@ -44,6 +44,7 @@ import { SalesOrgManagement } from "@/components/admin/SalesOrgManagement";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
+import { useNavigate } from "react-router-dom";
 import { format } from "date-fns";
 import type { Database } from "@/integrations/supabase/types";
 
