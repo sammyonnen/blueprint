@@ -83,7 +83,7 @@ export function OnboardingStep4({ companyId, company, onComplete }: Props) {
         } as any)
         .eq('id', companyId);
       if (error) throw error;
-      toast.success("Step 4 complete!");
+      toast.success("Onboarding complete! Welcome aboard.");
       onComplete();
     } catch (err: any) {
       toast.error("Error: " + err.message);
