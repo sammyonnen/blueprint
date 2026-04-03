@@ -142,7 +142,7 @@ export function SalesPortalLayout({
               <img src={sisuIcon} alt="Sisu" className="w-10 h-10" />
             </div>
             <div className="min-w-0">
-              <h1 className="font-bold text-lg text-foreground">Sisu</h1>
+              <h1 className="font-bold text-lg text-foreground">Sisu Home</h1>
               <p className="text-xs text-muted-foreground">
                 {isManager && isRep ? 'Sales Portal' : isManager ? 'Manager Portal' : 'Sales Portal'}
               </p>
