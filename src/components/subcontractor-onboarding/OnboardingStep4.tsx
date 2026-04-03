@@ -171,7 +171,7 @@ export function OnboardingStep4({ companyId, company, onComplete }: Props) {
 
         <Button onClick={handleSubmit} disabled={submitting} className="w-full">
           {submitting && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
-          Submit & Continue
+          Submit & Complete Onboarding
         </Button>
       </CardContent>
     </Card>

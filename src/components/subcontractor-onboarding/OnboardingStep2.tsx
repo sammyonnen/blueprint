@@ -483,9 +483,9 @@ export function OnboardingStep2({ companyId, company, onComplete }: Props) {
 
           <div className="p-4 rounded-lg border border-destructive/30 bg-destructive/5">
             <p className="text-xs text-destructive leading-relaxed">
-              By clicking "Sign & Submit" you are signing the Sisu Solar Master
-              Subcontractor Agreement electronically. This action is legally
-              binding and cannot be undone.
+               By clicking "Sign & Submit" you are signing the Sisu Home Master
+               Subcontractor Agreement electronically. This action is legally
+               binding and cannot be undone.
             </p>
           </div>
 
