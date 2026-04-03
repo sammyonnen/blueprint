@@ -34,19 +34,8 @@ export function ProtectedRoute({ children, requiredRoles, allowSubcontractor = f
     }
     return <>{children}</>;
   }
-  const location = useLocation();
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="animate-pulse text-muted-foreground">Loading...</div>
-      </div>
-    );
-  }
 
-  if (!user) {
-    return <Navigate to="/auth" replace />;
-  }
 
   // Subcontractors should be redirected to their portal for internal pages
   const isSubcontractor = hasRole('subcontractor');
