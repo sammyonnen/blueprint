@@ -8,7 +8,7 @@ import { StatsCard } from "@/components/dashboard/StatsCard";
 export default function Dashboard() {
   const { profile } = useAuth();
 
-  const greeting = profile?.first_name ? `Welcome, ${profile.first_name}` : "Welcome to Sisu";
+  const greeting = profile?.first_name ? `Welcome, ${profile.first_name}` : "Welcome to Sisu Home";
 
   return (
     <MainLayout title="Dashboard">

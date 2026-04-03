@@ -82,7 +82,7 @@ export function MobileNav() {
           <img src={sisuIcon} alt="Sisu" className="w-8 h-8" />
           <div>
             <h1 className="text-lg font-bold text-foreground">
-              {isSubcontractor ? "Contractor Portal" : "Sisu"}
+              {isSubcontractor ? "Contractor Portal" : "Sisu Home"}
             </h1>
           </div>
         </div>
@@ -99,7 +99,7 @@ export function MobileNav() {
                 <img src={sisuIcon} alt="Sisu" className="w-10 h-10" />
                 <div>
                   <h1 className="text-xl font-bold text-foreground">
-                    {isSubcontractor ? "Contractor Portal" : "Sisu"}
+                    {isSubcontractor ? "Contractor Portal" : "Sisu Home"}
                   </h1>
                 </div>
               </div>

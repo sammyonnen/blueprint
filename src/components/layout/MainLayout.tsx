@@ -1,6 +1,7 @@
 import { Sidebar } from "./Sidebar";
 import { MobileNav } from "./MobileNav";
 import { TopBar } from "./TopBar";
+import { useAuth } from "@/hooks/useAuth";
 
 interface MainLayoutProps {
   children: React.ReactNode;
@@ -8,8 +9,9 @@ interface MainLayoutProps {
 }
 
 export function MainLayout({ children, title }: MainLayoutProps) {
+  const { isImpersonating } = useAuth();
   return (
-    <div className="min-h-screen bg-background">
+    <div className={`min-h-screen bg-background ${isImpersonating ? 'pt-10' : ''}`}>
       {/* Desktop Sidebar */}
       <Sidebar />
       

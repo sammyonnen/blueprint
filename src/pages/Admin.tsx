@@ -31,7 +31,8 @@ import {
   Upload,
   Building2,
   Trash2,
-  Lock
+  Lock,
+  Eye
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { DataImportCard } from "@/components/admin/DataImportCard";
@@ -43,6 +44,7 @@ import { SalesOrgManagement } from "@/components/admin/SalesOrgManagement";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
+import { useNavigate } from "react-router-dom";
 import { format } from "date-fns";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -147,7 +149,8 @@ interface ManagerAssignment {
 
 export default function Admin() {
   const { toast } = useToast();
-  const { user } = useAuth();
+  const { user, startImpersonation } = useAuth();
+  const navigate = useNavigate();
   const [userSearchTerm, setUserSearchTerm] = useState("");
   const [users, setUsers] = useState<UserWithRoles[]>([]);
   const [accessRequests, setAccessRequests] = useState<AccessRequest[]>([]);
@@ -202,6 +205,24 @@ export default function Admin() {
   const [tempPasswordUser, setTempPasswordUser] = useState<UserWithRoles | null>(null);
   const [tempPasswordValue, setTempPasswordValue] = useState("");
   const [settingTempPassword, setSettingTempPassword] = useState(false);
+
+  const handleImpersonate = async (userId: string) => {
+    await startImpersonation(userId);
+    // Determine where to navigate based on the user's roles
+    const targetUser = users.find(u => u.id === userId);
+    if (!targetUser) return;
+    
+    const userRoles = targetUser.roles;
+    if (userRoles.includes('subcontractor') && !userRoles.includes('admin')) {
+      navigate('/portal/subcontractor');
+    } else if ((userRoles.includes('sales_rep') || userRoles.includes('setter') || userRoles.includes('sales_rep_manager') || userRoles.includes('sales_admin')) && !userRoles.includes('admin')) {
+      navigate('/portal/rep');
+    } else if (userRoles.includes('customer') && !userRoles.includes('admin')) {
+      navigate('/portal/customer');
+    } else {
+      navigate('/');
+    }
+  };
 
   useEffect(() => {
     fetchData();
@@ -1082,6 +1103,14 @@ export default function Admin() {
                                 </TableCell>
                                 <TableCell className="text-right">
                                   <div className="flex items-center justify-end gap-1">
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      title="View as this user"
+                                      onClick={() => handleImpersonate(user.id)}
+                                    >
+                                      <Eye className="w-4 h-4" />
+                                    </Button>
                                     <Button
                                       variant="outline"
                                       size="sm"

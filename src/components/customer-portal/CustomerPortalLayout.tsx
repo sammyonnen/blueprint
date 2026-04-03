@@ -50,7 +50,7 @@ export function CustomerPortalLayout({
               <img src={sisuIcon} alt="Sisu" className="w-10 h-10" />
             </div>
             <div className="min-w-0">
-              <h1 className="font-bold text-lg text-foreground">Sisu</h1>
+              <h1 className="font-bold text-lg text-foreground">Sisu Home</h1>
               <p className="text-xs text-muted-foreground">Customer Portal</p>
             </div>
           </div>
@@ -93,7 +93,7 @@ export function CustomerPortalLayout({
               <img src={sisuIcon} alt="Sisu" className="w-8 h-8" />
             </div>
             <div className="min-w-0">
-              <h1 className="font-bold text-foreground">Sisu</h1>
+              <h1 className="font-bold text-foreground">Sisu Home</h1>
               <p className="text-xs text-muted-foreground">Customer Portal</p>
             </div>
           </div>
