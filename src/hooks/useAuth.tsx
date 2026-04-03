@@ -29,6 +29,11 @@ interface Profile {
   must_reset_password: boolean;
 }
 
+interface ImpersonationState {
+  profile: Profile;
+  roles: AppRole[];
+}
+
 interface AuthContextType {
   user: User | null;
   session: Session | null;
@@ -40,6 +45,12 @@ interface AuthContextType {
   hasRole: (role: AppRole) => boolean;
   hasAnyRole: (roles: AppRole[]) => boolean;
   isAdmin: () => boolean;
+  // Impersonation
+  impersonating: ImpersonationState | null;
+  startImpersonation: (userId: string) => Promise<void>;
+  stopImpersonation: () => void;
+  isImpersonating: boolean;
+  realIsAdmin: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -50,11 +61,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [roles, setRoles] = useState<AppRole[]>([]);
   const [loading, setLoading] = useState(true);
+  const [impersonating, setImpersonating] = useState<ImpersonationState | null>(null);
   const { toast } = useToast();
 
   const fetchUserData = async (userId: string) => {
     try {
-      // Fetch profile and roles in parallel
       const [profileRes, rolesRes] = await Promise.all([
         supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
         supabase.from('user_roles').select('role').eq('user_id', userId)
@@ -79,7 +90,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let isMounted = true;
 
-    // Listener for ONGOING auth changes — fire and forget, don't await
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, session) => {
         if (!isMounted) return;
@@ -95,7 +105,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     );
 
-    // INITIAL load — await roles before setting loading false
     const initializeAuth = async () => {
       try {
         const { data: { session } } = await supabase.auth.getSession();
@@ -142,35 +151,84 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signOut = async () => {
-    // Navigate to auth page first to avoid UI flash of missing roles
     window.location.href = '/auth';
     await supabase.auth.signOut({ scope: 'local' });
   };
 
+  // Real (non-impersonated) admin check
+  const realIsAdmin = roles.includes('admin');
+
+  // When impersonating, use the impersonated user's profile/roles
+  const effectiveProfile = impersonating ? impersonating.profile : profile;
+  const effectiveRoles = impersonating ? impersonating.roles : roles;
+
   const hasRole = (role: AppRole): boolean => {
-    return roles.includes(role);
+    return effectiveRoles.includes(role);
   };
 
   const hasAnyRole = (checkRoles: AppRole[]): boolean => {
-    return checkRoles.some(role => roles.includes(role));
+    return checkRoles.some(role => effectiveRoles.includes(role));
   };
 
   const isAdmin = (): boolean => {
-    return roles.includes('admin');
+    return effectiveRoles.includes('admin');
+  };
+
+  const startImpersonation = async (userId: string) => {
+    if (!realIsAdmin) return;
+    
+    try {
+      const [profileRes, rolesRes] = await Promise.all([
+        supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
+        supabase.from('user_roles').select('role').eq('user_id', userId)
+      ]);
+
+      if (profileRes.error || !profileRes.data) {
+        toast({ title: "Error", description: "Could not load user profile.", variant: "destructive" });
+        return;
+      }
+
+      const impRoles = (rolesRes.data || []).map(r => r.role as AppRole);
+
+      setImpersonating({
+        profile: profileRes.data,
+        roles: impRoles,
+      });
+
+      toast({
+        title: "Impersonating user",
+        description: `Now viewing as ${profileRes.data.first_name} ${profileRes.data.last_name}`,
+      });
+    } catch (error) {
+      console.error('Impersonation error:', error);
+    }
+  };
+
+  const stopImpersonation = () => {
+    setImpersonating(null);
+    toast({
+      title: "Impersonation ended",
+      description: "Returned to your admin view.",
+    });
   };
 
   return (
     <AuthContext.Provider value={{
       user,
       session,
-      profile,
-      roles,
+      profile: effectiveProfile,
+      roles: effectiveRoles,
       loading,
       signIn,
       signOut,
       hasRole,
       hasAnyRole,
-      isAdmin
+      isAdmin,
+      impersonating,
+      startImpersonation,
+      stopImpersonation,
+      isImpersonating: !!impersonating,
+      realIsAdmin,
     }}>
       {children}
     </AuthContext.Provider>
