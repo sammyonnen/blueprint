@@ -140,7 +140,6 @@ export default function SubcontractorOnboarding() {
     { num: 2, complete: company?.onboarding_step2_complete },
     { num: 3, complete: company?.onboarding_step3_complete },
     { num: 4, complete: company?.onboarding_step4_complete },
-    { num: 5, complete: company?.onboarding_step5_complete },
   ];
 
   // Check if current step is in draft state (not yet submitted)
