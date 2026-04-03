@@ -8,7 +8,6 @@ import { OnboardingStep1 } from "@/components/subcontractor-onboarding/Onboardin
 import { OnboardingStep2 } from "@/components/subcontractor-onboarding/OnboardingStep2";
 import { OnboardingStep3 } from "@/components/subcontractor-onboarding/OnboardingStep3";
 import { OnboardingStep4 } from "@/components/subcontractor-onboarding/OnboardingStep4";
-import { OnboardingStep5 } from "@/components/subcontractor-onboarding/OnboardingStep5";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
@@ -41,8 +40,7 @@ export default function SubcontractorOnboarding() {
       if (!error && data) {
         setCompany(data);
         // Determine current step based on completion
-        if ((data as any).onboarding_step4_complete) setCurrentStep(5);
-        else if ((data as any).onboarding_step3_complete) setCurrentStep(4);
+        if ((data as any).onboarding_step3_complete) setCurrentStep(4);
         else if ((data as any).onboarding_step2_complete) setCurrentStep(3);
         else if ((data as any).onboarding_step1_complete) setCurrentStep(2);
         else setCurrentStep(1);
@@ -142,12 +140,11 @@ export default function SubcontractorOnboarding() {
     { num: 2, complete: company?.onboarding_step2_complete },
     { num: 3, complete: company?.onboarding_step3_complete },
     { num: 4, complete: company?.onboarding_step4_complete },
-    { num: 5, complete: company?.onboarding_step5_complete },
   ];
 
   // Check if current step is in draft state (not yet submitted)
   const currentStepComplete = steps.find(s => s.num === currentStep)?.complete;
-  const isDraft = !currentStepComplete && currentStep <= 5;
+  const isDraft = !currentStepComplete && currentStep <= 4;
 
   return (
     <div className="min-h-screen bg-background">
@@ -184,10 +181,7 @@ export default function SubcontractorOnboarding() {
           <OnboardingStep3 companyId={companyId} company={company} onComplete={() => advanceStep(3)} />
         )}
         {currentStep === 4 && (
-          <OnboardingStep4 companyId={companyId} company={company} onComplete={() => advanceStep(4)} />
-        )}
-        {currentStep === 5 && (
-          <OnboardingStep5 companyId={companyId} onComplete={async () => {
+          <OnboardingStep4 companyId={companyId} company={company} onComplete={async () => {
             await refreshCompany();
             navigate('/portal/subcontractor');
           }} />
