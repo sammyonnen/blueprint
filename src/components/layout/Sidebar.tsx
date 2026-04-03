@@ -88,7 +88,7 @@ export function Sidebar() {
           <img src={sisuIcon} alt="Sisu" className="w-10 h-10" />
           <div>
             <h1 className="text-xl font-bold text-foreground tracking-tight">
-              {isSubcontractor ? "Contractor Portal" : "Sisu"}
+              {isSubcontractor ? "Contractor Portal" : "Sisu Home"}
             </h1>
           </div>
         </div>
