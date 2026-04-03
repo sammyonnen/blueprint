@@ -323,7 +323,7 @@ export function OnboardingStep2({ companyId, company, onComplete }: Props) {
         <CardHeader>
           <CardTitle>Step 2 — Contract</CardTitle>
           <CardDescription>
-            Sisu Solar Master Subcontractor Agreement
+            Sisu Home Master Subcontractor Agreement
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
