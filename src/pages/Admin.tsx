@@ -206,7 +206,25 @@ export default function Admin() {
   const [tempPasswordValue, setTempPasswordValue] = useState("");
   const [settingTempPassword, setSettingTempPassword] = useState(false);
 
-  useEffect(() => {
+  const handleImpersonate = async (userId: string) => {
+    await startImpersonation(userId);
+    // Determine where to navigate based on the user's roles
+    const targetUser = users.find(u => u.id === userId);
+    if (!targetUser) return;
+    
+    const userRoles = targetUser.roles;
+    if (userRoles.includes('subcontractor') && !userRoles.includes('admin')) {
+      navigate('/portal/subcontractor');
+    } else if ((userRoles.includes('sales_rep') || userRoles.includes('setter') || userRoles.includes('sales_rep_manager') || userRoles.includes('sales_admin')) && !userRoles.includes('admin')) {
+      navigate('/portal/rep');
+    } else if (userRoles.includes('customer') && !userRoles.includes('admin')) {
+      navigate('/portal/customer');
+    } else {
+      navigate('/');
+    }
+  };
+
+
     fetchData();
   }, []);
 

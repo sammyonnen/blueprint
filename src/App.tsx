@@ -45,6 +45,7 @@ const App = () => (
           <TooltipProvider>
             <Toaster />
             <Sonner />
+            <ImpersonationBanner />
             <Routes>
               {/* Auth Routes */}
               <Route path="/auth" element={<Auth />} />
