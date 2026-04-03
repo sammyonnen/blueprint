@@ -21,7 +21,7 @@ interface Props {
 
 type Phase = "consent" | "review" | "sign" | "confirmation";
 
-const CONTRACT_TEMPLATE_URL = "/contracts/Sisu_Solar_Master_Subcontractor_Agreement.pdf";
+const CONTRACT_TEMPLATE_URL = "/contracts/Sisu_Home_Master_Subcontractor_Agreement.pdf";
 
 async function getClientIp(): Promise<string> {
   try {
