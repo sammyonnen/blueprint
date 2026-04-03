@@ -182,25 +182,27 @@ export function OnboardingStep2({ companyId, company, onComplete }: Props) {
       // Page 1 — fill in company name and address on the blanks
       if (pages.length >= 1) {
         const p1 = pages[0];
-        // Line: "...is made by and between ___"
+        const p1h = p1.getHeight();
+        // Line 2: "_____ ("Subcontractor"), a Missouri..."
         p1.drawText(company?.company_name || "", {
-          x: 410, y: 672, size: 10, font: fontBold, color: rgb(0, 0, 0),
+          x: 72, y: p1h - 138, size: 10, font: fontBold, color: rgb(0, 0, 0),
         });
-        // Line: "...limited liability company located at ___"
+        // Line 3: address blank "...located at ___"
         if (company?.address) {
           p1.drawText(company.address, {
-            x: 310, y: 658, size: 9, font, color: rgb(0, 0, 0),
+            x: 72, y: p1h - 152, size: 9, font, color: rgb(0, 0, 0),
           });
         }
       }
 
-      // Signature block — page 11 (index 10) of 11-page PDF
-      const sigPageIndex = Math.min(10, pages.length - 1);
+      // Signature block — page 13 (index 12) of 13-page PDF
+      const sigPageIndex = Math.min(12, pages.length - 1);
       const sigPage = pages[sigPageIndex];
+      const spH = sigPage.getHeight();
 
       // Date blank: "effective as of ___"
       const today = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
-      sigPage.drawText(today, { x: 430, y: 688, size: 10, font, color: rgb(0, 0, 0) });
+      sigPage.drawText(today, { x: 72, y: spH - 115, size: 10, font, color: rgb(0, 0, 0) });
 
       // Signature image — above the "By:" line
       const sigImage = await pdfDoc.embedPng(sigBytes);
@@ -208,27 +210,27 @@ export function OnboardingStep2({ companyId, company, onComplete }: Props) {
       const sigImgWidth = Math.min(sigDims.width, 160);
       const sigImgHeight = Math.min(sigDims.height, 45);
       sigPage.drawImage(sigImage, {
-        x: 85, y: 582,
+        x: 85, y: spH - 200,
         width: sigImgWidth,
         height: sigImgHeight,
       });
 
-      // SUBCONTRACTOR fields — page 11 left column
+      // SUBCONTRACTOR fields — page 13 left column
       // "By:" blank
-      sigPage.drawText(signerName, { x: 85, y: 576, size: 10, font, color: rgb(0, 0, 0) });
-      // "Printed Name:" blank
-      sigPage.drawText(signerName, { x: 155, y: 540, size: 10, font, color: rgb(0, 0, 0) });
+      sigPage.drawText(signerName, { x: 100, y: spH - 210, size: 10, font, color: rgb(0, 0, 0) });
+      // "Printed Name:" blank (line below "Printed Name:" label)
+      sigPage.drawText(signerName, { x: 72, y: spH - 240, size: 10, font, color: rgb(0, 0, 0) });
       // "Title:" blank
-      sigPage.drawText(signerTitle, { x: 90, y: 504, size: 10, font, color: rgb(0, 0, 0) });
+      sigPage.drawText(signerTitle, { x: 100, y: spH - 272, size: 10, font, color: rgb(0, 0, 0) });
       // "Type of Entity:" blank
-      sigPage.drawText(entityType, { x: 150, y: 468, size: 10, font, color: rgb(0, 0, 0) });
+      sigPage.drawText(entityType, { x: 155, y: spH - 296, size: 10, font, color: rgb(0, 0, 0) });
       // "Tax ID:" blank
       if (company?.ein_tax_id) {
-        sigPage.drawText(company.ein_tax_id, { x: 105, y: 432, size: 10, font, color: rgb(0, 0, 0) });
+        sigPage.drawText(company.ein_tax_id, { x: 110, y: spH - 320, size: 10, font, color: rgb(0, 0, 0) });
       }
       // "License No (if applicable):" blank
       if (company?.license_number) {
-        sigPage.drawText(company.license_number, { x: 205, y: 396, size: 10, font, color: rgb(0, 0, 0) });
+        sigPage.drawText(company.license_number, { x: 210, y: spH - 344, size: 10, font, color: rgb(0, 0, 0) });
       }
 
       // Compliance footer
