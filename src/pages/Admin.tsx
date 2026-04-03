@@ -224,7 +224,7 @@ export default function Admin() {
     }
   };
 
-
+  useEffect(() => {
     fetchData();
   }, []);
 
