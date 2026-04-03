@@ -40,8 +40,7 @@ export default function SubcontractorOnboarding() {
       if (!error && data) {
         setCompany(data);
         // Determine current step based on completion
-        if ((data as any).onboarding_step4_complete) setCurrentStep(5);
-        else if ((data as any).onboarding_step3_complete) setCurrentStep(4);
+        if ((data as any).onboarding_step3_complete) setCurrentStep(4);
         else if ((data as any).onboarding_step2_complete) setCurrentStep(3);
         else if ((data as any).onboarding_step1_complete) setCurrentStep(2);
         else setCurrentStep(1);
