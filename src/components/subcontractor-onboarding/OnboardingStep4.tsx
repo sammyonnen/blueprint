@@ -78,6 +78,8 @@ export function OnboardingStep4({ companyId, company, onComplete }: Props) {
           equipment_experience: JSON.stringify(finalEquipment),
           onboarding_notes: notes || null,
           onboarding_step4_complete: true,
+          onboarding_complete: true,
+          portal_access_granted: true,
         } as any)
         .eq('id', companyId);
       if (error) throw error;
