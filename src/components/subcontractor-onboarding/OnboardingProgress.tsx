@@ -16,7 +16,6 @@ const STEP_LABELS = [
   "Contract",
   "Payment & Compliance",
   "Skills",
-  "Training",
 ];
 
 export function OnboardingProgress({ steps, currentStep }: OnboardingProgressProps) {

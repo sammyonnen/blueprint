@@ -181,10 +181,7 @@ export default function SubcontractorOnboarding() {
           <OnboardingStep3 companyId={companyId} company={company} onComplete={() => advanceStep(3)} />
         )}
         {currentStep === 4 && (
-          <OnboardingStep4 companyId={companyId} company={company} onComplete={() => advanceStep(4)} />
-        )}
-        {currentStep === 5 && (
-          <OnboardingStep5 companyId={companyId} onComplete={async () => {
+          <OnboardingStep4 companyId={companyId} company={company} onComplete={async () => {
             await refreshCompany();
             navigate('/portal/subcontractor');
           }} />
