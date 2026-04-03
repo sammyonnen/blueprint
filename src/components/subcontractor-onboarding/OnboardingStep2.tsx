@@ -234,7 +234,7 @@ export function OnboardingStep2({ companyId, company, onComplete }: Props) {
       }
 
       // Compliance footer
-      const footerText = `Electronically signed via Sisu Solar Subcontractor Portal | ${signingTimestamp} | IP: ${signingIp} | Document Hash: ${docHash}`;
+      const footerText = `Electronically signed via Sisu Home Subcontractor Portal | ${signingTimestamp} | IP: ${signingIp} | Document Hash: ${docHash}`;
       sigPage.drawText(footerText, { x: 36, y: 30, size: 6, font, color: rgb(0.4, 0.4, 0.4) });
 
       const signedPdfBytes = await pdfDoc.save();
