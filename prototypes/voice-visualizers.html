@@ -18,6 +18,7 @@ button.primary,button[aria-pressed=true]{background:var(--light);border-color:va
 svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 #meter{width:120px;height:4px;background:var(--rule);border-radius:4px;overflow:hidden}
 #meter i{display:block;height:100%;width:0;background:var(--light)}
+select{font:500 14px "ICP";background:var(--night);color:var(--frost);border:1px solid var(--rule);border-radius:99px;min-height:42px;padding:0 12px;max-width:260px}
 input[type=range]{accent-color:var(--light)}
 #status{width:100%;color:var(--haze)}
 #status:empty{display:none}
@@ -37,6 +38,7 @@ figure.big canvas{flex:1;min-height:0;aspect-ratio:auto}
   <div id="meter" title="Input level"><i></i></div>
   <button id="mic" class="primary" aria-label="Turn microphone on or off" title="Microphone">
     <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span class="t">Start mic</span></button>
+  <select id="device" class="t" aria-label="Microphone input" title="Microphone input" hidden></select>
   <button id="demo" aria-pressed="false" aria-label="Demo signal" title="Demo signal (no mic)">
     <svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg><span class="t">Demo</span></button>
   <button id="colors" aria-pressed="false" title="Show the reference colors"><span class="t">Original colors</span></button>
@@ -70,16 +72,24 @@ let ac,an,stream,td,fd,demo=false,connecting=false,peak=.08;
 const A={l:0,b:0,m:0,h:0,t:0,wave:new Float32Array(128),spec:new Float32Array(48),beat:0};
 const say=s=>$('#status').textContent=s;
 function stopMic(){stream?.getTracks().forEach(t=>t.stop());ac?.close();stream=ac=an=null;$('#mic .t').textContent='Start mic'}
+async function listInputs(current){
+  const inputs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput');
+  $('#device').replaceChildren(...inputs.map(d=>new Option(d.label||'Microphone',d.deviceId,false,d.deviceId===current)));
+  $('#device').hidden=false;
+}
+$('#device').onchange=()=>{if(stream){stopMic();$('#mic').click()}};
+navigator.mediaDevices?.addEventListener('devicechange',()=>stream&&listInputs($('#device').value));
 $('#mic').onclick=async()=>{
   if(connecting)return;
   if(stream){stopMic();say('');return}
   connecting=true;say('Allow microphone access when your browser asks.');
   try{
-    stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:false}});
+    stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,...($('#device').value&&{deviceId:{exact:$('#device').value}})}});
     ac=new AudioContext();await ac.resume();
     an=ac.createAnalyser();an.fftSize=1024;an.smoothingTimeConstant=.7;
     ac.createMediaStreamSource(stream).connect(an);
     td=new Float32Array(an.fftSize);fd=new Uint8Array(an.frequencyBinCount);
+    await listInputs(stream.getAudioTracks()[0].getSettings().deviceId);
     demo=false;$('#demo').setAttribute('aria-pressed',false);
     $('#mic .t').textContent='Stop mic';say('Listening. Audio stays in this browser. Click a card to enlarge it.');
   }catch(e){
