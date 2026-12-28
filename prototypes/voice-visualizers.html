@@ -3,6 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Voice visualizers</title>
+<meta name="claude:search" content="Thirteen audio-reactive voice assistant animations on one page. Turn on the microphone, speak, compare how each responds and mark a favorite.">
 <style>
 /* Alex Ames brand v2.2; Circular files are the Valoa set */
 :root{--night:#0A1520;--card:#1A2B3C;--rule:#26384B;--frost:#F4F7FA;--haze:#B4C3D1;--iris:#7FA3C2;--light:#A9C4DB}
@@ -94,7 +95,7 @@ $('#mic').onclick=async()=>{
     $('#mic .t').textContent='Stop mic';say('Listening. Audio stays in this browser. Click a card to enlarge it.');
   }catch(e){
     stopMic();
-    say(`Microphone unavailable (${e.name}). Download this file and open it in Chrome, then allow the mic.`);
+    say(`Microphone unavailable (${e.name}). Allow the mic, then press the button again. If it stays blocked, open this page in Chrome on your computer.`);
     $('#status').classList.remove('t');$('#mic').title=$('#status').textContent;
   }
   connecting=false;
